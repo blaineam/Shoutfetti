@@ -118,6 +118,9 @@ first** and stop it. Two running copies could both send.
 | A send says `Needs your OK` | It missed its time. **Send now** or cancel. |
 | A send is paused with **unclear** messages | Open it in History. Check Twilio's logs, then choose for each. |
 | Replies do not arrive | Check the webhook address and method in Twilio, and that the tunnel is up. Missed texts are picked up within about 10 minutes while texting is on. |
+| `npm run setup` says Cloudflare would not point the address | It already has a DNS record. Use another name, or remove the record in Cloudflare if nothing uses it. |
+| Your web address does not answer | Check the tunnel is running; its log is `~/Library/Logs/Shoutfetti/tunnel.log` when it starts by itself. |
+| `config.json is damaged` | Run `npm run setup` again, or delete that file to go back to this computer only. |
 | Webhooks answer 403 | The address in Twilio must exactly match your public address. Check the Auth Token is the primary one. |
 | Customers say pictures do not arrive | Check History for errors and that the number supports picture messages. |
 | People get two STOP replies | Set **Who answers STOP and HELP?** to Twilio. |

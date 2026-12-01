@@ -22,7 +22,8 @@ Tests never contact Twilio, a mail provider or SmartPost: they use the pretend s
 |---|---|
 | `npm run typecheck` | TypeScript, no output files |
 | `npm test` | Unit and API tests |
-| `npm run e2e` | The whole app in headless Chrome with a virtual passkey, in light and dark |
+| `npm run e2e` | The whole app, then a real first-time setup and the setup guide, in headless Chrome |
+| `npm run setup` | The setup command |
 | `npm run demo` | A demo data folder |
 | `npm run fake-twilio` | The Twilio simulator |
 | `npm run fake-email` | The pretend mail server |
@@ -38,6 +39,7 @@ Tests never contact Twilio, a mail provider or SmartPost: they use the pretend s
 | `src/server/` | API, database, contacts, bulk actions, flyers, auth, backups |
 | `src/server/texting/` | Twilio client, sender, incoming messages, public pages |
 | `src/server/email/` | SMTP, sender, mailbox, provider reports, unsubscribe |
+| `src/setup/` | What `npm run setup` does; it reaches the computer only through its `System` interface |
 | `src/server/social/` | SmartPost client, files, video reading, network rules, publisher |
 | `i18n/` | Translations; `src/shared/i18n/` how they work |
 | `src/cli/` | The command line |

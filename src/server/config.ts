@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -18,9 +19,28 @@ export interface Config {
   socialSimulated: boolean;
 }
 
+/** What "npm run setup" chose. Environment variables win over it. */
+function chosen(dataDir: string): { origin?: string; port?: number } {
+  let text: string;
+  try {
+    text = readFileSync(join(dataDir, 'config.json'), 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT' || (error as NodeJS.ErrnoException).code === 'ENOTDIR') return {};
+    throw error;
+  }
+  try {
+    return JSON.parse(text) as { origin?: string; port?: number };
+  } catch {
+    // Guessing the address would break sign-ins, so say so.
+    throw new Error(`${join(dataDir, 'config.json')} is damaged. Run "npm run setup" again, or delete the file.`);
+  }
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const port = Number(env.SHOUTFETTI_PORT || 8787);
-  const url = new URL(env.SHOUTFETTI_ORIGIN || `http://localhost:${port}`);
+  const dataDir = resolve(env.SHOUTFETTI_DATA || join(homedir(), '.shoutfetti'));
+  const file = chosen(dataDir);
+  const port = Number(env.SHOUTFETTI_PORT || file.port || 8787);
+  const url = new URL(env.SHOUTFETTI_ORIGIN || file.origin || `http://localhost:${port}`);
   const local = url.hostname === 'localhost' || url.hostname.endsWith('.localhost');
   if (url.protocol !== 'https:' && !local) {
     throw new Error('SHOUTFETTI_ORIGIN must use https:// unless it is localhost.');
@@ -40,7 +60,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (socialSimulated && !['127.0.0.1', 'localhost'].includes(smartpostApi.hostname)) {
     throw new Error('SHOUTFETTI_SMARTPOST_API can only point to a simulator on this computer.');
   }
-  const dataDir = resolve(env.SHOUTFETTI_DATA || join(homedir(), '.shoutfetti'));
   return {
     origin: url.origin,
     rpID: url.hostname,

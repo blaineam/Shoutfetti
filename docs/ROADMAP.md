@@ -48,6 +48,8 @@
 
 ## Not yet tried on real equipment
 
+- The setup command creating a real Cloudflare tunnel and Mac background services, and
+  connecting a real Twilio number
 - SmartPost: every call, large video uploads, and publishing on each network
 - Playing real phone videos in the app's previews, especially MOV files in browsers other than Safari
 - Twilio and carrier delivery, including picture messages

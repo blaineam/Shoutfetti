@@ -54,6 +54,7 @@ try {
   await page.getByRole('button', { name: 'Create passkey' }).click();
   await page.getByLabel('I saved these codes').check();
   await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('heading', { level: 1, name: 'Welcome' }).waitFor();
   const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, deviceScaleFactor: 2 })).newPage();
 
   const settle = async (target: Page) => {

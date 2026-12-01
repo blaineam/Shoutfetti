@@ -87,7 +87,7 @@ function Setup({ status, reload }: { status: EmailStatus; reload: () => Promise<
     setNote(done);
   });
   const text = (key: 'fromName' | 'fromAddress' | 'replyTo' | 'postalAddress' | 'unsubscribeAddress' | 'sesTopicArn' | 'sendgridKey', label: string, type = 'text') => (
-    <label>{label}<input type={type} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} /></label>
+    <label>{t(label)}<input type={type} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} /></label>
   );
 
   const server = (which: 'smtp' | 'imap', value: ServerForm, set: (v: ServerForm) => void, saved: { hasPassword: boolean } | null) => (
@@ -139,10 +139,10 @@ function Setup({ status, reload }: { status: EmailStatus; reload: () => Promise<
       <form className="card" onSubmit={(e) => { e.preventDefault(); void act(t('Email settings saved.'), async () => setForm((await api<EmailStatus>('/api/email/settings', 'PUT', form)).settings)); }}>
         <h2>{t('Who your email is from')}</h2>
         <div className="grid">
-          {text('fromName', 'From name')}
-          {text('fromAddress', 'From address (on your own domain)', 'email')}
-          {text('replyTo', 'Replies go to (optional)', 'email')}
-          {text('unsubscribeAddress', 'Unsubscribe address (optional, needs a mailbox below)', 'email')}
+          {text('fromName', msg('From name'))}
+          {text('fromAddress', msg('From address (on your own domain)'), 'email')}
+          {text('replyTo', msg('Replies go to (optional)'), 'email')}
+          {text('unsubscribeAddress', msg('Unsubscribe address (optional, needs a mailbox below)'), 'email')}
         </div>
         <label style={{ marginTop: '.7rem' }}>{t('Postal address, shown in every marketing email (a PO box is fine)')}<input value={form.postalAddress} onChange={(e) => setForm({ ...form, postalAddress: e.target.value })} /></label>
         <div className="grid" style={{ marginTop: '.7rem' }}>
@@ -151,9 +151,9 @@ function Setup({ status, reload }: { status: EmailStatus; reload: () => Promise<
         </div>
         <p><label className="check"><input type="checkbox" checked={form.signupOpen} onChange={(e) => setForm({ ...form, signupOpen: e.target.checked })} />{' '}{t('Accept email sign-ups on the web form (needs real email on)')}</label></p>
         <h2>{t('Bounce and spam reports (if your provider sends them)')}</h2>
-        {text('sesTopicArn', 'Amazon SES: SNS topic ARN')}
+        {text('sesTopicArn', msg('Amazon SES: SNS topic ARN'))}
         <p className="muted">{t('Subscribe the topic to this HTTPS address:')} <code>{status.sesWebhookUrl}</code></p>
-        {text('sendgridKey', 'SendGrid: signed event webhook verification key')}
+        {text('sendgridKey', msg('SendGrid: signed event webhook verification key'))}
         <p className="muted">{t('Point the event webhook at this address:')} <code>{status.sendgridWebhookUrl}</code></p>
         <p><button className="primary" disabled={busy}>{t('Save email settings')}</button></p>
       </form>

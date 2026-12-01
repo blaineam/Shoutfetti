@@ -18,6 +18,8 @@ person, from your own computer.
 
 ## What it does
 
+- **Easy setup.** One command sets up the computer and your web address; a guide in the app
+  connects your accounts.
 - **Social posts, including video.** A calendar, drafts, a library of pictures and video, a
   preview, and each network's rules checked before you schedule. Posts go through your
   [SmartPost](docs/SOCIAL.md) account, one at a time or from a CSV file.
@@ -51,9 +53,30 @@ Not built yet: support tickets and automatic birthday or reorder messages. See t
   <img alt="The flyer studio" src="docs/images/flyer-editor-light.png">
 </picture>
 
-## Try it in a few minutes
+## Set it up
 
-You need [Node.js](https://nodejs.org) 24 or newer. Nothing is sent: real texting starts off.
+You need [Node.js](https://nodejs.org) 24 or newer. Get this code, then in its folder:
+
+```sh
+npm install
+npm run setup
+```
+
+On a Mac you can instead double-click `setup.command`, which does both.
+
+**`npm run setup` asks how you will use it.** Choose **this computer only** to try it, or **your
+own web address** to use it for real. For an address, it sets up a Cloudflare Tunnel for you (you
+need a domain that uses Cloudflare). It then builds the app, starts it and opens your browser at
+the first sign-in.
+
+**A setup guide in the app** then walks you through your business, contacts, social accounts,
+email and texting. Every step can be skipped. Nothing is texted, emailed or posted until you
+switch it on yourself. You still create the accounts with SmartPost, your email provider and
+Twilio, and texting needs carrier approval.
+
+Details, and doing it by hand: [Installing](docs/INSTALL.md).
+
+### Try it with made-up data
 
 ```sh
 npm install
@@ -64,7 +87,6 @@ npm run demo
 `npm run demo` makes a separate folder of made-up people and prints the command that starts it.
 Run that command, open <http://localhost:8787> (use `localhost`, not `127.0.0.1`), and enter the
 setup code shown in the terminal. The demo's sign-up page is at <http://localhost:8787/join>.
-For your own data, run `npm start` instead.
 
 To try sending and posting safely, see [the Twilio simulator](docs/TEXTING.md#practice-with-the-simulator),
 [the pretend mail server](docs/EMAIL.md#practice-with-the-pretend-mail-server) and
@@ -75,7 +97,7 @@ To try sending and posting safely, see [the Twilio simulator](docs/TEXTING.md#pr
 | If you want to | Read |
 |---|---|
 | use it day to day, with no technical background | [User guide](docs/USER-GUIDE.md) |
-| set it up to stay running on a Mac or Linux | [Installing](docs/INSTALL.md) |
+| set it up, with the wizard or by hand | [Installing](docs/INSTALL.md) |
 | post to social media, including video | [Social posting](docs/SOCIAL.md) |
 | turn on real texting | [Going live with texting](docs/TEXTING.md) |
 | turn on real email | [Going live with email](docs/EMAIL.md) |

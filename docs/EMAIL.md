@@ -7,6 +7,12 @@
 **First read [Compliance](COMPLIANCE.md#5-email).** Some companies limit how their sellers may
 email. Only people who opted in are ever emailed.
 
+## The quick way
+
+The [setup guide](USER-GUIDE.md#the-setup-guide) fills in the server for common providers, saves
+your sender details and tests the connection. Domain records, bounce reports and the unsubscribe
+mailbox below are still yours to set up.
+
 ## Practice with the pretend mail server
 
 ```sh

@@ -48,6 +48,24 @@ Check **Posts that need you** now and then. If a post is **Unclear**, look in Sm
 pressing **Send again**, or it may appear twice. [More about social posting](SOCIAL.md), including
 how to connect your accounts the first time.
 
+## The setup guide
+
+The first time you sign in, a guide opens. It asks what you want to use, then takes one thing at a
+time: your business name, your contacts, social accounts, email and texting.
+
+- **Skip for now** moves on. **Finish later** goes to Home, and the guide keeps your place.
+- Open it again from **Settings**, or from **Getting started** on Home.
+- **Nothing is sent or posted until you switch it on** in its step. You can leave everything off.
+
+For **email**, choose who sends it: the guide fills in the server details for Amazon SES, SendGrid,
+Gmail, iCloud Mail or Fastmail, and says what kind of password you need. Gmail and iCloud limit how
+much you can send. Provider screens change, so follow their current instructions.
+
+For **texting**, paste your Twilio Account SID and Auth Token, press **Find my numbers** and pick
+one. Then **Connect incoming texts** tells Twilio to send replies, including STOP, to Shoutfetti.
+If the number already sends texts somewhere else, you are shown where, and asked before it is
+replaced.
+
 ## Signing in
 
 Shoutfetti uses a **passkey**: Face ID, Touch ID or your computer's password instead of a

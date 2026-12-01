@@ -13,6 +13,7 @@ import { History } from './pages/History.tsx';
 import { Home } from './pages/Home.tsx';
 import { Messages } from './pages/Messages.tsx';
 import { Settings } from './pages/Settings.tsx';
+import { Setup } from './pages/Setup.tsx';
 import { SignIn } from './pages/SignIn.tsx';
 import { Social } from './pages/Social.tsx';
 import { Texting } from './pages/Texting.tsx';
@@ -94,6 +95,33 @@ export function App() {
     </a>
   );
 
+  // What is real, shown on every screen, the setup guide included.
+  const banner = texting && mail && social && (
+    <div className={`practice${live ? ' live' : ''}`}>
+      {texting.simulated && t('SIMULATED CARRIER: nothing reaches a real phone. ')}
+      {mail.simulated && t('SIMULATED MAIL SERVER: no email leaves this computer. ')}
+      {social.simulated && t('SIMULATED SMARTPOST: nothing is posted anywhere. ')}
+      {live
+        ? [
+          texting.live ? tm(texting.problem) || t('Real texting is on.') : t('Texting is off.'),
+          mail.live ? tm(mail.problem) || t('Real email is on.') : t('Email is off.'),
+          social.live ? t('Social posting is on.') : t('Social posting is off.'),
+        ].join(' ')
+        : t('Practice mode: nothing is texted, emailed or posted.')}
+      {!mail.live && mail.problem && ` ${tm(mail.problem)}`}
+      {social.problem && ` ${tm(social.problem)}`}
+    </div>
+  );
+  if (page === 'setup') {
+    // The guide has the screen to itself, with no menu to wander off into.
+    return (
+      <div className="setup-page">
+        {banner}
+        <header className="setup-brand"><img src="/icon.svg" alt="" /><strong>{t('Shoutfetti')}</strong></header>
+        <main><Setup /></main>
+      </div>
+    );
+  }
   return (
     <div className="app">
       <div className="sidebar">
@@ -111,22 +139,7 @@ export function App() {
         {more && <div className="scrim" onClick={() => setMore(false)} />}
       </div>
       <div className="content">
-        {texting && mail && social && (
-          <div className={`practice${live ? ' live' : ''}`}>
-            {texting.simulated && t('SIMULATED CARRIER: nothing reaches a real phone. ')}
-            {mail.simulated && t('SIMULATED MAIL SERVER: no email leaves this computer. ')}
-            {social.simulated && t('SIMULATED SMARTPOST: nothing is posted anywhere. ')}
-            {live
-              ? [
-                texting.live ? tm(texting.problem) || t('Real texting is on.') : t('Texting is off.'),
-                mail.live ? tm(mail.problem) || t('Real email is on.') : t('Email is off.'),
-                social.live ? t('Social posting is on.') : t('Social posting is off.'),
-              ].join(' ')
-              : t('Practice mode: nothing is texted, emailed or posted.')}
-            {!mail.live && mail.problem && ` ${tm(mail.problem)}`}
-            {social.problem && ` ${tm(social.problem)}`}
-          </div>
-        )}
+        {banner}
         <main><current.Page key={route} action={action} /></main>
       </div>
     </div>

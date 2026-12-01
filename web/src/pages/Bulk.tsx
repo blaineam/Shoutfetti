@@ -19,7 +19,11 @@ const WORD: Record<string, [label: string, tone: string]> = {
   skip: [msg('Skip'), ''], review: [msg('Needs a look'), 'warn'], fail: [msg('Problem'), 'bad'],
 };
 
-export function Bulk() {
+// After applying, the server's detail is the bare name of what it did.
+const DID: Record<string, string> = { create: msg('Added'), update: msg('Updated'), tag: msg('Retagged'), delete: msg('Deleted'), opt_out: msg('Opted out') };
+
+/** `embedded` is inside the setup guide, which has its own heading and does only importing. */
+export function Bulk({ embedded = false }: { embedded?: boolean }) {
   const [kind, setKind] = useState<Kind>('import');
   const [channel, setChannel] = useState('sms');
   const [file, setFile] = useState<{ name: string; content: string } | null>(null);
@@ -53,13 +57,15 @@ export function Bulk() {
 
   return (
     <>
-      <h1 style={{ marginBottom: '1rem' }}>{t('Import and bulk changes')}</h1>
+      {!embedded && <h1 style={{ marginBottom: '1rem' }}>{t('Import and bulk changes')}</h1>}
       <div className="card">
         <div className="grid">
-          <label>{t('What do you want to do?')}<select value={kind} onChange={(e) => { setKind(e.target.value as Kind); startOver(); }}>
-              {Object.entries(ACTIONS).map(([k, label]) => <option key={k} value={k}>{t(label)}</option>)}
-            </select>
-          </label>
+          {!embedded && (
+            <label>{t('What do you want to do?')}<select value={kind} onChange={(e) => { setKind(e.target.value as Kind); startOver(); }}>
+                {Object.entries(ACTIONS).map(([k, label]) => <option key={k} value={k}>{t(label)}</option>)}
+              </select>
+            </label>
+          )}
           {kind === 'opt-out' && (
             <label>{t('Opt out of')}<select value={channel} onChange={(e) => { setChannel(e.target.value); reset(); }}>
                 <option value="sms">{t('Texts')}</option><option value="email">{t('Email')}</option><option value="both">{t('Both')}</option>
@@ -81,7 +87,7 @@ export function Bulk() {
         <p className="row">
           <button className="primary" disabled={!file || busy} onClick={() => show([])}>{t('Preview')}</button>
           <a className="button" href={`/api/bulk/${kind}/template.csv`} download>{t('Download a template')}</a>
-          <a className="button" href="/api/export/contacts.csv" download>{t('Export all contacts')}</a>
+          {!embedded && <a className="button" href="/api/export/contacts.csv" download>{t('Export all contacts')}</a>}
         </p>
         <p className="muted">{t('Nothing changes until you check the preview and apply it. A file can never opt anyone in.')}</p>
       </div>
@@ -107,7 +113,7 @@ export function Bulk() {
                     <td><span className={`badge ${WORD[r.action]?.[1] ?? ''}`}>{t(WORD[r.action]?.[0] ?? r.action)}</span></td>
                     <td>{r.label}</td>
                     <td>
-                      {tm(r.reason)}
+                      {Object.hasOwn(DID, r.reason) ? t(DID[r.reason]!) : tm(r.reason)}
                       {preview && (r.action === 'review' || createRows.includes(r.row)) && (
                         <label className="check">
                           <input

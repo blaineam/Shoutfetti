@@ -81,6 +81,9 @@ try {
   const recovery = await page.locator('.codes li').first().textContent();
   await page.getByLabel('I saved these codes').check();
   await button('Continue').click();
+  // A new installation opens the setup guide; this test sets things up by hand instead.
+  await page.getByRole('heading', { level: 1, name: 'Welcome' }).waitFor();
+  await page.getByRole('link', { name: 'Finish later' }).click();
   await page.getByRole('heading', { level: 1, name: 'Home' }).waitFor();
   await page.getByText('Name your business').waitFor();
   step('first-time setup with a passkey');

@@ -5,6 +5,14 @@
 Built 2026-11-30. Not yet released, and never run against the real Twilio, SmartPost or an email
 provider.
 
+### Setup
+- `npm run setup` (or `setup.command` on a Mac): choose this computer or your own web address,
+  create a Cloudflare Tunnel, build, start, and open the first sign-in with its code filled in.
+- A setup guide in the app for business, contacts, social, email (with provider presets) and
+  texting, which can be skipped and resumed.
+- Finding your Twilio numbers and connecting incoming texts, without replacing another address
+  unseen.
+
 ### Social posting
 - Scheduling through SmartPost, off until connected and switched on: calendar, drafts, per-account
   words, Stories, preview, and each network's rules checked before scheduling.
@@ -54,6 +62,10 @@ provider.
 - User, install, texting, command line, care, security and contributor guides with screenshots.
 
 ### Fixed during development
+- Some labels on the Email and Texting setup screens, and the detail column after an import, stayed
+  in English.
+- A failed mail or Twilio connection test answered with a gateway error, which a tunnel could have
+  replaced with its own error page.
 - Switching posting off during an upload that then failed, or replacing the SmartPost token, could
   leave a post waiting to go out.
 - Some notes in History, and several joined or filled-in messages, stayed in English or came out in

@@ -60,7 +60,7 @@ export async function testConnection(ctx: TextingContext, actor: string): Promis
     await twilio.list({ To: twilio.credentials.number }, ctx.clock());
   } catch (error) {
     write(ctx.db, 'verified', false);
-    throw new UserError((error as Error).message, 502);
+    throw new UserError((error as Error).message, 409);
   }
   write(ctx.db, 'verified', true);
   audit(ctx.db, actor, 'texting.verified');

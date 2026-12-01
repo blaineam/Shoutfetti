@@ -3,7 +3,8 @@ import { EARLIEST_HOUR, type InboxMessage, LATEST_HOUR, type TextingSettings, ty
 import { api, useLoad } from '../api.ts';
 import { ErrorNote, PageHead, Tabs, useAction, when } from '../ui.tsx';
 import { EmailNotices, EmailSetup } from './Email.tsx';
-import { language, t, tm } from '../i18n.ts';
+import { TwilioConnect } from './TwilioConnect.tsx';
+import { msg, language, t, tm } from '../i18n.ts';
 
 const hour = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString(language, { hour: 'numeric' });
 
@@ -90,7 +91,7 @@ function Setup({ status, onChange }: { status: TextingStatus; onChange: () => Pr
   });
   const set = (patch: Partial<TextingSettings>) => setForm({ ...form, ...patch });
   const text = (key: 'contactEmail' | 'forwardTo' | 'directNumber', label: string, type = 'text') => (
-    <label>{label}<input type={type} value={form[key]} onChange={(e) => set({ [key]: e.target.value })} /></label>
+    <label>{t(label)}<input type={type} value={form[key]} onChange={(e) => set({ [key]: e.target.value })} /></label>
   );
   const number = (key: 'messagesPerMonth' | 'dailyCap' | 'secondsBetween', label: string) => (
     <label>{label}<input type="number" value={form[key]} onChange={(e) => set({ [key]: Number(e.target.value) })} /></label>
@@ -121,9 +122,9 @@ function Setup({ status, onChange }: { status: TextingStatus; onChange: () => Pr
       <form className="card" onSubmit={(e) => { e.preventDefault(); void act(t('Settings saved.'), async () => setForm((await api<TextingStatus>('/api/texting/settings', 'PUT', form)).settings)); }}>
         <h2>{t('Replies and sign-ups')}</h2>
         <div className="grid">
-          {text('contactEmail', 'Contact email (shown on your terms pages)', 'email')}
-          {text('forwardTo', 'Your cell: replies are forwarded here', 'tel')}
-          {text('directNumber', 'Number customers may text you on directly', 'tel')}
+          {text('contactEmail', msg('Contact email (shown on your terms pages)'), 'email')}
+          {text('forwardTo', msg('Your cell: replies are forwarded here'), 'tel')}
+          {text('directNumber', msg('Number customers may text you on directly'), 'tel')}
           {number('messagesPerMonth', t('Most marketing texts per month'))}
           <label>{t('Who answers STOP and HELP?')}<select value={form.keywordReplies} onChange={(e) => set({ keywordReplies: e.target.value as 'twilio' | 'app' })}>
               <option value="twilio">{t('Twilio (usual)')}</option>
@@ -172,9 +173,17 @@ function Setup({ status, onChange }: { status: TextingStatus; onChange: () => Pr
           <button disabled={busy}>{t('Save Twilio details')}</button>
           <button type="button" disabled={busy || !status.hasToken} onClick={() => act(t('The connection works.'), () => api('/api/texting/test-connection', 'POST', {}))}>{t('Test connection')}</button>
         </p>
-        <p className="muted">{t('In Twilio, set the number’s incoming message webhook (HTTP POST) to:')}</p>
-        <code className="secret">{status.webhookUrl}</code>
       </form>
+
+      <div className="card">
+        <h2>{t('Incoming texts')}</h2>
+        {status.hasToken ? <TwilioConnect version={`${status.accountSid} ${status.number}`} /> : <p className="muted">{t('Save your Twilio details first.')}</p>}
+        <details>
+          <summary>{t('Or set it by hand in Twilio')}</summary>
+          <p className="muted">{t('In Twilio, set the number’s incoming message webhook (HTTP POST) to:')}</p>
+          <code className="secret">{status.webhookUrl}</code>
+        </details>
+      </div>
 
       <div className="card">
         <h2>{t('Your sign-up page')}</h2>

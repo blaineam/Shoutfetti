@@ -7,6 +7,12 @@
 - **Sessions** use `HttpOnly`, `SameSite=Strict` cookies (also `Secure` on https), last 30 days and
   can be revoked. Changes require a request from the app's own address, and unexpected host names
   are refused.
+- **Setup** passes the first-time code to your browser after the `#` in the address, which is not
+  sent to the server, and the page removes it. It may remain in browser history; it works only
+  until the first passkey exists. The setup command runs other programs without a shell, never
+  replaces an existing DNS record, and writes its files readable only by you.
+- **Connecting Twilio** needs your passkey. It changes only the chosen number's SMS webhook, after
+  showing any address it would replace. A saved token is used only with its own account.
 - **Command-line tokens** are stored as hashes, expire, can be revoked, and are limited to read,
   edit or send. They cannot opt anyone in, change settings or make tokens.
 - **Twilio webhooks** must carry a valid signature for your account. The Twilio token is encrypted

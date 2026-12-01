@@ -100,6 +100,7 @@ export function Home() {
         <details className="card checklist" open={done < 3}>
           <summary>{t('Getting started')} <span className="badge">{t('{done} of {total} done', { done, total: steps.length })}</span></summary>
           <progress value={done} max={steps.length} aria-label={t('Getting started')} />
+          <p><a className="button primary" href="#/setup">{t('Open the setup guide')}</a></p>
           <ul className="list">
             {steps.map(([ok, label, href]) => (
               <li key={href} className={ok ? 'done' : ''}>

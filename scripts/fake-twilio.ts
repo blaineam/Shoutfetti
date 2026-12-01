@@ -24,7 +24,14 @@ export async function startFakeTwilio() {
   const messages: FakeMessage[] = [];
   const sends: Array<{ to: string; body: string; media: string[]; statusCallback: string }> = [];
   const faults: Fault[] = [];
-  const state = { down: false, requests: 0, pageSize: 2, media: new Map<string, Buffer>(), authorizationsSeen: [] as string[] };
+  const state = {
+    down: false, requests: 0, pageSize: 2, media: new Map<string, Buffer>(), authorizationsSeen: [] as string[],
+    numbers: [
+      { sid: `PN${'1'.repeat(32)}`, phone_number: FAKE.number, friendly_name: 'Studio line', capabilities: { sms: true, mms: true }, sms_url: '', sms_method: 'POST', sms_application_sid: null as string | null },
+      { sid: `PN${'2'.repeat(32)}`, phone_number: '+12025550198', friendly_name: 'Old line', capabilities: { sms: true, mms: false }, sms_url: 'https://other.example/incoming', sms_method: 'POST', sms_application_sid: null as string | null },
+    ],
+    webhookChanges: [] as Array<{ sid: string; form: Record<string, string> }>,
+  };
   let counter = 0;
 
   const add = (m: Partial<FakeMessage> & Pick<FakeMessage, 'from' | 'to' | 'body' | 'direction'>, at = Date.now()) => {
@@ -64,6 +71,15 @@ export async function startFakeTwilio() {
     }
     const account = `/2010-04-01/Accounts/${FAKE.accountSid}`;
     if (url.pathname === `${account}.json`) return json(200, { sid: FAKE.accountSid });
+    if (url.pathname === `${account}/IncomingPhoneNumbers.json`) return json(200, { incoming_phone_numbers: state.numbers, next_page_uri: null });
+    const owned = state.numbers.find((n) => url.pathname === `${account}/IncomingPhoneNumbers/${n.sid}.json`);
+    if (owned && request.method === 'POST') {
+      const form = Object.fromEntries(new URLSearchParams(text));
+      state.webhookChanges.push({ sid: owned.sid, form });
+      owned.sms_url = form.SmsUrl ?? owned.sms_url;
+      owned.sms_method = form.SmsMethod ?? owned.sms_method;
+      return json(200, owned);
+    }
     if (url.pathname !== `${account}/Messages.json`) return json(404, { code: 20404 });
     if (request.method === 'GET') {
       const matching = messages

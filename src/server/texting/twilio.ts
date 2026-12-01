@@ -24,6 +24,18 @@ export interface RemoteMessage {
   at: number;
 }
 
+export interface OwnedNumber {
+  sid: string;
+  number: string;
+  name: string;
+  sms: boolean;
+  mms: boolean;
+  smsUrl: string;
+  smsMethod: string;
+  /** A Twilio "application" that overrides the address above. */
+  smsApplicationSid: string;
+}
+
 export class TwilioError extends Error {
   /**
    * rejected: Twilio refused it, so it was not sent. busy: refused for now.
@@ -95,6 +107,31 @@ export class Twilio {
 
   async check(): Promise<void> {
     await this.#request(`${this.#account}.json`);
+  }
+
+  /** The phone numbers on this account. */
+  async numbers(): Promise<OwnedNumber[]> {
+    let path: string | null = `${this.#account}/IncomingPhoneNumbers.json?PageSize=100`;
+    const found: OwnedNumber[] = [];
+    for (let page = 0; path && page < 10; page++) {
+      const data: Json = await this.#request(path);
+      if (!Array.isArray(data.incoming_phone_numbers)) throw new TwilioError(msg('Twilio sent an unexpected answer.'), 'unknown');
+      for (const n of data.incoming_phone_numbers as Json[]) {
+        found.push({
+          sid: String(n.sid), number: String(n.phone_number), name: String(n.friendly_name ?? ''),
+          sms: Boolean(n.capabilities?.sms), mms: Boolean(n.capabilities?.mms),
+          smsUrl: String(n.sms_url ?? ''), smsMethod: String(n.sms_method ?? ''), smsApplicationSid: String(n.sms_application_sid ?? ''),
+        });
+      }
+      path = data.next_page_uri ?? null;
+    }
+    return found;
+  }
+
+  /** Tells Twilio where to deliver this number's incoming texts. Changes nothing else. */
+  async setSmsWebhook(numberSid: string, url: string): Promise<void> {
+    if (!/^PN[0-9a-fA-F]{32}$/.test(numberSid)) throw new TwilioError(msg('Twilio sent an unexpected answer.'), 'unknown');
+    await this.#request(`${this.#account}/IncomingPhoneNumbers/${numberSid}.json`, new URLSearchParams({ SmsUrl: url, SmsMethod: 'POST' }));
   }
 
   /** There is no idempotency key, so callers must never repeat a send whose outcome is unknown. */

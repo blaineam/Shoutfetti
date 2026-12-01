@@ -34,6 +34,8 @@ import { receive } from './texting/inbound.ts';
 import { publicRoutes } from './texting/public.ts';
 import { isLive, type TextingContext } from './texting/sender.ts';
 import { saveCredentials, saveTextingSettings } from './texting/settings.ts';
+import { connectWebhook, findNumbers, webhookState } from './texting/connect.ts';
+import { addressStatus, saveWizard, wizardState } from './wizard.ts';
 import { makeContext, setLive, testConnection, textingStatus } from './texting/status.ts';
 import { msg } from '../shared/i18n/core.ts';
 
@@ -411,6 +413,32 @@ export function createApp(
     if (isLive(db)) setLive(db, config, false, false, who.actor);
     saveCredentials(db, box, input as Parameters<typeof saveCredentials>[2], who.actor);
     return c.json(textingStatus(db, config));
+  });
+  // These use the account sign-in, so they need a passkey session like the rest of setup.
+  app.post('/api/texting/numbers', async (c) => {
+    needSession(c);
+    return c.json(await findNumbers(texting, await body(c)));
+  });
+  app.get('/api/texting/webhook', async (c) => {
+    needSession(c);
+    return c.json(await webhookState(texting));
+  });
+  app.post('/api/texting/webhook', async (c) => {
+    const who = needSession(c);
+    const input = await body<{ replacing?: unknown }>(c);
+    return c.json(await connectWebhook(texting, input.replacing, who.actor));
+  });
+  app.get('/api/wizard', (c) => {
+    needSession(c);
+    return c.json(wizardState(db));
+  });
+  app.put('/api/wizard', async (c) => {
+    const who = needSession(c);
+    return c.json(saveWizard(db, await body(c), who.actor));
+  });
+  app.get('/api/address', async (c) => {
+    need(c, 'read');
+    return c.json(await addressStatus(config, c.req.query('check') === '1'));
   });
   app.post('/api/texting/test-connection', async (c) => {
     await testConnection(texting, needSession(c).actor);

@@ -1,14 +1,63 @@
 # Installing
 
-Two ways to keep Shoutfetti running. Either way you need a **public https address**, so Twilio
-and your customers can reach it. A [Cloudflare Tunnel](#the-public-address) provides one without
-opening your router.
+The easy way is the [setup command](#the-setup-command). To do it by hand, or for Docker, see
+further down.
 
-> **How well this is tested.** The app runs and is tested on macOS. The Mac installer's output
-> has been checked, but it has not been installed on a computer. The Docker files have **not been
-> built or run**. The tunnel steps follow Cloudflare's documentation and have not been tried.
+Real texting and email need a **public https address**, so Twilio and your customers can reach
+Shoutfetti. A Cloudflare Tunnel provides one without opening your router. Social posting works
+without one.
 
-Just looking? Follow [Try it](../README.md#try-it-in-a-few-minutes) instead.
+> **How well this is tested.** The app is tested on macOS. The setup command's questions and
+> commands are tested against a pretend computer, and its this-computer-only path is run for real.
+> **It has never created a real Cloudflare tunnel or installed a real background service.** The
+> tunnel steps follow Cloudflare's documentation. The Docker files have **not been built or run**.
+
+## The setup command
+
+You need [Node.js](https://nodejs.org) 24 or newer. For a web address, you also need a domain name
+[set up on Cloudflare](https://developers.cloudflare.com/fundamentals/manage-domains/add-site/)
+(their free plan works).
+
+**On a Mac that will run Shoutfetti all the time:** put the folder somewhere like `~/shoutfetti`,
+**not** Documents, Desktop, Downloads or iCloud Drive, and [prepare the Mac](#1-prepare-the-mac).
+
+```sh
+npm install
+npm run setup
+```
+
+Double-clicking `setup.command` on a Mac does the same.
+
+It asks:
+
+1. **This computer only, or your own web address?** Sign-ins belong to the address, so use the
+   address you will keep.
+2. For an address, it:
+   - offers to install `cloudflared` with Homebrew, if it is missing;
+   - opens your browser to sign in to Cloudflare, if this computer has not before;
+   - creates a tunnel called `shoutfetti` and points your address at it. **It never replaces a DNS
+     record that already exists**, so a live website is safe;
+   - writes `~/.cloudflared/shoutfetti.yml`. Your other tunnel settings are not touched.
+3. It saves your choice in `config.json` in the data folder, and builds the app.
+4. On a Mac, it offers to start Shoutfetti and the tunnel by themselves when you sign in.
+5. It checks the address, then opens your browser with the setup code filled in.
+
+If you do not use the background service, keep the window open. With a web address, also run the
+tunnel command it prints, in a second window. Start later with `npm start` plus that command.
+On Linux, setup does not install a background service: use your system's service manager, or
+Docker.
+
+**Running it again** is safe. It reuses its own tunnel. To change the address, you will need a
+[recovery code](OPERATIONS.md#locked-out) to sign in at the new one.
+
+To stop starting by itself (your data and your Cloudflare tunnel stay):
+
+```sh
+npm run install-mac -- --uninstall
+```
+
+Then [save the backup key](#5-save-the-keys). The [setup guide in the app](USER-GUIDE.md#the-setup-guide)
+does the rest.
 
 ## The public address
 
@@ -29,7 +78,7 @@ In the Cloudflare dashboard,
 Do not put a Cloudflare Access login in front of the whole address. Twilio and your customers
 must reach the sign-up pages, pictures and webhooks. Shoutfetti requires a passkey for the rest.
 
-## On a Mac
+## On a Mac, by hand
 
 ### 1. Prepare the Mac
 

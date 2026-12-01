@@ -24,6 +24,10 @@ export function Settings() {
     <>
       <h1 style={{ marginBottom: '1rem' }}>{t('Settings')}</h1>
       <ErrorNote>{settings.error || security.error}</ErrorNote>
+      <div className="card row between">
+        <span>{t('Connect your accounts step by step.')}</span>
+        <a className="button" href="#/setup">{t('Open the setup guide')}</a>
+      </div>
       <Appearance />
       {settings.data && <Business initial={settings.data} />}
       {security.data && (

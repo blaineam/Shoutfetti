@@ -40,16 +40,23 @@ demo folder; run `npm run demo` first if you want people in it.
   in, and give your `/join`, `/terms` and `/privacy` addresses. The form shows a "not open yet"
   notice until you switch texting on.
 - Wait for approval.
-- Set the number's incoming-message webhook, method **POST**, to
-  `https://your-address/hooks/twilio/inbound`. If you use a Messaging Service, set it there.
-  Delivery reports need no setup: each message asks for them.
+- **Incoming texts** are connected from Shoutfetti in step 3. If you use a Messaging Service, its
+  own inbound settings can override the number's: set `https://your-address/hooks/twilio/inbound`,
+  method **POST**, there. Delivery reports need no setup: each message asks for them.
 - If you protect media with HTTP authentication in Twilio, pictures customers send may not
   download. Twilio's documentation says that setting needs an API key, which Shoutfetti does not use.
 
 ### 3. Connect
 
-In **Inbox > Texting setup**, enter the Account SID, Auth Token and your number, **Save**, then
-**Test connection**. The token is stored encrypted and never shown again.
+The [setup guide](USER-GUIDE.md#the-setup-guide) is the easy way. Or in **Inbox > Texting setup**,
+enter the Account SID, Auth Token and your number, **Save**, then **Test connection**. The token is
+stored encrypted and never shown again.
+
+Under **Incoming texts**, press **Connect incoming texts**. This changes one setting in Twilio:
+where that number delivers texts (its SMS webhook, method POST). If it already has another
+address, you see it first and must confirm. Shoutfetti refuses if a Twilio application controls
+the number. This has been tested only against the simulator: check the setting in the Twilio
+Console during the live test.
 
 ### 4. Switch on
 

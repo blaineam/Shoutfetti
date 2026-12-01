@@ -1,5 +1,5 @@
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api.ts';
 import { ErrorNote, useAction } from '../ui.tsx';
 import { LANGUAGES, chooseLanguage, savedLanguage, t, type Language } from '../i18n.ts';
@@ -27,7 +27,15 @@ export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () =
 
 export function SignIn({ setupNeeded, onDone }: { setupNeeded: boolean; onDone: () => void }) {
   const [useCode, setUseCode] = useState(false);
-  const [code, setCode] = useState('');
+  // "npm run setup" opens the browser with the code after "#", which is never sent to the server.
+  const [code, setCode] = useState(() => {
+    const found = setupNeeded ? location.hash.match(/^#setup=([A-Za-z0-9-]{1,40})$/)?.[1] : undefined;
+    return found ?? '';
+  });
+  useEffect(() => {
+    // It is taken out of the address bar once read.
+    if (location.hash.startsWith('#setup=')) history.replaceState(null, '', location.pathname);
+  }, []);
   const [codes, setCodes] = useState<string[] | null>(null);
   const { run, busy, error } = useAction();
   const withCode = setupNeeded || useCode;
@@ -44,6 +52,11 @@ export function SignIn({ setupNeeded, onDone }: { setupNeeded: boolean; onDone: 
     if (result.recoveryCodes) setCodes(result.recoveryCodes);
     else onDone();
   });
+  // A brand-new installation goes straight to the setup guide.
+  const finishFirstTime = () => {
+    if (setupNeeded) location.hash = '#/setup';
+    onDone();
+  };
 
   return (
     <div className="center">
@@ -51,7 +64,7 @@ export function SignIn({ setupNeeded, onDone }: { setupNeeded: boolean; onDone: 
       <div className="card" style={{ marginTop: '1rem' }}>
         <ErrorNote>{error}</ErrorNote>
         {codes ? (
-          <><h2>{t('Recovery codes')}</h2><RecoveryCodes codes={codes} onDone={onDone} /></>
+          <><h2>{t('Recovery codes')}</h2><RecoveryCodes codes={codes} onDone={finishFirstTime} /></>
         ) : withCode ? (
           <form onSubmit={(e) => { e.preventDefault(); void register(); }}>
             <h2>{setupNeeded ? t('Set up your sign-in') : t('Use a recovery code')}</h2>

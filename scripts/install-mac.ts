@@ -6,32 +6,12 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadConfig } from '../src/server/config.ts';
+import { isProtectedFolder, SERVER_LABEL, serverAgent, TUNNEL_LABEL } from '../src/setup/service.ts';
 
-const LABEL = 'com.shoutfetti.server';
+const LABEL = SERVER_LABEL;
 const root = resolve(import.meta.dirname, '..');
 
-const xml = (value: string) => value.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
-
-export function plist(env: Record<string, string>, node: string, folder: string, logs: string): string {
-  const string = (value: string) => `<string>${xml(value)}</string>`;
-  // caffeinate keeps the Mac from sleeping while Shoutfetti runs (on mains power, lid open).
-  const command = ['/usr/bin/caffeinate', '-is', node, '--disable-warning=ExperimentalWarning', join(folder, 'src/server/index.ts')];
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>Label</key>${string(LABEL)}
-  <key>ProgramArguments</key><array>${command.map(string).join('')}</array>
-  <key>WorkingDirectory</key>${string(folder)}
-  <key>EnvironmentVariables</key><dict>${Object.entries(env).map(([k, v]) => `<key>${xml(k)}</key>${string(v)}`).join('')}</dict>
-  <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
-  <key>ThrottleInterval</key><integer>15</integer>
-  <key>Umask</key><integer>63</integer>
-  <key>StandardOutPath</key>${string(join(logs, 'server.log'))}
-  <key>StandardErrorPath</key>${string(join(logs, 'server.log'))}
-</dict></plist>
-`;
-}
+export const plist = serverAgent;
 
 if (import.meta.main) {
   const { values } = parseArgs({
@@ -52,6 +32,13 @@ if (import.meta.main) {
   if (values.uninstall) {
     stop();
     rmSync(target, { force: true });
+    // Also the tunnel that "npm run setup" may have added. The tunnel itself stays in Cloudflare.
+    try {
+      execFileSync('launchctl', ['bootout', `${domain}/${TUNNEL_LABEL}`], { stdio: 'ignore' });
+    } catch {
+      // It was not running.
+    }
+    rmSync(join(agents, `${TUNNEL_LABEL}.plist`), { force: true });
     console.log('Shoutfetti will no longer start by itself. Your data was not touched.');
   } else {
     if (!values.origin) throw new Error('Say your public address: --origin https://desk.example.com');
@@ -66,7 +53,7 @@ if (import.meta.main) {
     } else {
       if (process.platform !== 'darwin') throw new Error('This installer is for macOS. On Linux, see docs/INSTALL.md.');
       if (!existsSync(join(root, 'web/dist/index.html'))) throw new Error('Run "npm run build" first.');
-      if (/\/(Documents|Desktop|Downloads|Library\/Mobile Documents)\//.test(`${root}/`)) {
+      if (isProtectedFolder(root)) {
         throw new Error('Move the Shoutfetti folder out of Documents, Desktop, Downloads or iCloud first (for example to ~/shoutfetti). macOS may block background programs there.');
       }
       mkdirSync(agents, { recursive: true });

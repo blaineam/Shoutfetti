@@ -75,7 +75,7 @@ export async function testMailConnection(ctx: EmailContext, actor: string): Prom
   try {
     await checkServer(smtp);
   } catch (error) {
-    throw new UserError(`Sending: ${(error as Error).message}`, 502);
+    throw new UserError(`Sending: ${(error as Error).message}`, 409);
   }
   const imap = serverLogin(ctx.db, ctx.box, 'imap');
   if (imap) {
@@ -83,7 +83,7 @@ export async function testMailConnection(ctx: EmailContext, actor: string): Prom
       // Reading from the saved place, without moving it, proves the mailbox can be read.
       await ctx.mailSource(imap).fetch(read(ctx.db, 'mailboxCursor', null), ctx.clock());
     } catch (error) {
-      throw new UserError(`Mailbox: ${(error as Error).message}`, 502);
+      throw new UserError(`Mailbox: ${(error as Error).message}`, 409);
     }
   }
   write(ctx.db, 'verified', true);
