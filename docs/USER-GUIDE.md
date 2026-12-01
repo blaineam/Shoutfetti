@@ -124,26 +124,82 @@ at iCloud.com, then import that file.
 
 ## Flyers
 
-Open **Flyers**, then **New flyer**, and pick a design.
+Open **Flyers**, then **New flyer**, choose a **size**, and pick a design. There are more than fifty,
+in four kinds: seasons and holidays, celebrations, things for your business, and plain looks such
+as *Chalkboard*, *Kraft paper* or *Blush and gold*. Search by name, or narrow by kind.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/designs-dark.png">
   <img alt="Choosing a design" src="images/designs-light.png">
 </picture>
 
-- **Tap anything** on the flyer to change it. Drag to move it. Drag the round handle to resize it.
-  On a phone, tap once to select, then drag.
-- **+ Words**, **+ Photo** and **+ Color box** add things. **Undo** takes back your last change.
-- Tap empty space to change the background: colors, a photo, or decorations.
+### Sizes
+
+Every design is made for every size, so a post, a story, a profile picture and a cover can match.
+
+| Group | Sizes |
+|---|---|
+| Posts and stories | Tall (4:5), square, story or reel (9:16), wide (16:9) |
+| Profile pictures and frames | One profile picture size, round on every network |
+| Covers and banners | Facebook, X, LinkedIn, YouTube, Bluesky, Pinterest |
+| Print | Letter paper |
+
+Platforms change their sizes now and then. These are the sizes commonly recommended, drawn large so
+they stay sharp, with the real pixel size shown under **Get the picture**. For profile pictures and
+covers, **Show what stays visible** darkens what phones cut off. Keep words and faces inside it.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/designs-covers-dark.png">
+  <img alt="Cover designs for Facebook" src="images/designs-covers-light.png">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/designs-frames-dark.png">
+  <img alt="Profile picture frames" src="images/designs-frames-light.png">
+</picture>
+
+- **Profile picture** has a photo box inside a ring. Pick your photo and move it until your face is
+  in the middle.
+- **Frame only** (when you choose a profile picture) makes a see-through ring with decorations,
+  saved as a PNG, to lay over a photo or to use where a network offers frames.
+- **Cover** designs are a title and one line under it, kept inside the part every screen shows.
+
+### Changing a flyer
+
+- **Tap anything** to change it. Drag to move it. Drag the round handle to resize it. On a phone,
+  tap once to select, then drag.
+- **+ Words**, **+ Photo**, **+ Color box** and **+ Ring** add things. A color box can be a box, an
+  oval or a circle, filled or just an outline. **Turn** tilts any item. **Duplicate item** copies it.
+- **Undo** takes back your last change, including changing the size.
+- Tap empty space to change the background: colors, a photo, decorations, or **See-through
+  background**.
+- **Size** changes the whole flyer to another size. Your design is carried over and centered, and
+  you will probably want to tidy it.
 - **My style** (on the Flyers page) saves your colors, fonts and signature. In a flyer,
   **Apply my style** uses the colors and fonts.
 - **Preview as** shows the flyer as one of your contacts would see it.
 - **Get the picture** saves it for social media, printing or texting. Save the flyer first.
 
+### Keeping and reusing flyers
+
+Every flyer is saved and can be opened and changed whenever you like.
+
+- **Duplicate** makes a copy at once, to change without touching the first.
+- **Save as a new copy** (inside a flyer) does the same with the changes you have made so far.
+- **Other sizes** makes copies of one flyer in the sizes you tick, named after the original, such as
+  *Spring – Facebook cover*. This is the quickest way to keep your profile picture, cover and posts
+  matching, and to refresh them all when you change the design.
+- **Rename** and **Delete** are on each flyer, and search and the size filter help once you have many.
+
 The wording on the designs is only an example. **Change it to match what you really offer.**
 
 If a red box says something **does not fit** or a font **cannot draw** a character (emoji, for
 example), shorten the words, make the box bigger, or remove that character.
+
+## Address labels
+
+Open **Labels** (under **More** on a phone) for return address and shipping labels on sheets of
+sticky labels, in the same designs. See [Address labels](LABELS.md).
 
 ## Writing a message
 

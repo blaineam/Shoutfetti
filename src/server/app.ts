@@ -14,10 +14,13 @@ import { consentHistory, createContact, deleteContact, editContact, getContact, 
 import type { DB } from './db.ts';
 import { flyerTemplates } from './flyer-templates.ts';
 import * as flyers from './flyers.ts';
+import { buildLabels, getLabelDefaults, labelsPdf, sampleLabel, saveLabelDefaults } from './labels.ts';
+import { labelThemes } from './flyer-templates.ts';
+import { MESSAGES, PAPER, SHEETS } from '../shared/labels.ts';
 import { listFonts } from './fonts.ts';
 import { addFont, addPhoto, deleteMedia, listMedia, MAX_PHOTO_BYTES, photoThumbnail } from './media.ts';
 import { normalizePhone, UserError } from './normalize.ts';
-import type { SizeName } from '../shared/flyer.ts';
+import { isFormat, type SizeName } from '../shared/flyer.ts';
 import { getSettings, languageFor, saveSettings } from './settings.ts';
 import type { SecretBox } from './secrets.ts';
 import { socialRoutes } from './social/routes.ts';
@@ -280,6 +283,11 @@ export function createApp(
     if (downloadName) c.header('Content-Disposition', `attachment; filename="${downloadName}"`);
     return c.body(new Uint8Array(image));
   };
+  const templateOptions = (c: Context<Env>) => {
+    const format = c.req.query('format') ?? 'portrait';
+    if (!isFormat(format)) throw new UserError(msg('Unknown size.'), 400);
+    return { format, frame: c.req.query('frame') === '1' };
+  };
   const contactParam = (c: Context<Env>) => {
     const phone = c.req.query('phone');
     if (phone) return flyers.contactIdByPhone(db, normalizePhone(phone) ?? '');
@@ -316,12 +324,17 @@ export function createApp(
   });
   app.get('/api/flyer-templates', (c) => {
     need(c, 'read');
-    return c.json(flyerTemplates(getSettings(db).styleKit, languageFor(db)));
+    return c.json(flyerTemplates(getSettings(db).styleKit, languageFor(db), templateOptions(c)));
   });
   app.get('/api/flyer-templates/:key/image.jpg', async (c) => {
     need(c, 'read');
-    const template = flyerTemplates(getSettings(db).styleKit, languageFor(db)).find((t) => t.key === c.req.param('key'));
+    const template = flyerTemplates(getSettings(db).styleKit, languageFor(db), templateOptions(c)).find((t) => t.key === c.req.param('key'));
     if (!template) throw new UserError(msg('Unknown template.'), 404);
+    // Frames have a see-through middle, so they are shown as PNG.
+    if (template.doc.background.transparent) {
+      c.header('Content-Type', 'image/png');
+      return c.body(new Uint8Array(await flyers.flyerPng(db, template.doc, null, 'preview')));
+    }
     return jpeg(c, await flyers.flyerImage(db, template.doc, null, 'preview'));
   });
   app.get('/api/flyers', (c) => {
@@ -350,12 +363,62 @@ export function createApp(
     const input = await body<{ doc: unknown; contactId?: number | null }>(c);
     return c.json(await flyers.previewDoc(db, input.doc, Number(input.contactId) || null));
   });
+  app.get('/api/flyers/:id/image.png', async (c) => {
+    need(c, 'read');
+    const flyer = flyers.getFlyer(db, id(c));
+    const size = (c.req.query('size') ?? 'preview') as SizeName;
+    const image = await flyers.flyerPng(db, flyer.doc, contactParam(c), size);
+    return c.body(new Uint8Array(image), 200, {
+      'Content-Type': 'image/png', 'Cache-Control': 'private, no-store',
+      ...(c.req.query('download') ? { 'Content-Disposition': `attachment; filename="flyer-${flyer.id}-${size}.png"` } : {}),
+    });
+  });
+  app.get('/api/flyers/:id/image.png', async (c) => {
+    need(c, 'read');
+    const flyer = flyers.getFlyer(db, id(c));
+    const size = (c.req.query('size') ?? 'preview') as SizeName;
+    const image = await flyers.flyerPng(db, flyer.doc, contactParam(c), size);
+    return c.body(new Uint8Array(image), 200, {
+      'Content-Type': 'image/png', 'Cache-Control': 'private, no-store',
+      ...(c.req.query('download') ? { 'Content-Disposition': `attachment; filename="flyer-${flyer.id}-${size}.png"` } : {}),
+    });
+  });
   app.get('/api/flyers/:id/image.jpg', async (c) => {
     need(c, 'read');
     const flyer = flyers.getFlyer(db, id(c));
     const size = (c.req.query('size') ?? 'preview') as SizeName;
     const image = await flyers.flyerImage(db, flyer.doc, contactParam(c), size);
     return jpeg(c, image, c.req.query('download') ? `flyer-${flyer.id}-${size}.jpg` : undefined);
+  });
+
+  // Address labels
+  app.get('/api/labels', (c) => {
+    need(c, 'read');
+    return c.json({
+      sheets: SHEETS, papers: PAPER, messages: MESSAGES, defaults: getLabelDefaults(db),
+      themes: labelThemes().map(({ key, name, category }) => ({ key, name, category })),
+    });
+  });
+  app.put('/api/labels/settings', async (c) => {
+    const who = need(c, 'edit');
+    return c.json(saveLabelDefaults(db, await body(c), who.actor));
+  });
+  app.get('/api/labels/themes/:key/sample.jpg', async (c) => {
+    need(c, 'read');
+    return jpeg(c, await sampleLabel(db, c.req.param('key'), c.req.query('sheet') ?? '5160'));
+  });
+  app.post('/api/labels/preview', async (c) => {
+    need(c, 'read');
+    const built = await buildLabels(db, await body(c), { pdf: false });
+    return c.json(built.preview);
+  });
+  app.post('/api/labels/pdf', async (c) => {
+    const who = need(c, 'read');
+    const { pdf, preview } = await labelsPdf(db, await body(c), who.actor);
+    return c.body(new Uint8Array(pdf), 200, {
+      'Content-Type': 'application/pdf', 'Cache-Control': 'private, no-store', 'X-Labels': String(preview.labels),
+      'Content-Disposition': 'attachment; filename="labels.pdf"',
+    });
   });
 
   // Messages and practice sends

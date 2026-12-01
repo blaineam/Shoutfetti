@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   applyStyleKit, DECORATIONS, type Decoration, type Flyer, type FlyerDoc, type FlyerElement, type FlyerProblem,
-  type FontChoice, MAX_ELEMENTS, SIZES, type SizeName, type StyleKit, type TextElement,
+  FORMATS, type FontChoice, type FormatGroup, type FormatKey, GROUPS, MAX_ELEMENTS, pageOf, resizeDoc, SIZES, type SizeName, type StyleKit,
+  type TextElement,
 } from '../../../src/shared/flyer.ts';
 import type { Contact } from '../../../src/shared/types.ts';
 import { api, message } from '../api.ts';
@@ -34,6 +35,9 @@ export function FlyerEditor({ initial, kit, customFields, contacts, fonts, reloa
   const [selected, setSelected] = useState<string | null>(null);
   const [contactId, setContactId] = useState(0);
   const [preview, setPreview] = useState<{ image: string; problems: FlyerProblem[]; key: string } | null>(null);
+  const [guides, setGuides] = useState(true);
+  const page = pageOf(doc);
+  const clear = Boolean(doc.background.transparent);
   const [previewError, setPreviewError] = useState('');
   const [picking, setPicking] = useState<string | null>(null);
   const past = useRef<FlyerDoc[]>([]);
@@ -101,11 +105,11 @@ export function FlyerEditor({ initial, kit, customFields, contacts, fonts, reloa
     setDoc(result.doc);
     setSaved(JSON.stringify([result.name, result.doc]));
   });
-  const downloadImage = (size: SizeName) => run(async () => {
-    const response = await fetch(`/api/flyers/${id}/image.jpg?size=${size}${contactId ? `&contactId=${contactId}` : ''}`);
+  const downloadImage = (size: SizeName, png = false) => run(async () => {
+    const response = await fetch(`/api/flyers/${id}/image.${png ? 'png' : 'jpg'}?size=${size}${contactId ? `&contactId=${contactId}` : ''}`);
     if (!response.ok) throw new Error((await response.json().catch(() => null))?.error ?? t('The picture could not be made.'));
     const url = URL.createObjectURL(await response.blob());
-    Object.assign(document.createElement('a'), { href: url, download: `${name.replace(/[^\p{L}\p{N} _-]/gu, '') || 'flyer'}-${size}.jpg` }).click();
+    Object.assign(document.createElement('a'), { href: url, download: `${name.replace(/[^\p{L}\p{N} _-]/gu, '') || 'flyer'}-${size}.${png ? 'png' : 'jpg'}` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
 
@@ -115,6 +119,12 @@ export function FlyerEditor({ initial, kit, customFields, contacts, fonts, reloa
         <button onClick={() => { if (mayLeave()) onBack(); }}>{t('← All flyers')}</button>
         <span className="row">
           <button onClick={undo} disabled={!past.current.length}>{t('Undo')}</button>
+          {id !== null && (
+            <button disabled={busy} onClick={() => run(async () => {
+              const result = await api<Flyer>('/api/flyers', 'POST', { name: t('{name} copy', { name }), doc });
+              setId(result.id); setName(result.name); setDoc(result.doc); setSaved(JSON.stringify([result.name, result.doc]));
+            })}>{t('Save as a new copy')}</button>
+          )}
           <button className="primary" disabled={busy || !dirty} onClick={save}>{dirty ? t('Save flyer') : t('Saved')}</button>
         </span>
       </div>
@@ -122,7 +132,7 @@ export function FlyerEditor({ initial, kit, customFields, contacts, fonts, reloa
       <div className="studio">
         <div>
           <FlyerCanvas
-            doc={doc} image={preview?.image ?? ''} busy={stale} selected={selected} bad={new Set(problems.map((p) => p.elementId))}
+            doc={doc} guides={guides} image={preview?.image ?? ''} busy={stale} selected={selected} bad={new Set(problems.map((p) => p.elementId))}
             label={describe} onSelect={setSelected} onChange={(e) => replace(e, `move-${e.id}`)}
           />
           <label>{t('Preview as')}<select value={contactId} onChange={(e) => setContactId(Number(e.target.value))}>
@@ -144,19 +154,44 @@ export function FlyerEditor({ initial, kit, customFields, contacts, fonts, reloa
         <div>
           <div className="card">
             <label>{t('Flyer name (only you see this)')}<input value={name} onChange={(e) => setName(e.target.value)} /></label>
+            <label>{t('Size')}<select value={doc.format ?? 'portrait'} onChange={(e) => {
+                const to = e.target.value as FormatKey;
+                if (to === (doc.format ?? 'portrait')) return;
+                if (doc.elements.length && !confirm(t('Change to “{size}”? Your design is carried over and centered. You may want to tidy it afterwards. You can undo this.', { size: t(FORMATS[to].label) }))) return;
+                change('format', (d) => resizeDoc(d, to));
+                setRevision((r) => r + 1);
+              }}>
+                {(Object.keys(GROUPS) as FormatGroup[]).map((group) => (
+                  <optgroup key={group} label={t(GROUPS[group])}>
+                    {(Object.keys(FORMATS) as FormatKey[]).filter((k) => FORMATS[k].group === group).map((k) => (
+                      <option key={k} value={k}>{t(FORMATS[k].label)} ({FORMATS[k].width} × {FORMATS[k].height})</option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            <p className="muted">{t(FORMATS[doc.format ?? 'portrait'].note)}</p>
+            {'safe' in FORMATS[doc.format ?? 'portrait'] && (
+              <label className="check"><input type="checkbox" checked={guides} onChange={(e) => setGuides(e.target.checked)} />{' '}{t('Show what stays visible (not part of the picture)')}</label>
+            )}
             <p className="row">
               <button disabled={doc.elements.length >= MAX_ELEMENTS} onClick={() => add({
-                type: 'text', id: newId(), role: 'body', x: 140, y: 600, w: 800, h: 150, parts: [{ type: 'text', text: t('New words') }],
+                type: 'text', id: newId(), role: 'body', x: Math.round(page.width * 0.13), y: Math.round(page.height * 0.44), w: Math.round(page.width * 0.74), h: Math.round(page.height * 0.11), parts: [{ type: 'text', text: t('New words') }],
                 font: kit.bodyFont, bold: false, size: 60, color: kit.ink, align: 'center', uppercase: false, panel: '',
               })}>{t('+ Words')}</button>
               <button disabled={doc.elements.length >= MAX_ELEMENTS} onClick={() => {
                 const elementId = newId();
-                add({ type: 'photo', id: elementId, x: 290, y: 425, w: 500, h: 500, mediaId: null, radius: 30 });
+                const side = Math.round(Math.min(page.width, page.height) * 0.46);
+                add({ type: 'photo', id: elementId, x: Math.round((page.width - side) / 2), y: Math.round((page.height - side) / 2), w: side, h: side, mediaId: null, radius: 30 });
                 setPicking(elementId);
               }}>{t('+ Photo')}</button>
               <button disabled={doc.elements.length >= MAX_ELEMENTS} onClick={() => add({
-                type: 'shape', id: newId(), x: 140, y: 500, w: 800, h: 350, color: kit.paper, radius: 40, opacity: 0.9,
+                type: 'shape', id: newId(), x: Math.round(page.width * 0.13), y: Math.round(page.height * 0.37), w: Math.round(page.width * 0.74), h: Math.round(page.height * 0.26), color: kit.paper, radius: 40, opacity: 0.9,
               })}>{t('+ Color box')}</button>
+              <button disabled={doc.elements.length >= MAX_ELEMENTS} onClick={() => {
+                const side = Math.round(Math.min(page.width, page.height) * 0.5);
+                add({ type: 'shape', id: newId(), x: Math.round((page.width - side) / 2), y: Math.round((page.height - side) / 2), w: side, h: side, color: kit.primary, radius: 0, opacity: 1, kind: 'ellipse', border: Math.round(side * 0.08), filled: false });
+              }}>{t('+ Ring')}</button>
               <button onClick={() => { change('style', (d) => applyStyleKit(d, kit)); setRevision((r) => r + 1); }}>{t('Apply my style')}</button>
             </p>
             <label>{t('Choose an item')}<select value={selected ?? ''} onChange={(e) => setSelected(e.target.value || null)}>
@@ -201,19 +236,41 @@ export function FlyerEditor({ initial, kit, customFields, contacts, fonts, reloa
                   <label>{t('Strength')}<input type="range" min={0.1} max={1} step={0.05} value={element.opacity} onChange={(e) => replace({ ...element, opacity: Number(e.target.value) }, `opacity-${element.id}`)} /></label>
                 </>
               )}
-              {element.type !== 'text' && (
+              {element.type === 'shape' && (
+                <>
+                  <div className="grid">
+                    <label>{t('Shape')}<select value={element.kind ?? 'rect'} onChange={(e) => replace({ ...element, kind: e.target.value as 'rect' | 'ellipse' })}>
+                        <option value="rect">{t('Box')}</option><option value="ellipse">{t('Oval or circle')}</option>
+                      </select>
+                    </label>
+                    <label>{t('Outline width: {size}', { size: element.border ?? 0 })}
+                      <input type="range" min={0} max={Math.round(Math.min(element.w, element.h) / 2)} step={2} value={element.border ?? 0} onChange={(e) => replace({ ...element, border: Number(e.target.value) }, `border-${element.id}`)} />
+                    </label>
+                  </div>
+                  <label className="check"><input type="checkbox" checked={element.filled !== false} onChange={(e) => replace({ ...element, filled: e.target.checked })} />{' '}{t('Fill the middle')}</label>
+                </>
+              )}
+              <label>{t('Turn: {degrees}°', { degrees: element.rotate ?? 0 })}
+                <input type="range" min={-180} max={180} step={1} value={element.rotate ?? 0} onChange={(e) => replace({ ...element, rotate: Number(e.target.value) }, `rotate-${element.id}`)} />
+              </label>
+              {(element.type === 'photo' || (element.type === 'shape' && element.kind !== 'ellipse')) && (
                 <label>{t('Rounded corners')}<input type="range" min={0} max={500} step={10} value={element.radius} onChange={(e) => replace({ ...element, radius: Number(e.target.value) }, `radius-${element.id}`)} /></label>
               )}
               <div className="grid" style={{ marginTop: '.6rem' }}>
-                <label>{t('Width')}<input type="range" min={60} max={1080} step={10} value={element.w} onChange={(e) => {
+                <label>{t('Width')}<input type="range" min={60} max={page.width} step={10} value={element.w} onChange={(e) => {
                   // Grow and shrink around the middle.
                   const w = Number(e.target.value);
                   replace({ ...element, w, x: element.x + (element.w - w) / 2 }, `width-${element.id}`);
                 }} /></label>
-                <label>{t('Height')}<input type="range" min={40} max={1350} step={10} value={element.h} onChange={(e) => replace({ ...element, h: Number(e.target.value) }, `height-${element.id}`)} /></label>
+                <label>{t('Height')}<input type="range" min={40} max={page.height} step={10} value={element.h} onChange={(e) => replace({ ...element, h: Number(e.target.value) }, `height-${element.id}`)} /></label>
               </div>
               <p className="row">
-                <button onClick={() => replace({ ...element, x: Math.round((1080 - element.w) / 2) })}>{t('Center across')}</button>
+                <button onClick={() => replace({ ...element, x: Math.round((page.width - element.w) / 2) })}>{t('Center across')}</button>
+                <button onClick={() => replace({ ...element, y: Math.round((page.height - element.h) / 2) })}>{t('Center down')}</button>
+                <button disabled={doc.elements.length >= MAX_ELEMENTS} onClick={() => {
+                  const copy = { ...structuredClone(element), id: newId(), x: element.x + 30, y: element.y + 30 };
+                  add(copy);
+                }}>{t('Duplicate item')}</button>
                 <button onClick={() => reorder(element.id, 1)}>{t('Bring forward')}</button>
                 <button onClick={() => reorder(element.id, -1)}>{t('Send back')}</button>
                 <button className="danger" onClick={() => { change('remove', (d) => ({ ...d, elements: d.elements.filter((e) => e.id !== element.id) })); setSelected(null); }}>{t('Remove')}</button>
@@ -222,13 +279,14 @@ export function FlyerEditor({ initial, kit, customFields, contacts, fonts, reloa
           ) : (
             <div className="card">
               <h2>{t('Background')}</h2>
-              <ColorPicker label={t('Color')} value={doc.background.color} kit={kit} onChange={(color) => background({ color })} />
-              <ColorPicker label={t('Fade to')} allowNone value={doc.background.color2} kit={kit} onChange={(color2) => background({ color2 })} />
-              <p className="row">
+              <label className="check"><input type="checkbox" checked={clear} onChange={(e) => background({ transparent: e.target.checked })} />{' '}{t('See-through background (for a frame over a photo)')}</label>
+              {!clear && <ColorPicker label={t('Color')} value={doc.background.color} kit={kit} onChange={(color) => background({ color })} />}
+              {!clear && <ColorPicker label={t('Fade to')} allowNone value={doc.background.color2} kit={kit} onChange={(color2) => background({ color2 })} />}
+              {!clear && <p className="row">
                 <button onClick={() => setPicking('background')}>{doc.background.mediaId ? t('Change background photo') : t('Add background photo')}</button>
                 {doc.background.mediaId && <button onClick={() => background({ mediaId: null })}>{t('Remove photo')}</button>}
-              </p>
-              {doc.background.mediaId && (
+              </p>}
+              {!clear && doc.background.mediaId && (
                 <label>{t('Soften the photo')}<input type="range" min={0} max={0.9} step={0.05} value={doc.background.wash} onChange={(e) => background({ wash: Number(e.target.value) })} /></label>
               )}
               <div className="grid">
@@ -247,9 +305,13 @@ export function FlyerEditor({ initial, kit, customFields, contacts, fonts, reloa
           <div className="card">
             <h2>{t('Get the picture')}</h2>
             <p className="muted">{dirty || !id ? t('Save the flyer first.') : t('Made for the person chosen under “Preview as”.')}</p>
+            {clear && <p className="muted">{t('A see-through picture is saved as a PNG so the clear parts stay clear.')}</p>}
+            {!clear && FORMATS[doc.format ?? 'portrait'].group !== 'print' && (
+              <p className="muted">{t('{width} × {height} pixels. “Print or large” is twice as big.', { width: page.width, height: page.height })}</p>
+            )}
             <p className="row">
-              {(['share', 'large', 'mms'] as const).map((size) => (
-                <button key={size} disabled={busy || dirty || !id || stale || problems.length > 0} onClick={() => downloadImage(size)}>{t(SIZES[size].label)}</button>
+              {(['share', 'large', 'mms'] as const).filter((size) => !(clear && size === 'mms')).map((size) => (
+                <button key={size} disabled={busy || dirty || !id || stale || problems.length > 0} onClick={() => downloadImage(size, clear)}>{t(SIZES[size].label)}{clear ? ' (PNG)' : ''}</button>
               ))}
             </p>
           </div>

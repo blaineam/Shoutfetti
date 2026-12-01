@@ -13,6 +13,23 @@ provider.
 - Finding your Twilio numbers and connecting incoming texts, without replacing another address
   unseen.
 
+### Flyers
+- **More than fifty designs** (was ten) in four kinds, searchable: seasons and holidays, celebrations,
+  things for your business, and plain looks.
+- **Every design in every size:** tall, square and wide posts, stories, a profile picture, a frame
+  with a see-through middle (PNG), covers for Facebook, X, LinkedIn, YouTube, Bluesky and Pinterest,
+  and letter paper. A guide shows what phones cut off.
+- Change a flyer's size, make a matching set in other sizes, duplicate, rename, search and filter.
+- New: rings and ovals, outlines, turning any item, duplicating an item, three new decorations
+  (stars, flowers, bubbles) and fifteen more fonts.
+- Flyers made before sizes existed are unchanged.
+
+### Address labels
+- Themed return address and shipping labels for Avery 5160, 5161, 5162, 5163 and 5164 sheets (and
+  those with other box numbers but the same layout), or any sheet you measure, as a PDF at actual
+  size, with a partly used sheet, outlines for a test print, a message, and your return address on
+  each shipping label. From contacts, a typed address or a CSV file. Addresses are never stored.
+
 ### Fixed
 - About one preview in 64 had an ID that the command line rejected after `--plan`.
 

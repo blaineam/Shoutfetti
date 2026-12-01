@@ -10,7 +10,7 @@ Create a token in **Settings > Command-line tokens**. Choose only the permission
 
 | Permission | Allows |
 |---|---|
-| Read | list and export, draw flyers, list social accounts and posts |
+| Read | list and export, draw flyers, make address label sheets, list social accounts and posts |
 | Edit | bulk changes, opt-outs, add files to the social library |
 | Send | plan, send and control campaigns; schedule and cancel social posts |
 
@@ -124,8 +124,27 @@ shoutfetti flyers render 2 --out flyer.jpg --size share
 shoutfetti flyers render 2 --out dana.jpg --size mms --phone 202-555-0101
 ```
 
-Sizes: `share` (1080 × 1350, the default), `large` (2160 × 2700), `mms` (at most 600 KB).
-`--phone` draws it for that contact; without it, for someone with no details.
+Pictures come out at the flyer's own size. `share` is its full size (1080 × 1350 for a tall post, the
+default), `large` is twice that, and `mms` is smaller, at most 1350 pixels either way and 600 KB. Use
+`--png` for a frame that has a see-through middle. `--phone` draws it for that contact; without it, for
+someone with no details.
+
+## Labels
+
+```sh
+shoutfetti labels sheets
+shoutfetti labels themes
+shoutfetti labels return --out return-labels.pdf --sheet 5160 --theme spring-bloom
+shoutfetti labels return --out return-labels.pdf --count 12 --start 5 --outlines
+shoutfetti labels template > addresses.csv
+shoutfetti labels shipping addresses.csv --out shipping.pdf --sheet 5163 --message special
+shoutfetti labels shipping --everyone --out shipping.pdf
+```
+
+Return labels use the return address saved in the app. A shipping file has the columns `name`,
+`street`, `street2`, `city`, `region`, `postal_code` and `country`. Rows without a name, street, and
+city or postal code are listed and left out. `--copies` prints more than one of each. See
+[Address labels](LABELS.md) for printing.
 
 ## Server commands
 

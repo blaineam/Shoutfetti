@@ -36,7 +36,7 @@ test('every npm script and command-line command in the docs is real', () => {
   const help = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', 'bin/shoutfetti.js', '--help'], { cwd: root, encoding: 'utf8' }).stdout;
   const known: Record<string, string[]> = {
     login: [], contacts: ['import', 'update', 'tag', 'delete', 'export'], consent: ['opt-out'], template: ['import', 'update', 'tag', 'delete', 'opt-out'],
-    campaigns: ['list', 'send', 'practice'], runs: ['list', 'pause', 'resume', 'cancel'], flyers: ['list', 'render'],
+    campaigns: ['list', 'send', 'practice'], runs: ['list', 'pause', 'resume', 'cancel'], flyers: ['list', 'render'], labels: ['sheets', 'themes', 'return', 'shipping', 'template'],
     social: ['accounts', 'posts', 'upload', 'template', 'drafts', 'schedule', 'cancel'],
     admin: ['setup-code', 'recovery-code', 'backup', 'key-path', 'verify', 'restore'],
   };

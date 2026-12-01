@@ -257,6 +257,84 @@ try {
   await page.getByText('flyer: Thank you card').waitFor();
   step('flyer attached to a message and practice-sent');
 
+  // Profile pictures, frames and covers, copying a flyer, and other sizes.
+  await go('Flyers');
+  await button('New flyer').click();
+  const picker = page.getByRole('dialog');
+  await picker.getByLabel('Size').selectOption({ label: 'Profile picture' });
+  await picker.getByLabel(/Frame only/).check();
+  await picker.getByRole('button', { name: /^Spring$/ }).click();
+  await page.getByLabel('Flyer name (only you see this)').fill('Spring frame');
+  assert.equal(await page.getByLabel('Size').inputValue(), 'profile');
+  assert.equal(await page.getByLabel(/See-through background/).isChecked(), true);
+  assert.match((await page.locator('.page').getAttribute('style')) ?? '', /aspect-ratio: 1080 \/ 1080/);
+  await page.getByText('Ready for this person').waitFor();
+  await button('Save flyer').click();
+  await button('Saved').waitFor();
+  const [frameDownload] = await Promise.all([page.waitForEvent('download'), button('Social post (PNG)').click()]);
+  const framePng = join(shots, 'downloaded-frame.png');
+  await frameDownload.saveAs(framePng);
+  const frameMeta = await sharp(framePng).metadata();
+  assert.deepEqual([frameMeta.width, frameMeta.height, frameMeta.hasAlpha], [1080, 1080, true]);
+  // The same design as a Facebook cover: the size changes and the design comes along.
+  await page.getByLabel('Size').selectOption({ label: 'Facebook cover (1640 × 624)' });
+  assert.match((await page.locator('.page').getAttribute('style')) ?? '', /aspect-ratio: 1640 \/ 624/);
+  await page.getByText(/Phones show less of the sides/).waitFor();
+  await button('Undo').click();
+  assert.equal(await page.getByLabel('Size').inputValue(), 'profile');
+  await button('← All flyers').click();
+  const spring = page.locator('.thumbs.list li').filter({ has: page.getByRole('button', { name: 'Spring frame', exact: true }) });
+  await spring.waitFor();
+  await spring.getByRole('button', { name: 'Duplicate' }).click();
+  await page.locator('.thumbs.list li', { hasText: 'Spring frame copy' }).waitFor();
+  await spring.getByRole('button', { name: 'Other sizes' }).click();
+  const sizes = page.getByRole('dialog');
+  await sizes.getByRole('checkbox', { name: /X header/ }).check();
+  await sizes.getByRole('checkbox', { name: /YouTube banner/ }).check();
+  await sizes.getByRole('button', { name: 'Make 2 flyers' }).click();
+  await page.locator('.thumbs.list li', { hasText: 'Spring frame – X header' }).waitFor();
+  await page.locator('.thumbs.list li', { hasText: 'Spring frame – YouTube banner' }).waitFor();
+  await page.getByLabel('Search flyers').fill('banner');
+  assert.equal(await page.locator('.thumbs.list li').count(), 1);
+  await page.getByLabel('Search flyers').fill('');
+  await page.screenshot({ path: join(shots, 'flyers-sizes.png'), fullPage: true });
+  step('flyers: profile frame, other sizes, copy and make a set');
+
+  // Address labels.
+  await go('Labels');
+  await page.getByRole('heading', { name: 'Labels', level: 1 }).waitFor();
+  await page.getByLabel('Your name or business').fill('Pat Miller');
+  await page.getByLabel('Street').first().fill('77 Birch Street');
+  await page.getByLabel('City').first().fill('Springfield');
+  await page.getByLabel('State or region').first().fill('IL');
+  await page.getByLabel('Postal code').first().fill('62704');
+  await page.getByText('30 labels on 1 sheets.').waitFor();
+  await page.getByRole('button', { name: 'Label 5', exact: true }).click();
+  await page.getByText('26 labels on 1 sheets.').waitFor();
+  await page.getByRole('img', { name: 'Sheet 1 of 1' }).waitFor();
+  const [pdfDownload] = await Promise.all([page.waitForEvent('download'), button('Download the PDF').click()]);
+  const pdfFile = join(shots, 'downloaded-labels.pdf');
+  await pdfDownload.saveAs(pdfFile);
+  assert.ok(readFileSync(pdfFile).subarray(0, 8).toString().startsWith('%PDF-1.4'));
+  await page.screenshot({ path: join(shots, 'labels-return.png'), fullPage: true });
+  await button('Shipping').click();
+  await page.getByLabel('Name', { exact: true }).fill('Dana Whitfield');
+  await page.getByLabel('Street').first().fill('12 Oak Lane');
+  await page.getByLabel('City').first().fill('Austin');
+  await page.getByLabel('State or region').first().fill('TX');
+  await page.getByLabel('Postal code').first().fill('78701');
+  await page.getByLabel('A little message on each label').selectOption({ label: 'Special delivery!' });
+  await page.getByLabel('Which labels do you have?').selectOption('5163');
+  await page.getByText('1 labels on 1 sheets.').waitFor();
+  await page.screenshot({ path: join(shots, 'labels-shipping.png'), fullPage: true });
+  // A saved return address is there next time.
+  await button('Download the PDF').click();
+  await page.waitForResponse((r) => r.url().endsWith('/api/labels/settings') && r.ok());
+  await page.reload();
+  await page.getByLabel('Your name or business').waitFor();
+  assert.equal(await page.getByLabel('Your name or business').inputValue(), 'Pat Miller');
+  step('labels: sheet preview, partly used sheet, PDF, shipping, remembered return address');
+
   await go('Settings');
   await page.getByLabel('Name', { exact: true }).fill('e2e');
   await page.getByLabel('Edit contacts and messages').check();
@@ -609,10 +687,12 @@ try {
 
   await go('Contacts');
   await page.setViewportSize({ width: 375, height: 812 });
-  for (const name of ['Home', 'Social', 'Contacts', 'Messages', 'Flyers', 'Inbox', 'Import', 'History', 'Settings']) {
+  for (const name of ['Home', 'Social', 'Contacts', 'Messages', 'Flyers', 'Labels', 'Inbox', 'Import', 'History', 'Settings']) {
     await go(name);
     await page.getByRole('heading', { level: 1, name: name === 'Import' ? 'Import and bulk changes' : name === 'Inbox' ? 'Inbox and setup' : name }).waitFor();
     await page.waitForLoadState('networkidle');
+    // Pictures far down a long list wait until scrolled to; ask for them all.
+    await page.evaluate(() => { for (const i of document.images) i.loading = 'eager'; });
     await page.waitForFunction(() => [...document.querySelectorAll('main img')].every((i) => (i as HTMLImageElement).naturalWidth > 0));
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(overflow <= 0, `${name} scrolls sideways on a phone by ${overflow}px`);
@@ -630,7 +710,7 @@ try {
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await visitor.emulateMedia({ colorScheme: scheme });
-    for (const name of ['Home', 'Social', 'Contacts', 'Messages', 'Flyers', 'Inbox', 'Import', 'History', 'Settings']) {
+    for (const name of ['Home', 'Social', 'Contacts', 'Messages', 'Flyers', 'Labels', 'Inbox', 'Import', 'History', 'Settings']) {
       await go(name);
       await page.getByRole('heading', { level: 1 }).first().waitFor();
       await page.waitForLoadState('networkidle');

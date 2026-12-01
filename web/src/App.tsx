@@ -1,5 +1,5 @@
 import {
-  CalendarDays, Ellipsis, FileUp, History as HistoryIcon, House, Inbox, MessageSquareText, Palette, PenLine, Settings as SettingsIcon, Users,
+  CalendarDays, Ellipsis, FileUp, History as HistoryIcon, House, Inbox, MessageSquareText, Palette, PenLine, Settings as SettingsIcon, Tag, Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { EmailStatus } from '../../src/shared/email.ts';
@@ -11,6 +11,7 @@ import { Contacts } from './pages/Contacts.tsx';
 import { Flyers } from './pages/Flyers.tsx';
 import { History } from './pages/History.tsx';
 import { Home } from './pages/Home.tsx';
+import { Labels } from './pages/Labels.tsx';
 import { Messages } from './pages/Messages.tsx';
 import { Settings } from './pages/Settings.tsx';
 import { Setup } from './pages/Setup.tsx';
@@ -26,6 +27,7 @@ const PAGES = [
   { key: 'social', label: msg('Social'), icon: CalendarDays, Page: Social, main: true },
   { key: 'messages', label: msg('Messages'), icon: MessageSquareText, Page: Messages, main: true },
   { key: 'flyers', label: msg('Flyers'), icon: Palette, Page: Flyers, main: false },
+  { key: 'labels', label: msg('Labels'), icon: Tag, Page: Labels, main: false },
   { key: 'contacts', label: msg('Contacts'), icon: Users, Page: Contacts, main: true },
   { key: 'texting', label: msg('Inbox'), icon: Inbox, Page: Texting, main: false },
   { key: 'bulk', label: msg('Import'), icon: FileUp, Page: Bulk, main: false },

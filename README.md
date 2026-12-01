@@ -28,8 +28,12 @@ person, from your own computer.
   customer can opt in to texts. Every change of consent is kept as history.
 - **Messages that never look broken.** Tap to insert a detail and say what to use when someone
   does not have it. A final check blocks anything that still looks like a placeholder.
-- **Flyer studio.** Ten original designs, ten fonts plus your own, photos and decorations, with a
-  preview for each person.
+- **Flyer studio.** More than fifty original designs in every size you need: posts, stories,
+  profile pictures and frames, covers for Facebook, X, LinkedIn, YouTube, Bluesky and Pinterest, and
+  print. Twenty-five fonts plus your own, photos, shapes and decorations, with a preview for each
+  person. Keep, copy and rework any flyer, or make a matching set in other sizes.
+- **Address labels.** Themed return address and shipping labels for Avery-style sheets, as a PDF to
+  print at actual size. [Labels](docs/LABELS.md).
 - **Careful sending.** Preview, confirm, then send now, later or in waves, only during the hours
   you allow. An unclear send is never repeated automatically.
 - **Email.** Through Amazon SES, SendGrid or any SMTP server, with one-click unsubscribe, bounce and

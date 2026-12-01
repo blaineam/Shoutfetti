@@ -1,5 +1,5 @@
 // Fonts are read here and drawn as shapes, so a flyer looks the same on every computer.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import * as fontkit from 'fontkit';
@@ -19,6 +19,21 @@ const BUILT_IN: Array<[id: string, name: string, hasBold: boolean]> = [
   ['great-vibes', 'Great Vibes', false],
   ['pacifico', 'Pacifico', false],
   ['caveat', 'Caveat', true],
+  ['oswald', 'Oswald', true],
+  ['raleway', 'Raleway', true],
+  ['poppins', 'Poppins', true],
+  ['merriweather', 'Merriweather', true],
+  ['cinzel', 'Cinzel', true],
+  ['quicksand', 'Quicksand', true],
+  ['comfortaa', 'Comfortaa', true],
+  ['amatic-sc', 'Amatic SC', true],
+  ['baloo-2', 'Baloo 2', true],
+  ['lobster', 'Lobster', false],
+  ['satisfy', 'Satisfy', false],
+  ['sacramento', 'Sacramento', false],
+  ['abril-fatface', 'Abril Fatface', false],
+  ['permanent-marker', 'Permanent Marker', false],
+  ['shadows-into-light', 'Shadows Into Light', false],
 ];
 const FALLBACK = 'nunito';
 
@@ -36,12 +51,15 @@ export function parseFont(data: Uint8Array): fontkit.Font {
   return font;
 }
 
-function builtInFile(id: string, subset: 'latin' | 'latin-ext', weight: 400 | 700): fontkit.Font {
+/** A few fonts ship without the extra European letters; those just have the one file. */
+function builtInFile(id: string, subset: 'latin' | 'latin-ext', weight: 400 | 700): fontkit.Font | null {
   const key = `${id}-${subset}-${weight}`;
   let font = cache.get(key);
   if (!font) {
     const root = dirname(require.resolve(`@fontsource/${id}/package.json`));
-    font = parseFont(readFileSync(join(root, 'files', `${key}-normal.woff`)));
+    const file = join(root, 'files', `${key}-normal.woff`);
+    if (subset === 'latin-ext' && !existsSync(file)) return null;
+    font = parseFont(readFileSync(file));
     cache.set(key, font);
   }
   return font;
@@ -50,7 +68,7 @@ function builtInFile(id: string, subset: 'latin' | 'latin-ext', weight: 400 | 70
 const builtInChain = (id: string, bold: boolean) => {
   const hasBold = BUILT_IN.find(([each]) => each === id)![2];
   const weight = bold && hasBold ? 700 : 400;
-  return [builtInFile(id, 'latin', weight), builtInFile(id, 'latin-ext', weight)];
+  return [builtInFile(id, 'latin', weight), builtInFile(id, 'latin-ext', weight)].filter((f): f is fontkit.Font => f !== null);
 };
 
 export function listFonts(db: DB): FontChoice[] {

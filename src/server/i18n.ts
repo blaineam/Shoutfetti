@@ -22,3 +22,6 @@ export const tr = (language: Language, key: string, params?: Params): string => 
 
 /** Wording on the built-in flyer designs. */
 export const trFlyer = (language: Language, key: string): string => translate(catalog('flyers', language), key);
+
+/** A phrase from the app itself, in a given language. */
+export const trUi = (language: Language, key: string): string => translate(catalog('ui', language), key);

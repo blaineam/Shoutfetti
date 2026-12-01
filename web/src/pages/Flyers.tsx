@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import type { Flyer, FlyerTemplate, FontChoice, MediaItem, StyleKit } from '../../../src/shared/flyer.ts';
+import {
+  CATEGORIES, type Flyer, type FlyerTemplate, FORMATS, type FontChoice, type FormatGroup, type FormatKey, GROUPS, type MediaItem, resizeDoc,
+  type StyleKit, type TemplateCategory,
+} from '../../../src/shared/flyer.ts';
 import type { Contact, Settings } from '../../../src/shared/types.ts';
 import { api, useLoad } from '../api.ts';
 import { Dialog, ErrorNote, PageHead, useAction } from '../ui.tsx';
@@ -13,8 +16,13 @@ export function Flyers({ action = '' }: { action?: string }) {
   const contacts = useLoad<Contact[]>('/api/contacts');
   const fonts = useLoad<FontChoice[]>('/api/fonts');
   const [draft, setDraft] = useState<FlyerDraft | null>(null);
+  const [search, setSearch] = useState('');
+  const [group, setGroup] = useState<FormatGroup | ''>('');
+  const [setFor, setSetFor] = useState<Flyer | null>(null);
   const [panel, setPanel] = useState<'templates' | 'style' | 'files' | null>(action === 'new' ? 'templates' : null);
   const { run, error } = useAction();
+  const shown = (flyers.data ?? []).filter((f) =>
+    f.name.toLowerCase().includes(search.trim().toLowerCase()) && (!group || FORMATS[f.doc.format ?? 'portrait'].group === group));
 
   if (draft && settings.data && contacts.data && fonts.data) {
     return (
@@ -33,24 +41,53 @@ export function Flyers({ action = '' }: { action?: string }) {
       </PageHead>
       <ErrorNote>{flyers.error || settings.error || contacts.error || fonts.error || error}</ErrorNote>
       {flyers.data?.length === 0 && <div className="card muted">{t('No flyers yet. Choose “New flyer” to start from a design.')}</div>}
+      {(flyers.data?.length ?? 0) > 0 && (
+        <div className="row" style={{ marginTop: '.8rem' }}>
+          <input type="search" aria-label={t('Search flyers')} placeholder={t('Search flyers')} value={search} onChange={(e) => setSearch(e.target.value)} />
+          <select aria-label={t('Show sizes')} value={group} onChange={(e) => setGroup(e.target.value as FormatGroup | '')}>
+            <option value="">{t('All sizes')}</option>
+            {(Object.keys(GROUPS) as FormatGroup[]).map((g) => <option key={g} value={g}>{t(GROUPS[g])}</option>)}
+          </select>
+        </div>
+      )}
       <ul className="thumbs list">
-        {flyers.data?.map((f) => (
-          <li key={f.id}>
-            <button onClick={() => setDraft(f)}>
-              <img src={`/api/flyers/${f.id}/image.jpg?size=preview&v=${encodeURIComponent(f.updatedAt)}`} alt="" loading="lazy" />
-              <span>{f.name}</span>
-            </button>
-            <span className="row between">
-              <button className="link" onClick={() => setDraft({ id: null, name: `${f.name} copy`, doc: f.doc })}>{t('Copy')}</button>
-              <button className="link" onClick={() => run(async () => {
-                if (!confirm(t('Delete “{name}”?', { name: f.name }))) return;
-                await api(`/api/flyers/${f.id}`, 'DELETE');
-                await flyers.reload();
-              })}>{t('Delete')}</button>
-            </span>
-          </li>
-        ))}
+        {shown.map((f) => {
+          const format = FORMATS[f.doc.format ?? 'portrait'];
+          const clear = Boolean(f.doc.background.transparent);
+          return (
+            <li key={f.id}>
+              <button onClick={() => setDraft(f)} aria-label={f.name}>
+                <img
+                  className={clear ? 'clear' : ''} style={{ ['--shape' as string]: `${format.width} / ${format.height}`, objectFit: 'contain' }}
+                  src={`/api/flyers/${f.id}/image.${clear ? 'png' : 'jpg'}?size=preview&v=${encodeURIComponent(f.updatedAt)}`} alt="" loading="lazy"
+                />
+                <span>{f.name}</span>
+                <span className="muted small">{t(format.label)}</span>
+              </button>
+              <span className="row between">
+                <button className="link" onClick={() => run(async () => {
+                  await api('/api/flyers', 'POST', { name: t('{name} copy', { name: f.name }), doc: f.doc });
+                  await flyers.reload();
+                })}>{t('Duplicate')}</button>
+                <button className="link" onClick={() => setSetFor(f)}>{t('Other sizes')}</button>
+                <button className="link" onClick={() => run(async () => {
+                  const next = prompt(t('New name'), f.name)?.trim();
+                  if (!next || next === f.name) return;
+                  await api(`/api/flyers/${f.id}`, 'PUT', { name: next, doc: f.doc });
+                  await flyers.reload();
+                })}>{t('Rename')}</button>
+                <button className="link" onClick={() => run(async () => {
+                  if (!confirm(t('Delete “{name}”?', { name: f.name }))) return;
+                  await api(`/api/flyers/${f.id}`, 'DELETE');
+                  await flyers.reload();
+                })}>{t('Delete')}</button>
+              </span>
+            </li>
+          );
+        })}
       </ul>
+      {shown.length === 0 && (flyers.data?.length ?? 0) > 0 && <p className="muted">{t('No flyers match.')}</p>}
+      {setFor && <MakeSet flyer={setFor} onClose={() => setSetFor(null)} onDone={() => { setSetFor(null); void flyers.reload(); }} />}
       {panel === 'templates' && <Templates onClose={() => setPanel(null)} onPick={(d) => { setPanel(null); setDraft(d); }} />}
       {panel === 'style' && settings.data && fonts.data && (
         <Style initial={settings.data.styleKit} fonts={fonts.data} onClose={() => setPanel(null)} onSaved={() => { setPanel(null); void settings.reload(); }} />
@@ -61,18 +98,75 @@ export function Flyers({ action = '' }: { action?: string }) {
 }
 
 function Templates({ onPick, onClose }: { onPick: (d: FlyerDraft) => void; onClose: () => void }) {
-  const templates = useLoad<FlyerTemplate[]>('/api/flyer-templates');
+  const [format, setFormat] = useState<FormatKey>('portrait');
+  const [frame, setFrame] = useState(false);
+  const [category, setCategory] = useState<TemplateCategory | ''>('');
+  const [search, setSearch] = useState('');
+  const isProfile = FORMATS[format].group === 'profile';
+  const query = `format=${format}${isProfile && frame ? '&frame=1' : ''}`;
+  const templates = useLoad<FlyerTemplate[]>(`/api/flyer-templates?${query}`);
+  const shown = templates.data?.filter((d) => (!category || d.category === category) && d.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const clear = isProfile && frame;
   return (
     <Dialog title={t('Start from a design')} onClose={onClose}>
       <ErrorNote>{templates.error}</ErrorNote>
-      <div className="thumbs">
-        {templates.data?.map((design) => (
+      <div className="grid">
+        <label>{t('Size')}<select value={format} onChange={(e) => setFormat(e.target.value as FormatKey)}>
+            {(Object.keys(GROUPS) as FormatGroup[]).map((g) => (
+              <optgroup key={g} label={t(GROUPS[g])}>
+                {(Object.keys(FORMATS) as FormatKey[]).filter((k) => FORMATS[k].group === g).map((k) => <option key={k} value={k}>{t(FORMATS[k].label)}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+        <label>{t('Kind of design')}<select value={category} onChange={(e) => setCategory(e.target.value as TemplateCategory | '')}>
+            <option value="">{t('All designs')}</option>
+            {(Object.keys(CATEGORIES) as TemplateCategory[]).map((c) => <option key={c} value={c}>{t(CATEGORIES[c])}</option>)}
+          </select>
+        </label>
+        <label>{t('Search')}<input type="search" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
+      </div>
+      <p className="muted">{t(FORMATS[format].note)}</p>
+      {isProfile && (
+        <label className="check"><input type="checkbox" checked={frame} onChange={(e) => setFrame(e.target.checked)} />{' '}{t('Frame only, with a see-through middle (to lay over a photo)')}</label>
+      )}
+      <div className="thumbs" style={{ ['--shape' as string]: `${FORMATS[format].width} / ${FORMATS[format].height}` }}>
+        {shown?.map((design) => (
           <button key={design.key} onClick={() => onPick({ id: null, name: design.name, doc: design.doc })}>
-            <img src={`/api/flyer-templates/${design.key}/image.jpg`} alt="" loading="lazy" />
+            <img className={clear ? 'clear' : ''} style={{ objectFit: 'contain' }} src={`/api/flyer-templates/${design.key}/image.jpg?${query}`} alt="" loading="lazy" />
             <span>{design.name}</span>
           </button>
         ))}
       </div>
+      {shown?.length === 0 && <p className="muted">{t('No designs match.')}</p>}
+    </Dialog>
+  );
+}
+
+/** Copies one flyer into other sizes, so a whole set of covers and posts can match. */
+function MakeSet({ flyer, onDone, onClose }: { flyer: Flyer; onDone: () => void; onClose: () => void }) {
+  const [chosen, setChosen] = useState<Set<FormatKey>>(new Set());
+  const { run, busy, error } = useAction();
+  const own = flyer.doc.format ?? 'portrait';
+  const toggle = (key: FormatKey) => setChosen((c) => { const next = new Set(c); if (next.has(key)) next.delete(key); else next.add(key); return next; });
+  return (
+    <Dialog title={t('Make this in other sizes')} onClose={onClose}>
+      <p className="muted">{t('Each size becomes its own flyer, with your design carried over and centered. Open each one to tidy it. Your original stays as it is.')}</p>
+      <ErrorNote>{error}</ErrorNote>
+      {(Object.keys(GROUPS) as FormatGroup[]).map((g) => (
+        (Object.keys(FORMATS) as FormatKey[]).some((k) => FORMATS[k].group === g && k !== own) && <fieldset key={g}>
+          <legend>{t(GROUPS[g])}</legend>
+          {(Object.keys(FORMATS) as FormatKey[]).filter((k) => FORMATS[k].group === g && k !== own).map((k) => (
+            <label key={k} className="check"><input type="checkbox" checked={chosen.has(k)} onChange={() => toggle(k)} />{' '}{t(FORMATS[k].label)} ({FORMATS[k].width} × {FORMATS[k].height})</label>
+          ))}
+        </fieldset>
+      ))}
+      <p><button className="primary" disabled={busy || chosen.size === 0} onClick={() => run(async () => {
+        for (const key of chosen) {
+          await api('/api/flyers', 'POST', { name: `${flyer.name} – ${t(FORMATS[key].label)}`, doc: resizeDoc(flyer.doc, key) });
+        }
+        onDone();
+      })}>{t('Make {count} flyers', { count: chosen.size })}</button></p>
     </Dialog>
   );
 }

@@ -80,11 +80,13 @@ code.secret { display: block; overflow-wrap: anywhere; background: var(--bg); pa
   /* The flyer stays in view, smaller, while the controls scroll beneath it. */
   .studio { display: block; }
   .studio > div:first-child { display: contents; }
-  .studio .page { position: sticky; top: .4rem; z-index: 3; width: calc(42dvh * .8); max-width: 100%; margin-inline: auto; /* A solid band either side hides the controls passing behind. */ box-shadow: 0 0 0 100vmax var(--bg); clip-path: inset(0 -100vmax); background: var(--card); }
+  .studio .page { position: sticky; top: .4rem; z-index: 3; width: calc(42dvh * var(--ratio, .8)); max-width: 100%; margin-inline: auto; /* A solid band either side hides the controls passing behind. */ box-shadow: 0 0 0 100vmax var(--bg); clip-path: inset(0 -100vmax); background: var(--card); }
 }
 .page { position: relative; aspect-ratio: 4 / 5; width: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; margin-bottom: .6rem; user-select: none; -webkit-user-select: none; }
 .page img { display: block; width: 100%; height: 100%; }
 .page img.stale { opacity: .75; }
+.page.clear { background: repeating-conic-gradient(#d4d4d8 0 25%, #f4f4f5 0 50%) 0 0 / 20px 20px; }
+.safe { position: absolute; pointer-events: none; border: 2px dashed #fff; box-shadow: 0 0 0 999px rgb(0 0 0 / .45), 0 0 0 1px rgb(0 0 0 / .5) inset; }
 .box { position: absolute; border: 2px dashed transparent; cursor: move; }
 .box:hover { border-color: rgb(120 120 140 / .7); }
 .box.selected { border-color: var(--handle); border-style: solid; box-shadow: 0 0 0 1px #fff; touch-action: none; }
@@ -95,7 +97,9 @@ code.secret { display: block; overflow-wrap: anywhere; background: var(--bg); pa
 .thumbs { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-top: .7rem; }
 .thumbs.list > li { border: 0; padding: 0; }
 .thumbs button:not(.link) { display: block; width: 100%; padding: .35rem; text-align: center; }
-.thumbs img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 7px; margin-bottom: .3rem; background: var(--soft); }
+.thumbs img { display: block; width: 100%; aspect-ratio: var(--shape, 4 / 5); object-fit: cover; border-radius: 7px; margin-bottom: .3rem; background: var(--soft); }
+.thumbs img.clear { background: repeating-conic-gradient(#d4d4d8 0 25%, #f4f4f5 0 50%) 0 0 / 14px 14px; }
+.thumbs .small { display: block; font-size: .8rem; }
 .thumbs.small { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); }
 .thumbs.small img { aspect-ratio: 1; margin: 0; }
 img.mini { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; }
@@ -341,3 +345,8 @@ label.account input { flex: none; margin: 0; }
 .summary-list li .muted { margin-left: auto; }
 .connect code.secret { margin: .4rem 0 .7rem; }
 .summary-list.card { padding: .25rem 1.1rem; }
+
+.label-grid { display: grid; gap: 3px; max-width: 18rem; }
+.label-grid button { min-height: 0; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: var(--card); }
+.label-grid button.used { background: repeating-linear-gradient(45deg, var(--soft) 0 4px, transparent 4px 8px); opacity: .6; }
+.label-grid button[aria-pressed='true'] { background: var(--handle); border-color: var(--handle); }

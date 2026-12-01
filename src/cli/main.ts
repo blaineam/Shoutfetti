@@ -4,6 +4,7 @@ import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { readCsv } from '../server/csv.ts';
 
 export const EXIT = { ok: 0, rowsFailed: 1, usage: 2, server: 3 } as const;
 
@@ -35,8 +36,15 @@ const HELP = `shoutfetti: bulk actions from the command line
   social schedule --apply --plan ID      schedule exactly what that plan showed
   social cancel <id>
 
+  labels sheets | themes                 the label sheets and designs to choose from
+  labels return --out labels.pdf [--sheet 5160] [--theme spring-bloom] [--count N] [--start N] [--outlines]
+                                         your saved return address, on a sheet of labels
+  labels shipping <addresses.csv> --out labels.pdf [--sheet 5163] [--theme KEY] [--message special] [--copies N]
+  labels shipping --everyone --out labels.pdf   everyone in your contacts with a full address
+  labels template                        a starting CSV for shipping labels
+
   flyers list
-  flyers render <id> --out flyer.jpg [--size mms|share|large] [--phone NUMBER]
+  flyers render <id> --out flyer.jpg [--size mms|share|large] [--phone NUMBER] [--png]
                                          draws it for that contact, or for someone with no details
 
 Bulk commands only PREVIEW until you add --apply.
@@ -371,6 +379,65 @@ async function admin(command: string | undefined, file: string | undefined, opti
   }
 }
 
+const LABEL_COLUMNS = ['name', 'street', 'street2', 'city', 'region', 'postal_code', 'country'];
+
+/** Address labels as a PDF. Addresses are sent to the server only to be drawn; nothing is kept. */
+async function labels(command: string | undefined, file: string | undefined, values: Record<string, string | boolean | undefined>): Promise<number> {
+  const info = (await (await api('/api/labels')).json()) as {
+    sheets: Array<{ key: string; names: string; across: number; down: number; width: number; height: number }>;
+    themes: Array<{ key: string; name: string; category: string }>;
+    defaults: { sheet: string; paper: string; theme: string; message: string; showFrom: boolean; from: Record<string, string>; custom?: unknown };
+  };
+  if (command === 'sheets') {
+    for (const s of info.sheets) console.log(`${s.key}\t${s.across * s.down} per sheet\t${s.width} x ${s.height} in\t${s.names}`);
+    return EXIT.ok;
+  }
+  if (command === 'themes') {
+    for (const t of info.themes) console.log(`${t.key}\t${t.category}\t${printable(t.name)}`);
+    return EXIT.ok;
+  }
+  if (command === 'template') {
+    process.stdout.write(`${LABEL_COLUMNS.join(',')}\nPat Example,123 Main Street,,Springfield,IL,62704,\n`);
+    return EXIT.ok;
+  }
+  if (command !== 'return' && command !== 'shipping') throw new CliError('Usage: labels return|shipping|sheets|themes|template');
+  if (!values.out || typeof values.out !== 'string') throw new CliError('Say where to save the PDF: --out labels.pdf');
+  const whole = (value: unknown, fallback: number, what: string) => {
+    if (value === undefined) return fallback;
+    if (typeof value !== 'string' || !/^\d{1,3}$/.test(value)) throw new CliError(`${what} must be a whole number`);
+    return Number(value);
+  };
+  const d = info.defaults;
+  const job: Record<string, unknown> = {
+    kind: command, sheet: typeof values.sheet === 'string' ? values.sheet : command === 'shipping' ? '5163' : d.sheet,
+    paper: d.paper, theme: typeof values.theme === 'string' ? values.theme : d.theme, message: typeof values.message === 'string' ? values.message : d.message,
+    from: d.from, showFrom: d.showFrom, startAt: whole(values.start, 1, '--start'), outlines: Boolean(values.outlines), ...(d.custom ? { custom: d.custom } : {}),
+  };
+  if (command === 'return') job.copies = whole(values.count, 0, '--count');
+  else {
+    job.copies = whole(values.copies, 1, '--copies');
+    if (values.everyone) {
+      const all = (await (await api('/api/contacts')).json()) as Array<{ id: number; street: string; city: string; postalCode: string; firstName: string; lastName: string }>;
+      job.contactIds = all.filter((c) => c.street && (c.city || c.postalCode) && (c.firstName || c.lastName)).map((c) => c.id);
+    } else {
+      if (!file) throw new CliError('Usage: labels shipping <addresses.csv> --out labels.pdf (or --everyone)');
+      const table = readCsv(readInput(file));
+      const headers = table.headers.map((h) => h.toLowerCase().replace(/\s+/g, '_'));
+      const unknown = headers.filter((h) => h && !LABEL_COLUMNS.includes(h));
+      if (unknown.length) throw new CliError(`Unknown columns: ${unknown.join(', ')}`);
+      const cell = (row: string[], name: string) => row[headers.indexOf(name)] ?? '';
+      job.recipients = table.rows.map((r) => ({
+        name: cell(r.values, 'name'), street: cell(r.values, 'street'), street2: cell(r.values, 'street2'), city: cell(r.values, 'city'),
+        region: cell(r.values, 'region'), postalCode: cell(r.values, 'postal_code'), country: cell(r.values, 'country'),
+      }));
+    }
+  }
+  const response = await api('/api/labels/pdf', job);
+  writeFileSync(values.out, new Uint8Array(await response.arrayBuffer()), { mode: 0o600 });
+  console.log(`Saved ${values.out} (${response.headers.get('x-labels') ?? '?'} labels). Print it at actual size.`);
+  return EXIT.ok;
+}
+
 async function run(argv: string[]): Promise<number> {
   const { values, positionals } = parseArgs({
     args: argv,
@@ -379,7 +446,9 @@ async function run(argv: string[]): Promise<number> {
       apply: { type: 'boolean' }, drafts: { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
       channel: { type: 'string' }, 'create-rows': { type: 'string' }, results: { type: 'string' },
       out: { type: 'string' }, url: { type: 'string' }, 'key-file': { type: 'string' },
-      size: { type: 'string' }, phone: { type: 'string' },
+      size: { type: 'string' }, phone: { type: 'string' }, png: { type: 'boolean' },
+      sheet: { type: 'string' }, theme: { type: 'string' }, count: { type: 'string' }, start: { type: 'string' }, copies: { type: 'string' },
+      message: { type: 'string' }, outlines: { type: 'boolean' }, everyone: { type: 'boolean' },
       plan: { type: 'string' }, at: { type: 'string' }, wave: { type: 'string' }, gap: { type: 'string' },
     },
   });
@@ -452,11 +521,12 @@ async function run(argv: string[]): Promise<number> {
     const query = new URLSearchParams({ size: values.size ?? 'share' });
     // The phone number goes in the query string; it is never logged by the server.
     if (values.phone) query.set('phone', values.phone);
-    const image = await (await api(`/api/flyers/${file}/image.jpg?${query}`)).arrayBuffer();
+    const image = await (await api(`/api/flyers/${file}/image.${values.png ? 'png' : 'jpg'}?${query}`)).arrayBuffer();
     writeFileSync(values.out, new Uint8Array(image), { mode: 0o600 });
     console.log(`Saved ${values.out}`);
     return EXIT.ok;
   }
+  if (group === 'labels') return labels(command, file, values);
   throw new CliError('Unknown command. Run: shoutfetti --help');
 }
 

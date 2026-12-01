@@ -1,5 +1,5 @@
 import {
-  DECORATIONS, type Flyer, type FlyerDoc, type FlyerElement, type FlyerProblem, MAX_ELEMENTS, PAGE,
+  DECORATIONS, type Flyer, type FlyerDoc, type FlyerElement, type FlyerProblem, isFormat, MAX_ELEMENTS, pageOf,
   SIZES, type SizeName, type StyleKit,
 } from '../shared/flyer.ts';
 import { mergeValues, type Part, validateParts } from '../shared/template.ts';
@@ -7,7 +7,7 @@ import { displayName, getContact, WORKSPACE } from './contacts.ts';
 import { audit, type DB, now } from './db.ts';
 import { fontChain } from './fonts.ts';
 import { UserError } from './normalize.ts';
-import { drawFlyer, prepareFlyer } from './render.ts';
+import { drawFlyer, drawFlyerPng, prepareFlyer } from './render.ts';
 import { getSettings, languageFor } from './settings.ts';
 import { msg } from '../shared/i18n/core.ts';
 
@@ -32,6 +32,9 @@ export function cleanDoc(db: DB, input: unknown): FlyerDoc {
   const doc = input as FlyerDoc;
   if (!doc?.background || !Array.isArray(doc.elements)) throw bad(msg('it is incomplete'));
   if (doc.elements.length > MAX_ELEMENTS) throw bad(msg('it has more than {MAX_ELEMENTS} items', { MAX_ELEMENTS: MAX_ELEMENTS }));
+  if (doc.format !== undefined && !isFormat(doc.format)) throw bad(msg('unknown size'));
+  const format = doc.format;
+  const page = pageOf({ format });
   const bg = doc.background;
   if (!Object.hasOwn(DECORATIONS, bg.decoration)) throw bad(msg('unknown decoration'));
   if (!Array.isArray(bg.decorationColors) || bg.decorationColors.length > 8) throw bad(msg('decoration colors'));
@@ -42,15 +45,20 @@ export function cleanDoc(db: DB, input: unknown): FlyerDoc {
       throw bad(msg('an item has a bad or repeated id'));
     }
     seen.add(e.id);
+    const rotate = e.rotate === undefined ? 0 : number(e.rotate, -180, 180, 'turn');
     const box = {
       id: e.id,
-      x: number(e.x, -PAGE.width, PAGE.width, 'position'),
-      y: number(e.y, -PAGE.height, PAGE.height, 'position'),
-      w: number(e.w, 20, PAGE.width * 2, 'width'),
-      h: number(e.h, 20, PAGE.height * 2, 'height'),
+      x: number(e.x, -page.width, page.width, 'position'),
+      y: number(e.y, -page.height, page.height, 'position'),
+      w: number(e.w, 20, page.width * 2, 'width'),
+      h: number(e.h, 20, page.height * 2, 'height'),
+      ...(rotate ? { rotate } : {}),
     };
     if (e.type === 'shape') {
-      return { ...box, type: 'shape', color: color(e.color, msg('shape color')), radius: number(e.radius, 0, 1000, 'corners'), opacity: number(e.opacity, 0, 1, 'opacity') };
+      return {
+        ...box, type: 'shape', color: color(e.color, msg('shape color')), radius: number(e.radius, 0, 1000, 'corners'), opacity: number(e.opacity, 0, 1, 'opacity'),
+        kind: e.kind === 'ellipse' ? 'ellipse' : 'rect', border: e.border === undefined ? 0 : number(e.border, 0, 1000, 'border'), filled: e.filled !== false,
+      };
     }
     if (e.type === 'photo') return { ...box, type: 'photo', mediaId: mediaId(e.mediaId), radius: number(e.radius, 0, 1000, 'corners') };
     if (e.type !== 'text') throw bad(msg('unknown kind of item'));
@@ -68,7 +76,9 @@ export function cleanDoc(db: DB, input: unknown): FlyerDoc {
     };
   });
   return {
+    ...(format ? { format } : {}),
     background: {
+      ...(bg.transparent ? { transparent: true } : {}),
       color: color(bg.color, msg('background color')), color2: color(bg.color2, msg('background color'), true),
       mediaId: mediaId(bg.mediaId), wash: number(bg.wash, 0, 0.9, 'wash'), decoration: bg.decoration,
       decorationColors: bg.decorationColors.map((c) => color(c, msg('decoration color'))),
@@ -135,9 +145,11 @@ export function contactIdByPhone(db: DB, phone: string): number {
 export async function previewDoc(db: DB, doc: unknown, contactId: number | null) {
   const clean = cleanDoc(db, doc);
   const prepared = prepareFlyer(db, clean, valuesFor(db, contactId), flyerLanguage(db, contactId));
-  const image = await drawFlyer(db, clean, prepared, 'preview');
+  const clear = Boolean(clean.background.transparent);
+  const image = clear ? await drawFlyerPng(db, clean, prepared, 'preview') : await drawFlyer(db, clean, prepared, 'preview');
   return {
-    image: `data:image/jpeg;base64,${image.toString('base64')}`,
+    image: `data:image/${clear ? 'png' : 'jpeg'};base64,${image.toString('base64')}`,
+    transparent: clear,
     problems: prepared.problems satisfies FlyerProblem[],
     forName: contactId ? displayName(getContact(db, contactId)) : '',
   };
@@ -150,6 +162,16 @@ export async function flyerImage(db: DB, doc: FlyerDoc, contactId: number | null
     throw new UserError(msg('This flyer is not ready: {join}', { join: prepared.problems.map((p) => p.message).join('; ') }), 422);
   }
   return drawFlyer(db, doc, prepared, size);
+}
+
+/** The picture as a PNG, so a frame keeps its see-through middle. */
+export async function flyerPng(db: DB, doc: FlyerDoc, contactId: number | null, size: SizeName): Promise<Buffer> {
+  if (!Object.hasOwn(SIZES, size)) throw new UserError(msg('Unknown size.'));
+  const prepared = prepareFlyer(db, doc, valuesFor(db, contactId), flyerLanguage(db, contactId));
+  if (size !== 'preview' && prepared.problems.length) {
+    throw new UserError(msg('This flyer is not ready: {join}', { join: prepared.problems.map((p) => p.message).join('; ') }), 422);
+  }
+  return drawFlyerPng(db, doc, prepared, size);
 }
 
 export function saveStyleKit(db: DB, input: Partial<StyleKit>, actor: string): StyleKit {

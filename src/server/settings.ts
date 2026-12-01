@@ -13,7 +13,7 @@ const DEFAULTS: Settings = {
 export function getSettings(db: DB): Settings {
   const out: Record<string, unknown> = { ...DEFAULTS };
   // The wizard keeps its place in the same table, but it is not a business setting.
-  for (const row of db.prepare("SELECT key, value FROM settings WHERE workspace_id = 1 AND key != 'wizard'").all()) {
+  for (const row of db.prepare("SELECT key, value FROM settings WHERE workspace_id = 1 AND key NOT IN ('wizard', 'labels')").all()) {
     out[row.key as string] = JSON.parse(row.value as string);
   }
   const settings = out as unknown as Settings;
