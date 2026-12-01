@@ -7,7 +7,7 @@ import type { Config } from '../config.ts';
 import { audit, type DB } from '../db.ts';
 import type { SecretBox } from '../secrets.ts';
 import { getSocialMedia, mediaDir } from './media.ts';
-import { getPost, remoteBody } from './posts.ts';
+import { finishChange, getPost, remoteBody } from './posts.ts';
 import { checkPost } from './rules.ts';
 import { accounts, refreshAccounts, slotLimit, smartpost, socialIsLive, write } from './settings.ts';
 import { type RemotePost, type SmartPost, SocialError } from './smartpost.ts';
@@ -93,6 +93,7 @@ export class Publisher {
     const id = Number(row.id);
     const post = getPost(db, id);
     const draft = { content: post.content, media: post.media, destinations: post.destinations, scheduledAt: post.scheduledAt };
+    const replaces = post.replaces;
     if (post.scheduledAt < clock() + MINUTE) {
       this.#set(id, 'held', msg('Its time passed before it could be sent to SmartPost. Choose a new time.'));
       return;
@@ -115,7 +116,8 @@ export class Publisher {
       return;
     }
     this.#set(id, 'uploading');
-    if (!(await this.#hasRoom(client, id, post.destinations.length))) return;
+    // A change takes the place of a post SmartPost already holds, so it needs no more room.
+    if (!replaces && !(await this.#hasRoom(client, id, post.destinations.length))) return;
     const references: string[] = [];
     try {
       for (const file of files) {
@@ -126,6 +128,8 @@ export class Publisher {
       this.#retryLater(row, error as SocialError, true);
       return;
     }
+    // Looked at last, after the uploads: the original may have gone out or been removed.
+    if (replaces && !(await this.#canReplace(client, row, replaces))) return;
     // It may have been cancelled, switched off or overtaken while uploading.
     if (db.prepare('SELECT state FROM social_posts WHERE id = ?').get(id)?.state !== 'uploading') return;
     if (!socialIsLive(db)) {
@@ -133,6 +137,10 @@ export class Publisher {
       return;
     }
     this.#set(id, 'sending', '', { references_: JSON.stringify(references) });
+    if (replaces) {
+      await this.#replace(client, row, replaces, remoteBody(draft, references), post.scheduledAt);
+      return;
+    }
     try {
       const ids = await client.create(remoteBody(draft, references));
       this.#scheduled(id, ids, post.scheduledAt);
@@ -154,6 +162,41 @@ export class Publisher {
       }
       this.#set(id, 'unknown', msg('{reason} It may or may not be in SmartPost.', { reason: problem.message }));
       audit(db, 'publisher', 'social.unknown', `id ${id}`);
+    }
+  }
+
+  async #canReplace(client: SmartPost, row: Row, remote: number): Promise<boolean> {
+    let original: RemotePost;
+    try {
+      original = await client.get(remote);
+    } catch (error) {
+      if ((error as SocialError).status === 404) {
+        if (this.ctx.db.prepare('SELECT state FROM social_posts WHERE id = ?').get(Number(row.id))?.state === 'uploading') {
+          this.#set(Number(row.id), 'failed', msg('The original is no longer in SmartPost, so nothing was changed.'));
+        }
+      } else this.#retryLater(row, error as SocialError, true);
+      return false;
+    }
+    if ((original.destinations ?? []).every((d) => d.status === 'scheduled')) return true;
+    this.#set(Number(row.id), 'failed', msg('SmartPost has started publishing the original, so nothing was changed.'));
+    return false;
+  }
+
+  /** Never creates a post: if the change cannot be made, the original is left as it was. */
+  async #replace(client: SmartPost, row: Row, remote: number, body: Record<string, unknown>, scheduledAt: number): Promise<void> {
+    const id = Number(row.id);
+    try {
+      const ids = await client.replace(remote, body);
+      this.#scheduled(id, ids, scheduledAt);
+      finishChange(this.ctx.db, id, remote, ids);
+    } catch (error) {
+      const problem = error instanceof SocialError ? error : new SocialError(msg('Unexpected problem'), 'unknown');
+      if (problem.outcome !== 'unknown') {
+        this.#retryLater(row, problem, false);
+        return;
+      }
+      this.#set(id, 'unknown', msg('{reason} SmartPost may or may not have made the change.', { reason: problem.message }));
+      audit(this.ctx.db, 'publisher', 'social.unknown', `id ${id}`);
     }
   }
 

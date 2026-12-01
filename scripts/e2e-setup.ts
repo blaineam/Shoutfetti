@@ -8,6 +8,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { chromium, type Page } from 'playwright-core';
+import { answersOk, copyApp } from '../src/setup/host.ts';
 import { LANGUAGES } from '../src/shared/i18n/core.ts';
 import { stepsFor } from '../src/shared/wizard.ts';
 import { lowContrast } from './contrast.ts';
@@ -39,6 +40,26 @@ const env: NodeJS.ProcessEnv = {
   SHOUTFETTI_DATA: data, SHOUTFETTI_TWILIO_API: carrier.origin, SHOUTFETTI_SMARTPOST_API: smartpost.url,
 };
 
+// The background service runs a copy of the app, so prove a copy has everything it needs.
+{
+  const copy = join(dir, 'copy');
+  copyApp(root, copy);
+  const alone = join(dir, 'copy-data');
+  const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', join(copy, 'src/server/index.ts')],
+    { cwd: copy, env: { ...env, SHOUTFETTI_DATA: alone, SHOUTFETTI_PORT: String(port) } });
+  try {
+    assert.ok(await answersOk(`${url}/healthz`, 30), 'the copy starts');
+    const html = await (await fetch(url)).text();
+    const script = html.match(/src="([^"]+\.js)"/)![1]!;
+    assert.equal((await fetch(url + script)).status, 200);
+  } finally {
+    const gone = new Promise((done) => server.once('exit', done));
+    server.kill();
+    await gone;
+  }
+  console.log('✔ the copy that runs in the background starts on its own');
+}
+
 const setup = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'scripts/setup.ts'], { cwd: root, env, detached: true });
 let output = '';
 const answered = new Set<string>();
@@ -47,7 +68,7 @@ const code = await new Promise<string>((done, fail) => {
   for (const stream of [setup.stdout, setup.stderr]) {
     stream.on('data', (chunk) => {
       output += chunk;
-      for (const [question, answer] of [['Type 1 or 2:', '1'], ['whenever you sign in to this Mac? [y/N]', 'n']] as const) {
+      for (const [question, answer] of [['Type 1 or 2:', '1']] as const) {
         if (output.includes(question) && !answered.has(question)) {
           answered.add(question);
           setup.stdin.write(`${answer}\n`);

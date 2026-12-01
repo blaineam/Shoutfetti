@@ -33,10 +33,11 @@ interface Fake {
   passkey?: boolean;
   up?: (url: string) => boolean;
   running?: boolean;
+  blocked?: string;
 }
 
 /** A pretend computer. It records everything setup would have done. */
-function computer({ answers, files = {}, programs = ['cloudflared', 'brew'], tunnels = [], fail = '', platform = 'darwin', root = '/Users/ana/shoutfetti', passkey = false, up = () => true, running = false }: Fake) {
+function computer({ answers, files = {}, programs = ['cloudflared', 'brew'], tunnels = [], fail = '', platform = 'darwin', root = '/Users/ana/shoutfetti', passkey = false, up = () => true, running = false, blocked = '' }: Fake) {
   const disk = new Map(Object.entries(files));
   const ran: string[] = [];
   const said: string[] = [];
@@ -73,7 +74,11 @@ function computer({ answers, files = {}, programs = ['cloudflared', 'brew'], tun
     },
     reachable: async (url) => up(url),
     setupCode: () => (passkey ? null : 'ABCD-EFGH-JKMN'),
-    alreadyRunning: () => running,
+    cannotRunInBackground: async () => blocked,
+    installServer: async (port) => {
+      if (running) throw new SetupStopped('Shoutfetti is running in a Terminal window.');
+      ran.push(`install server on ${port}`);
+    },
     openBrowser: (url) => opened.push(url),
   };
   return { system, disk, ran, said, opened, written, text: () => said.join('\n') };
@@ -99,17 +104,16 @@ test('setup: a real address gets its own tunnel and starts in the background', a
   assert.deepEqual(c.ran.filter((line) => !line.startsWith('launchctl')), [
     'brew install cloudflared', 'cloudflared tunnel login', 'cloudflared tunnel list --output json',
     'cloudflared tunnel create shoutfetti', 'cloudflared tunnel list --output json',
-    `cloudflared tunnel route dns ${ID} desk.example.com`, 'npm run build',
+    `cloudflared tunnel route dns ${ID} desk.example.com`, 'npm run build', 'install server on 8787',
   ]);
   assert.ok(!c.ran.some((line) => line.includes('--overwrite-dns') || line.includes('-f ') || line.includes('delete')));
   assert.equal(c.disk.get('/Users/ana/.cloudflared/config.yml'), other, 'a tunnel already set up here is left alone');
   const settings = c.disk.get('/Users/ana/.cloudflared/shoutfetti.yml')!;
   assert.match(settings, /hostname: desk\.example\.com\n {4}service: http:\/\/localhost:8787\n {2}- service: http_status:404/);
   assert.equal(config(c).origin, 'https://desk.example.com');
-  const server = c.disk.get('/Users/ana/Library/LaunchAgents/com.shoutfetti.server.plist')!;
-  assert.match(server, /SHOUTFETTI_DATA/);
   assert.match(c.disk.get('/Users/ana/Library/LaunchAgents/com.shoutfetti.tunnel.plist')!, /shoutfetti\.yml/);
-  assert.ok(c.ran.includes('launchctl bootstrap gui/501 /Users/ana/Library/LaunchAgents/com.shoutfetti.server.plist'));
+  assert.ok(c.ran.indexOf('install server on 8787') > c.ran.indexOf('npm run build'), 'built, then installed');
+  assert.ok(c.ran.includes('launchctl bootstrap gui/501 /Users/ana/Library/LaunchAgents/com.shoutfetti.tunnel.plist'));
   assert.equal(outcome.tunnelCommand, null);
   await finishSetup(c.system, outcome);
   assert.deepEqual(c.opened, ['https://desk.example.com/#setup=ABCD-EFGH-JKMN']);
@@ -149,13 +153,12 @@ test('setup: changing the address after sign-ins exist needs a clear yes', async
   assert.match(c.text(), /recovery code/);
 });
 
-test('setup: no background service from a protected folder or beside a running copy', async () => {
-  const protectedFolder = computer({ answers: ['1'], root: '/Users/ana/Documents/shoutfetti' });
-  assert.equal((await runSetup(protectedFolder.system)).background, false);
-  assert.match(protectedFolder.text(), /outside Documents/);
-  const running = computer({ answers: ['1', 'y'], running: true });
-  await assert.rejects(runSetup(running.system), /another window/);
-  assert.ok(!running.ran.some((line) => line.startsWith('launchctl')));
+test('setup: no background service where it cannot work, or beside a copy in a window', async () => {
+  const blocked = computer({ answers: ['1'], blocked: 'No background service here.' });
+  assert.equal((await runSetup(blocked.system)).background, false);
+  assert.match(blocked.text(), /No background service here/);
+  const running = computer({ answers: ['1', ''], running: true });
+  await assert.rejects(runSetup(running.system), /Terminal window/);
 });
 
 test('setup: clear stops for an old Node, a missing tunnel program, a failed build and a server that will not start', async () => {

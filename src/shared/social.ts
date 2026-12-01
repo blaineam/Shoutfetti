@@ -54,6 +54,8 @@ export interface SocialDraft {
   media: number[];
   destinations: Destination[];
   scheduledAt: number;
+  /** The post in SmartPost that this one is a change to. */
+  replaces?: number;
 }
 
 export type PostState =
@@ -78,6 +80,28 @@ export interface SocialPost extends SocialDraft {
   note: string;
   results: DestinationResult[];
   processing: string[];
+  /** Its number in SmartPost, when there is exactly one. */
+  remoteId: number | null;
+}
+
+/** A post SmartPost has that Shoutfetti did not make. It is shown, never changed. */
+export interface OutsidePost {
+  ids: number[];
+  content: string;
+  scheduledAt: number;
+  /** Shown through this computer; SmartPost's own file addresses stay on the server. */
+  media: Array<{ kind: 'image' | 'video' | 'unknown'; path: string }>;
+  state: 'scheduled' | 'published' | 'partial' | 'failed';
+  destinations: Array<{ postId: number; accountId: number; name: string; platform: Platform; status: string; url: string; error: string }>;
+}
+
+export interface OutsidePosts {
+  posts: OutsidePost[];
+  /** When the list was last read from SmartPost. */
+  checkedAt: number | null;
+  /** True when SmartPost has more finished posts than were read. */
+  olderLeftOut: boolean;
+  problem: string;
 }
 
 export interface PostCheck {

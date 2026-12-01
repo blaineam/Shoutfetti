@@ -74,7 +74,10 @@ email and texting. Every step can be skipped. Nothing is texted, emailed or post
 switch it on yourself. You still create the accounts with SmartPost, your email provider and
 Twilio, and texting needs carrier approval.
 
-Details, and doing it by hand: [Installing](docs/INSTALL.md).
+**No window to keep open.** To start it, or after an update, run `npm start`. It runs in the
+background, starts when you sign in and restarts if it stops. `npm run stop` turns that off.
+
+Details, and doing it by hand: [Installing](docs/INSTALL.md#running-in-the-background).
 
 ### Try it with made-up data
 

@@ -9,8 +9,9 @@ without one.
 
 > **How well this is tested.** The app is tested on macOS. The setup command's questions and
 > commands are tested against a pretend computer, and its this-computer-only path is run for real.
-> **It has never created a real Cloudflare tunnel or installed a real background service.** The
-> tunnel steps follow Cloudflare's documentation. The Docker files have **not been built or run**.
+> The background service's steps are tested the same way; the Linux one has never run on a real
+> Linux computer. **Setup has never created a real Cloudflare tunnel.** The tunnel steps follow
+> Cloudflare's documentation. The Docker files have **not been built or run**.
 
 ## The setup command
 
@@ -18,8 +19,7 @@ You need [Node.js](https://nodejs.org) 24 or newer. For a web address, you also 
 [set up on Cloudflare](https://developers.cloudflare.com/fundamentals/manage-domains/add-site/)
 (their free plan works).
 
-**On a Mac that will run Shoutfetti all the time:** put the folder somewhere like `~/shoutfetti`,
-**not** Documents, Desktop, Downloads or iCloud Drive, and [prepare the Mac](#1-prepare-the-mac).
+**On a Mac that will run Shoutfetti all the time,** first [prepare the Mac](#1-prepare-the-mac).
 
 ```sh
 npm install
@@ -39,25 +39,49 @@ It asks:
      record that already exists**, so a live website is safe;
    - writes `~/.cloudflared/shoutfetti.yml`. Your other tunnel settings are not touched.
 3. It saves your choice in `config.json` in the data folder, and builds the app.
-4. On a Mac, it offers to start Shoutfetti and the tunnel by themselves when you sign in.
+4. On a Mac, it offers to run Shoutfetti and the tunnel in the background, starting when you sign in.
 5. It checks the address, then opens your browser with the setup code filled in.
 
 If you do not use the background service, keep the window open. With a web address, also run the
-tunnel command it prints, in a second window. Start later with `npm start` plus that command.
-On Linux, setup does not install a background service: use your system's service manager, or
-Docker.
+tunnel command it prints, in a second window.
 
-**Running it again** is safe. It reuses its own tunnel. To change the address, you will need a
-[recovery code](OPERATIONS.md#locked-out) to sign in at the new one.
+Then [save the backup key](#4-save-the-keys). The [setup guide in the app](USER-GUIDE.md#the-setup-guide)
+does the rest.
 
-To stop starting by itself (your data and your Cloudflare tunnel stay):
+## Running in the background
 
 ```sh
-npm run install-mac -- --uninstall
+npm start
 ```
 
-Then [save the backup key](#5-save-the-keys). The [setup guide in the app](USER-GUIDE.md#the-setup-guide)
-does the rest.
+This builds the app and sets it to run **in the background**: it starts when you sign in, restarts
+if it stops, and needs no Terminal window. Run it again after every update. It remembers the
+address and port.
+
+| Command | Does |
+|---|---|
+| `npm start` | Install or update the background service |
+| `npm run status` | Say whether it is running, and where its log is |
+| `npm run stop` | Stop it, and keep it from starting again. Your data stays |
+| `npm run serve` | Run it in this window instead, until you press Control-C |
+
+If it is already running in a window, press Control-C there first. To use another data folder or
+port, set them the first time:
+
+```sh
+SHOUTFETTI_DATA="$HOME/.shoutfetti-two" SHOUTFETTI_PORT=8795 npm start
+```
+
+Later, give the same `SHOUTFETTI_DATA` to `start`, `status` and `stop`. Each data folder gets its
+own service.
+
+- **On a Mac**, it runs a copy of the app kept in `~/Library/Application Support/Shoutfetti`,
+  because macOS may block background programs in Documents or iCloud. So your folder can be
+  anywhere, and changes to it take effect only after `npm start`. It holds off sleep while plugged
+  in. It starts when you **sign in**, not before.
+- **On Linux**, it installs a systemd user service that runs from your folder. Run
+  `loginctl enable-linger` to keep it running while you are signed out.
+- **On Windows**, there is no background service: use `npm run serve`.
 
 ## The public address
 
@@ -89,44 +113,26 @@ must reach the sign-up pages, pictures and webhooks. Shoutfetti requires a passk
   Shoutfetti starts when you sign in, not before. Try a restart and see.
 - Consider turning off automatic restarts for updates, and installing updates when you are there.
 
-### 2. Put the code in a plain folder
+### 2. Start it
 
-Install [Node.js](https://nodejs.org) 24 or newer. Copy the Shoutfetti folder to somewhere like
-`~/shoutfetti`. **Not** Documents, Desktop, Downloads or iCloud Drive: macOS may block background
-programs there, so the installer refuses.
+Install [Node.js](https://nodejs.org) 24 or newer. In the Shoutfetti folder:
 
 ```sh
-cd ~/shoutfetti
 npm install
-npm run build
+SHOUTFETTI_ORIGIN=https://desk.example.com npm start
 ```
 
-### 3. Preview, then install
+See [running in the background](#running-in-the-background).
 
-```sh
-npm run install-mac -- --origin https://desk.example.com
-npm run install-mac -- --origin https://desk.example.com --install
-```
+### 3. Sign in
 
-The first command only shows the settings file. The second saves it to
-`~/Library/LaunchAgents/com.shoutfetti.server.plist` and starts it. It restarts if it stops,
-starts when you sign in, and uses `caffeinate` to hold off sleep while plugged in.
+`npm start` shows a **First-time setup code**. Open your public address and enter it. Keep the
+recovery codes.
 
-### 4. Sign in
-
-The log is `~/Library/Logs/Shoutfetti/server.log`. Find the **First-time setup code** in it, open
-your public address, and enter it. Keep the recovery codes.
-
-### 5. Save the keys
+### 4. Save the keys
 
 Copy `~/.shoutfetti/backup.key` somewhere safe that is **not** this Mac (a password manager is
 good). Without it, backups cannot be opened. See [backups](OPERATIONS.md#backups).
-
-To remove the background service (your data stays):
-
-```sh
-npm run install-mac -- --uninstall
-```
 
 ## On Linux with Docker
 
@@ -173,7 +179,7 @@ Set as environment variables.
 | `SHOUTFETTI_TWILIO_API` | Twilio | Testing only. Accepts only a simulator on this computer. |
 | `SHOUTFETTI_SMARTPOST_API` | SmartPost | Testing only. Accepts only a simulator on this computer. |
 
-The Mac installer keeps `SHOUTFETTI_DATA`, `SHOUTFETTI_BACKUPS` and `SHOUTFETTI_PORT` if they are
-set when you run it.
+`npm start` keeps `SHOUTFETTI_DATA`, `SHOUTFETTI_BACKUPS` and `SHOUTFETTI_HOST` for the
+background service, and saves the address and port in `config.json` in the data folder.
 
 Next: [Going live](TEXTING.md).

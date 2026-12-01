@@ -558,6 +558,39 @@ try {
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   step('social: video upload, per-network checks, schedule, calendar and cancel');
 
+  // A post made in SmartPost itself shows up, and can be read but not changed.
+  const nextDay = new Date(Date.now() + 2 * 24 * 3600_000);
+  smartpost.addOutside('Planned over in SmartPost', nextDay.toISOString(), [12], [{ type: 'video/mp4', extension: 'mp4', bytes: sampleMp4() }]);
+  // The list was already read once; the button reads it again after a short pause.
+  const store = openDb(dir);
+  store.prepare("DELETE FROM social WHERE key = 'outsideTried'").run();
+  store.close();
+  await Promise.all([page.waitForResponse((r) => r.url().includes('/api/social/outside?refresh=1')), button('Check SmartPost now').click()]);
+  const theirs = page.locator('.cal-post.from-smartpost').filter({ hasText: 'Planned over in SmartPost' });
+  await page.locator('.outside-note button:enabled').waitFor();
+  const shown = new Date();
+  if (nextDay.getMonth() !== shown.getMonth() && !(await theirs.count())) await button('Next month').click();
+  await theirs.click();
+  // The test video has no real picture frames, so this checks the file arrives through the app.
+  const source = await page.getByRole('dialog').locator('video').getAttribute('src');
+  assert.match(source!, /^\/api\/social\/outside\/\d+\/media\/0$/);
+  assert.equal(await page.evaluate(async (path) => (await fetch(path)).headers.get('content-type'), source!), 'video/mp4');
+  await page.screenshot({ path: join(shots, 'social-from-smartpost.png') });
+  await page.getByRole('dialog').getByRole('button', { name: 'Edit post' }).click();
+  await page.getByRole('heading', { level: 1, name: 'Edit scheduled post' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Save draft' }).count(), 0);
+  await page.getByRole('textbox', { name: 'Words' }).fill('Changed from Shoutfetti');
+  await button('Review change').click();
+  const replace = page.getByRole('dialog').getByRole('button', { name: 'Replace in SmartPost' });
+  await replace.waitFor();
+  assert.ok(await replace.isDisabled(), 'needs the settings to be confirmed');
+  await page.getByLabel('I filled in every setting this post needs').check();
+  await page.screenshot({ path: join(shots, 'social-edit.png') });
+  await replace.click();
+  await until('the change to reach SmartPost', () => [...smartpost.state.posts.values()].some((p) => p.content === 'Changed from Shoutfetti'));
+  assert.ok(![...smartpost.state.posts.values()].some((p) => p.content === 'Planned over in SmartPost'));
+  step('social: a post made in SmartPost can be previewed and edited here');
+
   await go('Home');
   await page.getByRole('link', { name: 'New social post' }).click();
   await button('Use a flyer').click();

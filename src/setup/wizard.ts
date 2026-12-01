@@ -2,7 +2,7 @@
 // open at the first sign-in. Everything outside this file goes through `System`, so the whole
 // conversation can be tested without touching a real computer.
 import { join } from 'node:path';
-import { isProtectedFolder, launchAgent, SERVER_LABEL, serverAgent, TUNNEL_LABEL } from './service.ts';
+import { launchAgent, logFile, serverLabel, TUNNEL_LABEL } from './service.ts';
 import { cleanHostname, cleanTunnelName, parseTunnelList, type Tunnel, TUNNEL_CONFIG, tunnelConfig } from './tunnel.ts';
 
 export interface Ran {
@@ -32,8 +32,10 @@ export interface System {
   reachable(url: string, seconds: number): Promise<boolean>;
   /** Whether a passkey already exists, and if not, a fresh setup code. */
   setupCode(): string | null;
-  /** Whether something other than the background service holds the data right now. */
-  alreadyRunning(): boolean;
+  /** Why Shoutfetti cannot run in the background here, or nothing if it can. */
+  cannotRunInBackground(): Promise<string>;
+  /** Installs the background service and waits for it to answer. */
+  installServer(port: number): Promise<void>;
   openBrowser(url: string): void;
   userId: number;
 }
@@ -197,23 +199,14 @@ export async function runSetup(system: System): Promise<Outcome> {
   step(system, '4 of 4: Starting');
   let background = false;
   if (system.platform === 'darwin') {
-    if (isProtectedFolder(system.root)) {
-      system.say(`To start by itself, Shoutfetti must live outside Documents, Desktop, Downloads and iCloud.
-It is in: ${system.root}
-To do that later, copy the folder somewhere like ~/shoutfetti and run "npm install" and "npm run setup" there.`);
-    } else {
-      background = await yes(system, 'Start Shoutfetti by itself whenever you sign in to this Mac?', real);
-    }
+    const reason = await system.cannotRunInBackground();
+    if (reason) system.say(reason);
+    else background = await yes(system, 'Run Shoutfetti in the background, starting whenever you sign in to this Mac?');
   }
   if (background) {
-    if (system.alreadyRunning()) {
-      throw new SetupStopped('Shoutfetti is running in another window. Stop it there (Control-C), then run "npm run setup" again.');
-    }
-    const logs = join(system.home, 'Library/Logs/Shoutfetti');
-    system.write(join(logs, '.keep'), '');
-    const env: Record<string, string> = { SHOUTFETTI_DATA: system.dataDir };
-    await startAgent(system, SERVER_LABEL, serverAgent(env, system.nodePath, system.root, logs));
+    await system.installServer(port);
     if (tunnel) {
+      const logs = join(system.home, 'Library/Logs/Shoutfetti');
       await startAgent(system, TUNNEL_LABEL, launchAgent(TUNNEL_LABEL,
         [tunnel.program, 'tunnel', '--config', tunnel.config, 'run'], system.home, join(logs, 'tunnel.log')));
     }
@@ -228,7 +221,7 @@ To do that later, copy the folder somewhere like ~/shoutfetti and run "npm insta
 export async function finishSetup(system: System, outcome: Outcome): Promise<void> {
   if (!await system.reachable(`http://localhost:${outcome.port}/healthz`, 30)) {
     throw new SetupStopped(outcome.background
-      ? `Shoutfetti did not start. Look at ${join(system.home, 'Library/Logs/Shoutfetti/server.log')}`
+      ? `Shoutfetti did not start. Look at ${logFile(system.home, serverLabel(system.dataDir, system.home))}`
       : 'Shoutfetti did not start. The messages above should say why.');
   }
   let address = outcome.origin;

@@ -17,6 +17,10 @@ export interface ComposerDraft {
   destinations: Destination[];
   /** As a date-and-time box holds it, in this device's time. */
   when: string;
+  /** The post in SmartPost being changed. */
+  replaces?: number;
+  /** Made in SmartPost, so some of its settings could not be read. */
+  fromSmartPost?: boolean;
 }
 
 export function toLocalInput(at: number): string {
@@ -55,10 +59,11 @@ export function Composer({ initial, status, library, reloadLibrary, onBack }: {
   const [previewOf, setPreviewOf] = useState<number | null>(null);
   const { run, busy, error } = useAction();
   const dirty = JSON.stringify(draft) !== saved;
+  const [filledIn, setFilledIn] = useState(false);
   useUnsaved(dirty);
 
   const scheduledAt = new Date(draft.when).getTime() || 0;
-  const body = { content: draft.content, media: draft.media, destinations: draft.destinations, scheduledAt };
+  const body = { content: draft.content, media: draft.media, destinations: draft.destinations, scheduledAt, replaces: draft.replaces };
   const key = JSON.stringify(body);
   useEffect(() => {
     let current = true;
@@ -88,13 +93,18 @@ export function Composer({ initial, status, library, reloadLibrary, onBack }: {
     setDraft(next);
     setSaved(JSON.stringify(next));
   });
-  const review = () => run(async () => setPlan(await api('/api/social/plan', 'POST', { posts: [body] })));
+  const review = () => run(async () => {
+    setFilledIn(false);
+    setPlan(await api('/api/social/plan', 'POST', { posts: [body] }));
+  });
   const schedule = () => run(async () => {
     try {
       const result = await api<{ rows: PlanRow[] }>('/api/social/apply', 'POST', { planId: plan!.planId, draftId: draft.id });
       if (result.rows[0]?.action !== 'done') throw new Error(result.rows[0]?.reason);
       setSaved(JSON.stringify(draft));
-      onBack(t('Scheduled for {when}. Follow it on the calendar.', { when: formatDate(scheduledAt) }));
+      onBack(draft.replaces
+        ? t('Your change is on its way to SmartPost. Follow it on the calendar.')
+        : t('Scheduled for {when}. Follow it on the calendar.', { when: formatDate(scheduledAt) }));
     } finally {
       setPlan(null);
     }
@@ -108,9 +118,16 @@ export function Composer({ initial, status, library, reloadLibrary, onBack }: {
     <>
       <div className="row between" style={{ marginBottom: '1rem' }}>
         <button onClick={() => { if (mayLeave()) onBack(); }}><ArrowLeft aria-hidden="true" />{t('Back to Social')}</button>
-        <h1>{draft.id ? t('Edit draft') : t('New post')}</h1>
+        <h1>{draft.replaces ? t('Edit scheduled post') : draft.id ? t('Edit draft') : t('New post')}</h1>
       </div>
       <ErrorNote>{error}</ErrorNote>
+      {draft.replaces && <div className="notice">{t('The post in SmartPost stays as it is until your change arrives there.')}</div>}
+      {draft.fromSmartPost && (
+        <div className="notice warn">
+          <p>{t('SmartPost does not tell Shoutfetti all of this post’s settings. Fill them in again for each account: different words, Story, YouTube title, category, privacy and made for kids, TikTok privacy, and the Pin link.')}</p>
+          <p>{t('Anything left empty is reset. So are settings Shoutfetti does not have, such as TikTok comment, duet and stitch choices.')}</p>
+        </div>
+      )}
       <div className="compose">
         <div>
           <div className="card">
@@ -196,10 +213,10 @@ export function Composer({ initial, status, library, reloadLibrary, onBack }: {
             {general.map((p) => <p key={p.message} className="issue bad"><TriangleAlert aria-hidden="true" />{tm(p.message)}</p>)}
             {check && check.problems.length > general.length && <p className="issue bad"><TriangleAlert aria-hidden="true" />{t('Some accounts need changes, shown under each one.')}</p>}
             {check && check.problems.length === 0 && <p className="badge good">{t('Ready to schedule')}</p>}
-            {!status.live && <p className="muted">{t('Social posting is off, so this can only be saved as a draft.')}</p>}
+            {!status.live && <p className="muted">{draft.replaces ? t('Social posting is off. Switch it on under Accounts to send a change.') : t('Social posting is off, so this can only be saved as a draft.')}</p>}
             <div className="row">
-              <button disabled={busy || !scheduledAt} onClick={saveDraft}>{dirty || !draft.id ? t('Save draft') : t('Saved')}</button>
-              <button className="primary" disabled={busy || !status.live || !check || check.problems.length > 0} onClick={review}>{t('Review and schedule')}</button>
+              {!draft.replaces && <button disabled={busy || !scheduledAt} onClick={saveDraft}>{dirty || !draft.id ? t('Save draft') : t('Saved')}</button>}
+              <button className="primary" disabled={busy || !status.live || !check || check.problems.length > 0} onClick={review}>{draft.replaces ? t('Review change') : t('Review and schedule')}</button>
             </div>
           </div>
         </aside>
@@ -226,7 +243,12 @@ export function Composer({ initial, status, library, reloadLibrary, onBack }: {
           {plan.rows[0]?.warnings.map((w) => <p key={w} className="issue warn"><TriangleAlert aria-hidden="true" />{tm(w)}</p>)}
           {plan.rows[0]?.action !== 'schedule' && <div className="notice bad">{tm(plan.rows[0]?.reason ?? '')}</div>}
           <p className="notice bad">{t('This publishes real posts at that time.')}</p>
-          <button className="primary" disabled={busy || plan.rows[0]?.action !== 'schedule'} onClick={schedule}>{t('Schedule post')}</button>
+          {draft.fromSmartPost && (
+            <label className="check"><input type="checkbox" checked={filledIn} onChange={(e) => setFilledIn(e.target.checked)} />{' '}{t('I filled in every setting this post needs')}</label>
+          )}
+          <button className="primary" disabled={busy || plan.rows[0]?.action !== 'schedule' || (draft.fromSmartPost && !filledIn)} onClick={schedule}>
+            {draft.replaces ? t('Replace in SmartPost') : t('Schedule post')}
+          </button>
         </Dialog>
       )}
     </>

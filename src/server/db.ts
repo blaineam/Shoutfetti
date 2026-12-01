@@ -262,6 +262,11 @@ const MIGRATIONS = [
   -- The same post cannot be waiting or scheduled twice, however often a file is run.
   CREATE UNIQUE INDEX social_once ON social_posts(row_key) WHERE state NOT IN ('draft','failed','cancelled');
   `,
+  // 7: changing a post SmartPost already has
+  `
+  -- The SmartPost post a waiting change is for. Empty for a new post.
+  ALTER TABLE social_posts ADD COLUMN replaces INTEGER;
+  `,
 ];
 
 export const DB_FILE = 'shoutfetti.db';

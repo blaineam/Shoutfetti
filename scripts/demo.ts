@@ -17,4 +17,4 @@ if (listContacts(db).length) {
 }
 db.close();
 release();
-console.log(`Start it with:  SHOUTFETTI_DATA="${dir}" npm start`);
+console.log(`Start it with:  SHOUTFETTI_DATA="${dir}" npm run serve`);

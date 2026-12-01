@@ -10,7 +10,8 @@ import type { Contact, Settings } from '../../../src/shared/types.ts';
 import { useLoad } from '../api.ts';
 import { Avatar, ErrorNote, PageHead } from '../ui.tsx';
 import { contactName } from './Contacts.tsx';
-import { PostRow } from './socialParts.tsx';
+import { OutsideRow, PostRow } from './socialParts.tsx';
+import { useOutsidePosts } from './SocialOutside.tsx';
 import { language, t } from '../i18n.ts';
 
 interface Run { id: number; name: string; channel: 'sms' | 'email'; kind: string; at: string; sent: number; simulated: number; waiting: number }
@@ -55,9 +56,15 @@ export function Home() {
   const social = useLoad<SocialStatus>('/api/social');
   const texting = useLoad<TextingStatus>('/api/texting');
   const mail = useLoad<EmailStatus>('/api/email');
+  const outside = useOutsidePosts();
   const today = new Date();
 
   const upcoming = (posts.data ?? []).filter((p) => ['draft', 'queued', 'uploading', 'sending', 'scheduled'].includes(p.state) && p.scheduledAt >= today.getTime() - 3600_000);
+  const elsewhere = (outside.data?.posts ?? []).filter((p) => p.state === 'scheduled' && p.scheduledAt >= today.getTime() - 3600_000);
+  const coming = [
+    ...upcoming.map((mine) => ({ at: mine.scheduledAt, key: `p${mine.id}`, row: <PostRow post={mine} accounts={social.data?.accounts ?? []} href="#/social" /> })),
+    ...elsewhere.map((theirs) => ({ at: theirs.scheduledAt, key: `o${theirs.ids[0]}`, row: <OutsideRow post={theirs} href="#/social" /> })),
+  ].sort((a, b) => a.at - b.at);
   const attention = (posts.data ?? []).filter((p) => ATTENTION.includes(p.state));
   const birthdays = (contacts.data ?? [])
     .flatMap((c) => (c.birthMonth ? [{ contact: c, days: daysUntil(c.birthMonth, c.birthDay!, today) }] : []))
@@ -90,7 +97,7 @@ export function Home() {
         <a className="quick-tile" href="#/flyers/new"><Palette aria-hidden="true" />{t('New flyer')}</a>
       </div>
       <div className="stats">
-        <Stat href="#/social" icon={CalendarDays} value={posts.data ? upcoming.filter((p) => p.state !== 'draft').length : undefined} label={t('Posts scheduled')} />
+        <Stat href="#/social" icon={CalendarDays} value={posts.data ? upcoming.filter((p) => p.state !== 'draft').length + elsewhere.length : undefined} label={t('Posts scheduled')} />
         <Stat href="#/contacts" icon={Users} value={contacts.data?.length} label={t('Contacts')} />
         <Stat href="#/contacts" icon={MessageSquareText} value={contacts.data?.filter((c) => c.smsStatus === 'opted_in').length} label={t('Can be texted')} />
         <Stat href="#/contacts" icon={Mail} value={contacts.data?.filter((c) => c.emailStatus === 'opted_in').length} label={t('Can be emailed')} />
@@ -121,7 +128,7 @@ export function Home() {
       )}
       <div className="columns">
         <Panel title={t('Coming up on social')} href="#/social" link={t('Calendar')}>
-          {posts.data && upcoming.length === 0 && (
+          {posts.data && outside.data && coming.length === 0 && (
             <div className="empty">
               <CalendarDays aria-hidden="true" />
               <p>{t('Nothing is planned yet.')}</p>
@@ -129,7 +136,7 @@ export function Home() {
             </div>
           )}
           <ul className="list">
-            {upcoming.slice(0, 5).map((p) => <li key={p.id}><PostRow post={p} accounts={social.data?.accounts ?? []} href="#/social" /></li>)}
+            {coming.slice(0, 5).map(({ key, row }) => <li key={key}>{row}</li>)}
           </ul>
         </Panel>
         <Panel title={t('Birthdays in the next 30 days')} href="#/contacts" link={t('Contacts')}>

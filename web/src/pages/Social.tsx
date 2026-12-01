@@ -8,6 +8,7 @@ import { Calendar } from './SocialCalendar.tsx';
 import { type ComposerDraft, Composer, newDraft } from './SocialComposer.tsx';
 import { SocialConnection } from './SocialConnection.tsx';
 import { PostDetails } from './SocialDetails.tsx';
+import { OutsideDetails, OutsideNote, useOutsidePosts } from './SocialOutside.tsx';
 import { duration, fileSize, MediaThumb, PostRow } from './socialParts.tsx';
 import { useUploader, UploadButton } from './SocialUpload.tsx';
 import { t } from '../i18n.ts';
@@ -23,6 +24,8 @@ export function Social({ action }: { action: string }) {
   const [draft, setDraft] = useState<ComposerDraft | null>(() => (action === 'new' ? newDraft() : null));
   const [open, setOpen] = useState<number | null>(null);
   const [done, setDone] = useState('');
+  const outside = useOutsidePosts();
+  const [openOutside, setOpenOutside] = useState<number | null>(null);
 
   // Posts move along by themselves, so keep looking.
   useEffect(() => {
@@ -34,6 +37,7 @@ export function Social({ action }: { action: string }) {
     void posts.reload();
     void status.reload();
     void media.reload();
+    void outside.load();
   };
 
   if (draft && status.data && media.data) {
@@ -54,6 +58,7 @@ export function Social({ action }: { action: string }) {
   const accounts = status.data?.accounts ?? [];
   const attention = (posts.data ?? []).filter((p) => ATTENTION.includes(p.state));
   const opened = posts.data?.find((p) => p.id === open);
+  const openedOutside = outside.data?.posts.find((p) => p.ids[0] === openOutside);
 
   return (
     <>
@@ -86,14 +91,22 @@ export function Social({ action }: { action: string }) {
               </ul>
             </section>
           )}
+          {status.data?.connected && <OutsideNote outside={outside} />}
           <Calendar
             posts={(posts.data ?? []).filter((p) => p.state !== 'cancelled')} accounts={accounts} media={media.data ?? []}
+            outside={status.data?.connected ? outside.data?.posts ?? [] : []} onOpenOutside={setOpenOutside}
             onOpen={setOpen} onDay={(at) => { setDone(''); setDraft(newDraft(at)); }}
           />
         </>
       )}
       {tab === 'library' && <Library media={media.data} reload={media.reload} used={status.data?.storageBytes ?? 0} />}
       {tab === 'connection' && status.data && <SocialConnection status={status.data} reload={reload} />}
+      {openedOutside && (
+        <OutsideDetails
+          post={openedOutside} onClose={() => setOpenOutside(null)} onChanged={reload}
+          onEdit={(next) => { setOpenOutside(null); setDone(''); void media.reload().then(() => setDraft(next)); }}
+        />
+      )}
       {opened && (
         <PostDetails
           post={opened} accounts={accounts} media={media.data ?? []} onClose={() => setOpen(null)} onChanged={reload}

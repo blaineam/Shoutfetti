@@ -13,6 +13,14 @@ provider.
 - Finding your Twilio numbers and connecting incoming texts, without replacing another address
   unseen.
 
+### Fixed
+- About one preview in 64 had an ID that the command line rejected after `--plan`.
+
+### Running it
+- **`npm start` runs Shoutfetti in the background:** it starts at sign-in and restarts if it stops,
+  with no window to keep open. `npm run status`, `npm run stop`, and `npm run serve` for a window.
+  This replaces `install-mac`. On a Mac it now holds off sleep only while plugged in.
+
 ### Social posting
 - Scheduling through SmartPost, off until connected and switched on: calendar, drafts, per-account
   words, Stories, preview, and each network's rules checked before scheduling.
@@ -20,6 +28,9 @@ provider.
   read from the file to apply the limits SmartPost does not check.
 - Picture and video library, flyers as posts, status tracking, change time and cancel.
 - A post with an unclear outcome is never sent again automatically.
+- Posts made in SmartPost itself appear on the calendar and Home, with their pictures and video.
+- **Edit post:** change the words, files, accounts, settings or time of a scheduled post, including
+  one made in SmartPost, by replacing it. Posts from SmartPost can also be cancelled.
 - Bulk scheduling from CSV on the command line; running a file again does not repeat posts.
 - A pretend SmartPost for practice and tests.
 - **Room in SmartPost:** enter your plan's limit and posts wait for room instead of all being sent

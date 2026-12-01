@@ -17,6 +17,10 @@ export function write(db: DB, key: string, value: unknown): void {
     .run(key, JSON.stringify(value));
 }
 
+/** For a new or removed token: the old list of SmartPost's posts belongs to other accounts. */
+const forgetOutsidePosts = (db: DB) =>
+  void db.prepare("DELETE FROM social WHERE key IN ('outside','outsideTried','outsideProblem','outsideWait')").run();
+
 export const socialIsLive = (db: DB) => read(db, 'live', false);
 export const accounts = (db: DB) => read<SocialAccount[]>(db, 'accounts', []);
 /** How many posts the SmartPost plan can hold at once. 0 means not set. */
@@ -61,6 +65,7 @@ export async function connect(db: DB, box: SecretBox, config: Config, token: str
   transaction(db, () => {
     // A new token may belong to different accounts, so nothing carries on by itself.
     switchSocialOff(db, msg('The SmartPost token was changed.'));
+    forgetOutsidePosts(db);
     write(db, 'token', box.seal(value));
     write(db, 'problem', '');
   });
@@ -70,6 +75,7 @@ export async function connect(db: DB, box: SecretBox, config: Config, token: str
 export function disconnect(db: DB, actor: string): void {
   setSocialLive(db, false, actor);
   db.prepare("DELETE FROM social WHERE key IN ('token','accounts','usage','accountsAt','slotLimit')").run();
+  forgetOutsidePosts(db);
   audit(db, actor, 'social.disconnect');
 }
 

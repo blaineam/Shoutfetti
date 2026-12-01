@@ -12,6 +12,7 @@ import { flyerImage, getFlyer } from '../flyers.ts';
 import { UserError } from '../normalize.ts';
 import type { SecretBox } from '../secrets.ts';
 import { addSocialMedia, deleteSocialMedia, getSocialMedia, listSocialMedia, mediaDir } from './media.ts';
+import { cancelOutside, outsideFile, outsidePosts, prepareEdit } from './outside.ts';
 import * as posts from './posts.ts';
 import { connect, disconnect, refreshAccounts, setSlotLimit, setSocialLive, smartpost, socialStatus } from './settings.ts';
 
@@ -113,6 +114,25 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
     need(c, 'read');
     return c.json(posts.listPosts(db, Number(c.req.query('from')) || 0, Number(c.req.query('to')) || Number.MAX_SAFE_INTEGER));
   });
+  app.get('/api/social/outside', async (c) => {
+    need(c, 'read');
+    return c.json(await outsidePosts(db, box, config, clock(), c.req.query('refresh') === '1'));
+  });
+  app.get('/api/social/outside/:id/media/:n', async (c) => {
+    need(c, 'read');
+    const file = await outsideFile(db, box, config, id(c), Number(c.req.param('n')), c.req.header('range'));
+    return c.body(file.body as ReadableStream, file.status, file.headers);
+  });
+  app.post('/api/social/outside/:id/edit', async (c) => {
+    const who = need(c, 'edit');
+    return c.json(await prepareEdit(db, box, config, id(c), who.actor));
+  });
+  app.delete('/api/social/outside/:id', async (c) => {
+    const who = need(c, 'send');
+    await cancelOutside(db, box, config, id(c), who.actor);
+    return c.json({ ok: true });
+  });
+  app.post('/api/social/posts/:id/unschedule', (c) => c.json(posts.unschedule(db, id(c), need(c, 'send').actor)));
   app.post('/api/social/check', async (c) => {
     need(c, 'read');
     return c.json(posts.check(db, posts.cleanDraft(await body(c)), clock()));

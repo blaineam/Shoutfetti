@@ -128,8 +128,58 @@ export class SmartPost {
     throw new SocialError(msg('There are too many scheduled posts to check.'), 'unknown');
   }
 
-  replace(id: number, post: Json): Promise<unknown> {
-    return this.#call('PUT', `/v1/public/posts/${id}`, post);
+  /**
+   * Finished posts, newest ones first in the result. SmartPost does not say which way its list is
+   * sorted, so with a long history this looks at the first page and reads from the newer end.
+   */
+  async finished(maxPages = 6): Promise<{ items: RemotePost[]; leftOut: boolean }> {
+    const read = async (page: number) => {
+      const data = await this.#call('GET', `/v1/public/posts?status=complete&page=${page}&page_size=50`);
+      if (!Array.isArray(data.items)) throw new SocialError(msg('SmartPost sent an unexpected answer.'), 'unknown');
+      return data as { items: RemotePost[]; totalCount?: number };
+    };
+    const first = await read(1);
+    const total = Number(first.totalCount ?? first.items.length);
+    // SmartPost may send fewer per page than asked.
+    const pages = first.items.length ? Math.ceil(total / first.items.length) : 1;
+    const time = (p: RemotePost | undefined) => Date.parse(p?.postTime ?? '') || 0;
+    const newestFirst = time(first.items[0]) >= time(first.items.at(-1));
+    const rest: number[] = [];
+    if (pages <= maxPages) for (let page = 2; page <= pages; page++) rest.push(page);
+    else if (newestFirst) for (let page = 2; page <= maxPages; page++) rest.push(page);
+    else for (let page = pages - maxPages + 2; page <= pages; page++) rest.push(page);
+    const items = [...first.items];
+    for (const page of rest) items.push(...(await read(page)).items);
+    return { items, leftOut: pages > maxPages };
+  }
+
+  /** SmartPost may give a changed post a new number, so the answer says which it has now. */
+  async replace(id: number, post: Json): Promise<number[]> {
+    const data = await this.#call('PUT', `/v1/public/posts/${id}`, post);
+    return Array.isArray(data.postIds) && data.postIds.length ? data.postIds.map(Number) : [id];
+  }
+
+  /** Reads a picture or video SmartPost holds. The token never goes to a file address. */
+  async file(address: string, range?: string): Promise<Response> {
+    const safe = (url: URL) => url.protocol === 'https:' || (isLocal(url) && isLocal(new URL(this.base)));
+    const target = new URL(address);
+    if (!safe(target)) throw new SocialError(msg('SmartPost gave a file address that is not secure.'), 'rejected');
+    // The time limit is for an answer to start; a long video may take longer to arrive.
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 30_000);
+    try {
+      const response = await fetch(target, { headers: range ? { range } : {}, signal: stop.signal });
+      if (response.url && !safe(new URL(response.url))) {
+        void response.body?.cancel();
+        throw new SocialError(msg('SmartPost gave a file address that is not secure.'), 'rejected');
+      }
+      return response;
+    } catch (error) {
+      if (error instanceof SocialError) throw error;
+      throw new SocialError(msg('SmartPost could not be reached.'), 'unknown');
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   cancel(id: number): Promise<unknown> {

@@ -1,25 +1,29 @@
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useState } from 'react';
-import type { SocialAccount, SocialMedia, SocialPost } from '../../../src/shared/social.ts';
-import { clockTime, PlatformBadge, PostRow } from './socialParts.tsx';
+import type { OutsidePost, SocialAccount, SocialMedia, SocialPost } from '../../../src/shared/social.ts';
+import { clockTime, OutsideRow, PlatformBadge, PostRow } from './socialParts.tsx';
 import { language, t } from '../i18n.ts';
 
 /** Where the week starts on Sunday. */
 const SUNDAY_FIRST = ['en', 'ja', 'ko', 'pt-BR'];
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
-export function Calendar({ posts, accounts, media, onOpen, onDay }: {
-  posts: SocialPost[]; accounts: SocialAccount[]; media: SocialMedia[]; onOpen: (id: number) => void; onDay: (at: number) => void;
+export function Calendar({ posts, outside, accounts, media, onOpen, onOpenOutside, onDay }: {
+  posts: SocialPost[]; outside: OutsidePost[]; accounts: SocialAccount[]; media: SocialMedia[]; onOpen: (id: number) => void;
+  onOpenOutside: (id: number) => void; onDay: (at: number) => void;
 }) {
   const today = new Date();
   const [month, setMonth] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
   const offset = (month.getDay() - (SUNDAY_FIRST.includes(language) ? 0 : 1) + 7) % 7;
   const length = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const cells = Array.from({ length: Math.ceil((offset + length) / 7) * 7 }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i - offset + 1));
-  const inMonth = posts.filter((p) => {
-    const at = new Date(p.scheduledAt);
-    return at.getMonth() === month.getMonth() && at.getFullYear() === month.getFullYear();
-  });
+  // Posts made here and posts made in SmartPost, together in time order.
+  type Entry = { at: number; key: string; mine?: SocialPost; theirs?: OutsidePost };
+  const inMonth = [
+    ...posts.map((p): Entry => ({ at: p.scheduledAt, key: `p${p.id}`, mine: p })),
+    ...outside.map((p): Entry => ({ at: p.scheduledAt, key: `o${p.ids[0]}`, theirs: p })),
+  ].filter(({ at }) => new Date(at).getMonth() === month.getMonth() && new Date(at).getFullYear() === month.getFullYear())
+    .sort((a, b) => a.at - b.at);
   const move = (by: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + by, 1));
   const title = month.toLocaleDateString(language, { month: 'long', year: 'numeric' });
   const dayName = (d: Date) => d.toLocaleDateString(language, { month: 'long', day: 'numeric' });
@@ -38,28 +42,38 @@ export function Calendar({ posts, accounts, media, onOpen, onDay }: {
       <div className="cal-grid">
         {cells.slice(0, 7).map((d) => <div key={d.getDay()} className="cal-head">{d.toLocaleDateString(language, { weekday: 'short' })}</div>)}
         {cells.map((d) => {
-          const day = inMonth.filter((p) => sameDay(new Date(p.scheduledAt), d));
-          const outside = d.getMonth() !== month.getMonth();
+          const day = inMonth.filter((e) => sameDay(new Date(e.at), d));
+          const outsideMonth = d.getMonth() !== month.getMonth();
           return (
-            <div key={d.toISOString()} className={`cal-day${outside ? ' outside' : ''}${sameDay(d, today) ? ' today' : ''}`}>
+            <div key={d.toISOString()} className={`cal-day${outsideMonth ? ' outside' : ''}${sameDay(d, today) ? ' today' : ''}`}>
               <div className="cal-top">
                 <span>{d.getDate()}</span>
-                {!outside && d >= startOfToday && (
+                {!outsideMonth && d >= startOfToday && (
                   <button
                     type="button" className="cal-add" aria-label={t('New post on {date}', { date: dayName(d) })}
                     onClick={() => onDay(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 10).getTime())}
                   ><Plus aria-hidden="true" /></button>
                 )}
               </div>
-              {!outside && day.map((p) => (
-                <button type="button" key={p.id} className={`cal-post s-${p.state}`} onClick={() => onOpen(p.id)}>
-                  <span className="cal-line">
-                    {clockTime(p.scheduledAt)}
-                    {p.destinations.slice(0, 3).map((x) => <PlatformBadge key={x.accountId} platform={accounts.find((a) => a.id === x.accountId)?.platform ?? 'other'} />)}
-                  </span>
-                  <span className="cal-text">{p.content || t('(no words)')}</span>
-                </button>
-              ))}
+              {!outsideMonth && day.map(({ key, at, mine, theirs }) => {
+                const post = (mine ?? theirs)!;
+                const platforms = theirs
+                  ? theirs.destinations.map((x) => x.platform)
+                  : mine!.destinations.map((x) => accounts.find((a) => a.id === x.accountId)?.platform ?? 'other');
+                return (
+                  <button
+                    type="button" key={key} className={`cal-post s-${post.state}${theirs ? ' from-smartpost' : ''}`}
+                    onClick={() => (mine ? onOpen(mine.id) : onOpenOutside(theirs!.ids[0]!))}
+                  >
+                    <span className="cal-line">
+                      {clockTime(at)}
+                      {platforms.slice(0, 3).map((platform, i) => <PlatformBadge key={i} platform={platform} />)}
+                      {theirs && <span className="visually-hidden">{t('Made in SmartPost')}</span>}
+                    </span>
+                    <span className="cal-text">{post.content || t('(no words)')}</span>
+                  </button>
+                );
+              })}
             </div>
           );
         })}
@@ -68,7 +82,13 @@ export function Calendar({ posts, accounts, media, onOpen, onDay }: {
       <div className="agenda">
         {inMonth.length === 0 && <p className="muted">{t('Nothing planned this month.')}</p>}
         <ul className="list">
-          {inMonth.map((p) => <li key={p.id}><PostRow post={p} accounts={accounts} media={media} onOpen={() => onOpen(p.id)} /></li>)}
+          {inMonth.map(({ key, mine, theirs }) => (
+            <li key={key}>
+              {mine
+                ? <PostRow post={mine} accounts={accounts} media={media} onOpen={() => onOpen(mine.id)} />
+                : <OutsideRow post={theirs!} onOpen={() => onOpenOutside(theirs!.ids[0]!)} />}
+            </li>
+          ))}
         </ul>
       </div>
     </div>

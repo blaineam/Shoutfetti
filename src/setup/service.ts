@@ -1,12 +1,26 @@
-// macOS "launch agent" files, which start a program at sign-in and restart it if it stops.
-import { join } from 'node:path';
+// The files that have the operating system start Shoutfetti when you sign in and restart it if
+// it stops: a "launch agent" on a Mac, a user service on Linux.
+import { basename, join } from 'node:path';
 
 export const SERVER_LABEL = 'com.shoutfetti.server';
 export const TUNNEL_LABEL = 'com.shoutfetti.tunnel';
 
+/** The usual data folder gets the plain name. Another folder gets its own service beside it. */
+export function serverLabel(dataDir: string, home: string): string {
+  if (dataDir === join(home, '.shoutfetti')) return SERVER_LABEL;
+  const name = basename(dataDir).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase();
+  return `${SERVER_LABEL}.${name || 'data'}`;
+}
+
+/** A Mac may stop background programs reading Documents or iCloud, so it runs a copy kept here. */
+export const appFolder = (home: string, label: string) => join(home, 'Library/Application Support/Shoutfetti', label);
+
+export const logFile = (home: string, label: string) =>
+  join(home, 'Library/Logs/Shoutfetti', `${label.slice(SERVER_LABEL.length + 1) || 'server'}.log`);
+
 const xml = (value: string) => value.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
 
-export function launchAgent(label: string, command: string[], folder: string, logFile: string, env: Record<string, string> = {}): string {
+export function launchAgent(label: string, command: string[], folder: string, log: string, env: Record<string, string> = {}): string {
   const string = (value: string) => `<string>${xml(value)}</string>`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -19,16 +33,30 @@ export function launchAgent(label: string, command: string[], folder: string, lo
   <key>KeepAlive</key><true/>
   <key>ThrottleInterval</key><integer>15</integer>
   <key>Umask</key><integer>63</integer>
-  <key>StandardOutPath</key>${string(logFile)}
-  <key>StandardErrorPath</key>${string(logFile)}
+  <key>StandardOutPath</key>${string(log)}
+  <key>StandardErrorPath</key>${string(log)}
 </dict></plist>
 `;
 }
 
-/** caffeinate keeps the Mac from sleeping while Shoutfetti runs (on mains power, lid open). */
-export const serverAgent = (env: Record<string, string>, node: string, folder: string, logs: string) =>
-  launchAgent(SERVER_LABEL, ['/usr/bin/caffeinate', '-is', node, '--disable-warning=ExperimentalWarning', join(folder, 'src/server/index.ts')],
-    folder, join(logs, 'server.log'), env);
+/** "caffeinate -s" holds off sleep while plugged in. On battery the Mac sleeps as usual. */
+export const serverAgent = (label: string, env: Record<string, string>, node: string, folder: string, log: string) =>
+  launchAgent(label, ['/usr/bin/caffeinate', '-s', node, '--disable-warning=ExperimentalWarning', join(folder, 'src/server/index.ts')],
+    folder, log, env);
 
-/** macOS may stop background programs from reading these places. */
-export const isProtectedFolder = (folder: string) => /\/(Documents|Desktop|Downloads|Library\/Mobile Documents)\//.test(`${folder}/`);
+const quoted = (value: string) => `"${value.replace(/["\\]/g, '\\$&').replace(/%/g, '%%')}"`;
+
+export const systemdUnit = (env: Record<string, string>, node: string, folder: string) => `[Unit]
+Description=Shoutfetti
+
+[Service]
+WorkingDirectory=${folder.replace(/%/g, '%%')}
+ExecStart=${[node, '--disable-warning=ExperimentalWarning', join(folder, 'src/server/index.ts')].map(quoted).join(' ')}
+${Object.entries(env).map(([k, v]) => `Environment=${quoted(`${k}=${v}`)}`).join('\n')}
+Restart=always
+RestartSec=15
+UMask=0077
+
+[Install]
+WantedBy=default.target
+`;

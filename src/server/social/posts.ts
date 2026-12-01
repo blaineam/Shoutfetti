@@ -6,6 +6,7 @@ import { audit, type DB, now, transaction } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import { applyPlan, digestOf, savePlan } from '../plans.ts';
 import { getSocialMedia } from './media.ts';
+import { dropOutsideItem, outsideItem } from './outside.ts';
 import { checkPost, SOONEST_MS, toRemoteDestination } from './rules.ts';
 import { accounts, socialIsLive } from './settings.ts';
 import type { SmartPost } from './smartpost.ts';
@@ -37,7 +38,11 @@ export function cleanDraft(input: Partial<SocialDraft>): SocialDraft {
     }];
   });
   const scheduledAt = Number(input.scheduledAt) || 0;
-  return { content: text(input.content, MAX_TEXT), media, destinations, scheduledAt };
+  const replaces = Number(input.replaces);
+  return {
+    content: text(input.content, MAX_TEXT), media, destinations, scheduledAt,
+    ...(Number.isInteger(replaces) && replaces > 0 ? { replaces } : {}),
+  };
 }
 
 function mediaOf(db: DB, ids: number[]): Array<SocialMedia & { file: string }> {
@@ -58,6 +63,8 @@ export function rowKey(db: DB, draft: SocialDraft): string {
     draft.content, Math.round(draft.scheduledAt / 60_000),
     draft.media.map((id) => db.prepare('SELECT sha FROM social_media WHERE id = ?').get(id)?.sha ?? id),
     draft.destinations.map((d) => [d.accountId, Boolean(d.isStory)]).sort(),
+    // In a change, any setting may be the only thing that is different.
+    ...(draft.replaces ? [draft.replaces, draft.destinations] : []),
   ]);
 }
 
@@ -68,9 +75,11 @@ type Row = Record<string, any>;
 
 const fromRow = (r: Row): SocialPost => {
   const results = JSON.parse(r.results);
+  const remote: number[] = JSON.parse(r.remote_ids);
   return {
     id: r.id, content: r.content, media: JSON.parse(r.media), destinations: JSON.parse(r.destinations), scheduledAt: r.scheduled_at,
     state: r.state, note: r.note, results: results.destinations ?? [], processing: results.processing ?? [],
+    remoteId: remote.length === 1 ? remote[0]! : null, ...(r.replaces ? { replaces: Number(r.replaces) } : {}),
   };
 };
 
@@ -86,15 +95,17 @@ export function getPost(db: DB, id: number): SocialPost {
 
 function insert(db: DB, draft: SocialDraft, state: 'draft' | 'queued', actor: string): number {
   return Number(db.prepare(
-    `INSERT INTO social_posts (workspace_id, content, media, destinations, scheduled_at, state, row_key, actor, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO social_posts (workspace_id, content, media, destinations, scheduled_at, state, row_key, actor, created_at, replaces)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(WORKSPACE, draft.content, JSON.stringify(draft.media), JSON.stringify(draft.destinations), draft.scheduledAt, state,
-    rowKey(db, draft), actor, now()).lastInsertRowid);
+    rowKey(db, draft), actor, now(), draft.replaces ?? null).lastInsertRowid);
 }
 
 /** Ideas on the calendar. A draft is never sent anywhere. */
 export function saveDraft(db: DB, input: Partial<SocialDraft>, actor: string, id?: number): SocialPost {
   const draft = cleanDraft(input);
+  // A copy kept as a draft could be scheduled beside the original, and both would go out.
+  if (draft.replaces) throw new UserError(msg('A change to a scheduled post cannot be saved as a draft.'), 409);
   if (!draft.scheduledAt) throw new UserError(msg('Choose a day and time.'));
   if (id) {
     if (getPost(db, id).state !== 'draft') throw new UserError(msg('Only a draft can be edited.'), 409);
@@ -163,6 +174,17 @@ export function planPosts(db: DB, rows: BulkRow[], actor: string, at: number) {
   return { ...savePlan(db, 'social', rows, evaluate.outcome, actor), rows: evaluate.results };
 }
 
+/** Why a change cannot be sent, or nothing if it can. */
+function changeProblem(db: DB, remote: number): string {
+  if (db.prepare("SELECT 1 FROM social_posts WHERE replaces = ? AND state IN ('queued','uploading','sending','unknown','held')").get(remote)) {
+    return msg('A change to this post is not finished. Wait for it, or cancel it first.');
+  }
+  const own = db.prepare('SELECT state FROM social_posts WHERE EXISTS (SELECT 1 FROM json_each(remote_ids) WHERE value = ?)').get(remote);
+  if (own) return own.state === 'scheduled' ? '' : msg('This post can no longer be changed.');
+  const theirs = outsideItem(db, remote);
+  return theirs?.destinations.every((d) => d.status === 'scheduled') ? '' : msg('This post can no longer be changed.');
+}
+
 function evaluateRows(db: DB, rows: BulkRow[], at: number) {
   const keys = new Set<string>();
   const results = rows.map((each) => {
@@ -172,8 +194,10 @@ function evaluateRows(db: DB, rows: BulkRow[], at: number) {
     const already = waiting(db, key) || keys.has(key);
     keys.add(key);
     const moved = draftMoved(db, each);
-    const action = already || moved ? ('skip' as const) : found.problems.length ? ('fail' as const) : ('schedule' as const);
-    const reason = moved ? msg('This draft changed after the preview') : already ? msg('Already scheduled') : found.problems.map((p) => p.message).join('; ');
+    const locked = draft.replaces ? changeProblem(db, draft.replaces) : '';
+    const problems = [...(locked ? [locked] : []), ...found.problems.map((p) => p.message)];
+    const action = already || moved ? ('skip' as const) : problems.length ? ('fail' as const) : ('schedule' as const);
+    const reason = moved ? msg('This draft changed after the preview') : already ? msg('Already scheduled') : problems.join('; ');
     return { row, action, reason, warnings: found.warnings.map((w) => w.message) };
   });
   // The time the check ran is left out, so a plan stays valid while it is being read.
@@ -204,6 +228,32 @@ export function applyPosts(db: DB, planId: string, actor: string, at: number, dr
 }
 
 const remoteIds = (db: DB, id: number): number[] => JSON.parse(db.prepare('SELECT remote_ids FROM social_posts WHERE id = ?').get(id)!.remote_ids as string);
+
+/** SmartPost has a change: this row now stands for the post, and the old version is retired. */
+export function finishChange(db: DB, id: number, remote: number, ids: number[]): void {
+  transaction(db, () => {
+    db.prepare(
+      "UPDATE social_posts SET state = 'cancelled', note = ?, remote_ids = '[]' WHERE id != ? AND EXISTS (SELECT 1 FROM json_each(remote_ids) WHERE value = ?)",
+    ).run(msg('Replaced by a change'), id, remote);
+    dropOutsideItem(db, remote);
+    const post = getPost(db, id);
+    const { content, media, destinations, scheduledAt } = post;
+    db.prepare('UPDATE social_posts SET remote_ids = ?, replaces = NULL, row_key = ? WHERE id = ?')
+      // From here it is an ordinary post, so the same one still cannot be scheduled twice.
+      .run(JSON.stringify(ids), rowKey(db, { content, media, destinations, scheduledAt }), id);
+  });
+}
+
+/** Takes a post that has not reached SmartPost back to a draft, so it can be edited. */
+export function unschedule(db: DB, id: number, actor: string): SocialPost {
+  const post = getPost(db, id);
+  if ((post.state !== 'queued' && post.state !== 'held') || post.replaces) {
+    throw new UserError(msg('This post can no longer be changed.'), 409);
+  }
+  db.prepare("UPDATE social_posts SET state = 'draft', note = '', tries = 0, not_before = 0, references_ = '[]' WHERE id = ?").run(id);
+  audit(db, actor, 'social.unschedule', `id ${id}`);
+  return getPost(db, id);
+}
 
 /** Removes a post here, and in SmartPost first if it is already there. */
 export async function cancelPost(db: DB, id: number, client: SmartPost | null, actor: string): Promise<void> {
@@ -240,12 +290,14 @@ export async function reschedule(db: DB, id: number, when: number, client: Smart
     const [remote, ...more] = remoteIds(db, id);
     if (!client || !remote || more.length) throw new UserError(msg('Change the time in SmartPost, or cancel and schedule again.'), 409);
     const refs = JSON.parse(db.prepare('SELECT references_ FROM social_posts WHERE id = ?').get(id)!.references_ as string);
+    let ids: number[];
     try {
-      await client.replace(remote, remoteBody(draft, refs));
+      ids = await client.replace(remote, remoteBody(draft, refs));
     } catch (error) {
       throw new UserError((error as Error).message, 409);
     }
-    db.prepare("UPDATE social_posts SET scheduled_at = ?, row_key = ?, note = '', check_at = 0 WHERE id = ?").run(when, key, id);
+    db.prepare("UPDATE social_posts SET scheduled_at = ?, row_key = ?, note = '', check_at = 0, remote_ids = ? WHERE id = ?")
+      .run(when, key, JSON.stringify(ids), id);
   } else if (post.state === 'held' || post.state === 'queued' || post.state === 'draft') {
     if (post.state === 'held') requireLive(db);
     db.prepare("UPDATE social_posts SET scheduled_at = ?, row_key = ?, state = ?, note = '', tries = 0, not_before = 0 WHERE id = ?")
@@ -262,8 +314,12 @@ export const remoteBody = (draft: SocialDraft, references: string[]) => ({
 
 /** A person's decision when it is unclear whether SmartPost has a post. */
 export function resolvePost(db: DB, id: number, action: 'found' | 'retry' | 'drop', actor: string): void {
-  if (getPost(db, id).state !== 'unknown') throw new UserError(msg('That post no longer needs a decision.'), 409);
-  if (action === 'found') {
+  const post = getPost(db, id);
+  if (post.state !== 'unknown') throw new UserError(msg('That post no longer needs a decision.'), 409);
+  if (action === 'found' && post.replaces) {
+    db.prepare("UPDATE social_posts SET state = 'scheduled', note = '', check_at = 0 WHERE id = ?").run(id);
+    finishChange(db, id, post.replaces, [post.replaces]);
+  } else if (action === 'found') {
     db.prepare("UPDATE social_posts SET state = 'scheduled', note = ? WHERE id = ?").run(msg('Marked as in SmartPost by you. Its status is not tracked here.'), id);
   } else if (action === 'retry') {
     requireLive(db);

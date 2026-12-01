@@ -1,11 +1,12 @@
 // The real computer behind "npm run setup". The conversation is in src/setup/wizard.ts.
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { accessSync, chmodSync, constants, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { finishSetup, runSetup, SetupStopped, type System } from '../src/setup/wizard.ts';
-import { SERVER_LABEL } from '../src/setup/service.ts';
+import { realHost, steadyNode } from '../src/setup/host.ts';
+import { cannotInstall, InstallProblem, installService } from '../src/setup/install.ts';
 import { newSetupCode } from '../src/server/auth.ts';
 import { loadConfig } from '../src/server/config.ts';
 import { openDb } from '../src/server/db.ts';
@@ -28,15 +29,6 @@ function find(command: string): string | null {
   }
   return null;
 }
-
-const serviceRunning = () => {
-  try {
-    execFileSync('launchctl', ['print', `gui/${userId}/${SERVER_LABEL}`], { stdio: 'ignore' });
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 const system: System = {
   platform: process.platform,
@@ -87,7 +79,13 @@ const system: System = {
       db.close();
     }
   },
-  alreadyRunning: () => isInUse(dataDir) && !serviceRunning(),
+  cannotRunInBackground: () => cannotInstall(realHost()),
+  installServer: async (port) => {
+    await installService(realHost(), { root, dataDir, port, node: steadyNode(), env: { SHOUTFETTI_DATA: dataDir } })
+      .catch((error: Error) => {
+        throw error instanceof InstallProblem ? new SetupStopped(error.message) : error;
+      });
+  },
   openBrowser: (url) => {
     const opener = process.platform === 'darwin' ? 'open' : 'xdg-open';
     if (find(opener)) spawn(opener, [url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
@@ -100,9 +98,9 @@ try {
   if (outcome.background) {
     await finishSetup(system, outcome);
   } else if (isInUse(dataDir)) {
-    console.log('\nShoutfetti is already running. Stop it and start it again (npm start) to use these settings.');
+    console.log('\nShoutfetti is already running. Stop it and start it again to use these settings.');
   } else {
-    console.log('\nStarting Shoutfetti in this window. Keep it open; press Control-C to stop. Next time: npm start');
+    console.log('\nStarting Shoutfetti in this window. Keep it open; press Control-C to stop.');
     const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server/index.ts'], {
       // The server's own first-time code is hidden: setup shows one that matches the browser.
       cwd: root, stdio: ['ignore', 'ignore', 'inherit'],

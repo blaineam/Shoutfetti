@@ -125,7 +125,7 @@ export async function startFakeTwilio() {
 if (import.meta.main) {
   const fake = await startFakeTwilio();
   console.log(`Pretend Twilio at ${fake.origin}. Nothing reaches a real phone.`);
-  console.log(`Start Shoutfetti with:  SHOUTFETTI_TWILIO_API=${fake.origin} SHOUTFETTI_DATA=~/.shoutfetti-demo npm start`);
+  console.log(`Start Shoutfetti with:  SHOUTFETTI_TWILIO_API=${fake.origin} SHOUTFETTI_DATA=~/.shoutfetti-demo npm run serve`);
   console.log(`Account SID ${FAKE.accountSid}\nAuth Token  ${FAKE.authToken}\nNumber      ${FAKE.number}`);
   let shown = 0;
   setInterval(() => {

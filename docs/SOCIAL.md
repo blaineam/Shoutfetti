@@ -115,6 +115,38 @@ when it is full is not in its API description.
 SmartPost's API has no drafts, so Shoutfetti's drafts stay on your computer and do not appear in
 SmartPost's own Drafts page.
 
+## Posts made in SmartPost
+
+The calendar and **Home** also show posts you made in SmartPost itself, so you can see everything
+that is going out. They have a **dotted edge**. Open one to read its words, **watch its video or
+see its pictures**, and check its accounts and status. Files are streamed through your computer;
+your SmartPost token is never sent to the address they come from.
+
+Shoutfetti reads the list when you open Home or Social, then at most every 30 minutes while one
+stays open. **Check SmartPost now** reads it again sooner, at most once a minute. Each read uses
+several requests from your plan: one for each 50 scheduled posts, plus up to six for published
+ones. With a long history, older published posts are left out, and a note says so. If SmartPost
+cannot be read, the last list stays on the calendar with the reason.
+
+SmartPost may keep one post for each account. Posts with the same words, time and number of files
+are shown as one, and each is edited or cancelled separately. SmartPost's drafts are not in its
+API.
+
+### Editing one
+
+Open a post that has not gone out and press **Edit post**. Shoutfetti copies its files into your
+library, which can take a minute for a video.
+
+> **Fill in the settings again.** SmartPost's API changes a post by replacing all of it, but does
+> not say what all its settings are. Different words per account, **Story**, YouTube's title,
+> category, privacy and made-for-kids answer, TikTok privacy and a Pin link come back **empty**.
+> Anything left empty is reset, and so are settings Shoutfetti does not have, such as YouTube's
+> license and subscriber notices or TikTok's comment, duet and stitch choices. If that matters,
+> edit the post in SmartPost instead.
+
+Press **Review change**, confirm that you filled in what the post needs, then **Replace in
+SmartPost**. **Cancel post** removes it from SmartPost.
+
 ## What the states mean
 
 | State | Meaning | What to do |
@@ -142,10 +174,14 @@ tracks that post's status.
 
 ## Change, cancel, switch off
 
-- Open a post on the calendar to change its time or cancel it. For a post SmartPost already has,
-  the change is made in SmartPost too. If SmartPost made more than one post from it, change its
-  time in SmartPost, or cancel and schedule again.
-- You cannot edit the words or files of a scheduled post. Cancel it and schedule a new one.
+- Open a post on the calendar and press **Edit post** to change its words, files, accounts,
+  settings or time. A post that has not reached SmartPost goes back to being a draft first.
+- For a post SmartPost has, the change **replaces** it. It needs posting switched on and goes
+  through the same preview. Every file is uploaded again, and only then is the original replaced.
+  Just before that, Shoutfetti checks the original has not started publishing or been removed. If
+  anything fails, the original stays scheduled as it was. A change never creates a second post.
+- **Change time** and **Cancel post** are also on each post. If SmartPost made more than one post
+  from one of yours, edit it in SmartPost, or cancel and schedule again.
 - Published posts must be removed on the network itself.
 - **Switch posting off** holds everything still waiting on your computer. **Posts SmartPost
   already has still publish.** Cancel those one by one.
@@ -200,7 +236,9 @@ Use an account you can safely post to, and delete the posts afterwards.
 3. Schedule one picture. Then one short video.
 4. For YouTube and TikTok, check who can see the video before using real content.
 5. Schedule a post, change its time, and check SmartPost. Then cancel it and check again.
-6. Run a two-row CSV file twice. The second run must say **skip** for both.
-7. Check **Accounts** for how many requests that used against your plan.
+6. Edit the words of a test post that is days away, and check in SmartPost that the video and
+   every setting are as you expect and that there is still only one post.
+7. Run a two-row CSV file twice. The second run must say **skip** for both.
+8. Check **Accounts** for how many requests that used against your plan.
 
 If anything differs, switch posting off and note exactly what SmartPost showed.

@@ -1,6 +1,6 @@
 // Pieces shared by the social screens and the Home page.
 import { Film, Image as ImageIcon, Type } from 'lucide-react';
-import { type Platform, PLATFORMS, POST_STATES, type PostState, type SocialAccount, type SocialMedia, type SocialPost } from '../../../src/shared/social.ts';
+import { type OutsidePost, type Platform, PLATFORMS, POST_STATES, type PostState, type SocialAccount, type SocialMedia, type SocialPost } from '../../../src/shared/social.ts';
 import { formatDate, language, t } from '../i18n.ts';
 
 /** Initials in the network's own corner of the color wheel. No network logos are used. */
@@ -55,6 +55,24 @@ export function PostRow({ post, accounts, media, href, onOpen }: {
       <span className="post-text">
         <strong>{post.content.slice(0, 90) || t('(no words)')}</strong>
         <span className="muted">{formatDate(post.scheduledAt)}</span>
+      </span>
+      <span className="post-meta">
+        <span className="platforms">{platforms.map((p) => <PlatformBadge key={p} platform={p} />)}</span>
+        <StateBadge state={post.state} />
+      </span>
+    </>
+  );
+  return onOpen ? <button type="button" className="post-row" onClick={onOpen}>{body}</button> : <a className="post-row" href={href}>{body}</a>;
+}
+
+/** A post made in SmartPost, in the same shape as the others. */
+export function OutsideRow({ post, href, onOpen }: { post: OutsidePost; href?: string; onOpen?: () => void }) {
+  const platforms = [...new Set(post.destinations.map((d) => d.platform))];
+  const body = (
+    <>
+      <span className="post-text">
+        <strong>{post.content.slice(0, 90) || t('(no words)')}</strong>
+        <span className="muted">{formatDate(post.scheduledAt)} · {t('Made in SmartPost')}</span>
       </span>
       <span className="post-meta">
         <span className="platforms">{platforms.map((p) => <PlatformBadge key={p} platform={p} />)}</span>

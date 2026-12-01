@@ -26,6 +26,7 @@ interface Stored {
   content: string;
   postTime: string;
   media: string[];
+  mediaUrls: string[];
   destinations: Array<{ connectedAccountId: number; accountType: string; name: string; status: string; publishedUrl: string | null; error: string | null }>;
   mediaProcessing: Array<{ url: string; status: string }>;
   sent: Record<string, any>;
@@ -38,6 +39,11 @@ export async function startFakeSmartPost(port = 0) {
     posts: new Map<number, Stored>(),
     uploads: new Map<string, { filename: string; contentType: string; size: number; bytes: Buffer | null }>(),
     postFaults: [] as PostFault[],
+    putFaults: [] as PostFault[],
+    /** When on, a changed post gets a new number. */
+    renumberOnChange: false,
+    /** Refuses this many file reads, as an expired address would be. */
+    expiredReads: 0,
     /** Runs while an upload or a new post is being handled, for testing changes made mid-send. */
     during: null as null | ((step: 'upload' | 'create') => void),
     uploadFaults: [] as number[],
@@ -72,6 +78,23 @@ export async function startFakeSmartPost(port = 0) {
       upload.bytes = raw;
       return send(200, {});
     }
+    if (url.pathname.startsWith('/upload/') && request.method === 'GET') {
+      if (request.headers.authorization) return send(400, { title: 'Unexpected Authorization header' });
+      if (state.expiredReads > 0) {
+        state.expiredReads--;
+        return send(403, {});
+      }
+      const stored = state.uploads.get(url.pathname.slice(8).replace(/\.\w+$/, ''));
+      if (!stored?.bytes) return send(404, {});
+      const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '');
+      const start = range ? Number(range[1]) : 0;
+      const end = range?.[2] ? Math.min(Number(range[2]), stored.bytes.length - 1) : stored.bytes.length - 1;
+      response.writeHead(range ? 206 : 200, {
+        'content-type': stored.contentType, 'accept-ranges': 'bytes', 'content-length': String(end - start + 1),
+        ...(range ? { 'content-range': `bytes ${start}-${end}/${stored.bytes.length}` } : {}),
+      });
+      return void response.end(stored.bytes.subarray(start, end + 1));
+    }
     if (!authorized) return send(401, { title: 'Unauthorized' });
 
     if (url.pathname === '/v1/public/usage') {
@@ -94,6 +117,8 @@ export async function startFakeSmartPost(port = 0) {
     };
     const build = (id: number, input: Record<string, any>): Stored => ({
       id, content: input.content, postTime: input.scheduledAt, media: input.media ?? [], sent: input,
+      // Real addresses end in the file's type.
+      mediaUrls: (input.media ?? []).map((m: string) => `${origin}/upload/${m}${/\.\w+$/.exec(state.uploads.get(m)?.filename ?? '')?.[0] ?? ''}`),
       destinations: input.destinations.map((d: any) => {
         const account = state.accounts.find((a) => a.id === d.userAccountId)!;
         return { connectedAccountId: account.id, accountType: account.accountType, name: account.name, status: 'scheduled', publishedUrl: null, error: null };
@@ -117,7 +142,9 @@ export async function startFakeSmartPost(port = 0) {
     }
     if (url.pathname === '/v1/public/posts' && request.method === 'GET') {
       if (state.listDown) return send(503, {});
-      const wanted = [...state.posts.values()].filter((p) => p.destinations.some((d) => d.status === (url.searchParams.get('status') ?? d.status)));
+      const status = url.searchParams.get('status');
+      const done = (p: Stored) => p.destinations.every((d) => d.status === 'published' || d.status === 'failed');
+      const wanted = [...state.posts.values()].filter((p) => !status || (status === 'complete') === done(p));
       const page = Number(url.searchParams.get('page') ?? 1);
       const pageSize = Number(url.searchParams.get('page_size') ?? 20);
       return send(200, { items: wanted.slice((page - 1) * pageSize, page * pageSize), page, pageSize, totalCount: wanted.length });
@@ -131,11 +158,18 @@ export async function startFakeSmartPost(port = 0) {
         return send(204);
       }
       if (request.method === 'PUT') {
+        const fault = state.putFaults.shift();
+        if (fault === 'hang-up') return void request.socket.destroy();
+        if (fault === 'reject') return send(409, { title: 'Conflict', detail: 'The simulator refused this change.' });
+        if (fault === 'busy') return send(429, { title: 'Too many requests' }, { 'retry-after': '600' });
         const input = JSON.parse(raw.toString());
         const problem = check(input);
         if (problem) return send(400, { detail: problem });
-        state.posts.set(post.id, build(post.id, input));
-        return send(204);
+        const id = state.renumberOnChange ? state.next++ : post.id;
+        state.posts.delete(post.id);
+        state.posts.set(id, build(id, input));
+        if (fault === 'accept-then-hang-up') return void request.socket.destroy();
+        return send(200, { postIds: [id] });
       }
     }
     return send(404, { title: 'Not found' });
@@ -146,6 +180,23 @@ export async function startFakeSmartPost(port = 0) {
   return {
     state,
     url: origin,
+    /** A post made in SmartPost itself, not through Shoutfetti. */
+    addOutside(content: string, postTime: string, accountIds: number[], files: Array<{ type: string; extension: string; bytes: Buffer }> = []): number {
+      const id = state.next++;
+      const mediaUrls = files.map((file) => {
+        const reference = `media-${state.next++}`;
+        state.uploads.set(reference, { filename: `a.${file.extension}`, contentType: file.type, size: file.bytes.length, bytes: file.bytes });
+        return `${origin}/upload/${reference}.${file.extension}`;
+      });
+      state.posts.set(id, {
+        id, content, postTime, media: [], mediaUrls, mediaProcessing: [], sent: {},
+        destinations: accountIds.map((accountId) => {
+          const account = state.accounts.find((a) => a.id === accountId)!;
+          return { connectedAccountId: account.id, accountType: account.accountType, name: account.name, status: 'scheduled', publishedUrl: null, error: null };
+        }),
+      });
+      return id;
+    },
     /** What the real service does when a post's time comes. */
     publish(id: number, failed: number[] = []) {
       for (const d of state.posts.get(id)!.destinations) {
@@ -167,7 +218,7 @@ if (import.meta.main) {
   console.log(`Pretend SmartPost at ${fake.url}  (nothing is posted anywhere)`);
   console.log('First make the demo folder, once:  npm run demo');
   // Always the demo folder, so the pretend token never lands in real data.
-  console.log(`Then start Shoutfetti with:  SHOUTFETTI_DATA="$HOME/.shoutfetti-demo" SHOUTFETTI_SMARTPOST_API=${fake.url} npm start`);
+  console.log(`Then start Shoutfetti with:  SHOUTFETTI_DATA="$HOME/.shoutfetti-demo" SHOUTFETTI_SMARTPOST_API=${fake.url} npm run serve`);
   console.log(`Then enter this token under Social:  ${FAKE_SMARTPOST_TOKEN}`);
   // Posts "publish" when their time comes.
   setInterval(() => {

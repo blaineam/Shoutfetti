@@ -14,7 +14,8 @@ export function purgePlans(db: DB): void {
 
 export function savePlan(db: DB, kind: string, payload: unknown, outcome: unknown, actor: string) {
   purgePlans(db);
-  const planId = randomBytes(12).toString('base64url');
+  // Letters and digits only: an ID starting with "-" reads as an option on the command line.
+  const planId = randomBytes(12).toString('hex');
   const expiresAt = Date.now() + LIFETIME_MS;
   db.prepare('INSERT INTO plans (id, kind, payload, digest, actor, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
     .run(planId, kind, JSON.stringify(payload), digestOf(outcome), actor, expiresAt);

@@ -36,7 +36,7 @@ the files again: adding the same file repairs its entry.
 
 ## Restoring
 
-1. Stop the server. For the Mac service: `npm run install-mac -- --uninstall`.
+1. Stop the server: `npm run stop`, or Control-C in its window.
 2. Check the backup, which changes nothing:
 
    ```sh
@@ -50,7 +50,7 @@ the files again: adding the same file repairs its entry.
    ```
 
    On a new computer add `--key-file /path/to/your/saved/backup.key`.
-4. Start again, and for the Mac service run the installer again.
+4. Start again with `npm start`.
 
 With Docker:
 

@@ -24,6 +24,8 @@ Tests never contact Twilio, a mail provider or SmartPost: they use the pretend s
 | `npm test` | Unit and API tests |
 | `npm run e2e` | The whole app, then a real first-time setup and the setup guide, in headless Chrome |
 | `npm run setup` | The setup command |
+| `npm run serve` | The app in this window |
+| `npm start` | Installs it in the background on your computer |
 | `npm run demo` | A demo data folder |
 | `npm run fake-twilio` | The Twilio simulator |
 | `npm run fake-email` | The pretend mail server |
@@ -45,7 +47,7 @@ Tests never contact Twilio, a mail provider or SmartPost: they use the pretend s
 | `src/cli/` | The command line |
 | `web/src/` | React app |
 | `test/` | Tests. `texting.test.ts` is the release gate for sending |
-| `scripts/` | Installer, simulator, demo, browser test, screenshots |
+| `scripts/` | Background service, simulator, demo, browser test, screenshots |
 
 ## Rules that must hold
 

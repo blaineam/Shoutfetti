@@ -13,9 +13,11 @@ import { createToken } from '../src/server/auth.ts';
 import { createBackup, restoreBackup } from '../src/server/backup.ts';
 import { loadConfig } from '../src/server/config.ts';
 import { openDb } from '../src/server/db.ts';
+import { savePlan } from '../src/server/plans.ts';
 import { SecretBox } from '../src/server/secrets.ts';
 import { addSocialMedia, deleteSocialMedia, mediaDir } from '../src/server/social/media.ts';
-import { applyPosts, cancelPost, check, cleanDraft, getPost, listPosts, planDrafts, planPosts, reschedule, resolvePost, saveDraft, saveDrafts } from '../src/server/social/posts.ts';
+import { applyPosts, cancelPost, check, cleanDraft, getPost, listPosts, planDrafts, planPosts, reschedule, resolvePost, saveDraft, saveDrafts, unschedule } from '../src/server/social/posts.ts';
+import { cancelOutside, FRESH_MS, outsideFile, outsidePosts, prepareEdit, remoteTime } from '../src/server/social/outside.ts';
 import { probeVideo } from '../src/server/social/probe.ts';
 import { Publisher } from '../src/server/social/publisher.ts';
 import { checkPost } from '../src/server/social/rules.ts';
@@ -578,4 +580,266 @@ test('YouTube’s made-for-kids answer is sent only when someone gave it', async
   const sent = [...w.fake.state.posts.values()].map((p) => p.sent.destinations[0]);
   assert.equal(sent[0].youTubeMadeForKids, false);
   assert.ok(!('youTubeMadeForKids' in sent[1]));
+});
+
+const lists = (w: Awaited<ReturnType<typeof world>>) => w.fake.state.requests.filter((r) => r.method === 'GET' && r.path === '/v1/public/posts').length;
+
+test('posts made in SmartPost are shown, without repeating the ones made here', async (t) => {
+  const w = await world(t);
+  w.schedule(w.draft({ content: 'Made here' }));
+  await w.tick();
+  const later = new Date(w.clock() + 5 * HOUR).toISOString();
+  const theirs = w.fake.addOutside('Made over there', later, [FACE, SKY]);
+  const done = w.fake.addOutside('Already out', new Date(w.clock() - HOUR).toISOString(), [FACE]);
+  w.fake.publish(done);
+  const before = w.fake.state.requests.length;
+  const found = await outsidePosts(w.db, w.box, w.config, w.clock());
+  assert.deepEqual(found.posts.map((p) => [p.content, p.state, p.ids]), [['Already out', 'published', [done]], ['Made over there', 'scheduled', [theirs]]]);
+  assert.deepEqual(found.posts[1]!.destinations.map((d) => d.platform), ['facebook', 'bluesky']);
+  assert.match(found.posts[0]!.destinations[0]!.url, /^https:/);
+  assert.equal(found.checkedAt, w.clock());
+  assert.ok(w.fake.state.requests.slice(before).every((r) => r.method === 'GET'), 'only reading');
+  assert.equal(listPosts(w.db).length, 1, 'nothing is copied into the posts made here');
+});
+
+test('one post kept as one per account is shown once', async (t) => {
+  const w = await world(t);
+  const at = new Date(w.clock() + HOUR).toISOString();
+  const ids = [w.fake.addOutside('Same words', at, [FACE]), w.fake.addOutside('Same words', at, [SKY])];
+  w.fake.publish(ids[0]!);
+  const found = await outsidePosts(w.db, w.box, w.config, w.clock());
+  assert.deepEqual(found.posts.map((p) => [p.ids, p.destinations.length, p.state]), [[ids, 2, 'scheduled']]);
+});
+
+test('SmartPost is not asked again until the list is old, or someone asks', async (t) => {
+  const w = await world(t);
+  const at = new Date(w.clock() + 5 * HOUR).toISOString();
+  await outsidePosts(w.db, w.box, w.config, w.clock());
+  const first = lists(w);
+  w.fake.addOutside('New over there', at, [FACE]);
+  assert.equal((await outsidePosts(w.db, w.box, w.config, w.clock() + FRESH_MS - 1)).posts.length, 0);
+  await outsidePosts(w.db, w.box, w.config, w.clock() + 1000, true);
+  assert.equal(lists(w), first, 'the button cannot be hammered');
+  assert.equal((await outsidePosts(w.db, w.box, w.config, w.clock() + 2 * MINUTE, true)).posts.length, 1);
+  const second = lists(w);
+  await Promise.all([1, 2, 3].map(() => outsidePosts(w.db, w.box, w.config, w.clock() + 2 * HOUR)));
+  assert.equal(lists(w), second + first, 'several screens asking at once make one look');
+});
+
+test('when SmartPost cannot be read, the last list stays and says why', async (t) => {
+  const w = await world(t);
+  w.fake.addOutside('Kept', new Date(w.clock() + HOUR).toISOString(), [FACE]);
+  await outsidePosts(w.db, w.box, w.config, w.clock());
+  w.fake.state.listDown = true;
+  const found = await outsidePosts(w.db, w.box, w.config, w.clock() + FRESH_MS);
+  assert.equal(found.posts.length, 1);
+  assert.match(found.problem, /SmartPost answered 503/);
+  const asked = lists(w);
+  await outsidePosts(w.db, w.box, w.config, w.clock() + FRESH_MS + MINUTE);
+  assert.equal(lists(w), asked, 'a failure is not retried straight away');
+  w.fake.state.listDown = false;
+  assert.equal((await outsidePosts(w.db, w.box, w.config, w.clock() + 2 * FRESH_MS)).problem, '');
+});
+
+test('disconnecting or changing the token forgets SmartPost’s list', async (t) => {
+  const w = await world(t);
+  w.fake.addOutside('Old account', new Date(w.clock() + HOUR).toISOString(), [FACE]);
+  await outsidePosts(w.db, w.box, w.config, w.clock());
+  await connect(w.db, w.box, w.config, FAKE_SMARTPOST_TOKEN, 't', w.clock());
+  w.fake.state.listDown = true;
+  assert.deepEqual((await outsidePosts(w.db, w.box, w.config, w.clock() + 1)).posts, []);
+  w.fake.state.listDown = false;
+  await outsidePosts(w.db, w.box, w.config, w.clock() + FRESH_MS + 1);
+  disconnect(w.db, 't');
+  assert.deepEqual(await outsidePosts(w.db, w.box, w.config, w.clock() + 3 * FRESH_MS), { posts: [], checkedAt: null, olderLeftOut: false, problem: '' });
+});
+
+test('a long history is read from its newer end, whichever way SmartPost sorts it', async (t) => {
+  const w = await world(t);
+  for (const direction of [1, -1]) {
+    w.fake.state.posts.clear();
+    for (let i = 0; i < 420; i++) {
+      const age = direction === 1 ? 420 - i : i + 1;
+      w.fake.publish(w.fake.addOutside(`Age ${age}`, new Date(w.clock() - age * HOUR).toISOString(), [FACE]));
+    }
+    const { items, leftOut } = await smartpost(w.db, w.box, w.config)!.finished();
+    assert.equal(leftOut, true);
+    const texts = new Set(items.map((p) => p.content));
+    assert.ok(texts.has('Age 1') && texts.has('Age 200'), `the newest are there (${direction})`);
+    assert.ok(items.length <= 300, 'and the number of requests is limited');
+  }
+});
+
+test('a preview’s ID can always be typed after --plan', () => {
+  const db = openDb(':memory:');
+  for (let i = 0; i < 600; i++) assert.match(savePlan(db, 'social', [], i, 't').planId, /^[0-9a-f]{24}$/);
+  db.close();
+});
+
+test('a time from SmartPost without a zone is read as UTC', () => {
+  assert.equal(remoteTime('2027-05-01T10:00:00'), Date.parse('2027-05-01T10:00:00Z'));
+  assert.equal(remoteTime('2027-05-01T10:00:00.123'), Date.parse('2027-05-01T10:00:00.123Z'));
+  assert.equal(remoteTime('2027-05-01T10:00:00+02:00'), Date.parse('2027-05-01T08:00:00Z'));
+});
+
+type World = Awaited<ReturnType<typeof world>>;
+const clip = () => ({ type: 'video/mp4', extension: 'mp4', bytes: sampleMp4() });
+const bytes = async (body: ReadableStream) => Buffer.from(await new Response(body).arrayBuffer());
+
+/** A video post made in SmartPost, already read into the saved list. */
+async function overThere(w: World, content = 'Over there', accountsFor = [FACE]) {
+  const id = w.fake.addOutside(content, new Date(w.clock() + 5 * HOUR).toISOString(), accountsFor, [clip()]);
+  await outsidePosts(w.db, w.box, w.config, w.clock());
+  return id;
+}
+const puts = (w: World) => w.fake.state.requests.filter((r) => r.method === 'PUT' && r.path.startsWith('/v1/'));
+
+test('a SmartPost video can be watched here, without its address or the token leaving the server', async (t) => {
+  const w = await world(t);
+  const id = await overThere(w);
+  const [post] = (await outsidePosts(w.db, w.box, w.config, w.clock())).posts;
+  assert.deepEqual(post!.media, [{ kind: 'video', path: `/api/social/outside/${id}/media/0` }]);
+  const before = w.fake.state.requests.length;
+  const whole = await outsideFile(w.db, w.box, w.config, id, 0);
+  assert.equal(whole.headers['Content-Type'], 'video/mp4');
+  assert.deepEqual(await bytes(whole.body), sampleMp4());
+  const part = await outsideFile(w.db, w.box, w.config, id, 0, 'bytes=2-5');
+  assert.equal(part.status, 206);
+  assert.deepEqual(await bytes(part.body), sampleMp4().subarray(2, 6));
+  assert.ok(w.fake.state.requests.slice(before).every((r) => !r.authorized));
+  await assert.rejects(outsideFile(w.db, w.box, w.config, id, 1), /not available/);
+  await assert.rejects(outsideFile(w.db, w.box, w.config, 9999, 0), /not available/);
+});
+
+test('an expired file address is read again, and only pictures and video are passed on', async (t) => {
+  const w = await world(t);
+  const id = await overThere(w);
+  w.fake.state.expiredReads = 1;
+  assert.equal((await outsideFile(w.db, w.box, w.config, id, 0)).status, 200);
+  const page = w.fake.addOutside('Page', new Date(w.clock() + HOUR).toISOString(), [FACE], [{ type: 'text/html', extension: 'html', bytes: Buffer.from('<script>1</script>') }]);
+  await outsidePosts(w.db, w.box, w.config, w.clock() + FRESH_MS);
+  await assert.rejects(outsideFile(w.db, w.box, w.config, page, 0), /not available/);
+});
+
+test('a list saved without file addresses is read again at once', async (t) => {
+  const w = await world(t);
+  await overThere(w);
+  w.db.prepare("UPDATE social SET value = ? WHERE key = 'outside'")
+    .run(JSON.stringify({ items: [{ id: 1, content: 'x', at: w.clock(), mediaCount: 1, destinations: [] }], checkedAt: w.clock(), olderLeftOut: false }));
+  const found = await outsidePosts(w.db, w.box, w.config, w.clock() + 1);
+  assert.deepEqual(found.posts.map((p) => p.content), ['Over there']);
+});
+
+test('editing a SmartPost post replaces it, after a preview, and never makes a second one', async (t) => {
+  const w = await world(t);
+  w.fake.state.renumberOnChange = true;
+  const id = await overThere(w);
+  const draft = await prepareEdit(w.db, w.box, w.config, id, 't');
+  assert.deepEqual([draft.content, draft.replaces, draft.destinations, draft.media.length], ['Over there', id, [{ accountId: FACE }], 1]);
+  assert.equal(puts(w).length, 0, 'getting ready changes nothing');
+  assert.throws(() => saveDraft(w.db, draft, 't'), /cannot be saved as a draft/);
+  w.schedule(cleanDraft({ ...draft, content: 'New words' }));
+  assert.equal(puts(w).length, 0);
+  // While it waits, only the new version is shown, and a second change is refused.
+  assert.deepEqual((await outsidePosts(w.db, w.box, w.config, w.clock())).posts, []);
+  assert.match(w.schedule(cleanDraft({ ...draft, content: 'Other words' }))[0]!.reason, /not finished/);
+  await w.tick();
+  assert.equal(w.fake.state.creates, 0);
+  const [stored, ...more] = [...w.fake.state.posts.values()];
+  assert.equal(more.length, 0);
+  assert.equal(stored!.content, 'New words');
+  assert.notEqual(stored!.id, id);
+  const [mine] = listPosts(w.db);
+  assert.deepEqual([mine!.state, mine!.remoteId, mine!.replaces], ['scheduled', stored!.id, undefined]);
+  assert.deepEqual((await outsidePosts(w.db, w.box, w.config, w.clock() + FRESH_MS)).posts, []);
+});
+
+test('a refused change leaves the original, which stays on the calendar', async (t) => {
+  const w = await world(t);
+  const id = await overThere(w);
+  const draft = await prepareEdit(w.db, w.box, w.config, id, 't');
+  w.schedule(cleanDraft({ ...draft, content: 'New words' }));
+  w.fake.state.putFaults.push('reject');
+  await w.tick();
+  assert.equal(listPosts(w.db)[0]!.state, 'failed');
+  assert.match(listPosts(w.db)[0]!.note, /refused this change/);
+  assert.equal(w.fake.state.posts.get(id)!.content, 'Over there');
+  assert.equal(w.fake.state.creates, 0);
+  assert.equal((await outsidePosts(w.db, w.box, w.config, w.clock())).posts.length, 1);
+});
+
+test('a change is not sent if the original has gone out or been removed meanwhile', async (t) => {
+  for (const happens of ['published', 'removed']) {
+    const w = await world(t);
+    const id = await overThere(w);
+    w.schedule(cleanDraft({ ...(await prepareEdit(w.db, w.box, w.config, id, 't')), content: 'New words' }));
+    // It happens while the video is uploading, the longest step.
+    w.fake.state.during = (step) => { if (step === 'upload') happens === 'removed' ? w.fake.state.posts.delete(id) : w.fake.publish(id); };
+    await w.tick();
+    assert.equal(listPosts(w.db)[0]!.state, 'failed', happens);
+    assert.match(listPosts(w.db)[0]!.note, /nothing was changed/);
+    assert.equal(puts(w).length, 0);
+    assert.equal(w.fake.state.creates, 0);
+  }
+});
+
+test('a post that has started publishing cannot be edited or cancelled', async (t) => {
+  const w = await world(t);
+  const id = await overThere(w);
+  w.fake.publish(id);
+  await assert.rejects(prepareEdit(w.db, w.box, w.config, id, 't'), /started publishing/);
+  await assert.rejects(cancelOutside(w.db, w.box, w.config, id, 't'), /started publishing/);
+  assert.ok(w.fake.state.posts.has(id));
+});
+
+test('a SmartPost post can be cancelled, but only one from the list', async (t) => {
+  const w = await world(t);
+  const id = await overThere(w);
+  const unseen = w.fake.addOutside('Not read yet', new Date(w.clock() + HOUR).toISOString(), [FACE]);
+  await assert.rejects(cancelOutside(w.db, w.box, w.config, unseen, 't'), /no longer in SmartPost/);
+  await cancelOutside(w.db, w.box, w.config, id, 't');
+  assert.deepEqual([...w.fake.state.posts.keys()], [unseen]);
+  assert.deepEqual((await outsidePosts(w.db, w.box, w.config, w.clock())).posts, []);
+});
+
+test('an unclear change is not resent by itself, and "found" retires the old version', async (t) => {
+  const w = await world(t);
+  w.schedule(w.draft({ content: 'First words' }));
+  await w.tick();
+  const [first] = listPosts(w.db);
+  // Only the account's words differ, which still counts as a change.
+  w.schedule(cleanDraft({ ...first!, destinations: [{ accountId: FACE, caption: 'Just here' }], replaces: first!.remoteId! }));
+  w.fake.state.putFaults.push('accept-then-hang-up');
+  await w.tick(10_000);
+  const change = listPosts(w.db).find((p) => p.replaces)!;
+  assert.equal(change.state, 'unknown');
+  await w.tick(HOUR / 2);
+  assert.equal(puts(w).length, 1);
+  resolvePost(w.db, change.id, 'found', 't');
+  assert.deepEqual(listPosts(w.db).map((p) => [p.id === change.id, p.state]).sort(), [[false, 'cancelled'], [true, 'scheduled']]);
+});
+
+test('a change needs posting on, a real target and no more room in SmartPost', async (t) => {
+  const w = await world(t);
+  const id = await overThere(w);
+  const draft = await prepareEdit(w.db, w.box, w.config, id, 't');
+  assert.match(w.schedule(cleanDraft({ ...draft, replaces: 424242 }))[0]!.reason, /can no longer be changed/);
+  setSlotLimit(w.db, 1, 't');
+  w.schedule(cleanDraft({ ...draft, content: 'Full queue' }));
+  await w.tick();
+  assert.equal(w.fake.state.posts.get(w.fake.state.posts.keys().next().value!)!.content, 'Full queue');
+  setSocialLive(w.db, false, 't');
+  assert.throws(() => planPosts(w.db, [{ row: 1, draft }], 't', w.clock()), /posting is off/i);
+});
+
+test('a post not yet in SmartPost goes back to a draft to be edited', async (t) => {
+  const w = await world(t);
+  w.schedule(w.draft());
+  const [post] = listPosts(w.db);
+  assert.equal(unschedule(w.db, post!.id, 't').state, 'draft');
+  await w.tick();
+  assert.equal(w.fake.state.creates, 0);
+  w.schedule(w.draft({ content: 'Again' }));
+  await w.tick(10_000);
+  assert.throws(() => unschedule(w.db, listPosts(w.db).find((p) => p.content === 'Again')!.id, 't'), /no longer be changed/);
 });

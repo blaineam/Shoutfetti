@@ -25,6 +25,7 @@ export function PostDetails({ post, accounts, media, onClose, onChanged, onEdit 
       <p className="row"><StateBadge state={post.state} /><span className="muted">{formatDate(post.scheduledAt)}</span></p>
       <ErrorNote>{error}</ErrorNote>
       {post.note && <div className="notice">{tm(post.note)}</div>}
+      {post.replaces && post.state !== 'cancelled' && <div className="notice warn">{t('This is a change to a post in SmartPost. Until it arrives there, the old version stays scheduled.')}</div>}
       <p className="post-body">{post.content || t('(no words)')}</p>
       {files.map((m) => (m.kind === 'video'
         ? <video key={m.id} className="player" src={mediaUrl(m.id)} controls playsInline preload="metadata" />
@@ -45,6 +46,16 @@ export function PostDetails({ post, accounts, media, onClose, onChanged, onEdit 
           );
         })}
       </ul>
+      {!post.replaces && post.state === 'scheduled' && post.remoteId !== null && (
+        <p><button className="primary" disabled={busy} onClick={() => onEdit({ ...fromPost(post, null), when: toLocalInput(post.scheduledAt), replaces: post.remoteId! })}>{t('Edit post')}</button></p>
+      )}
+      {!post.replaces && (post.state === 'queued' || post.state === 'held') && (
+        <p><button className="primary" disabled={busy} onClick={() => run(async () => {
+          const draft = await api<SocialPost>(`/api/social/posts/${post.id}/unschedule`, 'POST', {});
+          onChanged();
+          onEdit(fromPost(draft, draft.id));
+        })}>{t('Edit post')}</button></p>
+      )}
       {movable && (
         <form className="row end" onSubmit={(e) => {
           e.preventDefault();
