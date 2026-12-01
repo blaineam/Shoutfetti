@@ -1,0 +1,94 @@
+import { RefreshCw } from 'lucide-react';
+import { useState } from 'react';
+import type { SocialStatus } from '../../../src/shared/social.ts';
+import { api } from '../api.ts';
+import { ErrorNote, useAction, when } from '../ui.tsx';
+import { PlatformBadge, platformName } from './socialParts.tsx';
+import { t, tm } from '../i18n.ts';
+
+export function SocialConnection({ status, reload }: { status: SocialStatus; reload: () => void }) {
+  const [token, setToken] = useState('');
+  const [replacing, setReplacing] = useState(false);
+  const { run, busy, error } = useAction();
+  const act = (work: () => Promise<unknown>) => run(async () => {
+    await work();
+    reload();
+    dispatchEvent(new Event('texting-changed'));
+  });
+  const form = (
+    <form onSubmit={(e) => {
+      e.preventDefault();
+      void act(async () => {
+        await api('/api/social/token', 'PUT', { token });
+        setToken('');
+        setReplacing(false);
+      });
+    }}>
+      <label>{t('SmartPost API token')}<input type="password" autoComplete="off" required value={token} onChange={(e) => setToken(e.target.value)} /></label>
+      <p><button className="primary" disabled={busy}>{t('Connect')}</button></p>
+    </form>
+  );
+
+  return (
+    <>
+      <ErrorNote>{error}</ErrorNote>
+      {status.problem && <div className="notice bad">{tm(status.problem)}</div>}
+      {!status.connected ? (
+        <div className="card">
+          <h2>{t('Connect SmartPost')}</h2>
+          <ol>
+            <li>{t('Create a SmartPost account and connect your social accounts there.')}</li>
+            <li>{t('In the SmartPost web app, open Settings, then API, and create a token with read and write access.')}</li>
+            <li>{t('Paste it here. It is stored encrypted on this computer.')}</li>
+          </ol>
+          {form}
+        </div>
+      ) : (
+        <>
+          <div className="card">
+            <h2>{status.live ? t('Social posting is ON') : t('Social posting is off')}</h2>
+            <p className="muted">
+              {status.live
+                ? t('Posts you schedule are sent to SmartPost, which publishes them at their time. Switching off holds anything still waiting here; posts already in SmartPost still go out unless you cancel them.')
+                : t('While this is off, nothing is sent to SmartPost. You can still plan drafts.')}
+            </p>
+            <button className={status.live ? '' : 'primary'} disabled={busy} onClick={() => act(() => api('/api/social/live', 'POST', { on: !status.live }))}>
+              {status.live ? t('Switch posting off') : t('Switch posting on')}
+            </button>
+          </div>
+          <div className="card">
+            <div className="row between">
+              <h2>{t('Your accounts')}</h2>
+              <button disabled={busy} onClick={() => act(() => api('/api/social/accounts/refresh', 'POST', {}))}><RefreshCw aria-hidden="true" />{t('Check again')}</button>
+            </div>
+            <p className="muted">{t('Add or remove accounts in SmartPost.')}{status.accountsAt && ` ${t('Last checked {when}.', { when: when(status.accountsAt) })}`}</p>
+            {status.accounts.length === 0 && <p>{t('SmartPost has no connected accounts yet.')}</p>}
+            <ul className="list">
+              {status.accounts.map((a) => (
+                <li key={a.id} className="row between">
+                  <span className="person"><PlatformBadge platform={a.platform} /><span><strong>{a.name}</strong><br /><span className="muted">{platformName(a.platform)}</span></span></span>
+                  {a.needsReactivation ? <span className="badge bad">{t('Reconnect in SmartPost')}</span>
+                    : a.canPublish ? <span className="badge good">{t('Ready')}</span> : <span className="badge warn">{t('Cannot publish')}</span>}
+                </li>
+              ))}
+            </ul>
+            {status.usage && <p className="muted">{t('{plan} plan: {used} of {limit} API requests used, until {when}.', { plan: status.usage.plan, used: status.usage.used, limit: status.usage.limit, when: when(status.usage.resetsAt) })}</p>}
+          </div>
+          <div className="card">
+            <h2>{t('Connection')}</h2>
+            {replacing ? form : (
+              <p className="row">
+                <button onClick={() => setReplacing(true)}>{t('Use a different token')}</button>
+                <button className="danger" disabled={busy} onClick={() => {
+                  if (confirm(t('Disconnect SmartPost? Posts waiting here are held. Posts already in SmartPost stay scheduled there.'))) {
+                    void act(() => api('/api/social/token', 'DELETE'));
+                  }
+                }}>{t('Disconnect')}</button>
+              </p>
+            )}
+          </div>
+        </>
+      )}
+    </>
+  );
+}

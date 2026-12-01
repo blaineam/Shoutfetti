@@ -1,0 +1,231 @@
+// Planning, scheduling and managing social posts.
+import { msg } from '../../shared/i18n/core.ts';
+import type { Destination, PostCheck, SocialDraft, SocialMedia, SocialPost } from '../../shared/social.ts';
+import { WORKSPACE } from '../contacts.ts';
+import { audit, type DB, now } from '../db.ts';
+import { UserError } from '../normalize.ts';
+import { applyPlan, digestOf, savePlan } from '../plans.ts';
+import { getSocialMedia } from './media.ts';
+import { checkPost, SOONEST_MS, toRemoteDestination } from './rules.ts';
+import { accounts, socialIsLive } from './settings.ts';
+import type { SmartPost } from './smartpost.ts';
+
+const MAX_TEXT = 5000;
+
+const whole = (value: unknown): number | null => {
+  if (value === undefined || value === null || value === '') return null;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 0 || n > 1_000_000) throw new UserError(msg('A category or privacy number must be a whole number.'));
+  return n;
+};
+
+/** Rebuilds a draft from known fields only. */
+export function cleanDraft(input: Partial<SocialDraft>): SocialDraft {
+  const text = (value: unknown, max: number) => String(value ?? '').replace(/\r\n/g, '\n').slice(0, max);
+  const media = [...new Set((Array.isArray(input.media) ? input.media : []).map(Number))].filter((n) => Number.isInteger(n) && n > 0).slice(0, 10);
+  const seen = new Set<number>();
+  const destinations = (Array.isArray(input.destinations) ? input.destinations : []).slice(0, 30).flatMap((d): Destination[] => {
+    const accountId = Number(d?.accountId);
+    if (!Number.isInteger(accountId) || seen.has(accountId)) return [];
+    seen.add(accountId);
+    const pinterestUrl = text(d.pinterestUrl, 500).trim();
+    if (pinterestUrl && !/^https:\/\/\S+$/.test(pinterestUrl)) throw new UserError(msg('A Pinterest link must start with https://'));
+    return [{
+      accountId, caption: text(d.caption, MAX_TEXT), isStory: Boolean(d.isStory), youTubeTitle: text(d.youTubeTitle, 100),
+      youTubeCategory: whole(d.youTubeCategory), youTubePrivacy: whole(d.youTubePrivacy), tikTokPrivacy: whole(d.tikTokPrivacy), pinterestUrl,
+    }];
+  });
+  const scheduledAt = Number(input.scheduledAt) || 0;
+  return { content: text(input.content, MAX_TEXT), media, destinations, scheduledAt };
+}
+
+function mediaOf(db: DB, ids: number[]): Array<SocialMedia & { file: string }> {
+  return ids.flatMap((id) => {
+    try {
+      return [getSocialMedia(db, id)];
+    } catch {
+      return [];
+    }
+  });
+}
+
+export const check = (db: DB, draft: SocialDraft, at: number): PostCheck => checkPost(draft, accounts(db), mediaOf(db, draft.media), at);
+
+/** The identity of a post, so the same one cannot be scheduled twice. */
+export function rowKey(db: DB, draft: SocialDraft): string {
+  return digestOf([
+    draft.content, Math.round(draft.scheduledAt / 60_000),
+    draft.media.map((id) => db.prepare('SELECT sha FROM social_media WHERE id = ?').get(id)?.sha ?? id),
+    draft.destinations.map((d) => [d.accountId, Boolean(d.isStory)]).sort(),
+  ]);
+}
+
+const waiting = (db: DB, key: string) =>
+  Boolean(db.prepare("SELECT 1 FROM social_posts WHERE row_key = ? AND state NOT IN ('draft','failed','cancelled')").get(key));
+
+type Row = Record<string, any>;
+
+const fromRow = (r: Row): SocialPost => {
+  const results = JSON.parse(r.results);
+  return {
+    id: r.id, content: r.content, media: JSON.parse(r.media), destinations: JSON.parse(r.destinations), scheduledAt: r.scheduled_at,
+    state: r.state, note: r.note, results: results.destinations ?? [], processing: results.processing ?? [],
+  };
+};
+
+export const listPosts = (db: DB, from = 0, to = Number.MAX_SAFE_INTEGER): SocialPost[] =>
+  db.prepare('SELECT * FROM social_posts WHERE workspace_id = ? AND scheduled_at BETWEEN ? AND ? ORDER BY scheduled_at, id LIMIT 1000')
+    .all(WORKSPACE, from, to).map(fromRow);
+
+export function getPost(db: DB, id: number): SocialPost {
+  const row = db.prepare('SELECT * FROM social_posts WHERE id = ? AND workspace_id = ?').get(id, WORKSPACE);
+  if (!row) throw new UserError(msg('That post no longer exists.'), 404);
+  return fromRow(row);
+}
+
+function insert(db: DB, draft: SocialDraft, state: 'draft' | 'queued', actor: string): number {
+  return Number(db.prepare(
+    `INSERT INTO social_posts (workspace_id, content, media, destinations, scheduled_at, state, row_key, actor, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(WORKSPACE, draft.content, JSON.stringify(draft.media), JSON.stringify(draft.destinations), draft.scheduledAt, state,
+    rowKey(db, draft), actor, now()).lastInsertRowid);
+}
+
+/** Ideas on the calendar. A draft is never sent anywhere. */
+export function saveDraft(db: DB, input: Partial<SocialDraft>, actor: string, id?: number): SocialPost {
+  const draft = cleanDraft(input);
+  if (!draft.scheduledAt) throw new UserError(msg('Choose a day and time.'));
+  if (id) {
+    if (getPost(db, id).state !== 'draft') throw new UserError(msg('Only a draft can be edited.'), 409);
+    db.prepare('UPDATE social_posts SET content = ?, media = ?, destinations = ?, scheduled_at = ?, row_key = ? WHERE id = ?')
+      .run(draft.content, JSON.stringify(draft.media), JSON.stringify(draft.destinations), draft.scheduledAt, rowKey(db, draft), id);
+    return getPost(db, id);
+  }
+  const saved = insert(db, draft, 'draft', actor);
+  audit(db, actor, 'social.draft', `id ${saved}`);
+  return getPost(db, saved);
+}
+
+const requireLive = (db: DB) => {
+  if (!socialIsLive(db)) throw new UserError(msg('Social posting is off. Connect SmartPost and switch it on under Social, or save a draft.'), 409);
+};
+
+export interface BulkRow {
+  row: number;
+  draft: SocialDraft;
+}
+
+/** Shows what each post would do. One plan covers one post or a whole file of them. */
+export function planPosts(db: DB, rows: BulkRow[], actor: string, at: number) {
+  requireLive(db);
+  if (!rows.length || rows.length > 500) throw new UserError(msg('Choose between 1 and 500 posts.'));
+  const evaluate = evaluateRows(db, rows, at);
+  return { ...savePlan(db, 'social', rows, evaluate.outcome, actor), rows: evaluate.results };
+}
+
+function evaluateRows(db: DB, rows: BulkRow[], at: number) {
+  const keys = new Set<string>();
+  const results = rows.map(({ row, draft }) => {
+    const found = check(db, draft, at);
+    const key = rowKey(db, draft);
+    const already = waiting(db, key) || keys.has(key);
+    keys.add(key);
+    const action = already ? ('skip' as const) : found.problems.length ? ('fail' as const) : ('schedule' as const);
+    const reason = already ? msg('Already scheduled') : found.problems.map((p) => p.message).join('; ');
+    return { row, action, reason, warnings: found.warnings.map((w) => w.message) };
+  });
+  // The time the check ran is left out, so a plan stays valid while it is being read.
+  return { results, outcome: { accounts: accounts(db), rows: rows.map((r, i) => [r.draft, results[i]!.action, results[i]!.reason]) } };
+}
+
+export function applyPosts(db: DB, planId: string, actor: string, at: number, draftId?: number) {
+  requireLive(db);
+  const done = applyPlan(
+    db, planId, (k) => k === 'social', actor,
+    (rows: BulkRow[]) => {
+      const evaluate = evaluateRows(db, rows, at);
+      return { outcome: evaluate.outcome, data: { rows, results: evaluate.results } };
+    },
+    ({ rows, results }) => {
+      const out = results.map((result, i) => {
+        if (result.action !== 'schedule') return { ...result, postId: null as number | null };
+        return { ...result, action: 'done' as const, postId: insert(db, rows[i]!.draft, 'queued', actor) as number | null };
+      });
+      if (draftId && out.some((r) => r.postId)) db.prepare("DELETE FROM social_posts WHERE id = ? AND state = 'draft'").run(draftId);
+      return out;
+    },
+  );
+  audit(db, actor, 'social.schedule', `${done.filter((r) => r.postId).length} posts`);
+  return done;
+}
+
+const remoteIds = (db: DB, id: number): number[] => JSON.parse(db.prepare('SELECT remote_ids FROM social_posts WHERE id = ?').get(id)!.remote_ids as string);
+
+/** Removes a post here, and in SmartPost first if it is already there. */
+export async function cancelPost(db: DB, id: number, client: SmartPost | null, actor: string): Promise<void> {
+  const post = getPost(db, id);
+  if (post.state === 'draft') {
+    db.prepare('DELETE FROM social_posts WHERE id = ?').run(id);
+    return;
+  }
+  if (post.state === 'uploading' || post.state === 'sending') throw new UserError(msg('It is being sent right now. Try again in a moment.'), 409);
+  if (post.state === 'unknown') throw new UserError(msg('First decide what happened to this post.'), 409);
+  if (post.state === 'published' || post.state === 'partial') throw new UserError(msg('It has been published. Remove it on the network itself.'), 409);
+  if (post.state === 'scheduled') {
+    if (!client) throw new UserError(msg('Connect SmartPost to cancel a post that is scheduled there.'), 409);
+    for (const remote of remoteIds(db, id)) {
+      try {
+        await client.cancel(remote);
+      } catch (error) {
+        // Already gone is as good as cancelled.
+        if ((error as { status?: number }).status !== 404) throw new UserError((error as Error).message, 409);
+      }
+    }
+  }
+  db.prepare("UPDATE social_posts SET state = 'cancelled', note = '' WHERE id = ?").run(id);
+  audit(db, actor, 'social.cancel', `id ${id}`);
+}
+
+export async function reschedule(db: DB, id: number, when: number, client: SmartPost | null, actor: string, at: number): Promise<SocialPost> {
+  const post = getPost(db, id);
+  if (when < at + SOONEST_MS) throw new UserError(msg('Choose a time at least 5 minutes from now.'));
+  const draft: SocialDraft = { content: post.content, media: post.media, destinations: post.destinations, scheduledAt: when };
+  const key = rowKey(db, draft);
+  if (post.state === 'scheduled') {
+    requireLive(db);
+    const [remote, ...more] = remoteIds(db, id);
+    if (!client || !remote || more.length) throw new UserError(msg('Change the time in SmartPost, or cancel and schedule again.'), 409);
+    const refs = JSON.parse(db.prepare('SELECT references_ FROM social_posts WHERE id = ?').get(id)!.references_ as string);
+    try {
+      await client.replace(remote, remoteBody(draft, refs));
+    } catch (error) {
+      throw new UserError((error as Error).message, 409);
+    }
+    db.prepare("UPDATE social_posts SET scheduled_at = ?, row_key = ?, note = '', check_at = 0 WHERE id = ?").run(when, key, id);
+  } else if (post.state === 'held' || post.state === 'queued' || post.state === 'draft') {
+    if (post.state === 'held') requireLive(db);
+    db.prepare("UPDATE social_posts SET scheduled_at = ?, row_key = ?, state = ?, note = '', tries = 0, not_before = 0 WHERE id = ?")
+      .run(when, key, post.state === 'draft' ? 'draft' : 'queued', id);
+  } else throw new UserError(msg('This post can no longer be moved.'), 409);
+  audit(db, actor, 'social.reschedule', `id ${id}`);
+  return getPost(db, id);
+}
+
+export const remoteBody = (draft: SocialDraft, references: string[]) => ({
+  content: draft.content, state: 'scheduled', scheduledAt: new Date(draft.scheduledAt).toISOString(),
+  media: references, destinations: draft.destinations.map(toRemoteDestination),
+});
+
+/** A person's decision when it is unclear whether SmartPost has a post. */
+export function resolvePost(db: DB, id: number, action: 'found' | 'retry' | 'drop', actor: string): void {
+  if (getPost(db, id).state !== 'unknown') throw new UserError(msg('That post no longer needs a decision.'), 409);
+  if (action === 'found') {
+    db.prepare("UPDATE social_posts SET state = 'scheduled', note = ? WHERE id = ?").run(msg('Marked as in SmartPost by you. Its status is not tracked here.'), id);
+  } else if (action === 'retry') {
+    requireLive(db);
+    db.prepare("UPDATE social_posts SET state = 'queued', note = '', tries = 0, not_before = 0 WHERE id = ?").run(id);
+  } else if (action === 'drop') {
+    db.prepare("UPDATE social_posts SET state = 'cancelled', note = ? WHERE id = ?").run(msg('You chose not to resend'), id);
+  } else throw new UserError(msg('Unknown choice.'));
+  audit(db, actor, `social.resolve.${action}`, `id ${id}`);
+}

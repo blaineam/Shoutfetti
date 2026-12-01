@@ -1,0 +1,243 @@
+// The only code that creates posts in SmartPost, and the one that follows up on them.
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { msg } from '../../shared/i18n/core.ts';
+import type { DestinationResult } from '../../shared/social.ts';
+import type { Config } from '../config.ts';
+import { audit, type DB } from '../db.ts';
+import type { SecretBox } from '../secrets.ts';
+import { getSocialMedia, mediaDir } from './media.ts';
+import { getPost, remoteBody } from './posts.ts';
+import { checkPost } from './rules.ts';
+import { accounts, refreshAccounts, smartpost, socialIsLive, write } from './settings.ts';
+import { type RemotePost, type SmartPost, SocialError } from './smartpost.ts';
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const MAX_TRIES = 6;
+/** The free plan allows ten requests a minute. */
+const PACE_MS = 7000;
+const PRACTICE_PACE_MS = 200;
+const REFRESH_ACCOUNTS_MS = 12 * HOUR;
+
+export interface SocialContext {
+  db: DB;
+  config: Config;
+  box: SecretBox;
+  clock: () => number;
+}
+
+type Row = Record<string, any>;
+
+export class Publisher {
+  ctx: SocialContext;
+  #busy = false;
+  #last = 0;
+
+  constructor(ctx: SocialContext) {
+    this.ctx = ctx;
+    // An interrupted upload made no post, so it is safe to start over. An interrupted create may have.
+    ctx.db.prepare("UPDATE social_posts SET state = 'queued' WHERE state = 'uploading'").run();
+    ctx.db.prepare("UPDATE social_posts SET state = 'unknown', note = ? WHERE state = 'sending'")
+      .run(msg('Shoutfetti stopped while sending this. Check SmartPost.'));
+  }
+
+  async tick(): Promise<void> {
+    if (this.#busy) return;
+    this.#busy = true;
+    try {
+      await this.#work();
+    } finally {
+      this.#busy = false;
+    }
+  }
+
+  async #work(): Promise<void> {
+    const { db, box, config, clock } = this.ctx;
+    const now = clock();
+    if (now - this.#last < (config.socialSimulated ? PRACTICE_PACE_MS : PACE_MS)) return;
+    let client: SmartPost | null;
+    try {
+      client = smartpost(db, box, config);
+    } catch (error) {
+      write(db, 'problem', (error as Error).message);
+      return;
+    }
+    if (!client) return;
+    if (socialIsLive(db)) {
+      const queued = db.prepare("SELECT * FROM social_posts WHERE state = 'queued' AND not_before <= ? ORDER BY scheduled_at, id LIMIT 1").get(now);
+      if (queued) {
+        this.#last = now;
+        await this.#send(client, queued);
+        return;
+      }
+    }
+    // Following up only reads, so it carries on even with posting switched off.
+    const due = db.prepare(
+      "SELECT * FROM social_posts WHERE state = 'scheduled' AND remote_ids != '[]' AND check_at <= ? ORDER BY check_at LIMIT 1",
+    ).get(now);
+    if (due) {
+      this.#last = now;
+      await this.#follow(client, due);
+    }
+  }
+
+  #set(id: number, state: string, note = '', extra: Record<string, string | number> = {}): void {
+    const columns = Object.keys(extra);
+    this.ctx.db.prepare(`UPDATE social_posts SET state = ?, note = ?${columns.map((c) => `, ${c} = ?`).join('')} WHERE id = ?`)
+      .run(state, note, ...Object.values(extra), id);
+  }
+
+  async #send(client: SmartPost, row: Row): Promise<void> {
+    const { db, config, clock } = this.ctx;
+    const id = Number(row.id);
+    const post = getPost(db, id);
+    const draft = { content: post.content, media: post.media, destinations: post.destinations, scheduledAt: post.scheduledAt };
+    if (post.scheduledAt < clock() + MINUTE) {
+      this.#set(id, 'held', msg('Its time passed before it could be sent to SmartPost. Choose a new time.'));
+      return;
+    }
+    let files;
+    try {
+      files = post.media.map((each) => getSocialMedia(db, each));
+    } catch (error) {
+      this.#set(id, 'failed', (error as Error).message);
+      return;
+    }
+    if (files.some((f) => !existsSync(join(mediaDir(config.dataDir), f.file)))) {
+      this.#set(id, 'failed', msg('This file is missing. Add it again.'));
+      return;
+    }
+    // Checked again now; only the "5 minutes ahead" rule is relaxed for something already approved.
+    const problems = checkPost({ ...draft, scheduledAt: clock() + 10 * MINUTE }, accounts(db), files, clock()).problems;
+    if (problems.length) {
+      this.#set(id, 'failed', problems.map((p) => p.message).join('; '));
+      return;
+    }
+    this.#set(id, 'uploading');
+    const references: string[] = [];
+    try {
+      for (const file of files) {
+        references.push(await client.upload({ path: join(mediaDir(config.dataDir), file.file), name: file.name, mime: file.mime, size: file.size }));
+      }
+    } catch (error) {
+      // No post exists yet, so trying again cannot duplicate anything.
+      this.#retryLater(row, error as SocialError, true);
+      return;
+    }
+    // It may have been cancelled, switched off or overtaken while uploading.
+    if (db.prepare('SELECT state FROM social_posts WHERE id = ?').get(id)?.state !== 'uploading') return;
+    if (!socialIsLive(db)) {
+      this.#set(id, 'held', msg('Posting was switched off.'));
+      return;
+    }
+    this.#set(id, 'sending', '', { references_: JSON.stringify(references) });
+    try {
+      const ids = await client.create(remoteBody(draft, references));
+      this.#scheduled(id, ids, post.scheduledAt);
+    } catch (error) {
+      const problem = error instanceof SocialError ? error : new SocialError(msg('Unexpected problem'), 'unknown');
+      if (problem.outcome !== 'unknown') {
+        this.#retryLater(row, problem, false);
+        return;
+      }
+      // SmartPost's advice: look at the list before trying anything again.
+      try {
+        const matches = (await client.scheduled()).filter((p) => samePost(p, draft.content, draft.scheduledAt, draft.destinations.map((d) => d.accountId)));
+        if (matches.length) {
+          this.#scheduled(id, matches.map((m) => m.id), post.scheduledAt);
+          return;
+        }
+      } catch {
+        // Cannot tell: leave it for a person.
+      }
+      this.#set(id, 'unknown', msg('{reason} It may or may not be in SmartPost.', { reason: problem.message }));
+      audit(db, 'publisher', 'social.unknown', `id ${id}`);
+    }
+  }
+
+  #scheduled(id: number, ids: number[], scheduledAt: number): void {
+    // A first look soon, to catch media that fails processing.
+    this.#set(id, 'scheduled', '', { remote_ids: JSON.stringify(ids), check_at: Math.min(this.ctx.clock() + 3 * MINUTE, scheduledAt + 3 * MINUTE) });
+    write(this.ctx.db, 'problem', '');
+  }
+
+  #retryLater(row: Row, error: SocialError, uploading: boolean): void {
+    const id = Number(row.id);
+    const { db, clock } = this.ctx;
+    // Switched off or held while this was in progress: it must not go back in the queue.
+    const state = db.prepare('SELECT state FROM social_posts WHERE id = ?').get(id)?.state;
+    if (state !== 'uploading' && state !== 'sending') return;
+    if (error.outcome !== 'rejected' && !socialIsLive(db)) {
+      this.#set(id, 'held', msg('Posting was switched off.'));
+      return;
+    }
+    if (error.outcome === 'auth') {
+      this.#set(id, 'queued', error.message, { not_before: clock() + 15 * MINUTE });
+      write(db, 'problem', error.message);
+      return;
+    }
+    if (error.outcome === 'rejected') {
+      this.#set(id, 'failed', error.message);
+      return;
+    }
+    const tries = Number(row.tries) + 1;
+    if (tries >= MAX_TRIES && error.status !== 429) {
+      this.#set(id, uploading ? 'failed' : 'held', msg('Gave up after {tries} tries. {message}', { tries, message: error.message }), { tries });
+      return;
+    }
+    const wait = error.status === 429 ? error.retryAfterMs : Math.min(30, 2 ** tries) * MINUTE;
+    this.#set(id, 'queued', error.message, { tries, not_before: clock() + wait });
+  }
+
+  async #follow(client: SmartPost, row: Row): Promise<void> {
+    const { db, box, config, clock } = this.ctx;
+    const id = Number(row.id);
+    const now = clock();
+    const ids: number[] = JSON.parse(row.remote_ids);
+    const later = (at: number) => db.prepare('UPDATE social_posts SET check_at = ? WHERE id = ?').run(at, id);
+    let found: RemotePost[];
+    try {
+      found = [];
+      for (const remote of ids) found.push(await client.get(remote));
+      const age = db.prepare("SELECT value FROM social WHERE key = 'accountsAt'").get();
+      if (!age || now - Number(age.value) > REFRESH_ACCOUNTS_MS) {
+        const again = smartpost(db, box, config);
+        if (again) await refreshAccounts(db, again, now).catch(() => {});
+      }
+    } catch (error) {
+      if ((error as SocialError).status === 404) {
+        this.#set(id, 'cancelled', msg('It is no longer in SmartPost.'));
+        return;
+      }
+      write(db, 'problem', (error as Error).message);
+      later(now + Math.max(15 * MINUTE, (error as SocialError).retryAfterMs ?? 0));
+      return;
+    }
+    write(db, 'problem', '');
+    const destinations: DestinationResult[] = found.flatMap((p) => p.destinations ?? []).map((d) => ({
+      accountId: Number(d.connectedAccountId), status: String(d.status),
+      url: /^https:\/\//.test(d.publishedUrl ?? '') ? String(d.publishedUrl) : '',
+      error: String(d.error ?? d.errorCode ?? '').slice(0, 300),
+    }));
+    const processing = found.flatMap((p) => p.mediaProcessing ?? []).map((m) => String(m.status));
+    db.prepare('UPDATE social_posts SET results = ? WHERE id = ?').run(JSON.stringify({ destinations, processing }), id);
+    const failed = destinations.filter((d) => d.status === 'failed');
+    const published = destinations.filter((d) => d.status === 'published');
+    if (processing.includes('failed')) {
+      this.#set(id, 'failed', msg('SmartPost could not process the picture or video.'));
+    } else if (destinations.length && failed.length + published.length === destinations.length) {
+      const state = !failed.length ? 'published' : published.length ? 'partial' : 'failed';
+      this.#set(id, state, failed.length ? msg('Check the accounts that failed, and their connection in SmartPost.') : '');
+    } else {
+      // Check rarely before its time, often just after, and give up following after two days.
+      const since = now - Number(row.scheduled_at);
+      if (since > 48 * HOUR) this.#set(id, 'unknown', msg('SmartPost never reported that this was published. Check SmartPost.'));
+      else later(since < 0 ? (processing.includes('pending') ? now + 5 * MINUTE : Number(row.scheduled_at) + 3 * MINUTE) : since < HOUR ? now + 10 * MINUTE : now + 3 * HOUR);
+    }
+  }
+}
+
+const samePost = (remote: RemotePost, content: string, at: number, accountIds: number[]) =>
+  (remote.content ?? '') === content && Math.abs(Date.parse(remote.postTime ?? '') - at) < MINUTE &&
+  accountIds.every((a) => remote.destinations?.some((d) => Number(d.connectedAccountId) === a));

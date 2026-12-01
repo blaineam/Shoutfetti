@@ -1,0 +1,755 @@
+// Drives the built app in headless Chrome with a virtual passkey device, plus the real CLI.
+// Uses a throwaway data folder and made-up contacts.
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { chromium, type Page } from 'playwright-core';
+import sharp from 'sharp';
+import { isOpen } from '../src/server/texting/window.ts';
+import { lowContrast } from './contrast.ts';
+import { FAKE_MAIL, startFakeSmtp } from './fake-smtp.ts';
+import { FAKE_SMARTPOST_TOKEN, startFakeSmartPost } from './fake-smartpost.ts';
+import { sampleMp4 } from './sample-video.ts';
+import { FAKE, startFakeTwilio } from './fake-twilio.ts';
+import { LANGUAGES } from '../src/shared/i18n/core.ts';
+import { listContacts, seedOptIn } from '../src/server/contacts.ts';
+import { openDb } from '../src/server/db.ts';
+
+const root = resolve(import.meta.dirname, '..');
+const shots = join(root, 'test-output');
+mkdirSync(shots, { recursive: true });
+const dir = mkdtempSync(join(tmpdir(), 'shoutfetti-e2e-'));
+const port = await new Promise<number>((done) => {
+  const probe = createServer().listen(0, () => {
+    const { port } = probe.address() as { port: number };
+    probe.close(() => done(port));
+  });
+});
+const url = `http://localhost:${port}`;
+const carrier = await startFakeTwilio();
+const mailServer = await startFakeSmtp();
+const smartpost = await startFakeSmartPost();
+const env = { ...process.env, SHOUTFETTI_SMARTPOST_API: smartpost.url, SHOUTFETTI_TWILIO_API: carrier.origin, SHOUTFETTI_DATA: dir, SHOUTFETTI_PORT: String(port), SHOUTFETTI_ORIGIN: url, SHOUTFETTI_URL: url, XDG_CONFIG_HOME: join(dir, 'config') };
+
+const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server/index.ts'], { cwd: root, env });
+let serverOutput = '';
+const setupCode = await new Promise<string>((done, fail) => {
+  const timer = setTimeout(() => fail(new Error(`No setup code.\n${serverOutput}`)), 15000);
+  for (const stream of [server.stdout, server.stderr]) {
+    stream.on('data', (chunk) => {
+      serverOutput += chunk;
+      const found = serverOutput.match(/setup code: (\S+)/);
+      if (found) { clearTimeout(timer); done(found[1]!); }
+    });
+  }
+});
+
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const problems: string[] = [];
+const step = (name: string) => console.log(`✔ ${name}`);
+let page: Page | undefined;
+
+try {
+  const context = await browser.newContext({ viewport: { width: 1100, height: 850 }, acceptDownloads: true });
+  page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  page.on('console', (m) => { if (m.type() === 'error' && !/status of 40[139]/.test(m.text())) problems.push(m.text()); });
+  page.on('pageerror', (e) => problems.push(e.message));
+  page.on('dialog', (d) => void d.accept());
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  });
+  const button = (name: string | RegExp) => page!.getByRole('button', { name });
+  const go = async (name: string) => {
+    const link = page!.getByRole('navigation').getByRole('link', { name });
+    // On a phone, some pages are under "More".
+    if (!(await link.isVisible())) await page!.getByRole('navigation').getByRole('button', { name: 'More' }).click();
+    await link.click();
+  };
+
+  await page.goto(url);
+  await page.getByLabel('Setup code').fill('WRONG-CODE');
+  await button('Create passkey').click();
+  await page.getByRole('alert').getByText('That code is not valid.').waitFor();
+  await page.getByLabel('Setup code').fill(setupCode.toLowerCase());
+  await button('Create passkey').click();
+  const recovery = await page.locator('.codes li').first().textContent();
+  await page.getByLabel('I saved these codes').check();
+  await button('Continue').click();
+  await page.getByRole('heading', { level: 1, name: 'Home' }).waitFor();
+  await page.getByText('Name your business').waitFor();
+  step('first-time setup with a passkey');
+
+  await go('Settings');
+  await page.getByLabel('Business name, as customers know it').fill('Sunny Side Studio');
+  await button('Use the suggested footer').click();
+  await button('Save').click();
+  await page.getByRole('status').getByText('Saved').waitFor();
+  step('business settings');
+
+  await go('Import');
+  const file = 'first_name,last_name,phone,birthday\nDana,Reyes,202-555-0101,3/14\n,,202-555-0102,\nMarcus,Bell,202-555-0103,\nBad,Row,12,\n';
+  await page.getByLabel('CSV or vCard file').setInputFiles({ name: 'people.csv', mimeType: 'text/csv', buffer: Buffer.from(file) });
+  await button('Preview').click();
+  await page.getByText('Will add: 3').waitFor();
+  assert.equal(listCount(), 0, 'a preview must not change anything');
+  await button('Apply 3 changes').click();
+  await page.getByText('Done: 3').waitFor();
+  assert.equal(listCount(), 3);
+  step('CSV preview, then apply');
+
+  await go('Contacts');
+  await button('Add contact').click();
+  await page.getByLabel('First name').fill('Priya');
+  await page.getByLabel('Mobile number').fill('(202) 555-0104');
+  await button('Save').click();
+  await page.getByText('4 of 4 contacts').waitFor();
+  await button(/Marcus Bell/).click();
+  await button('Opt out of texts').click();
+  await page.getByRole('dialog').getByText('Text: opted out').first().waitFor();
+  assert.equal(await button(/opt in.*text/i).count(), 0, 'there is no way to opt someone in to texts');
+  await button('Close').click();
+  step('add a contact and opt one out');
+
+  // Stands in for the sign-up form and JOIN keyword, which arrive with texting.
+  const db = openDb(dir);
+  for (const c of listContacts(db)) if (['Dana', ''].includes(c.firstName)) seedOptIn(db, c.id, 'sms');
+  db.close();
+
+  await go('Messages');
+  await button('New text message').click();
+  await page.getByLabel('Name (only you see this)').fill('Holiday hello');
+  await button('+ Greeting').click();
+  await button('Add to message').click();
+  const box = page.getByRole('textbox', { name: 'Message' });
+  await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'textbox');
+  await page.keyboard.type(' Holiday glow is here, ');
+  await button('+ First name').click();
+  await button('Add to message').click();
+  await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'textbox');
+  await page.keyboard.type('!');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('See you soon.');
+  const bubble = page.getByTestId('bubble');
+  const seen = new Set<string>();
+  await page.getByText('Would be texted: 2').waitFor();
+  await bubble.filter({ hasText: 'See you soon.' }).waitFor();
+  await page.getByText('(1 of 4)').waitFor();
+  for (let i = 1; i <= 4; i++) {
+    seen.add((await bubble.textContent())!);
+    if (i < 4) { await button('Next contact').click(); await page.getByText(`(${i + 1} of 4)`).waitFor(); }
+  }
+  const footer = '\nSee you soon.\nSunny Side Studio. Reply STOP to unsubscribe.';
+  assert.ok(seen.has(`Hi Dana, Holiday glow is here, Dana!${footer}`), [...seen].join('\n---\n'));
+  assert.ok(seen.has(`Hi there, Holiday glow is here, friend!${footer}`), [...seen].join('\n---\n'));
+  assert.ok([...seen].every((s) => !/[{}]/.test(s)));
+  await box.locator('.chip').nth(1).click();
+  await page.getByLabel(/say this instead/).fill('pal');
+  await button('Update').click();
+  await button('Fewest details').click();
+  await bubble.filter({ hasText: 'here, pal!' }).waitFor();
+  await page.screenshot({ path: join(shots, 'composer.png'), fullPage: true });
+  step('chips, fallbacks and preview for each contact');
+
+  await button('Review practice send').click();
+  await page.getByRole('dialog').getByText('Would be texted: 2').waitFor();
+  await button('Record practice send').click();
+  await page.getByText('Nothing was sent.').waitFor();
+  await go('History');
+  await button(/Holiday hello/).click();
+  await page.getByRole('dialog').getByText('skipped: Opted out').waitFor();
+  await button('Close').click();
+  step('practice send and history');
+
+  await go('Flyers');
+  await button('My style').click();
+  await page.getByLabel('Signature (for example your name and number)').fill('Sunny Side Studio');
+  await button('Save my style').click();
+  await button('New flyer').click();
+  await button('Thank you').click();
+  const art = page.getByTestId('flyer-image');
+  await art.waitFor();
+  await page.getByText('Ready for this person').waitFor();
+  const picture = async () => {
+    await page!.getByText(/Ready for this person|Fix before sending/).first().waitFor();
+    return (await art.getAttribute('src'))!;
+  };
+  const changedFrom = async (before: string) => {
+    await page!.waitForFunction((old) => {
+      const img = document.querySelector<HTMLImageElement>('[data-testid="flyer-image"]');
+      return img && img.src !== old && !img.classList.contains('stale');
+    }, before);
+  };
+  const anyone = await picture();
+  await page.getByLabel('Preview as').selectOption({ label: 'Dana Reyes' });
+  await changedFrom(anyone);
+  const title = page.getByRole('button', { name: /^Words: Thank You/ });
+  const top = async () => (await title.boundingBox())!.y;
+  const start = await top();
+  await title.press('ArrowDown');
+  await title.press('ArrowDown');
+  assert.ok((await top()) > start + 4, 'arrow keys move a box');
+  await button('Undo').click();
+  assert.ok(Math.abs((await top()) - start) < 1, 'undo puts it back');
+  const bounds = (await title.boundingBox())!;
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y - 28, { steps: 5 });
+  await page.mouse.up();
+  assert.ok(Math.abs((await top()) - (start - 40)) < 3, 'dragging moves a box');
+  await title.click();
+  const words = page.getByRole('textbox', { name: 'Message' });
+  const beforeTyping = await picture();
+  await words.fill('Thank You So Very Much');
+  await changedFrom(beforeTyping);
+  await words.fill('Thank you '.repeat(40));
+  await page.getByText(/does not fit its box/).waitFor();
+  assert.ok(await button('Social post').isDisabled());
+  await button('Undo').click();
+  await page.getByText('Ready for this person').waitFor();
+  await button('+ Photo').click();
+  const photo = await sharp({ create: { width: 900, height: 700, channels: 3, background: '#0ea5e9' } }).jpeg().toBuffer();
+  await page.getByLabel('Add a new photo').setInputFiles({ name: 'blue.jpg', mimeType: 'image/jpeg', buffer: photo });
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await page.getByText('Ready for this person').waitFor();
+  await button('Remove').click();
+  await page.getByLabel('Flyer name (only you see this)').fill('Thank you card');
+  await button('Save flyer').click();
+  await button('Saved').waitFor();
+  await page.getByText('Ready for this person').waitFor();
+  await page.screenshot({ path: join(shots, 'flyer-editor.png'), fullPage: true });
+  const [saved] = await Promise.all([page.waitForEvent('download'), button('Social post').click()]);
+  const file1 = join(shots, 'downloaded-flyer.jpg');
+  await saved.saveAs(file1);
+  assert.equal((await sharp(file1).metadata()).width, 1080);
+  await page.setViewportSize({ width: 375, height: 812 });
+  const sideways = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  assert.ok(sideways <= 0, `flyer editor scrolls sideways by ${sideways}px`);
+  await page.getByRole('button', { name: 'Add your own font' }).or(page.getByText('Add your own font')).first().scrollIntoViewIfNeeded();
+  const inView = await art.boundingBox();
+  assert.ok(inView && inView.y >= 0 && inView.y + inView.height <= 812, 'the flyer stays on screen while using the controls');
+  await page.screenshot({ path: join(shots, 'phone-flyer-editor.png') });
+  await page.setViewportSize({ width: 1100, height: 850 });
+  await title.press('ArrowDown');
+  step('flyer: template, per-contact preview, keys, drag, undo, overflow, photo, save, download');
+
+  await go('Messages');
+  assert.ok(page.url().includes('messages'), 'accepted the unsaved-changes question');
+  await button(/Holiday hello/).click();
+  await page.getByLabel('Send a picture with it').selectOption({ label: 'Thank you card' });
+  const inMessage = page.getByRole('img', { name: /Flyer as/ });
+  await inMessage.waitFor();
+  await page.waitForFunction(() => (document.querySelector<HTMLImageElement>('.flyer-in-message')?.naturalWidth ?? 0) > 0);
+  await page.getByText('Sent as one picture message.').waitFor();
+  await button('Review practice send').click();
+  await page.getByRole('dialog').getByText('2 picture messages').waitFor();
+  await button('Record practice send').click();
+  await page.getByText('Nothing was sent.').waitFor();
+  await go('History');
+  await page.getByText('flyer: Thank you card').waitFor();
+  step('flyer attached to a message and practice-sent');
+
+  await go('Settings');
+  await page.getByLabel('Name', { exact: true }).fill('e2e');
+  await page.getByLabel('Edit contacts and messages').check();
+  await button('Create token').click();
+  const token = (await page.locator('code.secret').textContent())!;
+  await button('Close').click();
+  const cli = (args: string[], input?: string) =>
+    spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', 'bin/shoutfetti.js', ...args], { cwd: root, env, encoding: 'utf8', input });
+  assert.equal(cli(['login', '--url', url], token).status, 0);
+  const csvPath = join(dir, 'more.csv');
+  writeFileSync(csvPath, 'first_name,phone\nZoe,202-555-0188\n');
+  const dry = cli(['contacts', 'import', csvPath]);
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.match(dry.stdout, /Nothing changed/);
+  assert.equal(listCount(), 4);
+  const applied = cli(['contacts', 'import', csvPath, '--apply', '--json']);
+  assert.deepEqual(JSON.parse(applied.stdout).counts, { done: 1 });
+  assert.deepEqual(JSON.parse(cli(['contacts', 'import', csvPath, '--apply', '--json']).stdout).counts, { skip: 1 });
+  writeFileSync(csvPath, 'first_name,phone\nBad,1\n');
+  assert.equal(cli(['contacts', 'import', csvPath]).status, 1);
+  writeFileSync(csvPath, 'phone\n202-555-0188\n');
+  assert.equal(cli(['consent', 'opt-out', csvPath, '--apply']).status, 0);
+  assert.match(cli(['contacts', 'export']).stdout, /Zoe,.*opted_out/);
+  assert.equal(cli(['contacts', 'nonsense']).status, 2);
+  assert.match(cli(['flyers', 'list']).stdout, /1\tThank you card/);
+  const cliImage = join(dir, 'cli-flyer.jpg');
+  const rendered = cli(['flyers', 'render', '1', '--out', cliImage, '--size', 'mms', '--phone', '202-555-0101']);
+  assert.equal(rendered.status, 0, rendered.stderr);
+  assert.ok(readFileSync(cliImage).length <= 600_000);
+  assert.match(cli(['campaigns', 'list']).stdout, /Holiday hello/);
+  assert.equal(cli(['campaigns', 'send', '1']).status, 3, 'this token has no send permission');
+  assert.equal(cli(['campaigns', 'send', '1', '--apply']).status, 2);
+  assert.equal(cli(['runs', 'list']).status, 0);
+  assert.equal(cli(['admin', 'backup']).status, 0);
+  step('command line: preview, apply, rerun, opt out, export, exit codes');
+
+  assert.equal(carrier.sends.length, 0, 'nothing is sent in practice mode');
+  await go('Inbox');
+  await button('Texting setup').click();
+  await page.getByText('Still to do:').waitFor();
+  assert.ok(await button('Switch real texting on').isDisabled());
+  await page.getByLabel('Contact email (shown on your terms pages)').fill('owner@example.com');
+  await page.getByLabel('Your cell: replies are forwarded here').fill('202-555-0150');
+  await page.getByLabel('Number customers may text you on directly').fill('202-555-0150');
+  await page.getByLabel('Accept sign-ups on the web form (needs real texting on)').check();
+  // The test runs at any time of day, so pick a time zone where campaigns may send now, if there is one.
+  const zones: Array<[string, string]> = [['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'],
+    ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'], ['Pacific/Honolulu', 'Hawaii']];
+  const open = zones.find(([zone]) => isOpen({ timeZones: [zone], startHour: 8, endHour: 21 }, Date.now()));
+  const [, zoneLabel] = open ?? zones[0]!;
+  for (const [, label] of [...zones, ['', 'Arizona']]) await page.getByLabel(label!, { exact: true }).setChecked(label === zoneLabel);
+  await page.getByRole('combobox', { name: /^From/ }).selectOption('8');
+  await page.getByRole('combobox', { name: /^Until/ }).selectOption('21');
+  await page.getByLabel('Seconds between texts').fill('1');
+  await button('Save settings').click();
+  await page.getByText('Settings saved.').waitFor();
+  await page.getByLabel('Account SID').fill(FAKE.accountSid);
+  await page.getByLabel('Auth Token').fill(FAKE.authToken);
+  await page.getByLabel('Your Twilio phone number').fill(FAKE.number);
+  await button('Save Twilio details').click();
+  await page.getByText('Now test the connection.').waitFor();
+  await button('Test connection').click();
+  await page.getByText('The connection works.').waitFor();
+  await page.getByLabel('Twilio has approved my texting campaign', { exact: false }).check();
+  await button('Switch real texting on').click();
+  await page.getByRole('heading', { name: 'Real texting is ON' }).waitFor();
+  await page.getByText('SIMULATED CARRIER').waitFor();
+  await page.screenshot({ path: join(shots, 'texting-setup.png'), fullPage: true });
+  step('texting setup, connection test and the on switch');
+
+  const until = async (what: string, check: () => boolean) => {
+    for (let i = 0; i < 100; i++) {
+      if (check()) return;
+      await new Promise((done) => setTimeout(done, 150));
+    }
+    assert.fail(`timed out waiting for ${what}`);
+  };
+  // A customer: another browser with no sign-in, on a phone.
+  const visitor = await (await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true })).newPage();
+  visitor.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
+  await visitor.goto(`${url}/join`);
+  await visitor.screenshot({ path: join(shots, 'phone-signup.png'), fullPage: true });
+  assert.ok((await visitor.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, 'sign-up page fits a phone');
+  await visitor.getByLabel('Mobile number').fill('(202) 555-0133');
+  await visitor.getByLabel(/^First name/).fill('Robin');
+  await visitor.getByRole('checkbox', { name: /recurring marketing text messages/ }).check();
+  await visitor.getByRole('button', { name: 'Sign up' }).click();
+  await visitor.getByRole('heading', { name: 'One more step' }).waitFor();
+  await until('the confirmation text', () => carrier.sends.some((s) => s.to === '+12025550133' && s.body.includes('Reply YES')));
+  const hook = async (from: string, body: string) => {
+    const message = carrier.inbound(from, body);
+    const signed = carrier.webhook(`${url}/hooks/twilio/inbound`, { AccountSid: FAKE.accountSid, MessageSid: message.sid, From: from, To: FAKE.number, Body: body });
+    assert.equal((await fetch(`${url}/hooks/twilio/inbound`, signed)).status, 200);
+  };
+  await hook('+12025550133', 'YES');
+  await go('Contacts');
+  await button(/Robin/).getByText('Text: opted in').waitFor();
+  await hook('+12025550133', 'What time is the party?');
+  await until('the forward', () => carrier.sends.some((s) => s.to === '+12025550150' && s.body.includes('What time is the party?')));
+  await go('Inbox');
+  await page.getByText('What time is the party?').waitFor();
+  await page.screenshot({ path: join(shots, 'inbox.png'), fullPage: true });
+  step('sign-up page, YES, forwarding and inbox');
+
+  await go('Messages');
+  await button(/Holiday hello/).click();
+  await button('Send this one to my phone as a test').waitFor();
+  const before = carrier.sends.length;
+  await button('Review and send').click();
+  await page.getByRole('dialog').getByText('This sends real text messages.').waitFor();
+  await page.screenshot({ path: join(shots, 'send-dialog.png') });
+  await button(/^Send to \d+$/).click();
+  await page.getByText(/^Started: \d+ texts/).waitFor();
+  await go('History');
+  if (open) {
+    await until('campaign texts', () => carrier.sends.slice(before).some((s) => s.body.includes('Holiday glow') && s.media.length === 1));
+    await page.getByText('Finished').waitFor({ timeout: 20000 });
+    const picture = carrier.sends.slice(before).find((s) => s.media.length)!.media[0]!;
+    const served = await fetch(picture);
+    assert.equal(served.headers.get('content-type'), 'image/jpeg');
+    assert.ok((await served.arrayBuffer()).byteLength <= 600_000);
+  } else {
+    await page.getByText('Waiting for sending hours.').waitFor();
+  }
+  await page.screenshot({ path: join(shots, 'history-live.png'), fullPage: true });
+  step(`live send through the simulated carrier${open ? '' : ' (held for sending hours)'}`);
+
+  await go('Inbox');
+  await button('Texting setup').click();
+  await button('Switch real texting off').click();
+  await page.getByRole('heading', { name: 'Real texting is off' }).waitFor();
+
+  // ---- Email, through the pretend mail server ----
+  await go('Inbox');
+  await button('Email setup').click();
+  await page.getByRole('heading', { name: 'Real email is off' }).waitFor();
+  await page.getByLabel('From name').fill('Sunny Side Studio');
+  await page.getByLabel('From address (on your own domain)').fill('news@sunny.example');
+  await page.getByLabel('Replies go to (optional)').fill('owner@example.com');
+  await page.getByLabel('Postal address, shown in every marketing email (a PO box is fine)').fill('PO Box 12, Springfield');
+  await page.getByLabel('Seconds between emails').fill('1');
+  await page.getByLabel('Accept email sign-ups on the web form (needs real email on)').check();
+  await button('Save email settings').click();
+  await page.getByText('Email settings saved.').waitFor();
+  await page.getByLabel('SMTP server').fill('localhost');
+  await page.getByLabel('SMTP port').fill(String(mailServer.port));
+  await page.getByLabel('Sending security').selectOption('none');
+  await page.getByLabel('SMTP user name').fill(FAKE_MAIL.username);
+  await page.getByLabel('SMTP password').fill(FAKE_MAIL.password);
+  await button('Save sending server').click();
+  await page.getByText('Sending server saved. Now test the connection.').waitFor();
+  await button('Test the mail connection').click();
+  await page.getByText('The mail connection works.').waitFor();
+  await page.getByLabel('My sending domain is set up', { exact: false }).check();
+  await button('Switch real email on').click();
+  await page.getByRole('heading', { name: 'Real email is ON' }).waitFor();
+  await page.getByText('SIMULATED MAIL SERVER').waitFor();
+  await page.screenshot({ path: join(shots, 'email-setup.png'), fullPage: true });
+  step('email setup, connection test and the on switch');
+
+  await visitor.goto(`${url}/join`);
+  await visitor.getByLabel(/^First name/).fill('Mia');
+  await visitor.getByLabel('Email address').fill('mia@example.com');
+  await visitor.getByRole('checkbox', { name: /email me news and offers/ }).check();
+  await visitor.getByRole('button', { name: 'Sign up' }).click();
+  await visitor.getByRole('heading', { name: 'One more step' }).waitFor();
+  await until('the confirmation email', () => mailServer.received.some((m) => m.to[0] === 'mia@example.com'));
+  await visitor.goto(mailServer.received.find((m) => m.to[0] === 'mia@example.com')!.mail.text!.match(/http\S+\/c\/[A-Za-z0-9_-]+/)![0]);
+  await visitor.getByRole('button', { name: 'Confirm' }).click();
+  await visitor.getByRole('heading', { name: 'You are signed up' }).waitFor();
+  await go('Contacts');
+  await button(/Mia/).getByText('Email: opted in').waitFor();
+  step('email sign-up with its confirmation link');
+
+  await go('Messages');
+  await button('New email').click();
+  await page.getByLabel('Name (only you see this)').fill('Spring news');
+  const subject = page.getByRole('textbox', { name: 'Subject' });
+  await subject.click();
+  await page.keyboard.type('Fresh picks for ');
+  await page.getByRole('group', { name: 'Add to: Subject' }).getByRole('button', { name: '+ First name' }).click();
+  await button('Add to message').click();
+  await page.getByRole('textbox', { name: 'Message' }).click();
+  await page.keyboard.type('Come and see what is new.');
+  await page.getByLabel('Send a picture with it').selectOption({ label: 'Thank you card' });
+  await page.getByText(/Would be emailed: 1/).first().waitFor();
+  await button('Longest').click();
+  const choose = async () => {
+    for (let i = 0; i < 12; i++) {
+      if (await page!.getByText('Would be emailed', { exact: true }).isVisible()) return;
+      await button('Next contact').click();
+    }
+    assert.fail('no emailable contact in the preview');
+  };
+  await button('Fewest details').click();
+  while (await button('Previous contact').isEnabled()) await button('Previous contact').click();
+  await choose();
+  await page.getByTestId('email-subject').filter({ hasText: 'Fresh picks for Mia' }).waitFor();
+  const frame = page.frameLocator('iframe[title="Email preview"]');
+  await frame.getByText('Come and see what is new.').waitFor();
+  await frame.getByText('PO Box 12, Springfield').waitFor();
+  const frameColor = () => frame.locator('body').evaluate((b) => getComputedStyle(b).backgroundColor);
+  await button('In light mail').click();
+  await page.waitForTimeout(700);
+  const lightMail = await frameColor();
+  await button('In dark mail').click();
+  await page.waitForTimeout(700);
+  assert.notEqual(await frameColor(), lightMail, 'the preview shows dark mail');
+  await page.screenshot({ path: join(shots, 'email-composer.png'), fullPage: true });
+  await button('Review and send').click();
+  await page.getByRole('dialog').getByText('This sends real email.').waitFor();
+  await button('Send to 1').click();
+  await page.getByText(/^Started: 1 emails/).waitFor();
+  await until('the campaign email', () => mailServer.received.some((m) => m.mail.subject === 'Fresh picks for Mia'));
+  const sentMail = mailServer.received.find((m) => m.mail.subject === 'Fresh picks for Mia')!;
+  assert.equal(sentMail.header('List-Unsubscribe-Post'), 'List-Unsubscribe=One-Click');
+  assert.equal(sentMail.mail.attachments.length, 1);
+  await visitor.goto(sentMail.header('List-Unsubscribe').match(/<(http[^>]+)>/)![1]!);
+  await visitor.getByRole('button', { name: 'Unsubscribe' }).click();
+  await visitor.getByRole('heading', { name: 'You are unsubscribed' }).waitFor();
+  await go('Contacts');
+  await button(/Mia/).getByText('Email: opted out').waitFor();
+  await go('Inbox');
+  await page.getByText('unsubscribe link').waitFor();
+  await go('History');
+  await page.getByText(/Email · /).first().waitFor();
+  step('email campaign: preview in light and dark, send, one-click link, unsubscribe');
+
+  await go('Settings');
+  await button('Back up now').click();
+  await page.getByText(/Latest: .* kept\./).waitFor();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await button('Sign in with a passkey').click();
+  await page.getByRole('navigation').waitFor();
+  await go('Settings');
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await button('Lost your passkey?').click();
+  await cdp.send('WebAuthn.disable');
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  });
+  await page.getByLabel('Recovery code').fill(recovery!);
+  await button('Create passkey').click();
+  await page.getByRole('navigation').waitFor();
+  step('sign out, sign in, and recover with a one-time code');
+
+  // ---- Social posting with a video, through the pretend SmartPost ----
+  await go('Social');
+  await page.getByText('Connect your social accounts').waitFor();
+  await button('Connect SmartPost').click();
+  await page.getByLabel('SmartPost API token').fill('not-the-right-token');
+  await button('Connect').click();
+  await page.getByRole('alert').getByText('SmartPost refused the token.', { exact: false }).waitFor();
+  await page.getByLabel('SmartPost API token').fill(FAKE_SMARTPOST_TOKEN);
+  await button('Connect').click();
+  await page.getByRole('heading', { name: 'Social posting is off' }).waitFor();
+  await page.getByRole('main').getByRole('button', { name: 'New post' }).click();
+  await page.getByText('Social posting is off, so this can only be saved as a draft.').waitFor();
+  assert.ok(await button('Review and schedule').isDisabled());
+  await button('Back to Social').click();
+  await button('Accounts').click();
+  await button('Switch posting on').click();
+  await page.getByRole('heading', { name: 'Social posting is ON' }).waitFor();
+  await page.screenshot({ path: join(shots, 'social-accounts.png'), fullPage: true });
+  step('social: a wrong token is refused; connect and switch posting on');
+
+  await page.getByRole('main').getByRole('button', { name: 'New post' }).click();
+  await page.getByRole('textbox', { name: 'Words' }).fill('Watch the spring colors in action.');
+  const clip = sampleMp4({ seconds: 15 });
+  await page.locator('input[type=file]').setInputFiles({ name: 'spring.mp4', mimeType: 'video/mp4', buffer: clip });
+  await page.getByText('0:15').waitFor();
+  await page.getByRole('checkbox', { name: /Facebook/ }).check();
+  await page.getByRole('checkbox', { name: /YouTube/ }).check();
+  await page.getByText('YouTube needs a title.').waitFor();
+  assert.ok(await button('Review and schedule').isDisabled());
+  await page.getByLabel('Video title').fill('Spring colors');
+  await page.getByLabel('Category number').fill('22');
+  await page.getByText('Ready to schedule').waitFor();
+  await page.getByTestId('post-preview').getByText('Watch the spring colors in action.').waitFor();
+  await page.screenshot({ path: join(shots, 'social-composer.png'), fullPage: true });
+  await button('Review and schedule').click();
+  await page.getByRole('dialog').getByText('This publishes real posts at that time.').waitFor();
+  assert.equal(smartpost.state.creates, 0, 'nothing is sent before the final yes');
+  await button('Schedule post').click();
+  await page.getByRole('status').getByText(/^Scheduled for/).waitFor();
+  await until('the video post to reach SmartPost', () => smartpost.state.posts.size === 1);
+  assert.deepEqual([...smartpost.state.uploads.values()][0]!.bytes, clip, 'the video arrives unchanged');
+  const remote = [...smartpost.state.posts.values()][0]!;
+  assert.deepEqual(remote.destinations.map((d) => d.connectedAccountId).sort(), [12, 13]);
+  const entry = page.locator('.cal-post').filter({ hasText: 'Watch the spring' });
+  // Tomorrow may fall in next month.
+  if (!(await entry.count())) await button('Next month').click();
+  await entry.click();
+  await page.getByRole('dialog').getByText('Scheduled', { exact: true }).waitFor();
+  await page.screenshot({ path: join(shots, 'social-post.png') });
+  await button('Cancel post').click();
+  await until('the cancellation', () => smartpost.state.posts.size === 0);
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  step('social: video upload, per-network checks, schedule, calendar and cancel');
+
+  await go('Home');
+  await page.getByRole('link', { name: 'New social post' }).click();
+  await button('Use a flyer').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Thank you card' }).click();
+  await page.getByText('1080×1350').first().waitFor();
+  await page.getByRole('textbox', { name: 'Words' }).fill('Thank you, everyone.');
+  await button('Save draft').click();
+  await button('Saved').waitFor();
+  await button('Back to Social').click();
+  await button('Pictures and video').click();
+  await page.getByRole('button', { name: 'View spring.mp4' }).waitFor();
+  await page.getByRole('button', { name: 'View Thank you card.jpg' }).waitFor();
+  await page.screenshot({ path: join(shots, 'social-library.png'), fullPage: true });
+  assert.equal(smartpost.state.creates, 1, 'a draft is never sent');
+  step('social: a flyer becomes a post, saved as a draft from Home');
+
+  await go('Contacts');
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const name of ['Home', 'Social', 'Contacts', 'Messages', 'Flyers', 'Inbox', 'Import', 'History', 'Settings']) {
+    await go(name);
+    await page.getByRole('heading', { level: 1, name: name === 'Import' ? 'Import and bulk changes' : name === 'Inbox' ? 'Inbox and setup' : name }).waitFor();
+    await page.waitForLoadState('networkidle');
+    await page.waitForFunction(() => [...document.querySelectorAll('main img')].every((i) => (i as HTMLImageElement).naturalWidth > 0));
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert.ok(overflow <= 0, `${name} scrolls sideways on a phone by ${overflow}px`);
+    await page.screenshot({ path: join(shots, `phone-${name.toLowerCase()}.png`) });
+  }
+  step('phone-sized screens fit');
+
+  // Every screen, in light and dark, readable.
+  await page.setViewportSize({ width: 1100, height: 850 });
+  const unreadable: string[] = [];
+  const audit = async (target: Page, where: string, scheme: string) => {
+    for (const found of await lowContrast(target)) unreadable.push(`${scheme} ${where}: ${found}`);
+  };
+  const background = (target: Page) => target.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await visitor.emulateMedia({ colorScheme: scheme });
+    for (const name of ['Home', 'Social', 'Contacts', 'Messages', 'Flyers', 'Inbox', 'Import', 'History', 'Settings']) {
+      await go(name);
+      await page.getByRole('heading', { level: 1 }).first().waitFor();
+      await page.waitForLoadState('networkidle');
+      await audit(page, name, scheme);
+      if (scheme === 'dark') await page.screenshot({ path: join(shots, `dark-${name.toLowerCase()}.png`) });
+    }
+    await go('Social');
+    for (const [tab, marker] of [['Pictures and video', 'View spring.mp4'], ['Accounts', 'Check again']] as const) {
+      await button(tab).click();
+      await button(marker).waitFor();
+      await audit(page, `social ${tab}`, scheme);
+    }
+    await page.getByRole('main').getByRole('button', { name: 'New post' }).click();
+    await page.getByRole('checkbox', { name: /YouTube/ }).check();
+    await page.getByText('YouTube needs a title.').waitFor();
+    await audit(page, 'social composer', scheme);
+    if (scheme === 'dark') await page.screenshot({ path: join(shots, 'dark-social-composer.png'), fullPage: true });
+    await go('Inbox');
+    await button('Texting setup').click();
+    await page.getByRole('heading', { name: 'Twilio account' }).waitFor();
+    await audit(page, 'texting setup', scheme);
+    await go('Contacts');
+    await button(/Robin/).click();
+    await page.getByRole('dialog').getByText(/YES received/).waitFor();
+    await audit(page, 'contact dialog', scheme);
+    await button('Close').click();
+    await go('Messages');
+    await button(/Holiday hello/).click();
+    await page.getByText('Sent as one picture message.').waitFor();
+    await audit(page, 'composer', scheme);
+    await go('Flyers');
+    await button(/^Thank you card$/).click();
+    await page.getByText(/Ready for this person|Fix before sending/).first().waitFor();
+    await audit(page, 'flyer editor', scheme);
+    await page.getByRole('button', { name: /^Words: Thank You/ }).click();
+    await audit(page, 'flyer words', scheme);
+    if (scheme === 'dark') await page.screenshot({ path: join(shots, 'dark-flyer-editor.png'), fullPage: true });
+    await button('← All flyers').click();
+    for (const path of ['/join', '/terms', '/privacy']) {
+      await visitor.goto(url + path);
+      await audit(visitor, path, scheme);
+      if (path === '/join') await visitor.screenshot({ path: join(shots, `${scheme}-signup.png`) });
+    }
+  }
+  assert.deepEqual(unreadable, [], `hard-to-read text:\n${unreadable.join('\n')}`);
+  step('light and dark: every screen passes the contrast check');
+
+  // The choice under Settings wins over the device, and is remembered.
+  await page.emulateMedia({ colorScheme: 'light' });
+  await go('Settings');
+  const lightColor = await background(page);
+  await page.getByLabel('Dark', { exact: true }).check();
+  const darkColor = await background(page);
+  assert.notEqual(darkColor, lightColor);
+  await page.reload();
+  await page.getByRole('heading', { name: 'Settings' }).waitFor();
+  assert.equal(await background(page), darkColor, 'remembered after reload');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.getByLabel('Light', { exact: true }).check();
+  assert.equal(await background(page), lightColor, 'light on a dark device');
+  await page.getByRole('radio', { name: 'Match this device' }).check();
+  assert.equal(await background(page), darkColor);
+  await page.emulateMedia({ colorScheme: 'light' });
+  step('appearance can follow the device or be set by hand');
+
+  // ---- Every language, phone sized: translated, nothing left in English, nothing sideways ----
+  await page.setViewportSize({ width: 375, height: 812 });
+  const leftovers: string[] = [];
+  const tooWide: string[] = [];
+  for (const code of Object.keys(LANGUAGES)) {
+    await page.evaluate((value) => localStorage.setItem('shoutfetti-language', value), code);
+    await page.reload();
+    await page.getByRole('navigation').waitFor();
+    const words: Record<string, string> = code === 'en' ? {} : JSON.parse(readFileSync(join(root, 'i18n', `ui.${code}.json`), 'utf8'));
+    const check = async (where: string) => {
+      await page!.waitForLoadState('networkidle');
+      const overflow = await page!.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      if (overflow > 0) tooWide.push(`${code} ${where}: ${overflow}px`);
+      // Any visible text that is an English phrase with a different translation was not translated.
+      const shown = await page!.evaluate(() => {
+        const texts: string[] = [];
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = node.textContent!.trim();
+          const parent = node.parentElement!;
+          if (text && parent.getClientRects().length && !parent.closest('.bubble, .editor, iframe, script')) texts.push(text);
+        }
+        for (const e of document.querySelectorAll('[aria-label], [placeholder]')) texts.push(e.getAttribute('aria-label') ?? e.getAttribute('placeholder')!);
+        return texts;
+      });
+      for (const text of shown) if (Object.hasOwn(words, text) && words[text] !== text && text.includes(' ')) leftovers.push(`${code} ${where}: ${text}`);
+    };
+    const links = page.locator('nav a');
+    assert.equal(await page.evaluate(() => document.documentElement.lang), code);
+    for (let i = 0; i < (await links.count()); i++) {
+      if (!(await links.nth(i).isVisible())) {
+        await page.locator('nav .more').click();
+        await check('menu');
+        if (code === 'de') await page.screenshot({ path: join(shots, 'phone-de-more.png') });
+      }
+      const href = await links.nth(i).getAttribute('href');
+      await links.nth(i).click();
+      await page.getByRole('heading', { level: 1 }).first().waitFor();
+      await check(href!);
+      if (code === 'ja' || code === 'de') await page.screenshot({ path: join(shots, `phone-${code}-${href!.slice(2)}.png`), fullPage: true });
+    }
+    for (const hash of ['social/new', 'social/library', 'social/connection', 'messages/text']) {
+      await page.goto(`${url}/#/${hash}`);
+      await page.reload();
+      await page.getByRole('heading', { level: 1 }).first().waitFor();
+      await page.waitForTimeout(500);
+      await check(hash);
+    }
+    for (const hash of ['texting']) {
+      await page.goto(`${url}/#/home`);
+      await page.goto(`${url}/#/${hash}`);
+      for (const tab of [1, 2]) {
+        await page.getByRole('main').getByRole('group').first().getByRole('button').nth(tab).click();
+        await page.waitForTimeout(250);
+        await check(`${hash} tab ${tab}`);
+      }
+    }
+    await visitor.goto(`${url}/join?lang=${code}`);
+    assert.ok((await visitor.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, `${code} sign-up page fits`);
+    if (code === 'ja') await visitor.screenshot({ path: join(shots, 'ja-signup.png'), fullPage: true });
+  }
+  assert.deepEqual([...new Set(leftovers)].slice(0, 30), [], `still in English:\n${[...new Set(leftovers)].join('\n')}`);
+  assert.deepEqual(tooWide, [], 'sideways scrolling');
+  await page.evaluate(() => localStorage.setItem('shoutfetti-language', 'en'));
+  await page.reload();
+  await page.setViewportSize({ width: 1100, height: 850 });
+  step('all nine languages: translated, and every screen fits a phone');
+
+  const key = readFileSync(join(dir, 'backup.key'), 'utf8').trim();
+  for (const secret of [FAKE_SMARTPOST_TOKEN, token, key, FAKE.authToken, FAKE_MAIL.password, 'mia@example.com', '555-0101', '+12025550101', '+12025550133', 'party?']) assert.ok(!serverOutput.includes(secret), 'server log leaks data');
+  assert.deepEqual(problems, [], 'browser console errors');
+  step('no console errors, nothing sensitive in the server log');
+} catch (error) {
+  await page?.screenshot({ path: join(shots, 'failure.png'), fullPage: true }).catch(() => {});
+  console.error(serverOutput.replace(/setup code: \S+/, 'setup code: [hidden]'));
+  console.error(problems.join('\n'));
+  throw error;
+} finally {
+  await browser.close();
+  await carrier.close();
+  await mailServer.close();
+  await smartpost.close();
+  server.kill('SIGTERM');
+  await new Promise((done) => server.once('exit', done));
+  rmSync(dir, { recursive: true, force: true });
+}
+
+function listCount(): number {
+  const db = openDb(dir);
+  const n = listContacts(db).length;
+  db.close();
+  return n;
+}

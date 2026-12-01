@@ -1,0 +1,10 @@
+node_modules/
+web/dist/
+test-output/
+*.db
+*.db-*
+*.key
+*.sfbackup
+.env
+!.env.example
+.DS_Store

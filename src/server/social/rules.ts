@@ -1,0 +1,131 @@
+// What each network accepts. Most of this comes from SmartPost's API documentation, including
+// the length and shape rules that its API says it does NOT check itself.
+import { msg } from '../../shared/i18n/core.ts';
+import { type Destination, type Platform, PLATFORMS, type PostCheck, type SocialAccount, type SocialDraft, type SocialMedia } from '../../shared/social.ts';
+import { findLeftover } from '../../shared/template.ts';
+
+interface Rule {
+  images: number;
+  gif: boolean;
+  video: boolean;
+  /** Whether words alone are allowed. */
+  textOnly: boolean;
+}
+
+const RULES: Record<Exclude<Platform, 'other'>, Rule> = {
+  facebook: { images: 10, gif: true, video: true, textOnly: true },
+  linkedin: { images: 10, gif: false, video: true, textOnly: true },
+  instagram: { images: 10, gif: true, video: true, textOnly: false },
+  pinterest: { images: 1, gif: true, video: false, textOnly: false },
+  tiktok: { images: 10, gif: false, video: true, textOnly: false },
+  threads: { images: 10, gif: false, video: true, textOnly: true },
+  youtube: { images: 0, gif: false, video: true, textOnly: false },
+  bluesky: { images: 4, gif: true, video: true, textOnly: true },
+  x: { images: 4, gif: true, video: true, textOnly: true },
+  google: { images: 1, gif: false, video: false, textOnly: true },
+};
+
+export const SOONEST_MS = 5 * 60 * 1000;
+const MAX_VIDEO_SECONDS = 300;
+
+export function checkPost(draft: SocialDraft, accounts: SocialAccount[], media: SocialMedia[], at: number): PostCheck {
+  const problems: PostCheck['problems'] = [];
+  const warnings: PostCheck['warnings'] = [];
+  const stop = (message: string, accountId: number | null = null) => problems.push({ accountId, message });
+  const warn = (message: string, accountId: number | null = null) => warnings.push({ accountId, message });
+
+  if (draft.scheduledAt < at + SOONEST_MS) stop(msg('Choose a time at least 5 minutes from now.'));
+  if (draft.scheduledAt > at + 366 * 24 * 3600 * 1000) stop(msg('Choose a time within a year.'));
+  if (!draft.destinations.length) stop(msg('Choose at least one account.'));
+  if (!draft.content.trim() && !media.length) stop(msg('Add some words, a picture or a video.'));
+  if (media.length !== draft.media.length) stop(msg('A picture or video in this post is missing.'));
+  const videos = media.filter((m) => m.kind === 'video');
+  const gifs = media.filter((m) => m.kind === 'gif');
+  if ((videos.length || gifs.length) && media.length > 1) stop(msg('A video or GIF must be the only attachment.'));
+  for (const video of videos) {
+    if (!video.duration) stop(msg('The length of this video could not be read.'));
+    else if (video.duration > MAX_VIDEO_SECONDS) stop(msg('Videos can be 5 minutes at most.'));
+  }
+
+  for (const destination of draft.destinations) {
+    const account = accounts.find((a) => a.id === destination.accountId);
+    if (!account) {
+      stop(msg('An account in this post is no longer connected.'), destination.accountId);
+      continue;
+    }
+    const where = PLATFORMS[account.platform] === 'Other' ? account.name : `${PLATFORMS[account.platform]} (${account.name})`;
+    const bad = (message: string) => stop(message, account.id);
+    if (account.needsReactivation) bad(msg('{account} needs to be reconnected in SmartPost.', { account: where }));
+    else if (!account.canPublish) bad(msg('SmartPost cannot publish to {account} on your plan or right now.', { account: where }));
+    const words = destination.caption?.trim() ? destination.caption : draft.content;
+    for (const text of [words, destination.youTubeTitle ?? '']) {
+      const leftover = findLeftover(text);
+      if (leftover) bad(msg('The words for {account} look like they contain a placeholder.', { account: where }));
+    }
+    const takesWords = account.platform === 'other' || RULES[account.platform].textOnly;
+    if (takesWords && !words.trim() && !media.length) bad(msg('{account} needs words, a picture or a video.', { account: where }));
+    if (destination.isStory) {
+      if (account.platform !== 'instagram' && account.platform !== 'facebook') bad(msg('Stories work only on Facebook Pages and Instagram.'));
+      if (media.length !== 1) bad(msg('A Story needs exactly one picture or video.'));
+      for (const video of videos) {
+        if (video.duration && (video.duration < 3 || video.duration > 60)) bad(msg('A Story video must be 3 to 60 seconds long.'));
+      }
+    }
+    if (account.platform === 'other') {
+      warn(msg('Shoutfetti does not know the rules for {account}. SmartPost may refuse the post.', { account: where }), account.id);
+      continue;
+    }
+    const rule = RULES[account.platform];
+    // YouTube says below that it needs a video.
+    if (!media.length && !rule.textOnly && account.platform !== 'youtube') bad(msg('{account} needs a picture or a video.', { account: where }));
+    if (videos.length && !rule.video) bad(msg('{account} does not take videos.', { account: where }));
+    if (gifs.length && !rule.gif) bad(msg('{account} does not take GIFs.', { account: where }));
+    const stills = media.filter((m) => m.kind === 'image').length;
+    if (stills > rule.images) {
+      if (rule.images === 0) bad(msg('{account} takes a video only.', { account: where }));
+      else if (rule.images === 1) bad(msg('{account} takes only one picture.', { account: where }));
+      else bad(msg('{account} takes at most {count} pictures.', { account: where, count: rule.images }));
+    }
+    if (account.platform === 'youtube') {
+      if (videos.length !== 1) bad(msg('YouTube needs one video.'));
+      if (!destination.youTubeTitle?.trim()) bad(msg('YouTube needs a title.'));
+      if (destination.youTubeCategory === undefined || destination.youTubeCategory === null) bad(msg('YouTube needs a category number.'));
+      if (destination.youTubePrivacy === undefined || destination.youTubePrivacy === null) {
+        warn(msg('No YouTube privacy number is set, so SmartPost decides who can see the video. Check the first one.'), account.id);
+      }
+    }
+    if (account.platform === 'tiktok' && (destination.tikTokPrivacy === undefined || destination.tikTokPrivacy === null)) {
+      bad(msg('TikTok needs a privacy number.'));
+    }
+    for (const video of videos) {
+      if (account.platform === 'bluesky' && video.duration && video.duration > 60) bad(msg('Bluesky videos can be 60 seconds at most.'));
+      if (account.platform === 'instagram' && video.duration && video.duration < 3) bad(msg('Instagram videos must be at least 3 seconds long.'));
+    }
+    if (account.platform === 'instagram') {
+      for (const item of media) {
+        const ratio = item.width / item.height;
+        if (ratio >= 0.8 && ratio <= 1.91) continue;
+        if (item.kind === 'gif') bad(msg('An Instagram GIF must be between 4:5 and 1.91:1 in shape.'));
+        if (item.kind === 'image' && !destination.isStory) warn(msg('Instagram will crop a picture of this shape.'), account.id);
+      }
+    }
+    if (account.platform === 'x') {
+      if ([...words].length > 280) warn(msg('This is longer than 280 characters. X may refuse it unless your X account allows longer posts.'), account.id);
+      warn(msg('Scheduling to X needs a SmartPost Premium or Pro plan.'), account.id);
+    }
+  }
+  return { problems, warnings };
+}
+
+/** The choices to pass on to SmartPost for one account. */
+export function toRemoteDestination(d: Destination): Record<string, unknown> {
+  const out: Record<string, unknown> = { userAccountId: d.accountId };
+  if (d.caption?.trim()) out.messageOverride = d.caption;
+  if (d.isStory) out.isStory = true;
+  if (d.youTubeTitle?.trim()) out.youTubeTitle = d.youTubeTitle;
+  for (const key of ['youTubeCategory', 'youTubePrivacy', 'tikTokPrivacy'] as const) {
+    if (d[key] !== undefined && d[key] !== null) out[key] = d[key];
+  }
+  if (d.pinterestUrl?.trim()) out.pinterestUrl = d.pinterestUrl;
+  return out;
+}

@@ -1,0 +1,192 @@
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import {
+  chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync,
+} from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { optOut } from './contacts.ts';
+import { type DB, DB_FILE, openDb, transaction } from './db.ts';
+import { UserError } from './normalize.ts';
+import { switchSocialOff } from './social/settings.ts';
+import { switchEmailOff } from './email/status.ts';
+import { switchOff } from './texting/status.ts';
+import { msg } from '../shared/i18n/core.ts';
+
+const MAGIC = Buffer.from('SFBK1');
+const KEEP = 30;
+const SUFFIX = '.sfbackup';
+
+export const keyPath = (dataDir: string) => join(dataDir, 'backup.key');
+
+export function backupKey(dataDir: string): Buffer {
+  const path = keyPath(dataDir);
+  if (!existsSync(path)) {
+    mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+    writeFileSync(path, randomBytes(32).toString('hex') + '\n', { mode: 0o600, flag: 'wx' });
+  }
+  return readKey(path);
+}
+
+function readKey(path: string): Buffer {
+  const key = Buffer.from(readFileSync(path, 'utf8').trim(), 'hex');
+  if (key.length !== 32) throw new UserError(msg('The backup key file is damaged.'));
+  return key;
+}
+
+export function listBackups(backupDir: string): Array<{ name: string; size: number; at: string }> {
+  if (!existsSync(backupDir)) return [];
+  return readdirSync(backupDir)
+    .filter((n) => n.startsWith('shoutfetti-') && n.endsWith(SUFFIX))
+    .sort()
+    .reverse()
+    .map((name) => {
+      const info = statSync(join(backupDir, name));
+      return { name, size: info.size, at: info.mtime.toISOString() };
+    });
+}
+
+export function createBackup(db: DB, dataDir: string, backupDir: string): string {
+  const key = backupKey(dataDir);
+  mkdirSync(backupDir, { recursive: true, mode: 0o700 });
+  // The unencrypted snapshot stays in the private data folder, never in the backup folder.
+  const snapshot = join(dataDir, `snapshot-${randomBytes(6).toString('hex')}.db`);
+  try {
+    db.prepare('VACUUM INTO ?').run(snapshot);
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', key, iv);
+    const encrypted = Buffer.concat([cipher.update(readFileSync(snapshot)), cipher.final()]);
+    const name = `shoutfetti-${new Date().toISOString().replace(/[:.]/g, '-')}${SUFFIX}`;
+    const path = join(backupDir, name);
+    writeFileSync(`${path}.part`, Buffer.concat([MAGIC, iv, cipher.getAuthTag(), encrypted]), { mode: 0o600 });
+    renameSync(`${path}.part`, path);
+    for (const old of listBackups(backupDir).slice(KEEP)) rmSync(join(backupDir, old.name), { force: true });
+    return path;
+  } finally {
+    rmSync(snapshot, { force: true });
+  }
+}
+
+/** Takes a backup if the newest is more than a day old. Safe to call often. */
+export function backupIfDue(db: DB, dataDir: string, backupDir: string): string | null {
+  const newest = listBackups(backupDir)[0];
+  if (newest && Date.now() - Date.parse(newest.at) < 24 * 3600 * 1000) return null;
+  return createBackup(db, dataDir, backupDir);
+}
+
+export function decryptBackup(file: string, keyFile: string): Buffer {
+  const data = readFileSync(file);
+  if (!data.subarray(0, 5).equals(MAGIC)) throw new UserError(msg('That is not a Shoutfetti backup.'));
+  const decipher = createDecipheriv('aes-256-gcm', readKey(keyFile), data.subarray(5, 17));
+  decipher.setAuthTag(data.subarray(17, 33));
+  try {
+    return Buffer.concat([decipher.update(data.subarray(33)), decipher.final()]);
+  } catch {
+    throw new UserError(msg('The backup could not be opened: wrong key, or the file is damaged.'));
+  }
+}
+
+/** Checks a backup opens and is sound, without changing anything. */
+export function verifyBackup(file: string, keyFile: string, workDir: string): { contacts: number } {
+  const path = join(workDir, `verify-${randomBytes(6).toString('hex')}.db`);
+  writeFileSync(path, decryptBackup(file, keyFile), { mode: 0o600 });
+  try {
+    const db = new DatabaseSync(path, { readOnly: true });
+    try {
+      if (db.prepare('PRAGMA integrity_check').get()!.integrity_check !== 'ok') {
+        throw new UserError(msg('The backup is damaged.'));
+      }
+      return { contacts: Number(db.prepare('SELECT count(*) AS n FROM contacts').get()!.n) };
+    } finally {
+      db.close();
+    }
+  } finally {
+    for (const suffix of ['', '-wal', '-shm']) rmSync(path + suffix, { force: true });
+  }
+}
+
+/**
+ * Replaces the database with a backup. The server must be stopped. Opt-outs made after the
+ * backup are carried forward, and old sign-ins and tokens are not brought back to life.
+ */
+export function restoreBackup(file: string, dataDir: string, keyFile = keyPath(dataDir)) {
+  verifyBackup(file, keyFile, dataDir);
+  const staging = join(dataDir, 'restoring');
+  rmSync(staging, { recursive: true, force: true });
+  mkdirSync(staging, { mode: 0o700 });
+  const stagedPath = join(staging, DB_FILE);
+  writeFileSync(stagedPath, decryptBackup(file, keyFile), { mode: 0o600 });
+  const restored = openDb(staging);
+  const livePath = join(dataDir, DB_FILE);
+  // A damaged current database must not stop a restore, but the person has to be told.
+  const current = existsSync(livePath) ? readCarried(dataDir) : null;
+  let keptOptOuts = 0;
+  transaction(restored, () => {
+    restored.exec('DELETE FROM sessions; DELETE FROM api_tokens; DELETE FROM plans; DELETE FROM challenges;');
+    // An old backup still lists texts as waiting that have since gone out. None of them may be sent again.
+    switchOff(restored, msg('Restored from a backup'));
+    restored.exec(`UPDATE runs SET state = 'cancelled', note = 'Cancelled by a restore.' WHERE kind = 'live' AND state != 'done';
+      UPDATE outbox SET status = 'cancelled', reason = 'Restored from a backup' WHERE status IN ('queued','sending','unknown');
+      DELETE FROM signups; DELETE FROM public_media;`);
+    switchEmailOff(restored, msg('Restored from a backup'));
+    restored.exec(`UPDATE runs SET state = 'cancelled', note = 'Cancelled by a restore.' WHERE kind = 'email' AND state != 'done';
+      UPDATE email_outbox SET status = 'cancelled', reason = 'Restored from a backup' WHERE status IN ('queued','sending','unknown');
+      DELETE FROM email_signups;`);
+    // A post that was waiting then may be in SmartPost by now. None of them may be sent again.
+    switchSocialOff(restored);
+    restored.prepare("UPDATE social_posts SET state = 'cancelled', note = ? WHERE state IN ('queued','uploading','sending','unknown','held')")
+      .run(msg('Restored from a backup. Check SmartPost before scheduling this again.'));
+    if (!current || current === 'unreadable') return;
+    for (const b of current.email_bounces!) {
+      restored.prepare('INSERT OR IGNORE INTO email_bounces (address, detail, at) VALUES (?,?,?)').run(b.address!, b.detail!, b.at!);
+    }
+    const add = restored.prepare('INSERT OR IGNORE INTO suppressions (workspace_id, channel, address, at) VALUES (?,?,?,?)');
+    for (const s of current.suppressions!) {
+      add.run(s.workspace_id!, s.channel!, s.address!, s.at!);
+      const column = s.channel === 'sms' ? 'phone' : 'email';
+      const status = s.channel === 'sms' ? 'sms_status' : 'email_status';
+      for (const c of restored.prepare(`SELECT id FROM contacts WHERE ${column} = ? AND ${status} != 'opted_out'`).all(s.address!)) {
+        optOut(restored, Number(c.id), s.channel as 'sms' | 'email', msg('kept during restore'), 'restore');
+        keptOptOuts++;
+      }
+    }
+    // Sign-in stays as it is now, so a removed passkey or used code does not return.
+    for (const table of ['passkeys', 'one_time_codes'] as const) {
+      restored.exec(`DELETE FROM ${table}`);
+      for (const row of current[table]!) {
+        const columns = Object.keys(row);
+        restored.prepare(`INSERT INTO ${table} (${columns.join(',')}) VALUES (${columns.map(() => '?').join(',')})`)
+          .run(...Object.values(row));
+      }
+    }
+  });
+  restored.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+  restored.close();
+  let previous: string | null = null;
+  if (existsSync(livePath)) {
+    previous = join(dataDir, `before-restore-${Date.now()}.db`);
+    renameSync(livePath, previous);
+  }
+  for (const suffix of ['-wal', '-shm']) rmSync(livePath + suffix, { force: true });
+  renameSync(stagedPath, livePath);
+  chmodSync(livePath, 0o600);
+  rmSync(staging, { recursive: true, force: true });
+  // On a new computer, keep using the key the person already saved.
+  if (!existsSync(keyPath(dataDir))) writeFileSync(keyPath(dataDir), readFileSync(keyFile), { mode: 0o600 });
+  return { keptOptOuts, previous, currentUnreadable: current === 'unreadable' };
+}
+
+function readCarried(dataDir: string) {
+  try {
+    const db = openDb(dataDir);
+    try {
+      const all = (table: string) => db.prepare(`SELECT * FROM ${table}`).all();
+      const carried = { suppressions: all('suppressions'), email_bounces: all('email_bounces'), passkeys: all('passkeys'), one_time_codes: all('one_time_codes') };
+      db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+      return carried;
+    } finally {
+      db.close();
+    }
+  } catch {
+    return 'unreadable' as const;
+  }
+}

@@ -1,0 +1,100 @@
+# Shoutfetti
+
+A self-hosted marketing desk for one-person businesses. Plan social posts with pictures and
+video, make flyers, keep your contacts and their consent, and send texts and emails that fit each
+person, from your own computer.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png">
+  <img alt="The Home page: shortcuts, counts, upcoming posts and birthdays" src="docs/images/home-light.png">
+</picture>
+
+> **Status: early.** Social posting, texting and email are built and tested against a **pretend**
+> SmartPost, a **simulated** Twilio and a **pretend** mail server. All three are off until you switch
+> them on, and none has **ever been run against the real service, or a phone carrier**. Read the
+> first live test for [social](docs/SOCIAL.md#first-live-test),
+> [texting](docs/TEXTING.md) or [email](docs/EMAIL.md) first. Some businesses
+> may not be allowed to send these texts at all: see [Compliance](docs/COMPLIANCE.md).
+
+## What it does
+
+- **Social posts, including video.** A calendar, drafts, a library of pictures and video, a
+  preview, and each network's rules checked before you schedule. Posts go through your
+  [SmartPost](docs/SOCIAL.md) account, one at a time or from a CSV file.
+- **Home.** What is coming up, what needs you, birthdays, replies and shortcuts.
+- **Contacts and consent.** Names, birthdays, favorites, tags and your own fields. Only the
+  customer can opt in to texts. Every change of consent is kept as history.
+- **Messages that never look broken.** Tap to insert a detail and say what to use when someone
+  does not have it. A final check blocks anything that still looks like a placeholder.
+- **Flyer studio.** Ten original designs, ten fonts plus your own, photos and decorations, with a
+  preview for each person.
+- **Careful sending.** Preview, confirm, then send now, later or in waves, only during the hours
+  you allow. An unclear send is never repeated automatically.
+- **Email.** Through Amazon SES, SendGrid or any SMTP server, with one-click unsubscribe, bounce and
+  spam handling, and a preview in light and dark.
+- **Replies.** STOP works at once. Other text replies appear in an inbox and are forwarded to your cell.
+- **Sign-ups.** One web form with a QR code for texts and email, or text JOIN. Texts need a YES from
+  the customer's phone; email needs a confirmation button.
+- **Nine languages** for the app, customer pages, automatic messages and flyer designs: English,
+  German, Spanish, French, Italian, Japanese, Korean, Brazilian Portuguese and Simplified Chinese.
+- **Bulk tools.** CSV and vCard import, and a command line. Changes are previewed first.
+- **Yours.** Data stays on your computer. Passkey sign-in, encrypted daily backups, no tracking.
+- **Light and dark**, following your device or your choice. The layout has a sidebar on a
+  computer, a narrow rail on a tablet and a bottom bar on a phone. Checked in Chrome at those
+  widths; not yet on a real iPhone or iPad.
+
+Not built yet: support tickets and automatic birthday or reorder messages. See the
+[roadmap](docs/ROADMAP.md).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/flyer-editor-dark.png">
+  <img alt="The flyer studio" src="docs/images/flyer-editor-light.png">
+</picture>
+
+## Try it in a few minutes
+
+You need [Node.js](https://nodejs.org) 24 or newer. Nothing is sent: real texting starts off.
+
+```sh
+npm install
+npm run build
+npm run demo
+```
+
+`npm run demo` makes a separate folder of made-up people and prints the command that starts it.
+Run that command, open <http://localhost:8787> (use `localhost`, not `127.0.0.1`), and enter the
+setup code shown in the terminal. The demo's sign-up page is at <http://localhost:8787/join>.
+For your own data, run `npm start` instead.
+
+To try sending and posting safely, see [the Twilio simulator](docs/TEXTING.md#practice-with-the-simulator),
+[the pretend mail server](docs/EMAIL.md#practice-with-the-pretend-mail-server) and
+[the pretend SmartPost](docs/SOCIAL.md#practice-with-the-pretend-smartpost).
+
+## Documentation
+
+| If you want to | Read |
+|---|---|
+| use it day to day, with no technical background | [User guide](docs/USER-GUIDE.md) |
+| set it up to stay running on a Mac or Linux | [Installing](docs/INSTALL.md) |
+| post to social media, including video | [Social posting](docs/SOCIAL.md) |
+| turn on real texting | [Going live with texting](docs/TEXTING.md) |
+| turn on real email | [Going live with email](docs/EMAIL.md) |
+| know the rules before you text anyone | [Compliance](docs/COMPLIANCE.md) |
+| import in bulk or write scripts | [Command line and CSV](docs/CLI.md) |
+| back up, restore, update or fix a problem | [Care and troubleshooting](docs/OPERATIONS.md) |
+| understand how your data is protected | [Security](SECURITY.md) |
+| understand or change the code | [Design](docs/DESIGN.md) and [Contributing](CONTRIBUTING.md) |
+| see what is next | [Roadmap](docs/ROADMAP.md) and [Changelog](CHANGELOG.md) |
+
+## License and name
+
+Shoutfetti is free software under the [GNU Affero General Public License](LICENSE), version 3 or
+any later version. You may use, change and share it. If you change it and let other people use your
+version over a network, you must offer them your source code. It comes with no warranty.
+
+The name was checked on 2026-11-30: unused on npm, no other GitHub repository found by name, and
+a quick web search showed no product with the name. Trademarks have not been checked.
+
+Shoutfetti ships no company logos, brand names or brand artwork. Bundled fonts come from
+[Fontsource](https://fontsource.org) under the SIL Open Font License, including Noto Sans for
+Japanese, Korean and Chinese. Other libraries keep their own licenses.

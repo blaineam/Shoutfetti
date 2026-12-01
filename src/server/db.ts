@@ -1,0 +1,316 @@
+import { chmodSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+export type DB = DatabaseSync;
+
+const MIGRATIONS = [
+  `
+  CREATE TABLE workspaces (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+  INSERT INTO workspaces (id, name) VALUES (1, 'My business');
+
+  CREATE TABLE settings (
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id),
+    key TEXT NOT NULL, value TEXT NOT NULL,
+    PRIMARY KEY (workspace_id, key)
+  );
+
+  CREATE TABLE contacts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id),
+    first_name TEXT NOT NULL DEFAULT '', last_name TEXT NOT NULL DEFAULT '',
+    preferred_name TEXT NOT NULL DEFAULT '',
+    phone TEXT, email TEXT,
+    birth_month INTEGER, birth_day INTEGER, birth_year INTEGER,
+    street TEXT NOT NULL DEFAULT '', city TEXT NOT NULL DEFAULT '',
+    region TEXT NOT NULL DEFAULT '', postal_code TEXT NOT NULL DEFAULT '',
+    skin_type TEXT NOT NULL DEFAULT '', shade TEXT NOT NULL DEFAULT '',
+    favorite_products TEXT NOT NULL DEFAULT '', last_order TEXT NOT NULL DEFAULT '',
+    reorder_date TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
+    tags TEXT NOT NULL DEFAULT '[]', custom TEXT NOT NULL DEFAULT '{}',
+    sms_status TEXT NOT NULL DEFAULT 'unknown'
+      CHECK (sms_status IN ('unknown','pending','opted_in','opted_out','undeliverable')),
+    email_status TEXT NOT NULL DEFAULT 'unknown'
+      CHECK (email_status IN ('unknown','pending','opted_in','opted_out','undeliverable')),
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX contacts_phone ON contacts(workspace_id, phone) WHERE phone IS NOT NULL;
+  CREATE INDEX contacts_email ON contacts(workspace_id, email);
+
+  CREATE TABLE consent_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    contact_id INTEGER NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
+    channel TEXT NOT NULL CHECK (channel IN ('sms','email')),
+    status TEXT NOT NULL, address TEXT, source TEXT NOT NULL,
+    wording TEXT NOT NULL DEFAULT '', evidence TEXT NOT NULL DEFAULT '',
+    actor TEXT NOT NULL, at TEXT NOT NULL
+  );
+  CREATE TRIGGER consent_events_append_only BEFORE UPDATE ON consent_events
+  BEGIN SELECT RAISE(ABORT, 'consent history cannot be edited'); END;
+
+  -- Outlives the contact, so a deleted and re-imported person stays opted out.
+  CREATE TABLE suppressions (
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id),
+    channel TEXT NOT NULL CHECK (channel IN ('sms','email')),
+    address TEXT NOT NULL, at TEXT NOT NULL,
+    PRIMARY KEY (workspace_id, channel, address)
+  );
+
+  CREATE TABLE campaigns (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id),
+    name TEXT NOT NULL, parts TEXT NOT NULL, audience TEXT NOT NULL,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+  );
+  CREATE TABLE runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL, actor TEXT NOT NULL, at TEXT NOT NULL
+  );
+  CREATE TABLE messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    contact_id INTEGER NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
+    body TEXT NOT NULL, segments INTEGER NOT NULL, status TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    UNIQUE (run_id, contact_id)
+  );
+
+  -- A previewed change waiting for confirmation.
+  CREATE TABLE plans (
+    id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT NOT NULL,
+    digest TEXT NOT NULL, actor TEXT NOT NULL, expires_at INTEGER NOT NULL
+  );
+  CREATE TABLE audit (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL,
+    actor TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT ''
+  );
+
+  CREATE TABLE passkeys (
+    id TEXT PRIMARY KEY, public_key BLOB NOT NULL, counter INTEGER NOT NULL,
+    transports TEXT NOT NULL DEFAULT '[]', label TEXT NOT NULL,
+    created_at TEXT NOT NULL, last_used_at TEXT
+  );
+  CREATE TABLE sessions (
+    hash TEXT PRIMARY KEY, passkey_id TEXT REFERENCES passkeys(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL, expires_at INTEGER NOT NULL
+  );
+  CREATE TABLE challenges (
+    id TEXT PRIMARY KEY, challenge TEXT NOT NULL, kind TEXT NOT NULL,
+    grant_hash TEXT, expires_at INTEGER NOT NULL
+  );
+  CREATE TABLE one_time_codes (hash TEXT PRIMARY KEY, kind TEXT NOT NULL);
+  CREATE TABLE api_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+    scopes TEXT NOT NULL, created_at TEXT NOT NULL, expires_at INTEGER NOT NULL,
+    last_used_at TEXT, revoked_at TEXT
+  );
+  `,
+  // 2: flyers
+  `
+  CREATE TABLE media (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id),
+    kind TEXT NOT NULL CHECK (kind IN ('photo','font')),
+    name TEXT NOT NULL, data BLOB NOT NULL, sha TEXT NOT NULL,
+    width INTEGER, height INTEGER, created_at TEXT NOT NULL
+  );
+  CREATE TABLE flyers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id),
+    name TEXT NOT NULL, doc TEXT NOT NULL,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+  );
+  ALTER TABLE campaigns ADD COLUMN flyer_id INTEGER REFERENCES flyers(id) ON DELETE RESTRICT;
+  ALTER TABLE runs ADD COLUMN flyer_name TEXT NOT NULL DEFAULT '';
+  `,
+  // 3: texting
+  `
+  -- Kept apart from "settings" so credentials can never be returned with ordinary settings.
+  CREATE TABLE texting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+
+  ALTER TABLE contacts ADD COLUMN sms_hold TEXT NOT NULL DEFAULT '';
+  ALTER TABLE campaigns ADD COLUMN direct_number INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE runs ADD COLUMN state TEXT NOT NULL DEFAULT 'done';
+  ALTER TABLE runs ADD COLUMN note TEXT NOT NULL DEFAULT '';
+  ALTER TABLE runs ADD COLUMN next_at INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE runs ADD COLUMN wave_size INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE runs ADD COLUMN wave_gap_minutes INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE runs ADD COLUMN wave_sent INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE runs ADD COLUMN flyer_doc TEXT NOT NULL DEFAULT '';
+
+  CREATE TABLE outbox (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL CHECK (kind IN ('campaign','confirm','reply','stop_reply','forward','test')),
+    run_id INTEGER REFERENCES runs(id) ON DELETE CASCADE,
+    campaign_id INTEGER REFERENCES campaigns(id) ON DELETE CASCADE,
+    contact_id INTEGER REFERENCES contacts(id) ON DELETE CASCADE,
+    to_phone TEXT NOT NULL, body TEXT NOT NULL,
+    flyer_values TEXT NOT NULL DEFAULT '{}',
+    attachments TEXT NOT NULL DEFAULT '[]',
+    status TEXT NOT NULL CHECK (status IN
+      ('queued','sending','sent','delivered','undelivered','failed','skipped','cancelled','unknown')),
+    reason TEXT NOT NULL DEFAULT '', sid TEXT UNIQUE,
+    queued_at INTEGER NOT NULL, not_before INTEGER NOT NULL DEFAULT 0, attempted_at INTEGER
+  );
+  -- At most one live copy of a message per person, whatever restarts or retries happen.
+  CREATE UNIQUE INDEX outbox_once ON outbox(campaign_id, contact_id)
+    WHERE kind = 'campaign' AND status NOT IN ('skipped','cancelled','failed');
+  CREATE INDEX outbox_status ON outbox(status, not_before);
+
+  CREATE TABLE inbox (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    from_phone TEXT NOT NULL, contact_id INTEGER REFERENCES contacts(id) ON DELETE CASCADE,
+    body TEXT NOT NULL, pictures INTEGER NOT NULL DEFAULT 0, keyword TEXT NOT NULL DEFAULT '',
+    flagged INTEGER NOT NULL DEFAULT 0, read INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL
+  );
+  CREATE TABLE inbox_media (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    inbox_id INTEGER NOT NULL REFERENCES inbox(id) ON DELETE CASCADE,
+    type TEXT NOT NULL, data BLOB NOT NULL
+  );
+  -- Remembered even if the message itself is deleted, so nothing is handled twice.
+  CREATE TABLE seen_inbound (sid TEXT PRIMARY KEY, at INTEGER NOT NULL);
+
+  -- Someone has asked to subscribe and has not yet replied YES.
+  CREATE TABLE signups (
+    phone TEXT PRIMARY KEY, source TEXT NOT NULL, wording TEXT NOT NULL,
+    details TEXT NOT NULL DEFAULT '{}', at INTEGER NOT NULL
+  );
+  CREATE TABLE signup_attempts (phone TEXT NOT NULL, at INTEGER NOT NULL);
+
+  -- Pictures Twilio may fetch for a short time, by an address nobody can guess.
+  CREATE TABLE public_media (
+    token TEXT PRIMARY KEY, type TEXT NOT NULL, data BLOB NOT NULL, sha TEXT NOT NULL, expires_at INTEGER NOT NULL
+  );
+  `,
+  // 4: email
+  `
+  CREATE TABLE email (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+
+  ALTER TABLE contacts ADD COLUMN email_hold TEXT NOT NULL DEFAULT '';
+  ALTER TABLE campaigns ADD COLUMN channel TEXT NOT NULL DEFAULT 'sms' CHECK (channel IN ('sms','email'));
+  ALTER TABLE campaigns ADD COLUMN subject TEXT NOT NULL DEFAULT '[]';
+
+  CREATE TABLE email_outbox (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL CHECK (kind IN ('campaign','confirm','test')),
+    run_id INTEGER REFERENCES runs(id) ON DELETE CASCADE,
+    campaign_id INTEGER REFERENCES campaigns(id) ON DELETE CASCADE,
+    contact_id INTEGER REFERENCES contacts(id) ON DELETE CASCADE,
+    to_email TEXT NOT NULL,
+    -- Travels in a header, so bounce reports can be matched to something really sent.
+    ref TEXT NOT NULL UNIQUE,
+    subject TEXT NOT NULL, body TEXT NOT NULL, flyer_values TEXT NOT NULL DEFAULT '{}',
+    -- Only test messages carry their own flyer; campaign messages use their send's copy.
+    flyer_doc TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL CHECK (status IN
+      ('queued','sending','sent','bounced','failed','skipped','cancelled','unknown')),
+    reason TEXT NOT NULL DEFAULT '', tries INTEGER NOT NULL DEFAULT 0,
+    queued_at INTEGER NOT NULL, not_before INTEGER NOT NULL DEFAULT 0, attempted_at INTEGER
+  );
+  CREATE UNIQUE INDEX email_once ON email_outbox(campaign_id, contact_id)
+    WHERE kind = 'campaign' AND status NOT IN ('skipped','cancelled','failed');
+  CREATE INDEX email_status ON email_outbox(status, not_before);
+
+  CREATE TABLE email_signups (
+    email TEXT PRIMARY KEY, wording TEXT NOT NULL, details TEXT NOT NULL DEFAULT '{}', at INTEGER NOT NULL
+  );
+  CREATE TABLE email_signup_attempts (email TEXT NOT NULL, at INTEGER NOT NULL);
+  -- Ties the text and email halves of one sign-up form together once each is proven.
+  CREATE TABLE signup_links (submission TEXT PRIMARY KEY, contact_id INTEGER NOT NULL REFERENCES contacts(id) ON DELETE CASCADE);
+  -- Addresses that permanently reject mail.
+  CREATE TABLE email_bounces (address TEXT PRIMARY KEY, detail TEXT NOT NULL, at INTEGER NOT NULL);
+  CREATE TABLE email_notices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    address TEXT NOT NULL, contact_id INTEGER REFERENCES contacts(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL, detail TEXT NOT NULL, read INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL
+  );
+  -- Reports already handled, so a repeat has no effect.
+  CREATE TABLE seen_mail (key TEXT PRIMARY KEY, at INTEGER NOT NULL);
+  `,
+  // 5: languages
+  `
+  -- Empty means the business's default language for customers.
+  ALTER TABLE contacts ADD COLUMN language TEXT NOT NULL DEFAULT '';
+  -- What an automatic reply was about, so it is not repeated whatever language it was in.
+  ALTER TABLE outbox ADD COLUMN topic TEXT NOT NULL DEFAULT '';
+  `,
+  // 6: social posts
+  `
+  CREATE TABLE social (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  -- The files are kept on disk, not in the database: videos can be very large.
+  CREATE TABLE social_media (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL, file TEXT NOT NULL UNIQUE, mime TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('image','gif','video')),
+    size INTEGER NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL,
+    duration REAL, sha TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL
+  );
+  CREATE TABLE social_posts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id),
+    content TEXT NOT NULL, media TEXT NOT NULL, destinations TEXT NOT NULL,
+    scheduled_at INTEGER NOT NULL,
+    state TEXT NOT NULL CHECK (state IN
+      ('draft','queued','uploading','sending','scheduled','published','partial','failed','cancelled','unknown','held')),
+    remote_ids TEXT NOT NULL DEFAULT '[]', references_ TEXT NOT NULL DEFAULT '[]',
+    results TEXT NOT NULL DEFAULT '{}', note TEXT NOT NULL DEFAULT '',
+    row_key TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, not_before INTEGER NOT NULL DEFAULT 0,
+    check_at INTEGER NOT NULL DEFAULT 0, actor TEXT NOT NULL, created_at TEXT NOT NULL
+  );
+  -- The same post cannot be waiting or scheduled twice, however often a file is run.
+  CREATE UNIQUE INDEX social_once ON social_posts(row_key) WHERE state NOT IN ('draft','failed','cancelled');
+  `,
+];
+
+export const DB_FILE = 'shoutfetti.db';
+
+export function openDb(dataDir: string | ':memory:', upTo = MIGRATIONS.length): DB {
+  let path = ':memory:';
+  if (dataDir !== ':memory:') {
+    mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+    path = join(dataDir, DB_FILE);
+  }
+  const db = new DatabaseSync(path);
+  db.exec('PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA busy_timeout = 5000;');
+  if (path !== ':memory:') {
+    db.exec('PRAGMA journal_mode = WAL;');
+    chmodSync(path, 0o600);
+  }
+  migrate(db, upTo);
+  return db;
+}
+
+function migrate(db: DB, upTo: number): void {
+  const version = Number(db.prepare('PRAGMA user_version').get()!.user_version);
+  if (version > MIGRATIONS.length) {
+    throw new Error('This database was made by a newer version of Shoutfetti. Update before opening it.');
+  }
+  for (let i = version; i < upTo; i++) {
+    transaction(db, () => {
+      db.exec(MIGRATIONS[i]!);
+      db.exec(`PRAGMA user_version = ${i + 1}`);
+    });
+  }
+}
+
+export function transaction<T>(db: DB, work: () => T): T {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = work();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+export function now(): string {
+  return new Date().toISOString();
+}
+
+export function audit(db: DB, actor: string, action: string, detail = ''): void {
+  db.prepare('INSERT INTO audit (at, actor, action, detail) VALUES (?, ?, ?, ?)').run(now(), actor, action, detail);
+}

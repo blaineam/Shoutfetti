@@ -1,0 +1,152 @@
+// The social part of the API. Connecting and switching on need a passkey session, never a token.
+import { createReadStream, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { Readable } from 'node:stream';
+import type { Context, Hono } from 'hono';
+import { msg } from '../../shared/i18n/core.ts';
+import type { SocialDraft } from '../../shared/social.ts';
+import type { Scope } from '../auth.ts';
+import type { Config } from '../config.ts';
+import type { DB } from '../db.ts';
+import { flyerImage, getFlyer } from '../flyers.ts';
+import { UserError } from '../normalize.ts';
+import type { SecretBox } from '../secrets.ts';
+import { addSocialMedia, deleteSocialMedia, getSocialMedia, listSocialMedia, mediaDir } from './media.ts';
+import * as posts from './posts.ts';
+import { connect, disconnect, refreshAccounts, setSocialLive, smartpost, socialStatus } from './settings.ts';
+
+export interface SocialRouteHelpers {
+  need: (c: Context<any>, scope: Scope) => { actor: string };
+  needSession: (c: Context<any>) => { actor: string };
+  body: <T>(c: Context<any>) => Promise<T>;
+  clock: () => number;
+}
+
+export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: SecretBox, h: SocialRouteHelpers): void {
+  const { need, needSession, body, clock } = h;
+  const id = (c: Context<any>) => Number(c.req.param('id'));
+  const client = () => smartpost(db, box, config);
+  const status = () => socialStatus(db, config);
+
+  app.get('/api/social', (c) => {
+    need(c, 'read');
+    return c.json(status());
+  });
+  app.put('/api/social/token', async (c) => {
+    const who = needSession(c);
+    const input = await body<{ token?: string }>(c);
+    await connect(db, box, config, String(input.token ?? ''), who.actor, clock());
+    return c.json(status());
+  });
+  app.delete('/api/social/token', (c) => {
+    disconnect(db, needSession(c).actor);
+    return c.json(status());
+  });
+  app.post('/api/social/live', async (c) => {
+    const who = needSession(c);
+    const input = await body<{ on?: boolean }>(c);
+    setSocialLive(db, input.on === true, who.actor);
+    return c.json(status());
+  });
+  app.post('/api/social/accounts/refresh', async (c) => {
+    need(c, 'edit');
+    const connected = client();
+    if (!connected) throw new UserError(msg('Connect SmartPost first.'), 409);
+    await refreshAccounts(db, connected, clock());
+    return c.json(status());
+  });
+
+  app.get('/api/social/media', (c) => {
+    need(c, 'read');
+    return c.json(listSocialMedia(db));
+  });
+  // The file is the whole request body, written to disk as it arrives.
+  app.post('/api/social/media', async (c) => {
+    const who = need(c, 'edit');
+    if (!c.req.raw.body) throw new UserError(msg('The request was empty.'));
+    const source = Readable.fromWeb(c.req.raw.body as Parameters<typeof Readable.fromWeb>[0]);
+    return c.json(await addSocialMedia(db, config.dataDir, c.req.query('name') ?? '', source, who.actor), 201);
+  });
+  app.post('/api/social/media/from-flyer', async (c) => {
+    const who = need(c, 'edit');
+    const input = await body<{ flyerId?: number }>(c);
+    const flyer = getFlyer(db, Number(input.flyerId));
+    // A public post has no recipient, so every field shows its fallback.
+    const image = await flyerImage(db, flyer.doc, null, 'share');
+    return c.json(await addSocialMedia(db, config.dataDir, `${flyer.name}.jpg`, Readable.from([image]), who.actor), 201);
+  });
+  app.delete('/api/social/media/:id', (c) => {
+    deleteSocialMedia(db, config.dataDir, id(c), need(c, 'edit').actor);
+    return c.json({ ok: true });
+  });
+  // Ranges are needed for video to play, in Safari especially.
+  app.get('/api/social/media/:id/file', (c) => {
+    need(c, 'read');
+    const media = getSocialMedia(db, id(c));
+    const path = join(mediaDir(config.dataDir), media.file);
+    let size: number;
+    try {
+      size = statSync(path).size;
+    } catch {
+      throw new UserError(msg('This file is missing. Add it again.'), 404);
+    }
+    const headers: Record<string, string> = { 'Content-Type': media.mime, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=3600' };
+    const range = c.req.header('range')?.match(/^bytes=(\d*)-(\d*)$/);
+    let start = 0;
+    let end = size - 1;
+    if (range && (range[1] || range[2])) {
+      start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+      if (range[1] && range[2]) end = Math.min(end, Number(range[2]));
+      if (start > end || start >= size) return c.body(null, 416, { 'Content-Range': `bytes */${size}` });
+      headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
+    }
+    headers['Content-Length'] = String(end - start + 1);
+    return c.body(Readable.toWeb(createReadStream(path, { start, end })) as ReadableStream, headers['Content-Range'] ? 206 : 200, headers);
+  });
+
+  app.get('/api/social/posts', (c) => {
+    need(c, 'read');
+    return c.json(posts.listPosts(db, Number(c.req.query('from')) || 0, Number(c.req.query('to')) || Number.MAX_SAFE_INTEGER));
+  });
+  app.post('/api/social/check', async (c) => {
+    need(c, 'read');
+    return c.json(posts.check(db, posts.cleanDraft(await body(c)), clock()));
+  });
+  app.post('/api/social/drafts', async (c) => {
+    const who = need(c, 'edit');
+    return c.json(posts.saveDraft(db, await body(c), who.actor), 201);
+  });
+  app.put('/api/social/drafts/:id', async (c) => {
+    const who = need(c, 'edit');
+    return c.json(posts.saveDraft(db, await body(c), who.actor, id(c)));
+  });
+  app.post('/api/social/plan', async (c) => {
+    const who = need(c, 'send');
+    const input = await body<{ posts?: Array<Partial<SocialDraft> & { row?: number }> }>(c);
+    const rows = (Array.isArray(input.posts) ? input.posts : []).map((p, i) => ({ row: Number(p.row) || i + 1, draft: posts.cleanDraft(p) }));
+    return c.json(posts.planPosts(db, rows, who.actor, clock()));
+  });
+  app.post('/api/social/apply', async (c) => {
+    const who = need(c, 'send');
+    const input = await body<{ planId?: string; draftId?: number }>(c);
+    return c.json({ rows: posts.applyPosts(db, String(input.planId), who.actor, clock(), Number(input.draftId) || undefined) });
+  });
+  app.delete('/api/social/posts/:id', async (c) => {
+    // Throwing away a draft sends nothing; cancelling anything else does.
+    const draft = posts.getPost(db, id(c)).state === 'draft';
+    const who = need(c, draft ? 'edit' : 'send');
+    await posts.cancelPost(db, id(c), client(), who.actor);
+    return c.json({ ok: true });
+  });
+  app.put('/api/social/posts/:id/time', async (c) => {
+    const who = need(c, 'send');
+    const input = await body<{ scheduledAt?: number }>(c);
+    return c.json(await posts.reschedule(db, id(c), Number(input.scheduledAt) || 0, client(), who.actor, clock()));
+  });
+  app.post('/api/social/posts/:id/resolve', async (c) => {
+    const who = need(c, 'send');
+    const input = await body<{ action: 'found' | 'retry' | 'drop' }>(c);
+    posts.resolvePost(db, id(c), input.action, who.actor);
+    return c.json({ ok: true });
+  });
+}

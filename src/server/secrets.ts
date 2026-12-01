@@ -1,0 +1,41 @@
+// Provider credentials are encrypted with a key kept in a file beside the database, not inside it.
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { UserError } from './normalize.ts';
+import { msg } from '../shared/i18n/core.ts';
+
+export class SecretBox {
+  #key: Buffer;
+
+  constructor(key: Buffer) {
+    this.#key = key;
+  }
+
+  static fromDataDir(dataDir: string): SecretBox {
+    const path = join(dataDir, 'secrets.key');
+    if (!existsSync(path)) {
+      mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+      writeFileSync(path, randomBytes(32).toString('hex') + '\n', { mode: 0o600, flag: 'wx' });
+    }
+    return new SecretBox(Buffer.from(readFileSync(path, 'utf8').trim(), 'hex'));
+  }
+
+  seal(text: string): string {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', this.#key, iv);
+    const data = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+    return Buffer.concat([iv, cipher.getAuthTag(), data]).toString('base64');
+  }
+
+  open(sealed: string): string {
+    const data = Buffer.from(sealed, 'base64');
+    try {
+      const decipher = createDecipheriv('aes-256-gcm', this.#key, data.subarray(0, 12));
+      decipher.setAuthTag(data.subarray(12, 28));
+      return Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString('utf8');
+    } catch {
+      throw new UserError(msg('The saved Twilio sign-in cannot be read on this computer. Enter it again.'));
+    }
+  }
+}

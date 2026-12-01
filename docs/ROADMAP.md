@@ -1,0 +1,77 @@
+# Roadmap
+
+## Before real texting (owner)
+
+- [ ] Send Twilio the question in [Compliance](COMPLIANCE.md) and get a written answer
+- [x] [Where it runs](DESIGN.md#where-it-runs): a Mac that can stay on, with a tunnel
+- [ ] Choose a domain and set up the tunnel
+- [ ] [Prepare the Mac](INSTALL.md#1-prepare-the-mac) and install
+- [ ] If you sell for a company, [check its rules](COMPLIANCE.md#4-your-companys-own-rules)
+- [ ] Read and adjust expectations of the terms and privacy pages (consider legal advice)
+- [ ] A2P 10DLC marketing registration
+- [ ] Run the [first live test](TEXTING.md#5-first-live-test)
+- [ ] Plan how existing contacts will be invited to sign up
+
+## Before real email (owner)
+
+- [ ] A sending domain with SPF, DKIM and DMARC
+- [ ] A provider account allowed to send this mail (for SES, production access)
+- [ ] A postal address to show (a PO box is fine)
+- [ ] The [first live email test](EMAIL.md#first-live-test)
+- [ ] Have someone who speaks each customer language read the wording, consent first
+
+## Before real social posting (owner)
+
+- [ ] A SmartPost account with your social accounts connected, and a read and write token entered
+  in the app
+- [ ] Ask SmartPost what its YouTube and TikTok numbers mean, and its account type names
+- [ ] The [first live test](SOCIAL.md#first-live-test), including one video
+
+## Publishing the code
+
+- [x] License: AGPL-3.0-or-later
+- [x] Put the project under Git
+- [x] A private way to [report security problems](../SECURITY.md#reporting-a-problem)
+- [ ] Check the name's trademarks
+
+## Phases
+
+1. **Desk** — built. Passkeys, contacts, consent, imports, messages, practice sends, backups,
+   command line.
+2. **Flyer studio** — built.
+3. **Texting** — built against a simulator. **Not tried with real Twilio or a carrier.**
+4. **Email** — built against a pretend mail server. **Not tried with a real provider or mailbox.**
+   Nine languages were added alongside it. **No native speaker has reviewed them.**
+5. **Social** — built against a pretend SmartPost, [video](SOCIAL.md#video) included. **Not tried
+   with the real service.** A redesign around a Home page came with it.
+6. **More** — birthday and reorder automations, extra workspaces, support tickets.
+
+## Not yet tried on real equipment
+
+- SmartPost: every call, large video uploads, and publishing on each network
+- Playing real phone videos in the app's previews, especially MOV files in browsers other than Safari
+- Twilio and carrier delivery, including picture messages
+- The Mac background service, sleep, power cuts and FileVault restarts
+- The Docker setup and Cloudflare Tunnel steps
+- Passkeys with Touch ID or Face ID in Safari (tests use Chrome with a simulated passkey)
+- Touch editing on a real iPhone and iPad; Safari generally
+- The owner's real contact export and photos (HEIC is not accepted directly)
+
+## Known gaps
+
+- Social posts cannot be edited once scheduled: cancel and schedule again. Words or files changed
+  inside SmartPost are not shown here.
+- Video codec, frame rate and shape are not checked, and video is not converted.
+- Comments, replies and results from social networks are not shown.
+
+- Delivery reports that arrive before a send is recorded are missed, so History may show "sent"
+  for a message that was delivered or failed.
+- Pictures in texts that were missed while offline are not downloaded, only noted.
+- Replying to a forwarded text does not reach the customer.
+
+## If Twilio or the carriers say no
+
+Contacts, flyers, practice, bulk tools, email and social still work. For texts, the
+fallback to evaluate is hand-sending: the app prepares each message and picture and the owner sends
+it from their own phone, one at a time. Filling in both the recipient and picture on iOS needs a
+prototype. This is not a way around carrier rules, and consent and opt-outs still apply.

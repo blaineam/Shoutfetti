@@ -1,0 +1,77 @@
+import { msg } from './i18n/core.ts';
+
+export const TIME_ZONES: Record<string, string> = {
+  'America/New_York': msg('Eastern'),
+  'America/Chicago': msg('Central'),
+  'America/Denver': msg('Mountain'),
+  'America/Phoenix': msg('Arizona'),
+  'America/Los_Angeles': msg('Pacific'),
+  'America/Anchorage': msg('Alaska'),
+  'Pacific/Honolulu': msg('Hawaii'),
+};
+
+/** Campaigns can never be set to send outside these hours. Some states are stricter. */
+export const EARLIEST_HOUR = 8;
+export const LATEST_HOUR = 21;
+
+export interface TextingSettings {
+  contactEmail: string;
+  /** The owner's own cell: customer replies are forwarded here. */
+  forwardTo: string;
+  /** A number customers may be told to use directly. Often the same cell. */
+  directNumber: string;
+  autoReply: boolean;
+  messagesPerMonth: number;
+  /** Who answers STOP, START and HELP. Twilio does by default. */
+  keywordReplies: 'twilio' | 'app';
+  timeZones: string[];
+  startHour: number;
+  endHour: number;
+  dailyCap: number;
+  secondsBetween: number;
+  signupOpen: boolean;
+}
+
+export interface TextingStatus {
+  settings: TextingSettings;
+  accountSid: string;
+  sender: string;
+  number: string;
+  hasToken: boolean;
+  live: boolean;
+  /** True when pointed at a pretend carrier for testing. */
+  simulated: boolean;
+  /** What still has to be done before real texting can be switched on. */
+  blockers: string[];
+  warnings: string[];
+  lastChecked: number | null;
+  problem: string;
+  webhookUrl: string;
+  statusUrl: string;
+  joinUrl: string;
+  waitingForYes: Array<{ phone: string; source: string; at: number }>;
+  unread: number;
+}
+
+export interface InboxMessage {
+  id: number;
+  fromPhone: string;
+  contactId: number | null;
+  name: string;
+  body: string;
+  pictures: number;
+  mediaIds: number[];
+  keyword: string;
+  flagged: boolean;
+  held: boolean;
+  read: boolean;
+  at: number;
+}
+
+export interface SendOptions {
+  /** Milliseconds since 1970; 0 or absent means now. */
+  sendAt?: number;
+  /** 0 means no waves. */
+  waveSize?: number;
+  waveGapMinutes?: number;
+}

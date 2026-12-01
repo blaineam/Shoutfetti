@@ -1,0 +1,561 @@
+import { readFile } from 'node:fs/promises';
+import { basename, extname, join, resolve, sep } from 'node:path';
+import { type Context, Hono } from 'hono';
+import QRCode from 'qrcode';
+import { bodyLimit } from 'hono/body-limit';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import * as auth from './auth.ts';
+import { createBackup, listBackups } from './backup.ts';
+import { applyBulk, BULK_KINDS, type BulkKind, exportContacts, previewBulk, resultsCsv, templateCsv } from './bulk.ts';
+import * as campaigns from './campaigns.ts';
+import type { Config } from './config.ts';
+import { consentHistory, createContact, deleteContact, editContact, getContact, listContacts, setConsent } from './contacts.ts';
+import type { DB } from './db.ts';
+import { flyerTemplates } from './flyer-templates.ts';
+import * as flyers from './flyers.ts';
+import { listFonts } from './fonts.ts';
+import { addFont, addPhoto, deleteMedia, listMedia, MAX_PHOTO_BYTES, photoThumbnail } from './media.ts';
+import { normalizePhone, UserError } from './normalize.ts';
+import type { SizeName } from '../shared/flyer.ts';
+import { getSettings, languageFor, saveSettings } from './settings.ts';
+import type { SecretBox } from './secrets.ts';
+import { socialRoutes } from './social/routes.ts';
+import { emailRunMessages, resolveUnknownEmail, testEmail } from './email/campaign.ts';
+import type { EmailContext } from './email/context.ts';
+import { listNotices, reviewEmailHold } from './email/events.ts';
+import { previewEmail } from './email/preview.ts';
+import { emailIsLive } from './email/sender.ts';
+import { saveEmailSettings, saveServer } from './email/settings.ts';
+import { emailStatus, makeEmailContext, markNoticesRead, setEmailLive, testMailConnection } from './email/status.ts';
+import * as send from './texting/campaign-send.ts';
+import { inboxPicture, listInbox, markRead, reviewHold } from './texting/inbox.ts';
+import { receive } from './texting/inbound.ts';
+import { publicRoutes } from './texting/public.ts';
+import { isLive, type TextingContext } from './texting/sender.ts';
+import { saveCredentials, saveTextingSettings } from './texting/settings.ts';
+import { makeContext, setLive, testConnection, textingStatus } from './texting/status.ts';
+import { msg } from '../shared/i18n/core.ts';
+
+type Identity = { kind: 'session'; actor: string; token: string } | { kind: 'token'; actor: string; scopes: auth.Scope[] };
+type Env = { Variables: { who: Identity | null } };
+
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png',
+};
+
+function rateLimiter(limit: number, windowMs: number) {
+  const hits = new Map<string, number[]>();
+  return (key: string) => {
+    const cutoff = Date.now() - windowMs;
+    if (hits.size > 5000) hits.clear();
+    const recent = (hits.get(key) ?? []).filter((t) => t > cutoff);
+    recent.push(Date.now());
+    hits.set(key, recent);
+    if (recent.length > limit) throw new UserError(msg('Too many tries. Wait a minute.'), 429);
+  };
+}
+
+export function createApp(
+  db: DB, config: Config, box: SecretBox, texting: TextingContext = makeContext(db, config, box, receive),
+  email: EmailContext = makeEmailContext(db, config, box), socialClock: () => number = () => Date.now(),
+) {
+  const app = new Hono<Env>();
+  const secure = config.origin.startsWith('https:');
+  const cookie = secure ? '__Host-shoutfetti' : 'shoutfetti';
+  const allowedHosts = new Set([new URL(config.origin).host, `localhost:${config.port}`, `127.0.0.1:${config.port}`]);
+  const limit = rateLimiter(30, 60_000);
+
+  app.onError((error, c) => {
+    if (error instanceof UserError) return c.json({ error: error.message }, error.status as ContentfulStatusCode);
+    if (error instanceof SyntaxError) return c.json({ error: msg('The request was not valid JSON.') }, 400);
+    console.error(error.stack);
+    return c.json({ error: msg('Something went wrong on the server.') }, 500);
+  });
+
+  app.use('*', async (c, next) => {
+    // Refusing unexpected host names defeats DNS rebinding.
+    const host = c.req.header('host') ?? new URL(c.req.url).host;
+    if (!allowedHosts.has(host)) return c.text(msg('Unknown host. Check SHOUTFETTI_ORIGIN.'), 421);
+    await next();
+    c.header('X-Content-Type-Options', 'nosniff');
+    if (secure) c.header('Strict-Transport-Security', 'max-age=31536000');
+    if (c.res.headers.has('Content-Security-Policy')) return;
+    c.header('Content-Security-Policy',
+      "default-src 'self'; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    c.header('Referrer-Policy', 'no-referrer');
+  });
+
+  const limitBody = (megabytes: number) =>
+    bodyLimit({ maxSize: megabytes * 1024 * 1024, onError: (c) => c.json({ error: msg('That file is too large ({megabytes} MB limit).', { megabytes: megabytes }) }, 413) });
+  const ordinaryLimit = limitBody(5);
+  // Only uploads may be bigger. Social videos are not held in memory: they are limited as they are saved.
+  app.use('/api/*', (c, next) => {
+    if (c.req.path === '/api/social/media' && c.req.method === 'POST') return next();
+    return (c.req.path === '/api/media' ? limitBody(MAX_PHOTO_BYTES / 1024 / 1024) : ordinaryLimit)(c, next);
+  });
+
+  // Reachable without signing in; each route there protects itself.
+  app.route('/', publicRoutes(texting, email, config, (c) => c.req.header('cf-connecting-ip') ?? 'direct'));
+
+  app.use('/api/*', async (c, next) => {
+    c.header('Cache-Control', 'no-store');
+    const bearer = c.req.header('authorization')?.match(/^Bearer (\S+)$/)?.[1];
+    if (bearer) {
+      const token = auth.checkToken(db, bearer);
+      if (!token) throw new UserError(msg('That token is not valid, or it has expired.'), 401);
+      c.set('who', { kind: 'token', ...token });
+    } else {
+      // A browser request that changes anything must come from this site's own pages.
+      if (c.req.method !== 'GET' && c.req.header('origin') !== config.origin) {
+        throw new UserError(msg('This request came from another address.'), 403);
+      }
+      const session = getCookie(c, cookie);
+      c.set('who', session && auth.sessionValid(db, session) ? { kind: 'session', actor: 'web', token: session } : null);
+    }
+    await next();
+  });
+
+  const need = (c: Context<Env>, scope: auth.Scope): Identity => {
+    const who = c.get('who');
+    if (!who) throw new UserError(msg('Sign in first.'), 401);
+    if (who.kind === 'token' && !who.scopes.includes(scope)) {
+      throw new UserError(msg('This token does not have the "{scope}" permission.', { scope: scope }), 403);
+    }
+    return who;
+  };
+  const needSession = (c: Context<Env>) => {
+    const who = c.get('who');
+    if (who?.kind !== 'session') throw new UserError(msg('Sign in with your passkey to do that.'), 401);
+    return who;
+  };
+  const body = async <T>(c: Context<Env>): Promise<T> => {
+    const value = await c.req.json();
+    if (!value || typeof value !== 'object') throw new UserError(msg('The request was empty.'));
+    return value as T;
+  };
+  const id = (c: Context<Env>) => Number(c.req.param('id'));
+  const client = (c: Context<Env>) => c.req.header('cf-connecting-ip') ?? 'direct';
+  const startSession = (c: Context<Env>, passkeyId: string) => {
+    const { token, maxAge } = auth.createSession(db, passkeyId);
+    setCookie(c, cookie, token, { httpOnly: true, sameSite: 'Strict', secure, path: '/', maxAge });
+  };
+  const csv = (c: Context<Env>, name: string, text: string) => {
+    c.header('Content-Type', 'text/csv; charset=utf-8');
+    c.header('Content-Disposition', `attachment; filename="${name}"`);
+    return c.body(text);
+  };
+
+  // Sign-in
+  app.get('/api/auth/status', (c) => c.json({ setupNeeded: !auth.hasPasskey(db), signedIn: c.get('who')?.kind === 'session' }));
+  app.post('/api/auth/register/options', async (c) => {
+    limit(client(c));
+    const input = await body<{ code?: string }>(c);
+    return c.json(await auth.registrationOptions(db, config, c.get('who')?.kind === 'session', input.code ?? ''));
+  });
+  app.post('/api/auth/register/verify', async (c) => {
+    limit(client(c));
+    const signedIn = c.get('who')?.kind === 'session';
+    const result = await auth.register(db, config, signedIn, await body(c));
+    if (!signedIn) startSession(c, result.credentialId);
+    return c.json({ recoveryCodes: result.recoveryCodes });
+  });
+  app.post('/api/auth/login/options', async (c) => {
+    limit(client(c));
+    return c.json(await auth.loginOptions(db, config));
+  });
+  app.post('/api/auth/login/verify', async (c) => {
+    limit(client(c));
+    const { credentialId } = await auth.login(db, config, await body(c));
+    startSession(c, credentialId);
+    return c.json({ ok: true });
+  });
+  app.post('/api/auth/logout', (c) => {
+    const session = getCookie(c, cookie);
+    if (session) auth.endSession(db, session);
+    deleteCookie(c, cookie, { path: '/', secure });
+    return c.json({ ok: true });
+  });
+
+  // Security settings: a passkey session only, never a token
+  app.get('/api/security', (c) => {
+    needSession(c);
+    return c.json({ ...auth.securityOverview(db), backups: listBackups(config.backupDir), dataDir: config.dataDir, backupDir: config.backupDir });
+  });
+  app.delete('/api/passkeys/:id', (c) => {
+    needSession(c);
+    auth.removePasskey(db, c.req.param('id'));
+    return c.json({ ok: true });
+  });
+  app.post('/api/sessions/revoke-others', (c) => {
+    auth.endOtherSessions(db, needSession(c).token);
+    return c.json({ ok: true });
+  });
+  app.post('/api/recovery-codes', (c) => {
+    needSession(c);
+    return c.json({ recoveryCodes: auth.newRecoveryCodes(db) });
+  });
+  app.post('/api/tokens', async (c) => {
+    needSession(c);
+    return c.json(auth.createToken(db, await body(c)));
+  });
+  app.delete('/api/tokens/:id', (c) => {
+    needSession(c);
+    auth.revokeToken(db, id(c));
+    return c.json({ ok: true });
+  });
+  app.post('/api/backups', (c) => {
+    needSession(c);
+    return c.json({ name: basename(createBackup(db, config.dataDir, config.backupDir)) });
+  });
+
+  // Settings
+  app.get('/api/settings', (c) => {
+    need(c, 'read');
+    return c.json(getSettings(db));
+  });
+  app.put('/api/settings', async (c) => {
+    const who = needSession(c);
+    return c.json(saveSettings(db, await body(c), who.actor));
+  });
+
+  // Contacts and consent
+  app.get('/api/contacts', (c) => {
+    need(c, 'read');
+    return c.json(listContacts(db));
+  });
+  app.get('/api/contacts/:id', (c) => {
+    need(c, 'read');
+    return c.json({ contact: getContact(db, id(c)), history: consentHistory(db, id(c)) });
+  });
+  app.post('/api/contacts', async (c) => {
+    const who = need(c, 'edit');
+    return c.json(createContact(db, await body(c), who.actor), 201);
+  });
+  app.put('/api/contacts/:id', async (c) => {
+    const who = need(c, 'edit');
+    return c.json(editContact(db, id(c), await body(c), who.actor));
+  });
+  app.delete('/api/contacts/:id', (c) => {
+    deleteContact(db, id(c), need(c, 'edit').actor);
+    return c.json({ ok: true });
+  });
+  app.post('/api/contacts/:id/consent', async (c) => {
+    const who = need(c, 'edit');
+    const input = await body<Parameters<typeof setConsent>[2]>(c);
+    if (who.kind === 'token' && input.status !== 'opted_out') {
+      throw new UserError(msg('A token can only opt people out.'), 403);
+    }
+    return c.json(setConsent(db, id(c), input, who.actor));
+  });
+  app.get('/api/export/contacts.csv', (c) => csv(c, 'contacts.csv', exportContacts(db, need(c, 'read').actor)));
+
+  // Bulk actions
+  const bulkKind = (c: Context<Env>) => {
+    const kind = c.req.param('kind') as BulkKind;
+    if (!BULK_KINDS.includes(kind)) throw new UserError(msg('Unknown bulk action.'), 404);
+    return kind;
+  };
+  app.get('/api/bulk/:kind/template.csv', (c) => {
+    need(c, 'read');
+    return csv(c, `${bulkKind(c)}-template.csv`, templateCsv(db, bulkKind(c)));
+  });
+  app.post('/api/bulk/:kind/preview', async (c) => {
+    const who = need(c, 'edit');
+    return c.json(previewBulk(db, bulkKind(c), await body(c), who.actor));
+  });
+  app.post('/api/bulk/:kind/apply', async (c) => {
+    const who = need(c, 'edit');
+    const input = await body<{ planId: string }>(c);
+    const result = applyBulk(db, bulkKind(c), String(input.planId), who.actor);
+    return c.json({ ...result, csv: resultsCsv(result.rows) });
+  });
+
+  // Flyers
+  const jpeg = (c: Context<Env>, image: Buffer, downloadName?: string) => {
+    c.header('Content-Type', 'image/jpeg');
+    if (downloadName) c.header('Content-Disposition', `attachment; filename="${downloadName}"`);
+    return c.body(new Uint8Array(image));
+  };
+  const contactParam = (c: Context<Env>) => {
+    const phone = c.req.query('phone');
+    if (phone) return flyers.contactIdByPhone(db, normalizePhone(phone) ?? '');
+    return Number(c.req.query('contactId')) || null;
+  };
+  app.get('/api/fonts', (c) => {
+    need(c, 'read');
+    return c.json(listFonts(db));
+  });
+  app.get('/api/media', (c) => {
+    need(c, 'read');
+    return c.json(listMedia(db));
+  });
+  app.post('/api/media', async (c) => {
+    const who = need(c, 'edit');
+    const kind = c.req.query('kind');
+    const name = c.req.query('name') ?? '';
+    const data = new Uint8Array(await c.req.arrayBuffer());
+    if (kind === 'photo') return c.json(await addPhoto(db, name, data, who.actor), 201);
+    if (kind === 'font') return c.json(addFont(db, name, data, who.actor), 201);
+    throw new UserError(msg('Upload a photo or a font.'));
+  });
+  app.get('/api/media/:id/thumbnail.jpg', async (c) => {
+    need(c, 'read');
+    return jpeg(c, await photoThumbnail(db, id(c)));
+  });
+  app.delete('/api/media/:id', (c) => {
+    deleteMedia(db, id(c), need(c, 'edit').actor);
+    return c.json({ ok: true });
+  });
+  app.put('/api/style-kit', async (c) => {
+    const who = need(c, 'edit');
+    return c.json(flyers.saveStyleKit(db, await body(c), who.actor));
+  });
+  app.get('/api/flyer-templates', (c) => {
+    need(c, 'read');
+    return c.json(flyerTemplates(getSettings(db).styleKit, languageFor(db)));
+  });
+  app.get('/api/flyer-templates/:key/image.jpg', async (c) => {
+    need(c, 'read');
+    const template = flyerTemplates(getSettings(db).styleKit, languageFor(db)).find((t) => t.key === c.req.param('key'));
+    if (!template) throw new UserError(msg('Unknown template.'), 404);
+    return jpeg(c, await flyers.flyerImage(db, template.doc, null, 'preview'));
+  });
+  app.get('/api/flyers', (c) => {
+    need(c, 'read');
+    return c.json(flyers.listFlyers(db));
+  });
+  app.get('/api/flyers/:id', (c) => {
+    need(c, 'read');
+    return c.json(flyers.getFlyer(db, id(c)));
+  });
+  app.post('/api/flyers', async (c) => {
+    const who = need(c, 'edit');
+    return c.json(flyers.saveFlyer(db, await body(c), who.actor), 201);
+  });
+  app.put('/api/flyers/:id', async (c) => {
+    const who = need(c, 'edit');
+    return c.json(flyers.saveFlyer(db, await body(c), who.actor, id(c)));
+  });
+  app.delete('/api/flyers/:id', (c) => {
+    flyers.deleteFlyer(db, id(c), need(c, 'edit').actor);
+    return c.json({ ok: true });
+  });
+  // Changes nothing, but draws unsaved work, so it is a POST.
+  app.post('/api/flyer-preview', async (c) => {
+    need(c, 'read');
+    const input = await body<{ doc: unknown; contactId?: number | null }>(c);
+    return c.json(await flyers.previewDoc(db, input.doc, Number(input.contactId) || null));
+  });
+  app.get('/api/flyers/:id/image.jpg', async (c) => {
+    need(c, 'read');
+    const flyer = flyers.getFlyer(db, id(c));
+    const size = (c.req.query('size') ?? 'preview') as SizeName;
+    const image = await flyers.flyerImage(db, flyer.doc, contactParam(c), size);
+    return jpeg(c, image, c.req.query('download') ? `flyer-${flyer.id}-${size}.jpg` : undefined);
+  });
+
+  // Messages and practice sends
+  app.get('/api/campaigns', (c) => {
+    need(c, 'read');
+    return c.json(campaigns.listCampaigns(db));
+  });
+  app.post('/api/campaigns', async (c) => {
+    const who = need(c, 'edit');
+    return c.json(campaigns.saveCampaign(db, await body(c), who.actor), 201);
+  });
+  app.put('/api/campaigns/:id', async (c) => {
+    const who = need(c, 'edit');
+    return c.json(campaigns.saveCampaign(db, await body(c), who.actor, id(c)));
+  });
+  app.delete('/api/campaigns/:id', (c) => {
+    campaigns.deleteCampaign(db, id(c), need(c, 'edit').actor);
+    return c.json({ ok: true });
+  });
+  // Changes nothing, but previews unsaved drafts, so it is a POST.
+  app.post('/api/preview', async (c) => {
+    need(c, 'read');
+    return c.json(campaigns.previewCampaign(db, campaigns.cleanDraft(db, await body(c))));
+  });
+  app.post('/api/campaigns/:id/plan', (c) => c.json(campaigns.planSend(db, id(c), need(c, 'send').actor)));
+  app.post('/api/campaigns/:id/practice-send', async (c) => {
+    const who = need(c, 'send');
+    const input = await body<{ planId: string }>(c);
+    return c.json(campaigns.practiceSend(db, id(c), String(input.planId), who.actor));
+  });
+  app.get('/api/runs', (c) => {
+    need(c, 'read');
+    return c.json(campaigns.listRuns(db));
+  });
+  app.get('/api/runs/:id', (c) => {
+    need(c, 'read');
+    const kind = db.prepare('SELECT kind FROM runs WHERE id = ?').get(id(c))?.kind;
+    return c.json(kind === 'live' ? send.liveRunMessages(db, id(c)) : kind === 'email' ? emailRunMessages(db, id(c)) : campaigns.runMessages(db, id(c)));
+  });
+
+  // Texting: setting it up needs a passkey session, never a token.
+  app.get('/api/texting', (c) => {
+    need(c, 'read');
+    return c.json(textingStatus(db, config));
+  });
+  app.put('/api/texting/settings', async (c) => {
+    const who = needSession(c);
+    saveTextingSettings(db, await body(c), who.actor);
+    return c.json(textingStatus(db, config));
+  });
+  app.put('/api/texting/credentials', async (c) => {
+    const who = needSession(c);
+    const input = await body(c);
+    // Changing the account or number always switches real texting off first.
+    if (isLive(db)) setLive(db, config, false, false, who.actor);
+    saveCredentials(db, box, input as Parameters<typeof saveCredentials>[2], who.actor);
+    return c.json(textingStatus(db, config));
+  });
+  app.post('/api/texting/test-connection', async (c) => {
+    await testConnection(texting, needSession(c).actor);
+    return c.json(textingStatus(db, config));
+  });
+  app.post('/api/texting/live', async (c) => {
+    const who = needSession(c);
+    const input = await body<{ on?: boolean; carrierApproved?: boolean }>(c);
+    setLive(db, config, input.on === true, input.carrierApproved === true, who.actor);
+    return c.json(textingStatus(db, config));
+  });
+  app.get('/api/texting/join-qr.svg', async (c) => {
+    need(c, 'read');
+    c.header('Content-Type', 'image/svg+xml');
+    return c.body(await QRCode.toString(`${config.origin}/join`, { type: 'svg', margin: 2 }));
+  });
+  app.get('/api/inbox', (c) => {
+    need(c, 'read');
+    return c.json(listInbox(db));
+  });
+  app.post('/api/inbox/read', (c) => {
+    need(c, 'edit');
+    markRead(db);
+    return c.json({ ok: true });
+  });
+  app.get('/api/inbox/pictures/:id', (c) => {
+    need(c, 'read');
+    const picture = inboxPicture(db, id(c));
+    c.header('Content-Type', picture.type);
+    return c.body(new Uint8Array(picture.data));
+  });
+  app.post('/api/contacts/:id/hold', async (c) => {
+    const who = need(c, 'edit');
+    const input = await body<{ decision: 'opt_out' | 'keep' }>(c);
+    // A token may opt someone out, but only a person at the app may clear a hold.
+    if (who.kind === 'token' && input.decision !== 'opt_out') throw new UserError(msg('A token can only opt people out.'), 403);
+    reviewHold(db, id(c), input.decision, who.actor);
+    return c.json({ ok: true });
+  });
+  app.post('/api/campaigns/:id/send', async (c) => {
+    const who = need(c, 'send');
+    const input = await body<{ planId: string; sendAt?: number; waveSize?: number; waveGapMinutes?: number }>(c);
+    return c.json(send.startSend(db, id(c), String(input.planId), input, who.actor, texting.clock()));
+  });
+  app.post('/api/campaigns/:id/test', async (c) => {
+    const who = need(c, 'send');
+    const input = await body<{ contactId?: number }>(c);
+    if (campaigns.getCampaign(db, id(c)).channel === 'email') {
+      return c.json(testEmail(db, id(c), Number(input.contactId) || null, who.actor, email.clock()));
+    }
+    await send.testSend(db, id(c), Number(input.contactId) || null, who.actor, texting.clock());
+    return c.json({ ok: true });
+  });
+  app.post('/api/runs/:id/:action', (c) => {
+    const who = need(c, 'send');
+    const action = c.req.param('action');
+    if (action !== 'pause' && action !== 'resume' && action !== 'cancel') throw new UserError(msg('Not found.'), 404);
+    send.controlRun(db, id(c), action, who.actor, texting.clock());
+    return c.json({ ok: true });
+  });
+  app.post('/api/outbox/:id/resolve', async (c) => {
+    const who = need(c, 'send');
+    const input = await body<{ action: 'sent' | 'retry' | 'drop' }>(c);
+    send.resolveUnknown(db, id(c), input.action, who.actor, texting.clock());
+    return c.json({ ok: true });
+  });
+
+  // Email: setting it up needs a passkey session, never a token.
+  app.get('/api/email', (c) => {
+    need(c, 'read');
+    return c.json(emailStatus(db, config));
+  });
+  app.put('/api/email/settings', async (c) => {
+    const who = needSession(c);
+    saveEmailSettings(db, await body(c), who.actor);
+    return c.json(emailStatus(db, config));
+  });
+  app.put('/api/email/server/:which', async (c) => {
+    const who = needSession(c);
+    const which = c.req.param('which');
+    if (which !== 'smtp' && which !== 'imap') throw new UserError(msg('Not found.'), 404);
+    const input = await body(c);
+    // Changing a server always switches real email off first.
+    if (emailIsLive(db)) setEmailLive(db, config, false, false, who.actor);
+    saveServer(db, box, which, input as Parameters<typeof saveServer>[3], who.actor);
+    return c.json(emailStatus(db, config));
+  });
+  app.post('/api/email/test-connection', async (c) => {
+    await testMailConnection(email, needSession(c).actor);
+    return c.json(emailStatus(db, config));
+  });
+  app.post('/api/email/live', async (c) => {
+    const who = needSession(c);
+    const input = await body<{ on?: boolean; ready?: boolean }>(c);
+    setEmailLive(db, config, input.on === true, input.ready === true, who.actor, email.clock());
+    return c.json(emailStatus(db, config));
+  });
+  app.get('/api/email/notices', (c) => {
+    need(c, 'read');
+    return c.json(listNotices(db));
+  });
+  app.post('/api/email/notices/read', (c) => {
+    need(c, 'edit');
+    markNoticesRead(db);
+    return c.json({ ok: true });
+  });
+  app.post('/api/contacts/:id/email-hold', async (c) => {
+    const who = need(c, 'edit');
+    const input = await body<{ decision: 'opt_out' | 'keep' }>(c);
+    if (who.kind === 'token' && input.decision !== 'opt_out') throw new UserError(msg('A token can only opt people out.'), 403);
+    reviewEmailHold(db, id(c), input.decision, who.actor);
+    return c.json({ ok: true });
+  });
+  app.post('/api/email-outbox/:id/resolve', async (c) => {
+    const who = need(c, 'send');
+    const input = await body<{ action: 'sent' | 'retry' | 'drop' }>(c);
+    resolveUnknownEmail(db, id(c), input.action, who.actor, email.clock());
+    return c.json({ ok: true });
+  });
+  // Shows the email exactly as it would be built, with the picture included in the page.
+  app.post('/api/email-preview', async (c) => {
+    need(c, 'read');
+    const input = await body<{ contactId?: number; scheme?: string }>(c);
+    return c.json(await previewEmail(db, config, campaigns.cleanDraft(db, { ...input, channel: 'email' } as never),
+      Number(input.contactId), input.scheme === 'dark' ? 'dark' : input.scheme === 'light' ? 'light' : undefined));
+  });
+
+  socialRoutes(app, db, config, box, { need, needSession, body, clock: socialClock });
+
+  app.all('/api/*', (c) => c.json({ error: msg('Not found.') }, 404));
+
+  // The web app
+  app.get('*', async (c) => {
+    const root = resolve(config.webDir);
+    let file = resolve(join(root, c.req.path));
+    if (!file.startsWith(root + sep) || !extname(file)) file = join(root, 'index.html');
+    try {
+      const data = await readFile(file);
+      c.header('Content-Type', TYPES[extname(file)] ?? 'application/octet-stream');
+      c.header('Cache-Control', file.includes(`${sep}assets${sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache');
+      return c.body(new Uint8Array(data));
+    } catch {
+      return c.text(extname(c.req.path) ? msg('Not found') : msg('The web app is not built yet. Run: npm run build'), 404);
+    }
+  });
+
+  return app;
+}

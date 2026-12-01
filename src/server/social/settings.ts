@@ -1,0 +1,84 @@
+import { msg } from '../../shared/i18n/core.ts';
+import { platformOf, type SocialAccount, type SocialStatus } from '../../shared/social.ts';
+import type { Config } from '../config.ts';
+import { audit, type DB, transaction } from '../db.ts';
+import { UserError } from '../normalize.ts';
+import type { SecretBox } from '../secrets.ts';
+import { storageUsed } from './media.ts';
+import { SmartPost, SocialError } from './smartpost.ts';
+
+export function read<T>(db: DB, key: string, fallback: T): T {
+  const row = db.prepare('SELECT value FROM social WHERE key = ?').get(key);
+  return row ? (JSON.parse(row.value as string) as T) : fallback;
+}
+
+export function write(db: DB, key: string, value: unknown): void {
+  db.prepare('INSERT INTO social (key, value) VALUES (?, ?) ON CONFLICT DO UPDATE SET value = excluded.value')
+    .run(key, JSON.stringify(value));
+}
+
+export const socialIsLive = (db: DB) => read(db, 'live', false);
+export const accounts = (db: DB) => read<SocialAccount[]>(db, 'accounts', []);
+
+export function smartpost(db: DB, box: SecretBox, config: Config): SmartPost | null {
+  const sealed = read(db, 'token', '');
+  return sealed ? new SmartPost(box.open(sealed), config.smartpostApi) : null;
+}
+
+const asUserError = (error: unknown) => (error instanceof SocialError ? new UserError(error.message, 409) : error);
+
+export async function refreshAccounts(db: DB, client: SmartPost, at: number): Promise<void> {
+  try {
+    const found = await client.accounts();
+    write(db, 'accounts', found.map((a): SocialAccount => ({
+      id: Number(a.id), name: String(a.name ?? a.accountType), accountType: String(a.accountType),
+      platform: platformOf(String(a.accountType)), canPublish: Boolean(a.canPublish), needsReactivation: Boolean(a.needsReactivation),
+    })));
+    write(db, 'accountsAt', at);
+    const usage = await client.usage();
+    write(db, 'usage', { plan: String(usage.plan), used: Number(usage.requestsUsed), limit: Number(usage.requestsLimit), resetsAt: String(usage.resetsAt) });
+  } catch (error) {
+    throw asUserError(error);
+  }
+}
+
+/** Saves a token only after SmartPost accepts it. */
+export async function connect(db: DB, box: SecretBox, config: Config, token: string, actor: string, at: number): Promise<void> {
+  const value = token.trim();
+  if (!/^[\x21-\x7e]{8,500}$/.test(value)) throw new UserError(msg('Paste the API token from SmartPost.'));
+  await refreshAccounts(db, new SmartPost(value, config.smartpostApi), at);
+  transaction(db, () => {
+    // A new token may belong to different accounts, so nothing carries on by itself.
+    switchSocialOff(db, msg('The SmartPost token was changed.'));
+    write(db, 'token', box.seal(value));
+    write(db, 'problem', '');
+  });
+  audit(db, actor, 'social.connect');
+}
+
+export function disconnect(db: DB, actor: string): void {
+  setSocialLive(db, false, actor);
+  db.prepare("DELETE FROM social WHERE key IN ('token','accounts','usage','accountsAt')").run();
+  audit(db, actor, 'social.disconnect');
+}
+
+/** Nothing waiting may go out later without a fresh yes. */
+export function switchSocialOff(db: DB, reason = msg('Posting was switched off.')): void {
+  write(db, 'live', false);
+  db.prepare("UPDATE social_posts SET state = 'held', note = ? WHERE state IN ('queued','uploading')").run(reason);
+}
+
+export function setSocialLive(db: DB, on: boolean, actor: string): void {
+  if (on && !read(db, 'token', '')) throw new UserError(msg('Connect SmartPost first.'), 409);
+  if (on) write(db, 'live', true);
+  else transaction(db, () => switchSocialOff(db));
+  audit(db, actor, on ? 'social.live.on' : 'social.live.off');
+}
+
+export function socialStatus(db: DB, config: Config): SocialStatus {
+  return {
+    connected: Boolean(read(db, 'token', '')), live: socialIsLive(db), simulated: config.socialSimulated,
+    accounts: accounts(db), usage: read<SocialStatus['usage']>(db, 'usage', null), problem: read(db, 'problem', ''),
+    accountsAt: read<number | null>(db, 'accountsAt', null), storageBytes: storageUsed(db),
+  };
+}

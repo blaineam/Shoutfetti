@@ -1,0 +1,88 @@
+import { ExternalLink } from 'lucide-react';
+import { useState } from 'react';
+import type { SocialAccount, SocialMedia, SocialPost } from '../../../src/shared/social.ts';
+import { api } from '../api.ts';
+import { Dialog, ErrorNote, useAction } from '../ui.tsx';
+import { type ComposerDraft, fromPost, toLocalInput } from './SocialComposer.tsx';
+import { mediaUrl, PlatformBadge, StateBadge } from './socialParts.tsx';
+import { formatDate, t, tm } from '../i18n.ts';
+
+export function PostDetails({ post, accounts, media, onClose, onChanged, onEdit }: {
+  post: SocialPost; accounts: SocialAccount[]; media: SocialMedia[]; onClose: () => void; onChanged: () => void; onEdit: (draft: ComposerDraft) => void;
+}) {
+  const [when, setWhen] = useState(toLocalInput(post.scheduledAt));
+  const { run, busy, error } = useAction();
+  const files = post.media.flatMap((id) => media.find((m) => m.id === id) ?? []);
+  const movable = post.state === 'scheduled' || post.state === 'queued' || post.state === 'held';
+  const finished = ['published', 'partial', 'failed', 'cancelled'].includes(post.state);
+  const act = (work: () => Promise<unknown>, close = false) => run(async () => {
+    await work();
+    onChanged();
+    if (close) onClose();
+  });
+  return (
+    <Dialog title={t('Post')} onClose={onClose}>
+      <p className="row"><StateBadge state={post.state} /><span className="muted">{formatDate(post.scheduledAt)}</span></p>
+      <ErrorNote>{error}</ErrorNote>
+      {post.note && <div className="notice">{tm(post.note)}</div>}
+      <p className="post-body">{post.content || t('(no words)')}</p>
+      {files.map((m) => (m.kind === 'video'
+        ? <video key={m.id} className="player" src={mediaUrl(m.id)} controls playsInline preload="metadata" />
+        : <img key={m.id} className="player" src={mediaUrl(m.id)} alt={m.name} />))}
+      <ul className="list">
+        {post.destinations.map((d) => {
+          const account = accounts.find((a) => a.id === d.accountId);
+          const result = post.results.find((r) => r.accountId === d.accountId);
+          return (
+            <li key={d.accountId} className="row between">
+              <span className="row"><PlatformBadge platform={account?.platform ?? 'other'} />{account?.name ?? t('Account no longer connected')}</span>
+              <span className="row">
+                {result?.status === 'published' && <span className="badge good">{t('Published')}</span>}
+                {result?.status === 'failed' && <span className="badge bad">{t('Failed')}{result.error && `: ${result.error}`}</span>}
+                {result?.url && <a href={result.url} target="_blank" rel="noreferrer noopener">{t('Open')} <ExternalLink aria-hidden="true" className="inline-icon" /></a>}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {movable && (
+        <form className="row end" onSubmit={(e) => {
+          e.preventDefault();
+          void act(() => api(`/api/social/posts/${post.id}/time`, 'PUT', { scheduledAt: new Date(when).getTime() }));
+        }}>
+          <label>{t('Date and time on this device')}<input type="datetime-local" required value={when} onChange={(e) => setWhen(e.target.value)} /></label>
+          <button disabled={busy}>{post.state === 'held' ? t('Schedule for this time') : t('Change time')}</button>
+        </form>
+      )}
+      {post.state === 'unknown' && (
+        <>
+          <p className="muted">{t('Look in SmartPost first. If it is there and you send it again, it will be posted twice.')}</p>
+          <p className="row">
+            {([['found', t('It is in SmartPost')], ['retry', t('Send again')], ['drop', t('Leave it')]] as const).map(([choice, label]) => (
+              <button key={choice} disabled={busy} onClick={() => {
+                if (choice === 'retry' && !confirm(t('Have you checked that it is not in SmartPost? Send again?'))) return;
+                void act(() => api(`/api/social/posts/${post.id}/resolve`, 'POST', { action: choice }), true);
+              }}>{label}</button>
+            ))}
+          </p>
+        </>
+      )}
+      <p className="row">
+        {post.state === 'draft' && <button className="primary" onClick={() => onEdit(fromPost(post, post.id))}>{t('Edit draft')}</button>}
+        {finished && <button onClick={() => onEdit(fromPost(post, null))}>{t('Use again as a new draft')}</button>}
+        {post.state === 'draft' && (
+          <button className="danger" disabled={busy} onClick={() => {
+            if (confirm(t('Delete this draft?'))) void act(() => api(`/api/social/posts/${post.id}`, 'DELETE'), true);
+          }}>{t('Delete draft')}</button>
+        )}
+        {(movable || post.state === 'failed') && (
+          <button className="danger" disabled={busy} onClick={() => {
+            if (confirm(post.state === 'scheduled' ? t('Cancel this post? It will be removed from SmartPost.') : t('Cancel this post?'))) {
+              void act(() => api(`/api/social/posts/${post.id}`, 'DELETE'), true);
+            }
+          }}>{t('Cancel post')}</button>
+        )}
+      </p>
+    </Dialog>
+  );
+}

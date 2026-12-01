@@ -1,0 +1,186 @@
+# Social posting
+
+Plan posts with pictures and video, and schedule them to your accounts through
+[SmartPost](https://api.smartpostapp.com/docs/index.html), which publishes them.
+
+> **Not tried with the real SmartPost.** This was built from SmartPost's published API description
+> and tested only against a pretend SmartPost on the same computer. Follow the
+> [first live test](#first-live-test) before relying on it.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/social-composer-dark.png">
+  <img alt="Writing a social post, with a preview" src="images/social-composer-light.png">
+</picture>
+
+## Connect
+
+1. Create a SmartPost account and connect your social accounts there.
+2. In the SmartPost web app, open **Settings**, then **API**, and create a token with **read and
+   write** access.
+3. In Shoutfetti, open **Social**, then **Accounts**, paste the token and press **Connect**.
+4. Press **Switch posting on**.
+
+The token is saved only if SmartPost accepts it, and is stored encrypted. Type it into
+Shoutfetti yourself: do not email it or paste it into a chat. Connecting or changing a token needs
+your passkey; a command-line token cannot do it.
+
+While posting is **off**, you can add pictures and video and save drafts. Nothing is sent to
+SmartPost.
+
+Your plan decides what SmartPost will do for you, including how many requests it accepts.
+SmartPost's description says posting to X needs a Premium or Pro plan.
+
+## Make a post
+
+Press **New post**.
+
+1. Write the words.
+2. **Add pictures or video**, pick **From my library**, or **Use a flyer**. A post is public, so
+   personal details in a flyer show their fallback words.
+3. Choose the accounts. Each can have **different words**. Facebook and Instagram can post as a
+   Story.
+4. Choose the date and time, at least 5 minutes ahead and within a year.
+5. Fix anything shown in red, then **Review and schedule**, and **Schedule post**.
+
+**Save draft** keeps an idea on the calendar. A draft is never sent.
+
+Shoutfetti hands the post to SmartPost **soon after you schedule it**, not at the post's time.
+Once the calendar shows **Scheduled**, SmartPost has it, and your computer does not need to be on
+when it publishes. While it shows **Waiting to send** or **Uploading**, keep Shoutfetti running.
+
+## Video
+
+| | Limit |
+|---|---|
+| Files | MP4, M4V, MOV or WebM |
+| Size | up to 500 MB |
+| Length | up to 5 minutes |
+| Bluesky | up to 60 seconds |
+| Stories | 3 to 60 seconds |
+| Instagram | at least 3 seconds |
+| With other files | no: a video is the only attachment |
+
+Pinterest and Google Business Profile do not take video. SmartPost's description says it does not
+check video lengths, so Shoutfetti reads each file's length and size and checks before
+scheduling. It does not check the codec, frame rate or shape of a video, so a network can still
+refuse one. Shoutfetti shows that when SmartPost reports it.
+
+Shoutfetti does not convert, trim or compress video.
+
+## Pictures
+
+JPEG, PNG or WebP up to 40 MB, and GIF up to 15 MB. A GIF must be the only attachment.
+
+Social pictures and video are sent **unchanged**. A photo or video from a phone can carry details
+such as where it was taken. Remove them first if that matters.
+
+| Network | Pictures | GIF | Video | Words alone |
+|---|---|---|---|---|
+| Facebook Page | 10 | yes | yes | yes |
+| Instagram | 10 | yes, 4:5 to 1.91:1 | yes | no |
+| YouTube | no | no | required | no |
+| TikTok | 10 | no | yes | no |
+| Threads | 10 | no | yes | yes |
+| LinkedIn | 10 | no | yes | yes |
+| Pinterest | 1 | yes | no | no |
+| Bluesky | 4 | yes | yes | yes |
+| X | 4 | yes | yes | yes |
+| Google Business | 1 | no | no | yes |
+
+### YouTube and TikTok numbers
+
+YouTube needs a **title** and a **category number**; its privacy number is optional. TikTok needs a
+**privacy number**. SmartPost's description does not say what the numbers mean. Ask SmartPost, and
+check your first post on each network. If you leave YouTube's privacy empty, SmartPost decides who
+can see the video.
+
+SmartPost also does not list its account type names, so Shoutfetti recognizes networks by name.
+For a network it does not recognize, it warns you that it cannot check the rules.
+
+## What the states mean
+
+| State | Meaning | What to do |
+|---|---|---|
+| Draft | An idea. Never sent. | Edit it when ready. |
+| Waiting to send, Uploading, Sending | On its way to SmartPost. | Keep Shoutfetti running. |
+| Scheduled | SmartPost has it. | Nothing. |
+| Published | SmartPost reports it is out. | Open the links to check. |
+| Partly published | Some accounts failed. | Open the post to see which. |
+| Failed | It did not go out. | Read the reason, then **Use again as a new draft**. |
+| Needs your OK | It waited too long, or posting was switched off. | Choose a new time, or cancel. |
+| Unclear | SmartPost may or may not have it. | [Look first](#unclear-posts). |
+| Cancelled | You removed it. | |
+
+Statuses are checked every so often, not instantly. If SmartPost still has not reported a post as
+published two days after its time, it becomes **Unclear**.
+
+### Unclear posts
+
+SmartPost's description offers no way to send a post twice safely. If the answer is lost,
+Shoutfetti looks for the post in SmartPost's list. If it cannot find or check it, it stops and
+asks you. It never sends it again by itself. Look in SmartPost, then choose **It is in
+SmartPost**, **Send again** or **Leave it**. After **It is in SmartPost**, Shoutfetti no longer
+tracks that post's status.
+
+## Change, cancel, switch off
+
+- Open a post on the calendar to change its time or cancel it. For a post SmartPost already has,
+  the change is made in SmartPost too. If SmartPost made more than one post from it, change its
+  time in SmartPost, or cancel and schedule again.
+- You cannot edit the words or files of a scheduled post. Cancel it and schedule a new one.
+- Published posts must be removed on the network itself.
+- **Switch posting off** holds everything still waiting on your computer. **Posts SmartPost
+  already has still publish.** Cancel those one by one.
+- **Disconnect**, or a different token, also holds what is waiting.
+
+## Bulk scheduling
+
+One row of a CSV file is one post. Video and picture files named in it are found next to the file.
+
+```sh
+shoutfetti social accounts
+shoutfetti social template > posts.csv
+shoutfetti social schedule posts.csv
+shoutfetti social schedule --apply --plan PLAN_ID
+```
+
+See [the command-line guide](CLI.md#social-posts) for the columns.
+
+## Where your files go
+
+Pictures and video are kept in the `social-media` folder inside your data folder. They are never
+put at a public address by Shoutfetti. When a post is sent, its files go straight to the upload
+address SmartPost gives, without your token. After that, SmartPost and the networks handle them
+under their own terms.
+
+**Backups do not include this folder**, and it is not encrypted. Keep your own copies of videos
+you care about. See [Care](OPERATIONS.md#pictures-and-video-for-social-posts). The library holds
+up to 20 GB.
+
+## Practice with the pretend SmartPost
+
+In one terminal:
+
+```sh
+npm run fake-smartpost
+```
+
+It prints a pretend token and the command that starts Shoutfetti pointed at it. Use that with
+your demo folder (`npm run demo`), not your real data. A banner says **SIMULATED SMARTPOST**.
+Nothing leaves your computer. Passing here does not show that the real service behaves the same.
+
+## First live test
+
+Use an account you can safely post to, and delete the posts afterwards.
+
+1. Connect, and check every account's network and name under **Accounts**.
+2. Switch posting on. Schedule a short post of words only, 10 minutes ahead, to one account.
+   Check that it shows **Scheduled**, appears in SmartPost, publishes at the right local time,
+   and then shows **Published** with a working link.
+3. Schedule one picture. Then one short video.
+4. For YouTube and TikTok, check who can see the video before using real content.
+5. Schedule a post, change its time, and check SmartPost. Then cancel it and check again.
+6. Run a two-row CSV file twice. The second run must say **skip** for both.
+7. Check **Accounts** for how many requests that used against your plan.
+
+If anything differs, switch posting off and note exactly what SmartPost showed.
