@@ -19,6 +19,17 @@ export function write(db: DB, key: string, value: unknown): void {
 
 export const socialIsLive = (db: DB) => read(db, 'live', false);
 export const accounts = (db: DB) => read<SocialAccount[]>(db, 'accounts', []);
+/** How many posts the SmartPost plan can hold at once. 0 means not set. */
+export const slotLimit = (db: DB) => read(db, 'slotLimit', 0);
+
+export function setSlotLimit(db: DB, value: unknown, actor: string): void {
+  const limit = Number(value || 0);
+  if (!Number.isInteger(limit) || limit < 0 || limit > 100_000) throw new UserError(msg('Enter a whole number, or leave it empty.'));
+  write(db, 'slotLimit', limit);
+  // Anything waiting for room is looked at again straight away.
+  db.prepare("UPDATE social_posts SET not_before = 0 WHERE state = 'queued'").run();
+  audit(db, actor, 'social.slots', String(limit));
+}
 
 export function smartpost(db: DB, box: SecretBox, config: Config): SmartPost | null {
   const sealed = read(db, 'token', '');
@@ -58,7 +69,7 @@ export async function connect(db: DB, box: SecretBox, config: Config, token: str
 
 export function disconnect(db: DB, actor: string): void {
   setSocialLive(db, false, actor);
-  db.prepare("DELETE FROM social WHERE key IN ('token','accounts','usage','accountsAt')").run();
+  db.prepare("DELETE FROM social WHERE key IN ('token','accounts','usage','accountsAt','slotLimit')").run();
   audit(db, actor, 'social.disconnect');
 }
 
@@ -79,6 +90,6 @@ export function socialStatus(db: DB, config: Config): SocialStatus {
   return {
     connected: Boolean(read(db, 'token', '')), live: socialIsLive(db), simulated: config.socialSimulated,
     accounts: accounts(db), usage: read<SocialStatus['usage']>(db, 'usage', null), problem: read(db, 'problem', ''),
-    accountsAt: read<number | null>(db, 'accountsAt', null), storageBytes: storageUsed(db),
+    accountsAt: read<number | null>(db, 'accountsAt', null), storageBytes: storageUsed(db), slotLimit: slotLimit(db),
   };
 }

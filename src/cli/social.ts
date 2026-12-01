@@ -4,11 +4,11 @@ import { basename, dirname, resolve } from 'node:path';
 import { readCsv, writeCsv } from '../server/csv.ts';
 import type { SocialAccount } from '../shared/social.ts';
 
-export const SOCIAL_COLUMNS = ['when', 'accounts', 'text', 'media', 'story', 'youtube_title', 'youtube_category', 'youtube_privacy', 'tiktok_privacy', 'pinterest_url'];
+export const SOCIAL_COLUMNS = ['when', 'accounts', 'text', 'media', 'story', 'youtube_title', 'youtube_category', 'youtube_privacy', 'youtube_made_for_kids', 'tiktok_privacy', 'pinterest_url'];
 
 export const socialTemplate = () => writeCsv([
   SOCIAL_COLUMNS,
-  ['2027-03-01T10:00:00-06:00', 'all', 'Spring is here!', 'spring.jpg', '', '', '', '', '', ''],
+  ['2027-03-01T10:00:00-06:00', 'all', 'Spring is here!', 'spring.jpg', '', '', '', '', '', '', ''],
 ]);
 
 export class RowError extends Error {}
@@ -68,11 +68,14 @@ export async function readPosts(api: SocialCliApi, file: string, text: string) {
         media.push(id);
       }
       const story = ['yes', 'true', '1'].includes(cell('story').toLowerCase());
+      const kids = cell('youtube_made_for_kids').toLowerCase();
+      if (kids && !['yes', 'no', 'true', 'false', '1', '0'].includes(kids)) throw new RowError('needs yes, no or nothing under youtube_made_for_kids');
       posts.push({
         row: row.line, content: cell('text'), media, scheduledAt: Date.parse(when),
         destinations: pickAccounts(cell('accounts'), accounts).map((accountId) => ({
           accountId, isStory: story, youTubeTitle: cell('youtube_title'), youTubeCategory: cell('youtube_category'),
-          youTubePrivacy: cell('youtube_privacy'), tikTokPrivacy: cell('tiktok_privacy'), pinterestUrl: cell('pinterest_url'),
+          youTubePrivacy: cell('youtube_privacy'),
+          youTubeMadeForKids: kids ? ['yes', 'true', '1'].includes(kids) : null, tikTokPrivacy: cell('tiktok_privacy'), pinterestUrl: cell('pinterest_url'),
         })),
       });
     } catch (error) {

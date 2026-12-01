@@ -22,6 +22,11 @@ provider.
 - A post with an unclear outcome is never sent again automatically.
 - Bulk scheduling from CSV on the command line; running a file again does not repeat posts.
 - A pretend SmartPost for practice and tests.
+- **Room in SmartPost:** enter your plan's limit and posts wait for room instead of all being sent
+  at once, earliest first.
+- Bulk drafts from CSV (`social drafts`), and scheduling every upcoming draft at once
+  (`social schedule --drafts`). A draft edited after the preview is not scheduled.
+- A **Made for kids?** answer for YouTube, sent only when answered.
 
 ### Redesign
 - A Home page, with Social as a main section.

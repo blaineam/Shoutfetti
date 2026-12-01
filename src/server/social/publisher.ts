@@ -9,7 +9,7 @@ import type { SecretBox } from '../secrets.ts';
 import { getSocialMedia, mediaDir } from './media.ts';
 import { getPost, remoteBody } from './posts.ts';
 import { checkPost } from './rules.ts';
-import { accounts, refreshAccounts, smartpost, socialIsLive, write } from './settings.ts';
+import { accounts, refreshAccounts, slotLimit, smartpost, socialIsLive, write } from './settings.ts';
 import { type RemotePost, type SmartPost, SocialError } from './smartpost.ts';
 
 const MINUTE = 60_000;
@@ -115,6 +115,7 @@ export class Publisher {
       return;
     }
     this.#set(id, 'uploading');
+    if (!(await this.#hasRoom(client, id, post.destinations.length))) return;
     const references: string[] = [];
     try {
       for (const file of files) {
@@ -154,6 +155,35 @@ export class Publisher {
       this.#set(id, 'unknown', msg('{reason} It may or may not be in SmartPost.', { reason: problem.message }));
       audit(db, 'publisher', 'social.unknown', `id ${id}`);
     }
+  }
+
+  /**
+   * SmartPost holds a limited number of posts, one for each account in a post. When the person has
+   * said how many, this waits for room, so a long plan goes over as earlier posts are published.
+   */
+  async #hasRoom(client: SmartPost, id: number, needed: number): Promise<boolean> {
+    const { db, clock } = this.ctx;
+    const limit = slotLimit(db);
+    if (!limit) return true;
+    let used: number;
+    try {
+      used = (await client.scheduled()).reduce((sum, p) => sum + (p.destinations ?? []).filter((d) => d.status !== 'published' && d.status !== 'failed').length, 0);
+    } catch (error) {
+      // Only a look: nothing was sent, so it does not count as a failed try.
+      if (db.prepare('SELECT state FROM social_posts WHERE id = ?').get(id)?.state !== 'uploading') return false;
+      const problem = error as SocialError;
+      if (!socialIsLive(db)) this.#set(id, 'held', msg('Posting was switched off.'));
+      else this.#set(id, 'queued', problem.message, { not_before: clock() + Math.max(15 * MINUTE, problem.retryAfterMs ?? 0) });
+      return false;
+    }
+    // It may have been cancelled or switched off while looking.
+    if (db.prepare('SELECT state FROM social_posts WHERE id = ?').get(id)?.state !== 'uploading') return false;
+    if (used + needed <= limit) return true;
+    const note = msg('Waiting for room in SmartPost: it is holding {used} of {limit} posts.', { used, limit });
+    this.#set(id, 'queued', note);
+    // Everything waits together, so a later, smaller post cannot keep taking an earlier one's place.
+    db.prepare("UPDATE social_posts SET note = ?, not_before = ? WHERE state = 'queued'").run(note, clock() + HOUR);
+    return false;
   }
 
   #scheduled(id: number, ids: number[], scheduledAt: number): void {

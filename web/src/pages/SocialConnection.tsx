@@ -9,6 +9,7 @@ import { t, tm } from '../i18n.ts';
 export function SocialConnection({ status, reload }: { status: SocialStatus; reload: () => void }) {
   const [token, setToken] = useState('');
   const [replacing, setReplacing] = useState(false);
+  const [limit, setLimit] = useState(String(status.slotLimit || ''));
   const { run, busy, error } = useAction();
   const act = (work: () => Promise<unknown>) => run(async () => {
     await work();
@@ -74,6 +75,15 @@ export function SocialConnection({ status, reload }: { status: SocialStatus; rel
             </ul>
             {status.usage && <p className="muted">{t('{plan} plan: {used} of {limit} API requests used, until {when}.', { plan: status.usage.plan, used: status.usage.used, limit: status.usage.limit, when: when(status.usage.resetsAt) })}</p>}
           </div>
+          <form className="card" onSubmit={(e) => {
+            e.preventDefault();
+            void act(() => api('/api/social/limit', 'PUT', { limit: Number(limit) || 0 }));
+          }}>
+            <h2>{t('Room in SmartPost')}</h2>
+            <p className="muted">{t('SmartPost holds a limited number of scheduled posts, and each account in a post counts as one. Enter your plan’s limit, shown in SmartPost under Settings, Usage & Plan, and posts wait here until there is room. Keep Shoutfetti running while they wait.')}</p>
+            <label>{t('Posts SmartPost can hold (optional)')}<input type="number" min={0} max={100000} inputMode="numeric" value={limit} onChange={(e) => setLimit(e.target.value)} /></label>
+            <p><button disabled={busy}>{t('Save')}</button></p>
+          </form>
           <div className="card">
             <h2>{t('Connection')}</h2>
             {replacing ? form : (

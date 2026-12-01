@@ -15,11 +15,11 @@ import { loadConfig } from '../src/server/config.ts';
 import { openDb } from '../src/server/db.ts';
 import { SecretBox } from '../src/server/secrets.ts';
 import { addSocialMedia, deleteSocialMedia, mediaDir } from '../src/server/social/media.ts';
-import { applyPosts, cancelPost, check, cleanDraft, getPost, listPosts, planPosts, reschedule, resolvePost, saveDraft } from '../src/server/social/posts.ts';
+import { applyPosts, cancelPost, check, cleanDraft, getPost, listPosts, planDrafts, planPosts, reschedule, resolvePost, saveDraft, saveDrafts } from '../src/server/social/posts.ts';
 import { probeVideo } from '../src/server/social/probe.ts';
 import { Publisher } from '../src/server/social/publisher.ts';
 import { checkPost } from '../src/server/social/rules.ts';
-import { accounts, connect, disconnect, setSocialLive, smartpost, socialIsLive, socialStatus } from '../src/server/social/settings.ts';
+import { accounts, connect, disconnect, setSlotLimit, setSocialLive, smartpost, socialIsLive, socialStatus } from '../src/server/social/settings.ts';
 import { platformOf, type SocialAccount, type SocialDraft, type SocialMedia } from '../src/shared/social.ts';
 
 const MINUTE = 60_000;
@@ -473,4 +473,109 @@ test('a CSV file can be previewed, scheduled and safely run again from the comma
   assert.deepEqual(again.rows.map((r: { action: string }) => r.action), ['skip', 'skip']);
   assert.equal((await shoutfetti('social', 'cancel', String(listPosts(w.db)[0]!.id))).code, 0);
   assert.match((await shoutfetti('social', 'posts')).out, /cancelled/);
+
+  // The same file format as drafts, with the made-for-kids column.
+  const later = new Date(w.clock() + 50 * HOUR).toISOString();
+  writeFileSync(join(w.dir, 'ideas.csv'), `when,accounts,text,media,youtube_title,youtube_category,youtube_made_for_kids\n${later},13,An idea,clip.mp4,Idea,22,no\n`);
+  const before = listPosts(w.db).length;
+  const look = await shoutfetti('social', 'drafts', join(w.dir, 'ideas.csv'));
+  assert.equal(look.code, 0, look.err);
+  assert.match(look.out, /No drafts were saved/);
+  assert.equal(listPosts(w.db).length, before);
+  assert.equal((await shoutfetti('social', 'drafts', join(w.dir, 'ideas.csv'), '--apply')).code, 0);
+  assert.equal(listPosts(w.db).at(-1)!.destinations[0]!.youTubeMadeForKids, false);
+  const drafts = await shoutfetti('social', 'schedule', '--drafts', '--json');
+  assert.equal(drafts.code, 0, drafts.err);
+  assert.equal((await shoutfetti('social', 'schedule', '--apply', '--plan', JSON.parse(drafts.out).planId)).code, 0);
+  assert.deepEqual(listPosts(w.db).filter((p) => p.content === 'An idea').map((p) => p.state), ['queued']);
+});
+
+test('with a limit set, posts wait for room in SmartPost and go earliest first', async (t) => {
+  const w = await world(t);
+  setSlotLimit(w.db, 3, 't');
+  const two = [{ accountId: FACE }, { accountId: SKY }];
+  w.schedule(
+    w.draft({ content: 'First', destinations: two, scheduledAt: w.clock() + 5 * HOUR }),
+    w.draft({ content: 'Second', destinations: two, scheduledAt: w.clock() + 30 * HOUR }),
+    w.draft({ content: 'Third, small', scheduledAt: w.clock() + 40 * HOUR }),
+  );
+  await w.tick();
+  await w.tick();
+  assert.equal(w.fake.state.creates, 1);
+  const [, second, third] = listPosts(w.db);
+  assert.equal(second!.state, 'queued');
+  assert.match(second!.note, /holding/);
+  // The smaller one would fit, but it waits its turn.
+  assert.equal(third!.state, 'queued');
+  for (let i = 0; i < 4; i++) await w.tick();
+  assert.equal(w.fake.state.creates, 1);
+  assert.equal(w.fake.state.uploads.size, 0);
+  w.fake.publish([...w.fake.state.posts.keys()][0]!);
+  for (let i = 0; i < 6; i++) await w.tick(61 * MINUTE);
+  assert.equal(w.fake.state.creates, 3);
+});
+
+test('not being able to look for room sends nothing and does not use up tries', async (t) => {
+  const w = await world(t);
+  setSlotLimit(w.db, 10, 't');
+  w.schedule(w.draft({ scheduledAt: w.clock() + 20 * HOUR }));
+  w.fake.state.listDown = true;
+  for (let i = 0; i < 10; i++) await w.tick(16 * MINUTE);
+  assert.equal(w.fake.state.creates, 0);
+  assert.equal(listPosts(w.db)[0]!.state, 'queued');
+  w.fake.state.listDown = false;
+  await w.tick(16 * MINUTE);
+  assert.equal(listPosts(w.db)[0]!.state, 'scheduled');
+});
+
+test('the limit must be a whole number, and clearing it sends straight away', async (t) => {
+  const w = await world(t);
+  for (const bad of [-1, 1.5, 'lots']) assert.throws(() => setSlotLimit(w.db, bad, 't'));
+  setSlotLimit(w.db, 1, 't');
+  w.schedule(w.draft({ destinations: [{ accountId: FACE }, { accountId: SKY }] }));
+  await w.tick();
+  assert.equal(w.fake.state.creates, 0);
+  setSlotLimit(w.db, '', 't');
+  await w.tick();
+  assert.equal(w.fake.state.creates, 1);
+});
+
+test('many drafts are previewed, saved once, then scheduled in place of themselves', async (t) => {
+  const w = await world(t, { live: false });
+  const rows = [w.draft({ content: 'One' }), w.draft({ content: 'Two' }), w.draft({ content: 'One' })].map((draft, i) => ({ row: i + 1, draft }));
+  assert.deepEqual(saveDrafts(w.db, rows, 't', w.clock(), false).map((r) => r.action), ['save', 'save', 'skip']);
+  assert.equal(listPosts(w.db).length, 0);
+  assert.deepEqual(saveDrafts(w.db, rows, 't', w.clock(), true).map((r) => r.action), ['done', 'done', 'skip']);
+  assert.deepEqual(saveDrafts(w.db, rows, 't', w.clock(), true).map((r) => r.action), ['skip', 'skip', 'skip']);
+  assert.equal(listPosts(w.db).length, 2);
+  await w.tick();
+  assert.equal(w.fake.state.creates, 0);
+  setSocialLive(w.db, true, 't');
+  const plan = planDrafts(w.db, 't', w.clock());
+  assert.deepEqual(plan.rows.map((r) => r.action), ['schedule', 'schedule']);
+  applyPosts(w.db, plan.planId, 't', w.clock());
+  assert.deepEqual(listPosts(w.db).map((p) => p.state), ['queued', 'queued']);
+  assert.throws(() => planDrafts(w.db, 't', w.clock()), /no drafts/);
+});
+
+test('a draft edited after the preview is not scheduled with its old words', async (t) => {
+  const w = await world(t);
+  const kept = saveDraft(w.db, w.draft({ content: 'Old words' }), 't');
+  const plan = planDrafts(w.db, 't', w.clock());
+  saveDraft(w.db, w.draft({ content: 'New words' }), 't', kept.id);
+  assert.throws(() => applyPosts(w.db, plan.planId, 't', w.clock()));
+  assert.deepEqual(listPosts(w.db).map((p) => [p.state, p.content]), [['draft', 'New words']]);
+});
+
+test('YouTube’s made-for-kids answer is sent only when someone gave it', async (t) => {
+  const w = await world(t);
+  const video = await w.add(sampleMp4(), 'v.mp4');
+  const tube = (more: object) => w.draft({ media: [video.id], destinations: [{ accountId: TUBE, youTubeTitle: 'T', youTubeCategory: 22, ...more }] });
+  w.schedule(tube({ youTubeMadeForKids: false }));
+  await w.tick();
+  w.schedule({ ...tube({}), content: 'Another' });
+  await w.tick(10_000);
+  const sent = [...w.fake.state.posts.values()].map((p) => p.sent.destinations[0]);
+  assert.equal(sent[0].youTubeMadeForKids, false);
+  assert.ok(!('youTubeMadeForKids' in sent[1]));
 });

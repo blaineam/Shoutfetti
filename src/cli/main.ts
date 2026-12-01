@@ -29,7 +29,9 @@ const HELP = `shoutfetti: bulk actions from the command line
   social posts                           what is scheduled, published or waiting
   social upload <picture-or-video>       add a file to the social library
   social template                        a starting CSV for scheduling in bulk
+  social drafts <posts.csv> [--apply]    save each row as a draft here; nothing is sent
   social schedule <posts.csv>            show what each row would do, and a plan ID
+  social schedule --drafts               the same, for every draft whose time is still ahead
   social schedule --apply --plan ID      schedule exactly what that plan showed
   social cancel <id>
 
@@ -115,6 +117,7 @@ function readInput(file: string): string {
 }
 
 interface Options {
+  drafts?: boolean;
   apply?: boolean;
   json?: boolean;
   channel?: string;
@@ -238,6 +241,17 @@ async function social(command: string | undefined, target: string | undefined, o
     console.log('Cancelled.');
     return EXIT.ok;
   }
+  type Result = { row: number; action: string; reason: string; warnings: string[] };
+  const report = (rows: Result[], planId = '') => {
+    if (options.results) {
+      writeFileSync(options.results, ['row,result,detail', ...rows.map((r) => `${r.row},${r.action},"${r.reason.replaceAll('"', '""')}"`)].join('\r\n') + '\r\n', { mode: 0o600 });
+    }
+    if (options.json) return console.log(JSON.stringify({ applied: Boolean(options.apply), planId, rows }));
+    for (const r of rows) {
+      console.log(`row ${r.row}\t${r.action}${r.reason ? `\t${printable(r.reason)}` : ''}`);
+      for (const warning of r.warnings) console.log(`\tnote: ${printable(warning)}`);
+    }
+  };
   try {
     if (command === 'upload') {
       if (!target) throw new CliError('Which file?');
@@ -245,8 +259,15 @@ async function social(command: string | undefined, target: string | undefined, o
       console.log(options.json ? JSON.stringify(saved) : `Added ${printable(saved.name)} (number ${saved.id}). Nothing was posted.`);
       return EXIT.ok;
     }
+    if (command === 'drafts') {
+      if (!target) throw new CliError('Which file?');
+      const posts = await readPosts(client, resolve(target), readInput(target));
+      const { rows } = await client.post<{ rows: Result[] }>('/api/social/drafts/bulk', { posts, apply: Boolean(options.apply) });
+      report(rows);
+      if (!options.json && !options.apply) console.log('Preview only. No drafts were saved. Add --apply to save them.');
+      return rows.some((r) => r.action === 'fail') ? EXIT.rowsFailed : EXIT.ok;
+    }
     if (command !== 'schedule') throw new CliError('Unknown command. Run: shoutfetti --help');
-    type Result = { row: number; action: string; reason: string; warnings: string[] };
     let rows: Result[];
     let planId = '';
     if (options.apply) {
@@ -254,20 +275,18 @@ async function social(command: string | undefined, target: string | undefined, o
       rows = (await client.post<{ rows: Result[] }>('/api/social/apply', { planId: options.plan })).rows;
     } else {
       if (options.plan) throw new CliError('Add --apply to use that plan.');
-      if (!target) throw new CliError('Which file?');
-      const posts = await readPosts(client, resolve(target), readInput(target));
-      ({ rows, planId } = await client.post<{ rows: Result[]; planId: string }>('/api/social/plan', { posts }));
-    }
-    if (options.results) {
-      writeFileSync(options.results, ['row,result,detail', ...rows.map((r) => `${r.row},${r.action},"${r.reason.replaceAll('"', '""')}"`)].join('\r\n') + '\r\n', { mode: 0o600 });
-    }
-    if (options.json) console.log(JSON.stringify({ applied: Boolean(options.apply), planId, rows }));
-    else {
-      for (const r of rows) {
-        console.log(`row ${r.row}\t${r.action}${r.reason ? `\t${printable(r.reason)}` : ''}`);
-        for (const warning of r.warnings) console.log(`\tnote: ${printable(warning)}`);
+      if (options.drafts) {
+        ({ rows, planId } = await client.post<{ rows: Result[]; planId: string }>('/api/social/plan-drafts', {}));
+      } else {
+        if (!target) throw new CliError('Which file?');
+        const posts = await readPosts(client, resolve(target), readInput(target));
+        ({ rows, planId } = await client.post<{ rows: Result[]; planId: string }>('/api/social/plan', { posts }));
       }
-      if (!options.apply) console.log(`Preview only. Nothing was scheduled. To go ahead:\n  shoutfetti social schedule --apply --plan ${planId}`);
+    }
+    report(rows, planId);
+    if (!options.json && !options.apply) {
+      if (options.drafts) console.log('Each row number is the number of a draft.');
+      console.log(`Preview only. Nothing was scheduled. To go ahead:\n  shoutfetti social schedule --apply --plan ${planId}`);
     }
     return rows.some((r) => r.action === 'fail') ? EXIT.rowsFailed : EXIT.ok;
   } catch (error) {
@@ -357,7 +376,7 @@ async function run(argv: string[]): Promise<number> {
     args: argv,
     allowPositionals: true,
     options: {
-      apply: { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
+      apply: { type: 'boolean' }, drafts: { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
       channel: { type: 'string' }, 'create-rows': { type: 'string' }, results: { type: 'string' },
       out: { type: 'string' }, url: { type: 'string' }, 'key-file': { type: 'string' },
       size: { type: 'string' }, phone: { type: 'string' },

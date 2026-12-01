@@ -13,7 +13,7 @@ import { UserError } from '../normalize.ts';
 import type { SecretBox } from '../secrets.ts';
 import { addSocialMedia, deleteSocialMedia, getSocialMedia, listSocialMedia, mediaDir } from './media.ts';
 import * as posts from './posts.ts';
-import { connect, disconnect, refreshAccounts, setSocialLive, smartpost, socialStatus } from './settings.ts';
+import { connect, disconnect, refreshAccounts, setSlotLimit, setSocialLive, smartpost, socialStatus } from './settings.ts';
 
 export interface SocialRouteHelpers {
   need: (c: Context<any>, scope: Scope) => { actor: string };
@@ -46,6 +46,11 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
     const who = needSession(c);
     const input = await body<{ on?: boolean }>(c);
     setSocialLive(db, input.on === true, who.actor);
+    return c.json(status());
+  });
+  app.put('/api/social/limit', async (c) => {
+    const who = need(c, 'send');
+    setSlotLimit(db, (await body<{ limit?: number }>(c)).limit, who.actor);
     return c.json(status());
   });
   app.post('/api/social/accounts/refresh', async (c) => {
@@ -119,6 +124,16 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
   app.put('/api/social/drafts/:id', async (c) => {
     const who = need(c, 'edit');
     return c.json(posts.saveDraft(db, await body(c), who.actor, id(c)));
+  });
+  app.post('/api/social/drafts/bulk', async (c) => {
+    const who = need(c, 'edit');
+    const input = await body<{ posts?: Array<Partial<SocialDraft> & { row?: number }>; apply?: boolean }>(c);
+    const rows = (Array.isArray(input.posts) ? input.posts : []).map((p, i) => ({ row: Number(p.row) || i + 1, draft: posts.cleanDraft(p) }));
+    return c.json({ rows: posts.saveDrafts(db, rows, who.actor, clock(), input.apply === true) });
+  });
+  app.post('/api/social/plan-drafts', async (c) => {
+    const who = need(c, 'send');
+    return c.json(posts.planDrafts(db, who.actor, clock()));
   });
   app.post('/api/social/plan', async (c) => {
     const who = need(c, 'send');

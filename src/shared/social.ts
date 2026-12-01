@@ -43,6 +43,8 @@ export interface Destination {
   /** SmartPost does not document what these numbers mean. */
   youTubeCategory?: number | null;
   youTubePrivacy?: number | null;
+  /** YouTube's made-for-kids answer. Left out when nobody has said. */
+  youTubeMadeForKids?: boolean | null;
   tikTokPrivacy?: number | null;
   pinterestUrl?: string;
 }
@@ -93,4 +95,6 @@ export interface SocialStatus {
   problem: string;
   accountsAt: number | null;
   storageBytes: number;
+  /** How many posts SmartPost can hold at once; 0 means not set. */
+  slotLimit: number;
 }

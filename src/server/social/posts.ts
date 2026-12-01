@@ -2,7 +2,7 @@
 import { msg } from '../../shared/i18n/core.ts';
 import type { Destination, PostCheck, SocialDraft, SocialMedia, SocialPost } from '../../shared/social.ts';
 import { WORKSPACE } from '../contacts.ts';
-import { audit, type DB, now } from '../db.ts';
+import { audit, type DB, now, transaction } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import { applyPlan, digestOf, savePlan } from '../plans.ts';
 import { getSocialMedia } from './media.ts';
@@ -32,7 +32,8 @@ export function cleanDraft(input: Partial<SocialDraft>): SocialDraft {
     if (pinterestUrl && !/^https:\/\/\S+$/.test(pinterestUrl)) throw new UserError(msg('A Pinterest link must start with https://'));
     return [{
       accountId, caption: text(d.caption, MAX_TEXT), isStory: Boolean(d.isStory), youTubeTitle: text(d.youTubeTitle, 100),
-      youTubeCategory: whole(d.youTubeCategory), youTubePrivacy: whole(d.youTubePrivacy), tikTokPrivacy: whole(d.tikTokPrivacy), pinterestUrl,
+      youTubeCategory: whole(d.youTubeCategory), youTubePrivacy: whole(d.youTubePrivacy),
+      youTubeMadeForKids: typeof d.youTubeMadeForKids === 'boolean' ? d.youTubeMadeForKids : null, tikTokPrivacy: whole(d.tikTokPrivacy), pinterestUrl,
     }];
   });
   const scheduledAt = Number(input.scheduledAt) || 0;
@@ -113,6 +114,45 @@ const requireLive = (db: DB) => {
 export interface BulkRow {
   row: number;
   draft: SocialDraft;
+  /** The saved draft this row came from. It is replaced when the row is scheduled. */
+  draftId?: number;
+}
+
+const saved = (db: DB, key: string) =>
+  Boolean(db.prepare("SELECT 1 FROM social_posts WHERE row_key = ? AND state NOT IN ('failed','cancelled')").get(key));
+
+/** Saves many drafts at once, or with apply off only says what it would do. Nothing is sent. */
+export function saveDrafts(db: DB, rows: BulkRow[], actor: string, at: number, apply: boolean) {
+  if (!rows.length || rows.length > 500) throw new UserError(msg('Choose between 1 and 500 posts.'));
+  const keys = new Set<string>();
+  return transaction(db, () => rows.map(({ row, draft }) => {
+    const key = rowKey(db, draft);
+    const found = check(db, draft, at);
+    // A draft may be unfinished, so what would stop it being scheduled is only a note here.
+    const warnings = [...found.problems, ...found.warnings].map((w) => w.message);
+    const already = keys.has(key) || saved(db, key);
+    keys.add(key);
+    if (already) return { row, action: 'skip' as const, reason: msg('Already saved'), warnings, postId: null };
+    if (!draft.scheduledAt) return { row, action: 'fail' as const, reason: msg('Choose a day and time.'), warnings, postId: null };
+    if (!apply) return { row, action: 'save' as const, reason: '', warnings, postId: null };
+    return { row, action: 'done' as const, reason: '', warnings, postId: saveDraft(db, draft, actor).id };
+  }));
+}
+
+/** Plans every draft whose time is still ahead. Each row is numbered with its draft. */
+export function planDrafts(db: DB, actor: string, at: number) {
+  const rows = listPosts(db, at + SOONEST_MS).filter((p) => p.state === 'draft').map((p): BulkRow => ({
+    row: p.id, draftId: p.id, draft: cleanDraft(p),
+  }));
+  if (!rows.length) throw new UserError(msg('There are no drafts with a time still ahead.'), 409);
+  return planPosts(db, rows, actor, at);
+}
+
+/** True when the draft a row came from has since been edited or removed. */
+function draftMoved(db: DB, { draft, draftId }: BulkRow): boolean {
+  if (!draftId) return false;
+  const row = db.prepare("SELECT * FROM social_posts WHERE id = ? AND state = 'draft'").get(draftId);
+  return !row || JSON.stringify(cleanDraft(fromRow(row))) !== JSON.stringify(draft);
 }
 
 /** Shows what each post would do. One plan covers one post or a whole file of them. */
@@ -125,13 +165,15 @@ export function planPosts(db: DB, rows: BulkRow[], actor: string, at: number) {
 
 function evaluateRows(db: DB, rows: BulkRow[], at: number) {
   const keys = new Set<string>();
-  const results = rows.map(({ row, draft }) => {
+  const results = rows.map((each) => {
+    const { row, draft } = each;
     const found = check(db, draft, at);
     const key = rowKey(db, draft);
     const already = waiting(db, key) || keys.has(key);
     keys.add(key);
-    const action = already ? ('skip' as const) : found.problems.length ? ('fail' as const) : ('schedule' as const);
-    const reason = already ? msg('Already scheduled') : found.problems.map((p) => p.message).join('; ');
+    const moved = draftMoved(db, each);
+    const action = already || moved ? ('skip' as const) : found.problems.length ? ('fail' as const) : ('schedule' as const);
+    const reason = moved ? msg('This draft changed after the preview') : already ? msg('Already scheduled') : found.problems.map((p) => p.message).join('; ');
     return { row, action, reason, warnings: found.warnings.map((w) => w.message) };
   });
   // The time the check ran is left out, so a plan stays valid while it is being read.
@@ -149,7 +191,9 @@ export function applyPosts(db: DB, planId: string, actor: string, at: number, dr
     ({ rows, results }) => {
       const out = results.map((result, i) => {
         if (result.action !== 'schedule') return { ...result, postId: null as number | null };
-        return { ...result, action: 'done' as const, postId: insert(db, rows[i]!.draft, 'queued', actor) as number | null };
+        const postId = insert(db, rows[i]!.draft, 'queued', actor) as number | null;
+        if (rows[i]!.draftId) db.prepare("DELETE FROM social_posts WHERE id = ? AND state = 'draft'").run(rows[i]!.draftId!);
+        return { ...result, action: 'done' as const, postId };
       });
       if (draftId && out.some((r) => r.postId)) db.prepare("DELETE FROM social_posts WHERE id = ? AND state = 'draft'").run(draftId);
       return out;

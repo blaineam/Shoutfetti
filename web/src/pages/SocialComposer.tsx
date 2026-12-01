@@ -254,6 +254,14 @@ function AccountOptions({ account, value, onChange, check }: {
             <label>{t('Video title')}<input maxLength={100} value={value.youTubeTitle ?? ''} onChange={(e) => onChange({ youTubeTitle: e.target.value })} /></label>
             {numberBox('youTubeCategory', t('Category number'))}
             {numberBox('youTubePrivacy', t('Privacy number (optional)'))}
+            <label>{t('Made for kids?')}
+              <select value={value.youTubeMadeForKids === true ? 'yes' : value.youTubeMadeForKids === false ? 'no' : ''}
+                onChange={(e) => onChange({ youTubeMadeForKids: e.target.value === '' ? null : e.target.value === 'yes' })}>
+                <option value="">{t('Not answered')}</option>
+                <option value="no">{t('No')}</option>
+                <option value="yes">{t('Yes')}</option>
+              </select>
+            </label>
           </>
         )}
         {account.platform === 'tiktok' && numberBox('tikTokPrivacy', t('Privacy number'))}

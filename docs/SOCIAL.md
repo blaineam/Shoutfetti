@@ -89,13 +89,31 @@ such as where it was taken. Remove them first if that matters.
 
 ### YouTube and TikTok numbers
 
-YouTube needs a **title** and a **category number**; its privacy number is optional. TikTok needs a
+YouTube needs a **title** and a **category number**; its privacy number is optional. Answer
+**Made for kids?** too: left unanswered, nothing is sent and SmartPost decides. TikTok needs a
 **privacy number**. SmartPost's description does not say what the numbers mean. Ask SmartPost, and
 check your first post on each network. If you leave YouTube's privacy empty, SmartPost decides who
 can see the video.
 
 SmartPost also does not list its account type names, so Shoutfetti recognizes networks by name.
 For a network it does not recognize, it warns you that it cannot check the rules.
+
+## A queue that fills up
+
+SmartPost plans hold a limited number of scheduled posts, and **each account in a post counts as
+one**. To plan further ahead than that, open **Social**, then **Accounts**, and enter your plan's
+number under **Room in SmartPost** (SmartPost shows it under Settings, Usage & Plan).
+
+Shoutfetti then looks at what SmartPost is holding before it sends each post. When there is no
+room, posts show **Waiting to send** with a note, and Shoutfetti looks again about every hour,
+earliest post first. **Keep Shoutfetti running:** a post whose time arrives while it is still
+waiting is held for you to choose a new time. Posts you added in SmartPost itself count too.
+
+If you leave the number empty, Shoutfetti sends every post straight away. What SmartPost answers
+when it is full is not in its API description.
+
+SmartPost's API has no drafts, so Shoutfetti's drafts stay on your computer and do not appear in
+SmartPost's own Drafts page.
 
 ## What the states mean
 
@@ -140,6 +158,8 @@ One row of a CSV file is one post. Video and picture files named in it are found
 ```sh
 shoutfetti social accounts
 shoutfetti social template > posts.csv
+shoutfetti social drafts posts.csv --apply
+shoutfetti social schedule --drafts
 shoutfetti social schedule posts.csv
 shoutfetti social schedule --apply --plan PLAN_ID
 ```

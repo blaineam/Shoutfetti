@@ -123,6 +123,7 @@ export function toRemoteDestination(d: Destination): Record<string, unknown> {
   if (d.caption?.trim()) out.messageOverride = d.caption;
   if (d.isStory) out.isStory = true;
   if (d.youTubeTitle?.trim()) out.youTubeTitle = d.youTubeTitle;
+  if (typeof d.youTubeMadeForKids === 'boolean') out.youTubeMadeForKids = d.youTubeMadeForKids;
   for (const key of ['youTubeCategory', 'youTubePrivacy', 'tikTokPrivacy'] as const) {
     if (d[key] !== undefined && d[key] !== null) out[key] = d[key];
   }

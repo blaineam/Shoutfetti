@@ -84,6 +84,9 @@ shoutfetti social accounts
 shoutfetti social posts
 shoutfetti social upload clip.mp4
 shoutfetti social template > posts.csv
+shoutfetti social drafts posts.csv
+shoutfetti social drafts posts.csv --apply
+shoutfetti social schedule --drafts
 shoutfetti social schedule posts.csv
 shoutfetti social schedule --apply --plan PLAN_ID
 shoutfetti social cancel 7
@@ -100,6 +103,7 @@ minutes. At most 500 posts per file. `social upload` only adds a file to the lib
 | `text` | | The words |
 | `media` | | File names separated by `;`, relative to the CSV file's folder |
 | `story` | | `yes` to post as a Story |
+| `youtube_made_for_kids` | YouTube | `yes`, `no`, or empty to leave it to SmartPost |
 | `youtube_title`, `youtube_category`, `youtube_privacy` | YouTube | See [the numbers](SOCIAL.md#youtube-and-tiktok-numbers) |
 | `tiktok_privacy` | TikTok | |
 | `pinterest_url` | | A link starting `https://` |
