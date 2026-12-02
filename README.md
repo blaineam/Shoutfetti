@@ -104,6 +104,18 @@ To try sending and posting safely, see [the Twilio simulator](docs/TEXTING.md#pr
 
 ## Documentation
 
+**New here? Start with the [step-by-step guide](docs/guide/01-start-here.md).** It takes you from
+install to your first text in plain words: [install](docs/guide/02-install.md),
+[public pages on Cloudflare](docs/guide/03-public-pages-cloudflare.md),
+[Twilio registration](docs/guide/04-register-twilio.md),
+[contacts and consent](docs/guide/05-contacts-and-consent.md) and more, with a
+[glossary](docs/guide/14-glossary.md), an [FAQ](docs/guide/13-faq.md) and
+[troubleshooting](docs/guide/12-troubleshooting.md). To read it as a website with search, run
+`npm run docs` (it writes `dist-docs/`) or `npm run docs:serve` (shows it at
+<http://localhost:8788>). Hosting for the site is not decided yet.
+
+The reference pages, for when you want every detail:
+
 | If you want to | Read |
 |---|---|
 | use it day to day, with no technical background | [User guide](docs/USER-GUIDE.md) |

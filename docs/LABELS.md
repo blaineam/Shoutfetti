@@ -1,5 +1,7 @@
 # Address labels
 
+> **New here?** The [step-by-step guide](guide/01-start-here.md) covers flyers and labels in plain words, one short step at a time: [this part](guide/09-flyers-and-labels.md). This page is the full reference.
+
 Make pretty return address and shipping labels for sheets of sticky labels, so you can get mail
 ready yourself in a way that is fun to receive. Open **Labels** (under **More** on a phone).
 

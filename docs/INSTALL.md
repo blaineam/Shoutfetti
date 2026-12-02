@@ -1,5 +1,7 @@
 # Installing
 
+> **New here?** The [step-by-step guide](guide/01-start-here.md) covers installing in plain words, one short step at a time: [this part](guide/02-install.md). This page is the full reference.
+
 ## One line
 
 On a Mac or Linux computer, copy this into Terminal and press Return:

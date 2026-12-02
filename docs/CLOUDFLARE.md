@@ -1,5 +1,7 @@
 # Public pages on Cloudflare Workers
 
+> **New here?** The [step-by-step guide](guide/01-start-here.md) covers the Cloudflare Worker in plain words, one short step at a time: [this part](guide/03-public-pages-cloudflare.md). This page is the full reference.
+
 > **Never run against a real Cloudflare account.** The Worker is tested against Cloudflare's own
 > local runtime (`wrangler dev`, with local copies of its database and storage), and everything
 > else against a Node stand-in. The setup steps follow Cloudflare's documentation. Expect to fix

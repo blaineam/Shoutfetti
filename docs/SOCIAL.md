@@ -1,5 +1,7 @@
 # Social posting
 
+> **New here?** The [step-by-step guide](guide/01-start-here.md) covers social posts in plain words, one short step at a time: [this part](guide/08-social-and-calendar.md). This page is the full reference.
+
 Plan posts with pictures and video, and schedule them to your accounts through
 [SmartPost](https://api.smartpostapp.com/docs/index.html), which publishes them.
 

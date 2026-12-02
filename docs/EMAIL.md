@@ -1,5 +1,7 @@
 # Going live with email
 
+> **New here?** The [step-by-step guide](guide/01-start-here.md) covers email in plain words, one short step at a time: [this part](guide/07-email.md). This page is the full reference.
+
 > **Nothing here has been tried with a real email provider or mailbox.** Shoutfetti is tested
 > against a pretend mail server and made-up reports built from the providers' documentation.
 > Treat your first live use as a test.

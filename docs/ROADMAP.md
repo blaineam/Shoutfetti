@@ -34,6 +34,15 @@
 - [x] A private way to [report security problems](../SECURITY.md#reporting-a-problem)
 - [ ] Check the name's trademarks
 
+## Documentation
+
+- [x] A step-by-step guide for non-technical owners, in [docs/guide](guide/01-start-here.md), built into a
+  static site with `npm run docs` (search, light and dark, link checker). The build runs in CI and
+  keeps the site as a downloadable artifact
+- [ ] Choose where the site is hosted, then add a deploy step. Not decided; nothing is published
+- [ ] The guide's Twilio, Cloudflare, email and SmartPost screens were written from their documentation,
+  not from a real account. Walk through each with a real account and fix what differs
+
 ## Hosted mode (optional)
 
 - [ ] [Run everything on Cloudflare](HOSTED.md), encrypted so only the owner's passkey opens it, for

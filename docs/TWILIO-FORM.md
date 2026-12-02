@@ -1,5 +1,7 @@
 # Filling in Twilio's registration
 
+> **New here?** The [step-by-step guide](guide/01-start-here.md) covers Twilio registration in plain words, one short step at a time: [this part](guide/04-register-twilio.md). This page is the full reference.
+
 > **Not tried with a real Twilio account.** This follows Twilio's documentation as read on
 > 2026-12-01. If a screen differs from what is described here, trust the screen, and tell us.
 

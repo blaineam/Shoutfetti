@@ -5,6 +5,31 @@
 Built 2026-11-30. Not yet released, and never run against the real Twilio, SmartPost or an email
 provider.
 
+### Calendar and flyer colors
+- **Plan texts and emails on the calendar.** The Social calendar now shows scheduled and sent texts
+  and emails beside posts. The **+** on a future day offers a social post, a text or an email; a text
+  or email opens with "Schedule it" already set to that day. (Scheduling a send already existed in
+  the send box; this adds seeing and planning it on the calendar.)
+- **Easier flyer colors.** Twelve ready-made color looks recolor a whole flyer in one tap, and "My
+  style" starts from them too. Each color is shown in words, with a short list (your style, colors on
+  the flyer, twenty named colors) and "Any other color" last. Words that are hard to read on their
+  background are flagged with a one-tap fix. Translated into all nine languages.
+
+### Documentation
+- **A step-by-step guide site** ([docs/guide](docs/guide/01-start-here.md)): sixteen short pages for a
+  non-technical owner, from "what do I need" through install, Cloudflare, Twilio registration,
+  consent, the first text, email, social posts, flyers, safety and rules, to troubleshooting, an FAQ,
+  a glossary, moving to a Worker and the planned hosted mode (described as design only). The older
+  reference pages stay, and now point to the guide. The guide's screens for Twilio, Cloudflare,
+  email and SmartPost come from their documentation, not from real accounts.
+- **`npm run docs`** builds the guide into a static website in `dist-docs/` with no packages:
+  sidebar, previous and next, search that works offline, copy buttons, light and dark, phone
+  layout. It **fails on any broken link, missing heading anchor, missing picture or picture with no
+  description**, and checks the finished pages again. `npm run docs:serve` shows it at
+  http://localhost:8788. `npm run check` now runs the docs build too.
+- **A GitHub Actions workflow** (`docs.yml`) builds the site and keeps it as an artifact when docs
+  change. It deploys nowhere: hosting is not decided.
+
 ### Setup
 - **Hosted mode design** ([docs](docs/HOSTED.md)): an optional way to run the whole app on Cloudflare,
   with customer data encrypted so only the owner's passkey opens it. Design and build order only;

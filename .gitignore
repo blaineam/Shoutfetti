@@ -8,3 +8,4 @@ test-output/
 .env
 !.env.example
 .DS_Store
+dist-docs/

@@ -1,5 +1,7 @@
 # User guide
 
+> **New here?** The [step-by-step guide](guide/01-start-here.md) covers everything in plain words, one short step at a time: [this part](guide/01-start-here.md). This page is the full reference.
+
 For the person who runs the business. No technical knowledge needed. If something here does not
 match what you see, tell whoever set Shoutfetti up.
 

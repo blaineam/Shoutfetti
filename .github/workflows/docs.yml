@@ -1,0 +1,40 @@
+# Builds the documentation site from docs/guide and keeps it as a downloadable artifact.
+# It does NOT publish anywhere: where the site is hosted has not been decided yet.
+# The build needs no packages, only Node.js, and fails on any broken link or missing picture.
+name: Documentation site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'scripts/docs*'
+      - 'README.md'
+      - '.github/workflows/docs.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build the site and check every link
+        run: npm run docs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shoutfetti-docs
+          path: dist-docs
+          retention-days: 14
+          if-no-files-found: error

@@ -1,5 +1,7 @@
 # Care and troubleshooting
 
+> **New here?** The [step-by-step guide](guide/01-start-here.md) covers backups, passkeys and recovery codes in plain words, one short step at a time: [this part](guide/10-keeping-it-safe.md). This page is the full reference.
+
 ## Regular checks
 
 - Look at **Inbox** and **History**.
