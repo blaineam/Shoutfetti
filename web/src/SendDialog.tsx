@@ -5,12 +5,19 @@ import { t } from './i18n.ts';
 
 export interface SendChoice { sendAt: number; waveSize: number; waveGapMinutes: number }
 
-export function SendDialog({ plan, email, flyerName, live, busy, onSend, onPractice, onClose }: {
-  plan: SendPlan; email: boolean; flyerName: string | undefined; live: boolean; busy: boolean;
+/** A date-time-local value for a moment, in this device's time zone. */
+const localValue = (at: number) => {
+  const d = new Date(at);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+export function SendDialog({ plan, email, flyerName, live, busy, plannedFor, onSend, onPractice, onClose }: {
+  plan: SendPlan; email: boolean; flyerName: string | undefined; live: boolean; busy: boolean; plannedFor?: number;
   onSend: (choice: SendChoice) => void; onPractice: () => void; onClose: () => void;
 }) {
-  const [later, setLater] = useState('');
-  const [timing, setTiming] = useState<'now' | 'later'>('now');
+  const [later, setLater] = useState(plannedFor && plannedFor > Date.now() ? localValue(plannedFor) : '');
+  const [timing, setTiming] = useState<'now' | 'later'>(plannedFor && plannedFor > Date.now() ? 'later' : 'now');
   const [waves, setWaves] = useState(false);
   const [waveSize, setWaveSize] = useState(25);
   const [gap, setGap] = useState(30);

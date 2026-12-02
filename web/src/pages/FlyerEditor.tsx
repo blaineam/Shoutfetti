@@ -11,7 +11,7 @@ import { ErrorNote, useAction } from '../ui.tsx';
 import { mayLeave, useUnsaved } from '../unsaved.ts';
 import { contactName } from './Contacts.tsx';
 import { FlyerCanvas } from './FlyerCanvas.tsx';
-import { ColorPicker, FontSelect, PhotoPicker, upload } from './flyerParts.tsx';
+import { ColorPicker, FontSelect, Looks, PhotoPicker, upload } from './flyerParts.tsx';
 import { t, tm } from '../i18n.ts';
 
 export interface FlyerDraft { id: number | null; name: string; doc: FlyerDoc }
@@ -44,6 +44,10 @@ export function FlyerEditor({ initial, kit, customFields, contacts, fonts, reloa
   const lastEdit = useRef({ tag: '', at: 0 });
   /** Changing this refills the text box, which otherwise keeps its own contents. */
   const [revision, setRevision] = useState(0);
+  const used = [...new Set([
+    doc.background.color, doc.background.color2, ...doc.background.decorationColors,
+    ...doc.elements.flatMap((e) => (e.type === 'text' ? [e.color, e.panel] : e.type === 'shape' ? [e.color] : [])),
+  ].filter(Boolean))];
   const { run, busy, error } = useAction();
   const dirty = JSON.stringify([name, doc]) !== saved;
   useUnsaved(dirty);
@@ -194,6 +198,7 @@ export function FlyerEditor({ initial, kit, customFields, contacts, fonts, reloa
               }}>{t('+ Ring')}</button>
               <button onClick={() => { change('style', (d) => applyStyleKit(d, kit)); setRevision((r) => r + 1); }}>{t('Apply my style')}</button>
             </p>
+            <Looks current={kit} onPick={(palette) => { change('style', (d) => applyStyleKit(d, { ...kit, paper: palette.paper, primary: palette.primary, accent: palette.accent, ink: palette.ink })); setRevision((r) => r + 1); }} />
             <label>{t('Choose an item')}<select value={selected ?? ''} onChange={(e) => setSelected(e.target.value || null)}>
                 <option value="">{t('Background')}</option>
                 {[...doc.elements].reverse().map((e) => <option key={e.id} value={e.id}>{describe(e)}</option>)}
@@ -225,14 +230,14 @@ export function FlyerEditor({ initial, kit, customFields, contacts, fonts, reloa
                     <label className="check"><input type="checkbox" checked={element.uppercase} onChange={(e) => replace({ ...element, uppercase: e.target.checked })} />{' '}{t('ALL CAPS')}</label>
                   </p>
                   <p className="muted">{t('Long words shrink a little to fit. If they still do not fit, that person is skipped until you fix it.')}</p>
-                  <ColorPicker label={t('Text color')} value={element.color} kit={kit} onChange={(color) => replace({ ...element, color }, `color-${element.id}`)} />
-                  <ColorPicker label={t('Panel behind')} allowNone value={element.panel} kit={kit} onChange={(panel) => replace({ ...element, panel }, `panel-${element.id}`)} />
+                  <ColorPicker label={t('Text color')} value={element.color} kit={kit} used={used} behind={element.panel || (doc.background.mediaId || clear ? undefined : doc.background.color)} onChange={(color) => replace({ ...element, color }, `color-${element.id}`)} />
+                  <ColorPicker label={t('Panel behind')} allowNone value={element.panel} kit={kit} used={used} behind={element.panel ? element.color : undefined} onChange={(panel) => replace({ ...element, panel }, `panel-${element.id}`)} />
                 </>
               )}
               {element.type === 'photo' && <p><button onClick={() => setPicking(element.id)}>{element.mediaId ? t('Change photo') : t('Choose photo')}</button></p>}
               {element.type === 'shape' && (
                 <>
-                  <ColorPicker label={t('Color')} value={element.color} kit={kit} onChange={(color) => replace({ ...element, color }, `color-${element.id}`)} />
+                  <ColorPicker label={t('Color')} value={element.color} kit={kit} used={used} onChange={(color) => replace({ ...element, color }, `color-${element.id}`)} />
                   <label>{t('Strength')}<input type="range" min={0.1} max={1} step={0.05} value={element.opacity} onChange={(e) => replace({ ...element, opacity: Number(e.target.value) }, `opacity-${element.id}`)} /></label>
                 </>
               )}
@@ -280,8 +285,8 @@ export function FlyerEditor({ initial, kit, customFields, contacts, fonts, reloa
             <div className="card">
               <h2>{t('Background')}</h2>
               <label className="check"><input type="checkbox" checked={clear} onChange={(e) => background({ transparent: e.target.checked })} />{' '}{t('See-through background (for a frame over a photo)')}</label>
-              {!clear && <ColorPicker label={t('Color')} value={doc.background.color} kit={kit} onChange={(color) => background({ color })} />}
-              {!clear && <ColorPicker label={t('Fade to')} allowNone value={doc.background.color2} kit={kit} onChange={(color2) => background({ color2 })} />}
+              {!clear && <ColorPicker label={t('Color')} value={doc.background.color} kit={kit} used={used} onChange={(color) => background({ color })} />}
+              {!clear && <ColorPicker label={t('Fade to')} allowNone value={doc.background.color2} kit={kit} used={used} onChange={(color2) => background({ color2 })} />}
               {!clear && <p className="row">
                 <button onClick={() => setPicking('background')}>{doc.background.mediaId ? t('Change background photo') : t('Add background photo')}</button>
                 {doc.background.mediaId && <button onClick={() => background({ mediaId: null })}>{t('Remove photo')}</button>}

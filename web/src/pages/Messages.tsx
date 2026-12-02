@@ -22,7 +22,10 @@ interface Draft {
 }
 const NEW: Draft = { id: null, name: '', parts: [], audience: { tags: [], birthdayMonth: null }, flyerId: null, directNumber: false, channel: 'sms', subject: [] };
 
-export function Messages({ action = '' }: { action?: string }) {
+export function Messages({ action: route = '' }: { action?: string }) {
+  // "text@1767225600000": a new text planned for that moment, from the calendar.
+  const [action = '', planned] = route.split('@');
+  const plannedFor = Number(planned) || undefined;
   const campaigns = useLoad<Campaign[]>('/api/campaigns');
   const settings = useLoad<Settings>('/api/settings');
   const contacts = useLoad<Contact[]>('/api/contacts');
@@ -33,7 +36,7 @@ export function Messages({ action = '' }: { action?: string }) {
   if (draft && settings.data && contacts.data && flyers.data) {
     return (
       <Composer
-        initial={draft} customFields={settings.data.customFields} flyers={flyers.data}
+        initial={draft} plannedFor={plannedFor} customFields={settings.data.customFields} flyers={flyers.data}
         tags={[...new Set(contacts.data.flatMap((c) => c.tags))].sort()}
         onBack={() => { setDraft(null); void campaigns.reload(); }}
       />
@@ -58,8 +61,8 @@ export function Messages({ action = '' }: { action?: string }) {
   );
 }
 
-function Composer({ initial, customFields, tags, flyers, onBack }: {
-  initial: Draft; customFields: string[]; tags: string[]; flyers: Flyer[]; onBack: () => void;
+function Composer({ initial, plannedFor, customFields, tags, flyers, onBack }: {
+  initial: Draft; plannedFor?: number; customFields: string[]; tags: string[]; flyers: Flyer[]; onBack: () => void;
 }) {
   const [draft, setDraft] = useState(initial);
   const [saved, setSaved] = useState(JSON.stringify(initial));
@@ -209,7 +212,7 @@ function Composer({ initial, customFields, tags, flyers, onBack }: {
       </aside>
       </div>
       {plan && (
-        <SendDialog plan={plan} email={email} flyerName={flyer?.name} live={live} busy={busy} onSend={send} onPractice={practice} onClose={() => setPlan(null)} />
+        <SendDialog plan={plan} email={email} flyerName={flyer?.name} live={live} busy={busy} plannedFor={plannedFor} onSend={send} onPractice={practice} onClose={() => setPlan(null)} />
       )}
     </>
   );

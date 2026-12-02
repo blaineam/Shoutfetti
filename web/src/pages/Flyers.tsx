@@ -7,7 +7,7 @@ import type { Contact, Settings } from '../../../src/shared/types.ts';
 import { api, useLoad } from '../api.ts';
 import { Dialog, ErrorNote, PageHead, useAction } from '../ui.tsx';
 import { type FlyerDraft, FlyerEditor } from './FlyerEditor.tsx';
-import { ColorPicker, FontSelect } from './flyerParts.tsx';
+import { ColorPicker, FontSelect, Looks } from './flyerParts.tsx';
 import { msg, t } from '../i18n.ts';
 
 export function Flyers({ action = '' }: { action?: string }) {
@@ -179,9 +179,13 @@ function Style({ initial, fonts, onSaved, onClose }: { initial: StyleKit; fonts:
       <p className="muted">{t('Your signature is added to new flyers. In a flyer, “Apply my style” uses these colors and fonts.')}</p>
       <ErrorNote>{error}</ErrorNote>
       <form onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('/api/style-kit', 'PUT', kit); onSaved(); }); }}>
+        <Looks current={kit} onPick={(p) => setKit({ ...kit, paper: p.paper, primary: p.primary, accent: p.accent, ink: p.ink })} />
+        <details>
+          <summary>{t('Fine-tune each color')}</summary>
         {([['primary', msg('Main color')], ['accent', msg('Second color')], ['ink', msg('Writing color')], ['paper', msg('Background color')]] as const).map(([key, label]) => (
           <ColorPicker key={key} label={t(label)} value={kit[key]} kit={kit} onChange={(c) => setKit({ ...kit, [key]: c })} />
         ))}
+        </details>
         <div className="grid">
           <FontSelect label={t('Heading font')} value={kit.headingFont} fonts={fonts} onChange={(headingFont) => setKit({ ...kit, headingFont })} />
           <FontSelect label={t('Everyday font')} value={kit.bodyFont} fonts={fonts} onChange={(bodyFont) => setKit({ ...kit, bodyFont })} />

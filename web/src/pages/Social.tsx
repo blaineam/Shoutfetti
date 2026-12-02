@@ -4,7 +4,7 @@ import type { SocialMedia, SocialPost, SocialStatus } from '../../../src/shared/
 import { api, useLoad } from '../api.ts';
 import { Dialog, ErrorNote, PageHead, Tabs, useAction } from '../ui.tsx';
 import { mayLeave } from '../unsaved.ts';
-import { Calendar } from './SocialCalendar.tsx';
+import { Calendar, type CalendarRun } from './SocialCalendar.tsx';
 import { type ComposerDraft, Composer, newDraft } from './SocialComposer.tsx';
 import { SocialConnection } from './SocialConnection.tsx';
 import { PostDetails } from './SocialDetails.tsx';
@@ -20,6 +20,7 @@ export function Social({ action }: { action: string }) {
   const status = useLoad<SocialStatus>('/api/social');
   const media = useLoad<SocialMedia[]>('/api/social/media');
   const posts = useLoad<SocialPost[]>('/api/social/posts');
+  const runs = useLoad<CalendarRun[]>('/api/runs');
   const [tab, setTab] = useState<Tab>(action === 'library' || action === 'connection' ? action : 'calendar');
   const [draft, setDraft] = useState<ComposerDraft | null>(() => (action === 'new' ? newDraft() : null));
   const [open, setOpen] = useState<number | null>(null);
@@ -95,6 +96,8 @@ export function Social({ action }: { action: string }) {
           <Calendar
             posts={(posts.data ?? []).filter((p) => p.state !== 'cancelled')} accounts={accounts} media={media.data ?? []}
             outside={status.data?.connected ? outside.data?.posts ?? [] : []} onOpenOutside={setOpenOutside}
+            runs={runs.data ?? []} onOpenRun={() => { location.hash = '#/history'; }}
+            onPlan={(channel, at) => { location.hash = `#/messages/${channel === 'email' ? 'email' : 'text'}@${at}`; }}
             onOpen={setOpen} onDay={(at) => { setDone(''); setDraft(newDraft(at)); }}
           />
         </>

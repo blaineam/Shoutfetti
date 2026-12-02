@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Mail, MessageSquareText, Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { OutsidePost, SocialAccount, SocialMedia, SocialPost } from '../../../src/shared/social.ts';
 import { clockTime, OutsideRow, PlatformBadge, PostRow } from './socialParts.tsx';
@@ -6,22 +6,29 @@ import { language, t } from '../i18n.ts';
 
 /** Where the week starts on Sunday. */
 const SUNDAY_FIRST = ['en', 'ja', 'ko', 'pt-BR'];
+/** A text or email campaign, as /api/runs lists it. */
+export interface CalendarRun { id: number; kind: string; channel: 'sms' | 'email'; name: string; state: string; at: string; nextAt: number }
+
+/** When a run goes out, or went out. */
+export const runTime = (r: CalendarRun) => (['scheduled', 'sending', 'paused', 'held'].includes(r.state) && r.nextAt ? r.nextAt : Date.parse(r.at));
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
-export function Calendar({ posts, outside, accounts, media, onOpen, onOpenOutside, onDay }: {
-  posts: SocialPost[]; outside: OutsidePost[]; accounts: SocialAccount[]; media: SocialMedia[]; onOpen: (id: number) => void;
-  onOpenOutside: (id: number) => void; onDay: (at: number) => void;
+export function Calendar({ posts, outside, runs, accounts, media, onOpen, onOpenOutside, onOpenRun, onDay, onPlan }: {
+  posts: SocialPost[]; outside: OutsidePost[]; runs: CalendarRun[]; accounts: SocialAccount[]; media: SocialMedia[]; onOpen: (id: number) => void;
+  onOpenOutside: (id: number) => void; onOpenRun: (id: number) => void; onDay: (at: number) => void; onPlan: (channel: 'sms' | 'email', at: number) => void;
 }) {
+  const [planning, setPlanning] = useState<string | null>(null);
   const today = new Date();
   const [month, setMonth] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
   const offset = (month.getDay() - (SUNDAY_FIRST.includes(language) ? 0 : 1) + 7) % 7;
   const length = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const cells = Array.from({ length: Math.ceil((offset + length) / 7) * 7 }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i - offset + 1));
   // Posts made here and posts made in SmartPost, together in time order.
-  type Entry = { at: number; key: string; mine?: SocialPost; theirs?: OutsidePost };
+  type Entry = { at: number; key: string; mine?: SocialPost; theirs?: OutsidePost; run?: CalendarRun };
   const inMonth = [
     ...posts.map((p): Entry => ({ at: p.scheduledAt, key: `p${p.id}`, mine: p })),
     ...outside.map((p): Entry => ({ at: p.scheduledAt, key: `o${p.ids[0]}`, theirs: p })),
+    ...runs.filter((r) => r.kind !== 'practice' && r.state !== 'cancelled').map((r): Entry => ({ at: runTime(r), key: `r${r.id}`, run: r })),
   ].filter(({ at }) => new Date(at).getMonth() === month.getMonth() && new Date(at).getFullYear() === month.getFullYear())
     .sort((a, b) => a.at - b.at);
   const move = (by: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + by, 1));
@@ -50,12 +57,27 @@ export function Calendar({ posts, outside, accounts, media, onOpen, onOpenOutsid
                 <span>{d.getDate()}</span>
                 {!outsideMonth && d >= startOfToday && (
                   <button
-                    type="button" className="cal-add" aria-label={t('New post on {date}', { date: dayName(d) })}
-                    onClick={() => onDay(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 10).getTime())}
+                    type="button" className="cal-add" aria-label={t('Plan something on {date}', { date: dayName(d) })} aria-expanded={planning === d.toDateString()}
+                    onClick={() => setPlanning(planning === d.toDateString() ? null : d.toDateString())}
                   ><Plus aria-hidden="true" /></button>
                 )}
               </div>
-              {!outsideMonth && day.map(({ key, at, mine, theirs }) => {
+              {planning === d.toDateString() && (
+                <div className="cal-menu" role="group" aria-label={t('Plan something on {date}', { date: dayName(d) })}>
+                  <button type="button" onClick={() => { setPlanning(null); onDay(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 10).getTime()); }}><Plus aria-hidden="true" />{t('Social post')}</button>
+                  <button type="button" onClick={() => { setPlanning(null); onPlan('sms', new Date(d.getFullYear(), d.getMonth(), d.getDate(), 10).getTime()); }}><MessageSquareText aria-hidden="true" />{t('Text message')}</button>
+                  <button type="button" onClick={() => { setPlanning(null); onPlan('email', new Date(d.getFullYear(), d.getMonth(), d.getDate(), 10).getTime()); }}><Mail aria-hidden="true" />{t('Email')}</button>
+                </div>
+              )}
+              {!outsideMonth && day.map(({ key, at, mine, theirs, run }) => {
+                if (run) {
+                  return (
+                    <button type="button" key={key} className={`cal-post cal-run s-${run.state}`} onClick={() => onOpenRun(run.id)}>
+                      <span className="cal-line">{clockTime(at)}{run.channel === 'email' ? <Mail aria-label={t('Email')} /> : <MessageSquareText aria-label={t('Text')} />}</span>
+                      <span className="cal-text">{run.name}</span>
+                    </button>
+                  );
+                }
                 const post = (mine ?? theirs)!;
                 const platforms = theirs
                   ? theirs.destinations.map((x) => x.platform)
@@ -82,9 +104,14 @@ export function Calendar({ posts, outside, accounts, media, onOpen, onOpenOutsid
       <div className="agenda">
         {inMonth.length === 0 && <p className="muted">{t('Nothing planned this month.')}</p>}
         <ul className="list">
-          {inMonth.map(({ key, mine, theirs }) => (
+          {inMonth.map(({ key, at, mine, theirs, run }) => (
             <li key={key}>
-              {mine
+              {run ? (
+                <button type="button" className="item button" onClick={() => onOpenRun(run.id)}>
+                  <span><strong>{run.name}</strong><br /><span className="muted">{new Date(at).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}</span></span>
+                  <span className="badge">{run.channel === 'email' ? t('Email') : t('Text')}</span>
+                </button>
+              ) : mine
                 ? <PostRow post={mine} accounts={accounts} media={media} onOpen={() => onOpen(mine.id)} />
                 : <OutsideRow post={theirs!} onOpen={() => onOpenOutside(theirs!.ids[0]!)} />}
             </li>

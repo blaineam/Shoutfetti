@@ -215,6 +215,18 @@ try {
   assert.ok(await button('Social post').isDisabled());
   await button('Undo').click();
   await page.getByText('Ready for this person').waitFor();
+  // Colors: a ready-made look recolors the whole flyer, and an unreadable choice is flagged and fixed in one tap.
+  const beforeLook = await picture();
+  await page.getByRole('button', { name: 'Ocean' }).click();
+  await changedFrom(beforeLook);
+  await title.click();
+  const textColor = page.getByRole('group', { name: 'Text color' });
+  await textColor.locator('.color-now').click();
+  await textColor.getByRole('button', { name: 'Text color: White', exact: true }).click();
+  await page.getByText('Hard to read on this background.').waitFor();
+  await button('Make it readable').click();
+  await page.getByText('Hard to read on this background.').waitFor({ state: 'detached' });
+  await page.getByText('Ready for this person').waitFor();
   await button('+ Photo').click();
   const photo = await sharp({ create: { width: 900, height: 700, channels: 3, background: '#0ea5e9' } }).jpeg().toBuffer();
   await page.getByLabel('Add a new photo').setInputFiles({ name: 'blue.jpg', mimeType: 'image/jpeg', buffer: photo });
@@ -684,6 +696,35 @@ try {
   await page.screenshot({ path: join(shots, 'social-library.png'), fullPage: true });
   assert.equal(smartpost.state.creates, 1, 'a draft is never sent');
   step('social: a flyer becomes a post, saved as a draft from Home');
+
+  // The calendar plans texts and emails too: a day offers all three, and a scheduled send shows on it.
+  await go('Social');
+  await button('Calendar').click();
+  const planDay = page.getByRole('button', { name: /^Plan something on/ }).first();
+  await planDay.waitFor();
+  await planDay.click();
+  await page.getByRole('group', { name: /^Plan something on/ }).getByRole('button', { name: 'Social post' }).waitFor();
+  await page.getByRole('group', { name: /^Plan something on/ }).getByRole('button', { name: 'Email' }).waitFor();
+  await page.getByRole('group', { name: /^Plan something on/ }).getByRole('button', { name: 'Text message' }).click();
+  await page.getByRole('heading', { level: 1, name: 'New text message' }).waitFor();
+  assert.match(page.url(), /#\/messages\/text@\d+$/);
+  const planned = await page.evaluate(async () => {
+    const response = await fetch('/api/campaigns', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
+      name: 'Spring sale text', parts: [{ type: 'text', text: 'Spring sale this week' }], audience: { tags: [], birthdayMonth: null }, flyerId: null, directNumber: false, channel: 'sms', subject: [],
+    }) });
+    return (await response.json()).id as number;
+  });
+  const calendarDb = openDb(dir);
+  const sendAt = Date.now() + 2 * 24 * 3600_000;
+  calendarDb.prepare("INSERT INTO runs (campaign_id, kind, actor, at, state, next_at) VALUES (?, 'live', 'you', ?, 'scheduled', ?)").run(planned, new Date().toISOString(), sendAt);
+  calendarDb.close();
+  await go('Social');
+  await button('Calendar').click();
+  const scheduled = page.locator('.cal-run').filter({ hasText: 'Spring sale text' });
+  if (!(await scheduled.count()) && new Date(sendAt).getMonth() !== new Date().getMonth()) await button('Next month').click();
+  await scheduled.first().waitFor();
+  await page.screenshot({ path: join(shots, 'social-calendar-texts.png') });
+  step('calendar: plan a text or email on a day, and scheduled sends show on it');
 
   await go('Contacts');
   await page.setViewportSize({ width: 375, height: 812 });
