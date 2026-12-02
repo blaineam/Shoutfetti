@@ -51,7 +51,7 @@
   "sendgrid-pricing.edb8a6": "Tarifs de SendGrid",
   "setup.cdd7bb": "Installation",
   "shoutfetti-is-free-the.9abf1b": "Shoutfetti est gratuit. Les services que vous y connectez facturent leurs propres tarifs, et vous les payez directement. Voici chaque coût, en toute clarté.",
-  "shoutfetti-itself-runs-on.dddb2f": "Shoutfetti lui-même tourne sur un Mac. Il peut se mettre en veille pendant qu’un Cloudflare Worker envoie vos SMS approuvés, à environ une douzaine par minute sur l’offre gratuite de Cloudflare ; une offre Workers payante en permet bien plus. Utiliser votre propre nom de domaine ne coûte rien de plus chez Cloudflare si le domaine y est déjà.",
+  "shoutfetti-itself-runs-on.62db0f": "Shoutfetti lui-même tourne sur un Mac. Il peut se mettre en veille pendant qu’un Cloudflare Worker envoie vos SMS et e-mails approuvés, à environ une douzaine par minute sur l’offre gratuite de Cloudflare ; une offre Workers payante en permet bien plus. Utiliser votre propre nom de domaine ne coûte rien de plus chez Cloudflare si le domaine y est déjà.",
   "shoutfetti-never-handles-your.03aee6": "Shoutfetti ne gère jamais vos paiements. Les prix changent : fiez-vous donc à la page de chaque entreprise.",
   "social-posts.514450": "Réseaux sociaux",
   "someone-to-call-for.04be1a": "Quelqu’un à appeler en cas de besoin",

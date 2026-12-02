@@ -51,7 +51,7 @@
   "sendgrid-pricing.edb8a6": "SendGrid 价格",
   "setup.cdd7bb": "设置",
   "shoutfetti-is-free-the.9abf1b": "Shoutfetti 是免费的。你连接的各项服务按各自的价格收费,由你直接付给它们。每一项费用,都在这里说清楚。",
-  "shoutfetti-itself-runs-on.dddb2f": "Shoutfetti 本身运行在 Mac 上。Cloudflare Worker 发送你已批准的短信时,它可以休眠;在 Cloudflare 免费套餐上大约每分钟十几条,付费的 Workers 套餐可以发得多得多。如果你自己的域名已经在 Cloudflare,使用它不需要额外费用。",
+  "shoutfetti-itself-runs-on.62db0f": "Shoutfetti 本身运行在 Mac 上。Cloudflare Worker 发送你已批准的短信和邮件时,它可以休眠;在 Cloudflare 免费套餐上大约每分钟十几条,付费的 Workers 套餐可以发得多得多。如果你自己的域名已经在 Cloudflare,使用它不需要额外费用。",
   "shoutfetti-never-handles-your.03aee6": "Shoutfetti 从不经手你的付款。价格会变,所以请以各公司自己的页面为准。",
   "social-posts.514450": "社交帖子",
   "someone-to-call-for.04be1a": "有人可以打电话求助",
