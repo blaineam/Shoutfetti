@@ -23,6 +23,7 @@ export interface Config {
   telnyxApi: string;
   metaApi: string;
   xApi: string;
+  googleApi: string;
   simulated: boolean;
   /** Where SmartPost's API is. Only ever changed to a pretend one on this computer. */
   smartpostApi: string;
@@ -107,6 +108,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (xSimulated && !['127.0.0.1', 'localhost'].includes(xApi.hostname)) {
     throw new Error('SHOUTFETTI_X_API can only point to a simulator on this computer.');
   }
+  const googleApi = new URL(env.SHOUTFETTI_GOOGLE_API || 'https://www.googleapis.com');
+  const googleSimulated = googleApi.origin !== 'https://www.googleapis.com';
+  // The Google sign-in is sent to this address, so it may only be the real one or this computer.
+  if (googleSimulated && !['127.0.0.1', 'localhost'].includes(googleApi.hostname)) {
+    throw new Error('SHOUTFETTI_GOOGLE_API can only point to a simulator on this computer.');
+  }
   const smartpostApi = new URL(env.SHOUTFETTI_SMARTPOST_API || 'https://api.smartpostapp.com');
   const socialSimulated = smartpostApi.origin !== 'https://api.smartpostapp.com';
   // The SmartPost token is sent to this address, so it may only be the real one or this computer.
@@ -127,8 +134,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     telnyxApi: telnyxApi.origin,
     metaApi: metaApi.origin,
     xApi: xApi.origin,
+    googleApi: googleApi.origin,
     simulated: simulated || telnyxSimulated,
     smartpostApi: smartpostApi.origin,
-    socialSimulated: socialSimulated || metaSimulated || xSimulated,
+    socialSimulated: socialSimulated || metaSimulated || xSimulated || googleSimulated,
   };
 }

@@ -6,6 +6,15 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 (one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
 been run against the real Twilio or an email provider.
 
+### YouTube and Shorts, directly
+- **YouTube can be posted to without SmartPost** ([guide](docs/guide/22-youtube.md)), with a Google Cloud app of the owner's own
+  (OAuth 2.0 with PKCE, single-use state). The video is uploaded ahead as private with a publish time, so YouTube makes it public
+  at the time even if this computer is off; a broken upload carries on from where it got to and never makes a second video.
+  **Shorts**: tick "Make this a Short" for a square or tall video of 3 minutes or less (YouTube decides from shape and length;
+  `#Shorts` is added). **Google keeps every video from an unaudited project private**, and a Google app left in Testing ends
+  the sign-in after 7 days: both are said in the app and the guide, and a video still private half an hour late fails with the
+  reason. Tested against a stand-in (10 tests); **not tried with a real Google project**.
+
 ### Stories, directly
 - **Facebook and Instagram Stories** can be posted directly: one picture or video, no words, made at its time (Meta cannot hold
   a Story). Facebook's picture Story uses a picture put up unseen first; its video Story is sent only to the upload address Meta

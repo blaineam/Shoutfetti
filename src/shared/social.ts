@@ -23,7 +23,7 @@ export const placeOf = (account: { source?: string }): 'smartpost' | 'direct' =>
 export interface SocialAccount {
   id: number;
   /** Where the account is connected: SmartPost, or straight to Meta (Facebook and Instagram). */
-  source?: 'smartpost' | 'meta' | 'x';
+  source?: 'smartpost' | 'meta' | 'x' | 'youtube';
   name: string;
   accountType: string;
   platform: Platform;
@@ -51,6 +51,8 @@ export interface Destination {
   /** SmartPost does not document what these numbers mean. */
   youTubeCategory?: number | null;
   youTubePrivacy?: number | null;
+  /** Make it a YouTube Short: a vertical or square video of up to 3 minutes. YouTube decides, from its shape and length. */
+  youTubeShort?: boolean;
   /** YouTube's made-for-kids answer. Left out when nobody has said. */
   youTubeMadeForKids?: boolean | null;
   tikTokPrivacy?: number | null;
@@ -135,4 +137,6 @@ export interface SocialStatus {
   meta: { appSaved: boolean; appId: string; connected: number; redirectUri: string; problem: string };
   /** X (Twitter), connected straight to X. Each post costs money, billed by X. */
   x: { appSaved: boolean; clientId: string; connected: boolean; username: string; redirectUri: string; problem: string };
+  /** YouTube, connected straight to Google. Uploads stay private until Google has audited the app. */
+  youtube: { appSaved: boolean; clientId: string; connected: boolean; channel: string; redirectUri: string; problem: string };
 }

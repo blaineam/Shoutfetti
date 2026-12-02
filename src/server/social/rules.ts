@@ -103,9 +103,24 @@ export function checkPost(draft: SocialDraft, accounts: SocialAccount[], media: 
     if (account.platform === 'youtube') {
       if (videos.length !== 1) bad(msg('YouTube needs one video.'));
       if (!destination.youTubeTitle?.trim()) bad(msg('YouTube needs a title.'));
-      if (destination.youTubeCategory === undefined || destination.youTubeCategory === null) bad(msg('YouTube needs a category number.'));
-      if (destination.youTubePrivacy === undefined || destination.youTubePrivacy === null) {
-        warn(msg('No YouTube privacy number is set, so SmartPost decides who can see the video. Check the first one.'), account.id);
+      if (direct) {
+        // The category has a sensible default when posting directly; YouTube itself insists on the made-for-kids answer.
+        if (typeof destination.youTubeMadeForKids !== 'boolean') bad(msg('Say whether this video is made for kids.'));
+        if (draft.scheduledAt < at + 15 * 60 * 1000) bad(msg('YouTube needs the time to be at least 15 minutes ahead, to leave time for the upload.'));
+        warn(msg('YouTube keeps videos from a Google project that has not been audited private, whatever the time says. See the YouTube guide.'), account.id);
+        const clip = videos[0];
+        if (clip) {
+          const tall = clip.width <= clip.height;
+          const short = tall && Boolean(clip.duration) && clip.duration! <= 180;
+          if (destination.youTubeShort && !tall) bad(msg('A YouTube Short must be square or tall, not wide.'));
+          if (destination.youTubeShort && clip.duration && clip.duration > 180) bad(msg('A YouTube Short can be 3 minutes at most.'));
+          if (!destination.youTubeShort && short) warn(msg('YouTube will treat this tall, short video as a Short. Tick Make this a Short to say so.'), account.id);
+        }
+      } else {
+        if (destination.youTubeCategory === undefined || destination.youTubeCategory === null) bad(msg('YouTube needs a category number.'));
+        if (destination.youTubePrivacy === undefined || destination.youTubePrivacy === null) {
+          warn(msg('No YouTube privacy number is set, so SmartPost decides who can see the video. Check the first one.'), account.id);
+        }
       }
     }
     if (account.platform === 'tiktok' && (destination.tikTokPrivacy === undefined || destination.tikTokPrivacy === null)) {

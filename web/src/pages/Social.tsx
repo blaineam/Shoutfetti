@@ -71,7 +71,7 @@ export function Social({ action }: { action: string }) {
       </PageHead>
       <ErrorNote>{status.error || posts.error || media.error}</ErrorNote>
       {done && <div className="notice good" role="status">{done}</div>}
-      {status.data && !status.data.connected && !status.data.meta.connected && !status.data.x.connected && tab !== 'connection' && (
+      {status.data && !status.data.connected && !status.data.meta.connected && !status.data.x.connected && !status.data.youtube.connected && tab !== 'connection' && (
         <div className="card banner">
           <Plug aria-hidden="true" />
           <div>

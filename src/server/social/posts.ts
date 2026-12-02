@@ -37,7 +37,7 @@ export function cleanDraft(input: Partial<SocialDraft>): SocialDraft {
     return [{
       accountId, caption: text(d.caption, MAX_TEXT), isStory: Boolean(d.isStory), youTubeTitle: text(d.youTubeTitle, 100),
       youTubeCategory: whole(d.youTubeCategory), youTubePrivacy: whole(d.youTubePrivacy),
-      youTubeMadeForKids: typeof d.youTubeMadeForKids === 'boolean' ? d.youTubeMadeForKids : null, tikTokPrivacy: whole(d.tikTokPrivacy), pinterestUrl,
+      youTubeShort: Boolean(d.youTubeShort), youTubeMadeForKids: typeof d.youTubeMadeForKids === 'boolean' ? d.youTubeMadeForKids : null, tikTokPrivacy: whole(d.tikTokPrivacy), pinterestUrl,
     }];
   });
   const scheduledAt = Number(input.scheduledAt) || 0;

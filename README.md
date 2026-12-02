@@ -30,6 +30,8 @@ person, from your own computer.
   customer can opt in to texts. Every change of consent is kept as history.
 - **Messages that never look broken.** Tap to insert a detail and say what to use when someone
   does not have it. A final check blocks anything that still looks like a placeholder.
+- **YouTube and Shorts, directly.** Upload to your channel without SmartPost, with a Google Cloud app of your own.
+  Google keeps videos private until it audits the app. [Guide](docs/guide/22-youtube.md).
 - **X, directly.** Post to X without SmartPost, with an X developer app of your own. X bills each post.
   [Guide](docs/guide/21-x.md).
 - **Facebook and Instagram, directly.** Post to your Page and Instagram without SmartPost, with a free Meta app of

@@ -6,6 +6,7 @@ import { ErrorNote, useAction, when } from '../ui.tsx';
 import { PlatformBadge, platformName } from './socialParts.tsx';
 import { MetaConnect } from './MetaConnect.tsx';
 import { XConnect } from './XConnect.tsx';
+import { YouTubeConnect } from './YouTubeConnect.tsx';
 import { t, tm } from '../i18n.ts';
 
 export function SocialConnection({ status, reload }: { status: SocialStatus; reload: () => void }) {
@@ -38,7 +39,8 @@ export function SocialConnection({ status, reload }: { status: SocialStatus; rel
       {status.problem && <div className="notice bad">{tm(status.problem)}</div>}
       <MetaConnect status={status} reload={reload} />
       <XConnect status={status} reload={reload} />
-      {!status.connected && status.meta.connected === 0 && !status.x.connected ? (
+      <YouTubeConnect status={status} reload={reload} />
+      {!status.connected && status.meta.connected === 0 && !status.x.connected && !status.youtube.connected ? (
         <div className="card">
           <h2>{t('Connect SmartPost')}</h2>
           <ol>
@@ -57,7 +59,7 @@ export function SocialConnection({ status, reload }: { status: SocialStatus; rel
                 ? t('Posts you schedule are sent to SmartPost, which publishes them at their time. Switching off holds anything still waiting here; posts already in SmartPost still go out unless you cancel them.')
                 : t('While this is off, nothing is sent to SmartPost. You can still plan drafts.')}
             </p>}
-            {(status.meta.connected > 0 || status.x.connected) && <p className="muted">{t('Posts to Facebook, Instagram and X connected directly are sent by Shoutfetti at their time, so keep it running. Facebook can hold a post made at least 20 minutes ahead, even if this computer is off.')}</p>}
+            {(status.meta.connected > 0 || status.x.connected || status.youtube.connected) && <p className="muted">{t('Posts to Facebook, Instagram and X connected directly are sent by Shoutfetti at their time, so keep it running. Facebook and YouTube can hold a post made ahead, even if this computer is off.')}</p>}
             <button className={status.live ? '' : 'primary'} disabled={busy} onClick={() => act(() => api('/api/social/live', 'POST', { on: !status.live }))}>
               {status.live ? t('Switch posting off') : t('Switch posting on')}
             </button>

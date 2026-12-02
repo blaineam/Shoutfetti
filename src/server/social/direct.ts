@@ -18,6 +18,7 @@ import { UserError } from '../normalize.ts';
 import { fetchPublic, publicName, publish } from '../texting/public-media.ts';
 import { directToken, markReconnect, metaClient } from './meta-accounts.ts';
 import { markXReconnect, xClient, xToken } from './x-accounts.ts';
+import { markYoutubeReconnect, youtubeClient, youtubeToken } from './youtube-accounts.ts';
 import type { Meta } from './meta.ts';
 import { getSocialMedia, mediaDir } from './media.ts';
 import { getPost } from './posts.ts';
@@ -40,7 +41,10 @@ const MAX_TRIES = 4;
 const MAX_INSTAGRAM_PICTURE = 8 * 1024 * 1024;
 
 type Row = Record<string, any>;
-type Dest = { accountId: number; caption?: string; isStory?: boolean };
+type Dest = {
+  accountId: number; caption?: string; isStory?: boolean;
+  youTubeTitle?: string; youTubeCategory?: number | null; youTubeMadeForKids?: boolean | null; youTubeShort?: boolean;
+};
 
 const wordsFor = (content: string, destination: Dest) => (destination.caption?.trim() ? destination.caption : content);
 
@@ -108,14 +112,21 @@ export class DirectPublisher {
       return hold('failed', (error as Error).message);
     }
     if (files.some((f) => !existsSync(join(mediaDir(config.dataDir), f.file)))) return hold('failed', msg('This file is missing. Add it again.'));
-    const problems = checkPost({ content: post.content, media: post.media, destinations: post.destinations, scheduledAt: clock() + 10 * MINUTE }, accounts(db), files, clock()).problems;
+    // Checked again now; only the "far enough ahead" rules are relaxed for something already approved.
+    const problems = checkPost({ content: post.content, media: post.media, destinations: post.destinations, scheduledAt: clock() + 20 * MINUTE }, accounts(db), files, clock()).problems;
     if (problems.length) return hold('failed', problems.map((p) => p.message).join('; '));
+    // YouTube is given the video ahead of its time, and the time must still be ahead when the upload ends.
+    if (post.scheduledAt < clock() + 5 * MINUTE && post.destinations.some((d) => accounts(db).find((a) => a.id === d.accountId)?.platform === 'youtube')) {
+      return hold('held', msg('Its time is too close for the video to be uploaded. Choose a later time.'));
+    }
     for (const destination of post.destinations) {
       const account = accounts(db).find((a) => a.id === destination.accountId)!;
       const lead = post.scheduledAt - clock();
       // Facebook holds it itself when it can; otherwise this waits for the time. Instagram is always made ready just before.
       // X cannot hold a post for later, nor can a Facebook Story, so those are made at their time.
-      const due = account.platform === 'instagram' ? post.scheduledAt - INSTAGRAM_PREPARES
+      // YouTube holds a video for its time itself, so it is uploaded straight away.
+      const due = account.platform === 'youtube' ? clock()
+        : account.platform === 'instagram' ? post.scheduledAt - INSTAGRAM_PREPARES
         : account.platform === 'facebook' && !destination.isStory && lead >= FACEBOOK_HOLDS_FROM && lead <= FACEBOOK_HOLDS_UNTIL ? clock()
         : account.platform === 'facebook' && !destination.isStory && lead > FACEBOOK_HOLDS_UNTIL ? post.scheduledAt - 28 * DAY : post.scheduledAt;
       db.prepare("INSERT OR IGNORE INTO social_direct (post_id, account_id, state, due_at) VALUES (?, ?, 'pending', ?)").run(id, destination.accountId, Math.max(due, 0));
@@ -156,6 +167,10 @@ export class DirectPublisher {
         await this.#x(row, await xToken(db, box, config, now));
         return;
       }
+      if (account.platform === 'youtube') {
+        await this.#youtube(row, await youtubeToken(db, box, config, now));
+        return;
+      }
       const found = directToken(db, box, accountId);
       if (!found) return this.#fail(post, accountId, msg('This account is no longer connected.'));
       if (found.account.platform === 'facebook') await this.#facebook(row, found.account.pageId, found.token);
@@ -173,7 +188,9 @@ export class DirectPublisher {
     const current = db.prepare('SELECT state, tries FROM social_direct WHERE post_id = ? AND account_id = ?').get(post, accountId);
     if (!current || current.state === 'published' || current.state === 'failed') return;
     if (error.outcome === 'auth') {
-      if (accounts(db).find((a) => a.id === accountId)?.platform === 'x') markXReconnect(db);
+      const platform = accounts(db).find((a) => a.id === accountId)?.platform;
+      if (platform === 'x') markXReconnect(db);
+      else if (platform === 'youtube') markYoutubeReconnect(db);
       else markReconnect(db, accountId);
       return this.#fail(post, accountId, error.message);
     }
@@ -200,6 +217,46 @@ export class DirectPublisher {
       const m = getSocialMedia(this.ctx.db, id);
       return { ...m, path: join(mediaDir(this.ctx.config.dataDir), m.file) };
     });
+  }
+
+  // ---- YouTube ----------------------------------------------------------------------------------
+
+  async #youtube(row: Row, token: string): Promise<void> {
+    const { clock } = this.ctx;
+    const youtube = youtubeClient(this.ctx.config);
+    const when = Number(row.scheduled_at);
+    if (row.state === 'scheduled') {
+      const status = await youtube.status(token, String(row.remote_id));
+      const short = (JSON.parse(row.destinations) as Dest[]).find((d) => d.accountId === Number(row.account_id))?.youTubeShort;
+      if (status.privacy === 'public') {
+        this.#set(row, { state: 'published', url: short ? `https://www.youtube.com/shorts/${row.remote_id}` : `https://youtu.be/${row.remote_id}` });
+      } else if (status.upload === 'rejected' || status.upload === 'failed') {
+        this.#set(row, { state: 'failed', error: (status.failure ? msg('YouTube refused the video: {reason}', { reason: status.failure }) : msg('YouTube refused the video.')) });
+      } else if (clock() - when > 30 * MINUTE) {
+        // Still private well after its time: the usual reason is a Google project that has not been audited.
+        this.#set(row, { state: 'failed', error: msg('YouTube kept the video private. Videos from a Google project that has not been audited stay private. See the YouTube guide.') });
+      } else {
+        this.#set(row, { due_at: clock() + 5 * MINUTE });
+      }
+      this.#settle(Number(row.post_id));
+      return;
+    }
+    const destination = (JSON.parse(row.destinations) as Dest[]).find((d) => d.accountId === Number(row.account_id))!;
+    const file = this.#files(row)[0]!;
+    let words = wordsFor(String(row.content), destination);
+    if (destination.youTubeShort && !/#shorts\b/i.test(`${destination.youTubeTitle ?? ''} ${words}`)) words = `${words}\n\n#Shorts`.trim();
+    // The place to send the video is kept as soon as it exists, so a stopped upload carries on and never starts a second video.
+    let session = String(row.container);
+    if (!session) {
+      session = await youtube.startUpload(token, file, {
+        title: String(destination.youTubeTitle ?? '').trim().slice(0, 100), description: words.slice(0, 5000),
+        categoryId: String(destination.youTubeCategory ?? 22), madeForKids: destination.youTubeMadeForKids === true, publishAt: when,
+      });
+      this.#set(row, { container: session });
+    }
+    const id = await youtube.upload(session, token, file);
+    this.#set(row, { state: 'scheduled', remote_id: id, container: '', due_at: when + 3 * MINUTE, tries: 0 });
+    this.#settle(Number(row.post_id));
   }
 
   // ---- X ----------------------------------------------------------------------------------------
@@ -352,6 +409,15 @@ export async function withdraw(db: DB, box: SecretBox, config: Config, postId: n
   const meta = metaClient(config);
   for (const row of db.prepare("SELECT * FROM social_direct WHERE post_id = ? AND state IN ('scheduled','publishing')").all(postId)) {
     if (row.state === 'publishing') throw new UserError(msg('It is being sent right now. Try again in a moment.'), 409);
+    const account = accounts(db).find((a) => a.id === Number(row.account_id));
+    if (account?.platform === 'youtube') {
+      try {
+        await youtubeClient(config).remove(await youtubeToken(db, box, config, Date.now()), String(row.remote_id));
+      } catch (error) {
+        if ((error as SocialError).status !== 404) throw new UserError((error as Error).message, 409);
+      }
+      continue;
+    }
     const found = directToken(db, box, Number(row.account_id));
     if (!found) continue;
     try {

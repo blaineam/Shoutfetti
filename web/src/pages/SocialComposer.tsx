@@ -7,7 +7,7 @@ import { Dialog, ErrorNote, useAction } from '../ui.tsx';
 import { mayLeave, useUnsaved } from '../unsaved.ts';
 import { duration, MediaThumb, mediaUrl, PlatformBadge, platformName } from './socialParts.tsx';
 import { UploadButton, useUploader } from './SocialUpload.tsx';
-import { formatDate, t, tm } from '../i18n.ts';
+import { formatDate, msg, t, tm } from '../i18n.ts';
 
 export interface ComposerDraft {
   /** The saved draft being edited, if any. */
@@ -258,6 +258,13 @@ export function Composer({ initial, status, library, reloadLibrary, onBack }: {
   );
 }
 
+/** YouTube's own category numbers, as the API takes them. */
+const YOUTUBE_CATEGORIES: Array<[number, string]> = [
+  [22, msg('People & Blogs')], [1, msg('Film & Animation')], [2, msg('Autos & Vehicles')], [10, msg('Music')], [15, msg('Pets & Animals')], [17, msg('Sports')],
+  [19, msg('Travel & Events')], [20, msg('Gaming')], [23, msg('Comedy')], [24, msg('Entertainment')], [25, msg('News & Politics')], [26, msg('How-to & Style')],
+  [27, msg('Education')], [28, msg('Science & Technology')], [29, msg('Nonprofits & Activism')],
+];
+
 /** Choices that only one account needs. */
 function AccountOptions({ account, value, onChange, check }: {
   account: SocialAccount; value: Destination; onChange: (more: Partial<Destination>) => void; check: PostCheck | null;
@@ -267,14 +274,33 @@ function AccountOptions({ account, value, onChange, check }: {
   const numberBox = (field: 'youTubeCategory' | 'youTubePrivacy' | 'tikTokPrivacy', label: string) => (
     <label>{label}<input type="number" min={0} inputMode="numeric" value={value[field] ?? ''} onChange={(e) => onChange({ [field]: e.target.value === '' ? null : Number(e.target.value) })} /></label>
   );
-  const needs = account.platform === 'youtube' || account.platform === 'tiktok';
+  const direct = account.source === 'youtube';
+  const needs = !direct && (account.platform === 'youtube' || account.platform === 'tiktok');
   return (
     <section className="account-options" aria-label={`${platformName(account.platform)}: ${account.name}`}>
       <p className="person"><PlatformBadge platform={account.platform} /><strong>{platformName(account.platform)}</strong><span className="muted">{account.name}</span></p>
       {problems.map((p) => <p key={p.message} className="issue bad"><TriangleAlert aria-hidden="true" />{tm(p.message)}</p>)}
       {warnings.map((p) => <p key={p.message} className="issue warn"><TriangleAlert aria-hidden="true" />{tm(p.message)}</p>)}
       <div className="grid">
-        {account.platform === 'youtube' && (
+        {direct && (
+          <>
+            <label>{t('Video title')}<input maxLength={100} value={value.youTubeTitle ?? ''} onChange={(e) => onChange({ youTubeTitle: e.target.value })} /></label>
+            <label>{t('Category')}
+              <select value={value.youTubeCategory ?? 22} onChange={(e) => onChange({ youTubeCategory: Number(e.target.value) })}>
+                {YOUTUBE_CATEGORIES.map(([id, name]) => <option key={id} value={id}>{tm(name)}</option>)}
+              </select>
+            </label>
+            <label>{t('Made for kids?')}
+              <select value={value.youTubeMadeForKids === true ? 'yes' : value.youTubeMadeForKids === false ? 'no' : ''}
+                onChange={(e) => onChange({ youTubeMadeForKids: e.target.value === '' ? null : e.target.value === 'yes' })}>
+                <option value="">{t('Not answered')}</option>
+                <option value="no">{t('No')}</option>
+                <option value="yes">{t('Yes')}</option>
+              </select>
+            </label>
+          </>
+        )}
+        {!direct && account.platform === 'youtube' && (
           <>
             <label>{t('Video title')}<input maxLength={100} value={value.youTubeTitle ?? ''} onChange={(e) => onChange({ youTubeTitle: e.target.value })} /></label>
             {numberBox('youTubeCategory', t('Category number'))}
@@ -293,6 +319,9 @@ function AccountOptions({ account, value, onChange, check }: {
         {account.platform === 'pinterest' && <label>{t('Link for the Pin (optional)')}<input type="url" value={value.pinterestUrl ?? ''} onChange={(e) => onChange({ pinterestUrl: e.target.value })} /></label>}
       </div>
       {needs && <p className="muted">{t('SmartPost asks for these numbers but does not document what they mean. Ask SmartPost, and check your first post.')}</p>}
+      {direct && (
+        <label className="check"><input type="checkbox" checked={Boolean(value.youTubeShort)} onChange={(e) => onChange({ youTubeShort: e.target.checked })} />{t('Make this a Short')}</label>
+      )}
       {(account.platform === 'instagram' || account.platform === 'facebook') && (
         <label className="check"><input type="checkbox" checked={Boolean(value.isStory)} onChange={(e) => onChange({ isStory: e.target.checked })} />{t('Post as a Story')}</label>
       )}
