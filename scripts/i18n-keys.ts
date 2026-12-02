@@ -30,7 +30,7 @@ function find(files: string[], before: string): Set<string> {
 }
 
 export function collect(): Record<Page, string[]> {
-  const app = [...sources('web/src'), ...sources('src/shared'), ...sources('src/server')]
+  const app = [...sources('web/src'), ...sources('src/shared'), ...sources('src/server'), ...sources('edge')]
     .filter((f) => !f.endsWith(join('i18n', 'core.ts')));
   const ui = find(app.filter((f) => !f.startsWith(join('src', 'server'))), '(?<![\\w.])(?:t|msg)\\(');
   for (const key of find(app.filter((f) => f.startsWith(join('src', 'server'))), '(?<![\\w.])msg\\(')) ui.add(key);

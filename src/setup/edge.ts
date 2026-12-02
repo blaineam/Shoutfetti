@@ -33,6 +33,8 @@ export function edgeWranglerConfig(names: EdgeNames, workerFile: string, databas
     ...(hostname ? { routes: [{ pattern: hostname, custom_domain: true }] } : {}),
     d1_databases: [{ binding: 'DB', database_name: names.database, database_id: databaseId }],
     kv_namespaces: [{ binding: 'FILES', id: filesId }],
+    // Sends what the computer has handed over, once a minute (see edge/sender.ts).
+    triggers: { crons: ['* * * * *'] },
     observability: { enabled: false },
   }, null, 2)}\n`;
 }

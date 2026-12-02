@@ -669,6 +669,7 @@
   "Paused: a send had no clear answer. Check it before continuing.": "Paused: a send had no clear answer. Check it before continuing.",
   "Paused: many recent emails failed. Check why before continuing.": "Paused: many recent emails failed. Check why before continuing.",
   "Paused: many recent messages failed. Check why before continuing.": "Paused: many recent messages failed. Check why before continuing.",
+  "Paused: sending from the Cloudflare Worker was switched off.": "Paused: sending from the Cloudflare Worker was switched off.",
   "Paused: several {words}. Check before continuing.": "Paused: several {words}. Check before continuing.",
   "Paused: the mail server keeps putting messages off. {message}": "Paused: the mail server keeps putting messages off. {message}",
   "Paused: {left_list} people opted out after this message.": "Paused: {left_list} people opted out after this message.",

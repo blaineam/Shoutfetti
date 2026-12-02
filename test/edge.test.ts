@@ -5,9 +5,8 @@ import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { type TestContext, test } from 'node:test';
-import worker, { type Env } from '../edge/worker.ts';
+import { fakeCloudflare as makeCloudflare } from '../scripts/fake-cloudflare.ts';
 import { FAKE, startFakeTwilio } from '../scripts/fake-twilio.ts';
 import { createApp } from '../src/server/app.ts';
 import { loadConfig } from '../src/server/config.ts';
@@ -27,31 +26,7 @@ const EDGE = 'https://shoutfetti-test.example.workers.dev';
 const KEY = 'k'.repeat(40);
 const NOON = Date.parse('2027-03-17T17:00:00Z');
 
-/** Cloudflare's D1 and KV, as far as the Worker uses them. */
-function fakeCloudflare() {
-  const sql = new DatabaseSync(':memory:');
-  const statement = (text: string, values: Array<string | number | null> = []) => ({
-    bind: (...next: Array<string | number | null>) => statement(text, next),
-    run: async () => sql.prepare(text).run(...values),
-    first: async () => (sql.prepare(text).get(...values) ?? null) as never,
-    all: async () => ({ results: sql.prepare(text).all(...values) as never[] }),
-  });
-  const files = new Map<string, { value: ArrayBuffer; metadata: { type: string } }>();
-  const env: Env = {
-    DB: {
-      prepare: (text: string) => statement(text) as never,
-      batch: async (list) => { const out: unknown[] = []; for (const s of list as Array<{ run(): Promise<unknown> }>) out.push(await s.run()); return out; },
-    },
-    FILES: {
-      put: async (key, value, options) => { files.set(key, { value, metadata: options.metadata }); },
-      getWithMetadata: async (key) => ({ value: files.get(key)?.value ?? null, metadata: (files.get(key)?.metadata ?? null) as never }),
-    },
-    EDGE_KEY: KEY,
-  };
-  const call = (path: string, init: RequestInit = {}) => worker.fetch(new Request(`${EDGE}${path}`, init), env);
-  const rows = (text: string) => sql.prepare(text).all() as Array<Record<string, any>>;
-  return { env, call, rows, files, sql };
-}
+const fakeCloudflare = () => makeCloudflare(EDGE, KEY);
 
 async function world(t: TestContext) {
   t.mock.timers.enable({ apis: ['Date'], now: NOON });

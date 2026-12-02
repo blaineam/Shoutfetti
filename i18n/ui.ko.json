@@ -669,6 +669,7 @@
   "Paused: a send had no clear answer. Check it before continuing.": "일시 중지: 발송 결과가 분명하지 않아요. 확인한 후 계속하세요.",
   "Paused: many recent emails failed. Check why before continuing.": "일시 중지: 최근 이메일이 많이 실패했어요. 원인을 확인한 후 계속하세요.",
   "Paused: many recent messages failed. Check why before continuing.": "일시 중지: 최근 메시지가 많이 실패했어요. 원인을 확인한 후 계속하세요.",
+  "Paused: sending from the Cloudflare Worker was switched off.": "일시 중지: Cloudflare Worker에서의 발송이 꺼졌습니다.",
   "Paused: several {words}. Check before continuing.": "일시 중지: {words} 사례가 여러 건이에요. 확인한 후 계속하세요.",
   "Paused: the mail server keeps putting messages off. {message}": "일시 중지: 메일 서버가 계속 발송을 미루고 있어요. {message}",
   "Paused: {left_list} people opted out after this message.": "일시 중지: 이 메시지를 받은 후 {left_list}명이 수신 거부했어요.",

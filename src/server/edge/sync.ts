@@ -5,7 +5,7 @@
 //   - every minute it hands over the public pages, redrawn if anything changed;
 //   - before a picture goes out in a text, it hands over the picture too.
 import { createHash } from 'node:crypto';
-import { EDGE_VERSION } from '../../shared/edge-version.ts';
+import { EDGE_OLDEST, EDGE_VERSION } from '../../shared/edge-version.ts';
 import type { Config } from '../config.ts';
 import { edgePages } from '../texting/public.ts';
 import type { TextingContext } from '../texting/sender.ts';
@@ -115,7 +115,7 @@ export class EdgeSync {
     let done = 0;
     for (let round = 0; round < 20; round++) {
       const batch = await (await this.#call('/_edge/pull?limit=25')).json() as { version: number; items: QueuedItem[]; remaining: number };
-      if (batch.version !== EDGE_VERSION) {
+      if (batch.version < EDGE_OLDEST || batch.version > EDGE_VERSION) {
         throw new Error('The Cloudflare Worker is a different version from this app. Run "npm run setup" to update it.');
       }
       const finished: number[] = [];

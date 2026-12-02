@@ -669,6 +669,7 @@
   "Paused: a send had no clear answer. Check it before continuing.": "一時停止中：送信の結果がはっきりしません。確認してから再開してください。",
   "Paused: many recent emails failed. Check why before continuing.": "一時停止中：最近のメールが多数失敗しました。原因を確認してから再開してください。",
   "Paused: many recent messages failed. Check why before continuing.": "一時停止中：最近のメッセージが多数失敗しました。原因を確認してから再開してください。",
+  "Paused: sending from the Cloudflare Worker was switched off.": "一時停止：Cloudflare Workerからの送信がオフになりました。",
   "Paused: several {words}. Check before continuing.": "一時停止中：{words}が複数あります。確認してから再開してください。",
   "Paused: the mail server keeps putting messages off. {message}": "一時停止中：メールサーバーがメールの受け付けを繰り返し延期しています。{message}",
   "Paused: {left_list} people opted out after this message.": "一時停止中：このメッセージの後に{left_list}人が配信を停止しました。",

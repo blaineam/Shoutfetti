@@ -16,15 +16,16 @@
 // No dependencies, so it can be read in one sitting.
 import { EDGE_VERSION } from '../src/shared/edge-version.ts';
 import { fromAcceptHeader, isLanguage, type Language } from '../src/shared/i18n/core.ts';
+import { actOnTwilio, runSender, SENDER_SCHEMA, senderRequest } from './sender.ts';
 
 
-interface Statement {
+export interface Statement {
   bind(...values: Array<string | number | null>): Statement;
   run(): Promise<unknown>;
   first<T = Record<string, unknown>>(): Promise<T | null>;
   all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
 }
-interface Database {
+export interface Database {
   prepare(sql: string): Statement;
   batch(statements: Statement[]): Promise<unknown[]>;
 }
@@ -36,6 +37,10 @@ export interface Env {
   DB: Database;
   FILES: Files;
   EDGE_KEY?: string;
+  /** Only for tests: where Twilio's messages API is. */
+  TWILIO_API?: string;
+  /** Database calls and fetches one sending run may use; Workers Paid can raise it. */
+  SENDER_BUDGET?: string;
 }
 
 const MAX_FORM = 64 * 1024;
@@ -53,6 +58,7 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS hits (ip TEXT NOT NULL, at INTEGER NOT NULL)',
   'CREATE INDEX IF NOT EXISTS hits_ip ON hits (ip, at)',
+  ...SENDER_SCHEMA,
 ];
 const ready = new WeakMap<Database, Promise<unknown>>();
 /** Makes the tables on first use, once per database, so setup has no separate step. */
@@ -207,6 +213,8 @@ async function webhook(env: Env, request: Request, now: number, path: string): P
   const body = await limitedBody(request, MAX_HOOK);
   if (!body) return text('Too large', 413);
   if (!await enqueue(env, request, body, now)) return text('Busy', 503);
+  // With sending from the Worker switched on, a signed STOP or delivery report is also acted on here.
+  if (path === '/hooks/twilio/inbound' || path === '/hooks/twilio/status') await actOnTwilio(env, request, body, path, now);
   if (path === '/hooks/twilio/inbound') {
     return new Response('<?xml version="1.0" encoding="UTF-8"?><Response/>', { headers: { 'content-type': 'text/xml' } });
   }
@@ -258,6 +266,8 @@ async function ownerRequest(env: Env, request: Request, now: number): Promise<Re
   const url = new URL(request.url);
   const path = url.pathname;
 
+  const sending = await senderRequest(env, request, path, now);
+  if (sending) return sending;
   if (path === '/_edge/pull' && request.method === 'GET') {
     const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit') ?? 25) || 25));
     const rows = await env.DB.prepare('SELECT id, at, method, path, headers, body, ip FROM queue ORDER BY id LIMIT ?').bind(limit).all<
@@ -314,6 +324,15 @@ async function ownerRequest(env: Env, request: Request, now: number): Promise<Re
 }
 
 export default {
+  /** The Cron Trigger: once a minute, sends what the computer has handed over (see sender.ts). */
+  async scheduled(_controller: unknown, env: Env): Promise<void> {
+    try {
+      await prepared(env);
+      await runSender(env);
+    } catch (error) {
+      console.error(`SENDER: ${(error as Error).stack ?? String(error)}`);
+    }
+  },
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
       await prepared(env);

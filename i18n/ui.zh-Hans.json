@@ -669,6 +669,7 @@
   "Paused: a send had no clear answer. Check it before continuing.": "已暂停：有一次发送结果不明确。继续前请先核实。",
   "Paused: many recent emails failed. Check why before continuing.": "已暂停：最近有很多邮件发送失败。继续前请先查明原因。",
   "Paused: many recent messages failed. Check why before continuing.": "已暂停：最近有很多消息发送失败。继续前请先查明原因。",
+  "Paused: sending from the Cloudflare Worker was switched off.": "已暂停：通过 Cloudflare Worker 发送已被关闭。",
   "Paused: several {words}. Check before continuing.": "已暂停：出现多起{words}的情况。继续前请先检查。",
   "Paused: the mail server keeps putting messages off. {message}": "已暂停：邮件服务器一直推迟接收邮件。{message}",
   "Paused: {left_list} people opted out after this message.": "已暂停：在此消息之后有 {left_list} 人选择拒收。",

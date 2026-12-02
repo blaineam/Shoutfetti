@@ -669,6 +669,7 @@
   "Paused: a send had no clear answer. Check it before continuing.": "En pausa: un envío no tuvo una respuesta clara. Revísalo antes de continuar.",
   "Paused: many recent emails failed. Check why before continuing.": "En pausa: fallaron muchos correos recientes. Revisa por qué antes de continuar.",
   "Paused: many recent messages failed. Check why before continuing.": "En pausa: fallaron muchos mensajes recientes. Revisa por qué antes de continuar.",
+  "Paused: sending from the Cloudflare Worker was switched off.": "En pausa: se desactivó el envío desde el Worker de Cloudflare.",
   "Paused: several {words}. Check before continuing.": "En pausa: varias {words}. Revisa antes de continuar.",
   "Paused: the mail server keeps putting messages off. {message}": "En pausa: el servidor de correo sigue posponiendo mensajes. {message}",
   "Paused: {left_list} people opted out after this message.": "En pausa: {left_list} personas se dieron de baja después de este mensaje.",

@@ -2,6 +2,7 @@
 // https://www.twilio.com/docs/messaging/api/message-resource
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { msg } from '../../shared/i18n/core.ts';
+import { outcomeFor } from '../../shared/sending.ts';
 
 export interface Credentials {
   accountSid: string;
@@ -95,14 +96,8 @@ export class Twilio {
       throw new TwilioError(msg('Twilio could not be reached.'), 'unknown');
     }
     if (response.ok && data) return data;
-    const code = data?.code ? Number(data.code) : null;
-    const detail = msg('Twilio answered {status}{value}', { status: response.status, value: code ? msg(' (error {code})', { code: code }) : '' });
-    if (response.status === 401 || response.status === 403) throw new TwilioError(msg('{detail}. Check the account sign-in.', { detail: detail }), 'auth', code);
-    if (response.status === 429) throw new TwilioError(detail, 'busy', code);
-    if (response.status >= 400 && response.status < 500 && response.status !== 408) {
-      throw new TwilioError(`${detail}${data?.message ? `: ${String(data.message).slice(0, 200)}` : ''}`, 'rejected', code);
-    }
-    throw new TwilioError(detail, 'unknown', code);
+    const { outcome, code, message } = outcomeFor(response.status, data);
+    throw new TwilioError(message, outcome, code);
   }
 
   async check(): Promise<void> {
