@@ -90,5 +90,8 @@
   "Scan to join our text list: promotions, event invitations and birthday greetings.": "スキャンしてテキストメッセージリストに参加：プロモーション、イベントのご案内、お誕生日のお祝い。",
   "Scan to text JOIN to {number}. You will get promotions, event invitations and birthday greetings.": "スキャンして {number} に JOIN と送信してください。プロモーション、イベントのご案内、お誕生日のお祝いが届きます。",
   "Or text JOIN to {number}": "または {number} に JOIN と送信",
-  "Up to {count} messages per month. Msg & data rates may apply. Reply STOP to cancel, HELP for help.": "月に最大 {count} 通。メッセージ料金およびデータ通信料がかかる場合があります。解除は STOP、ヘルプは HELP と返信してください。"
+  "Up to {count} messages per month. Msg & data rates may apply. Reply STOP to cancel, HELP for help.": "月に最大 {count} 通。メッセージ料金およびデータ通信料がかかる場合があります。解除は STOP、ヘルプは HELP と返信してください。",
+  "Get Shortcut": "ショートカットを入手",
+  "Get the Shoutfetti shortcut": "Shoutfettiのショートカットを入手",
+  "Open this page on your iPhone, tap the button, then Add Shortcut. It asks for the setup code Shoutfetti showed you.": "iPhoneでこのページを開き、ボタンをタップして「ショートカットを追加」を選びます。Shoutfettiが表示した設定コードの入力を求められます。"
 }

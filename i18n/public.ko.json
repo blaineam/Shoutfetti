@@ -90,5 +90,8 @@
   "Scan to join our text list: promotions, event invitations and birthday greetings.": "스캔하여 문자 목록에 가입하세요: 프로모션, 행사 초대, 생일 축하 메시지.",
   "Scan to text JOIN to {number}. You will get promotions, event invitations and birthday greetings.": "스캔하여 {number}(으)로 JOIN을 보내세요. 프로모션, 행사 초대, 생일 축하 메시지를 받게 됩니다.",
   "Or text JOIN to {number}": "또는 {number}(으)로 JOIN을 보내세요",
-  "Up to {count} messages per month. Msg & data rates may apply. Reply STOP to cancel, HELP for help.": "월 최대 {count}건. 메시지 및 데이터 요금이 부과될 수 있습니다. 취소하려면 STOP, 도움말은 HELP로 답장하세요."
+  "Up to {count} messages per month. Msg & data rates may apply. Reply STOP to cancel, HELP for help.": "월 최대 {count}건. 메시지 및 데이터 요금이 부과될 수 있습니다. 취소하려면 STOP, 도움말은 HELP로 답장하세요.",
+  "Get Shortcut": "단축어 받기",
+  "Get the Shoutfetti shortcut": "Shoutfetti 단축어 받기",
+  "Open this page on your iPhone, tap the button, then Add Shortcut. It asks for the setup code Shoutfetti showed you.": "iPhone에서 이 페이지를 열고 버튼을 탭한 다음 단축어 추가를 탭하세요. Shoutfetti가 보여 준 설정 코드를 물어봅니다."
 }

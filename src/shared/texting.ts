@@ -32,6 +32,24 @@ export interface TextingSettings {
   signupOpen: boolean;
   /** Send approved texts from the Cloudflare Worker, so this computer can be off. */
   cloudSending: boolean;
+  /** Who carries the texts: Twilio, or the owner's own iPhone running the Shoutfetti shortcut. */
+  sendVia: 'twilio' | 'phone';
+}
+
+/** The owner's iPhone, when texts are sent from it. */
+export interface PhoneStatus {
+  /** A key has been made for a phone. */
+  paired: boolean;
+  /** When the phone last asked for texts, or 0. */
+  lastSeen: number;
+  /** When the phone last passed on a reply, or 0. Replies and STOPs only count once this has happened. */
+  heardAt: number;
+  /** Texts waiting for the phone to pick them up. */
+  waiting: number;
+  /** Texts the phone has taken and not yet reported on. */
+  withPhone: number;
+  /** Where the phone sends its requests. */
+  address: string;
 }
 
 /** Sending from the Cloudflare Worker. */
@@ -48,6 +66,7 @@ export interface CloudStatus {
 export interface TextingStatus {
   settings: TextingSettings;
   cloud: CloudStatus;
+  phone: PhoneStatus;
   accountSid: string;
   sender: string;
   number: string;

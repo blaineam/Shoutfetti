@@ -90,5 +90,8 @@
   "Scan to join our text list: promotions, event invitations and birthday greetings.": "Escaneie para entrar na nossa lista de mensagens: promoções, convites para eventos e felicitações de aniversário.",
   "Scan to text JOIN to {number}. You will get promotions, event invitations and birthday greetings.": "Escaneie para enviar JOIN para {number}. Você receberá promoções, convites para eventos e felicitações de aniversário.",
   "Or text JOIN to {number}": "Ou envie JOIN para {number}",
-  "Up to {count} messages per month. Msg & data rates may apply. Reply STOP to cancel, HELP for help.": "Até {count} mensagens por mês. Podem ser cobradas tarifas de mensagens e dados. Responda STOP para cancelar, HELP para ajuda."
+  "Up to {count} messages per month. Msg & data rates may apply. Reply STOP to cancel, HELP for help.": "Até {count} mensagens por mês. Podem ser cobradas tarifas de mensagens e dados. Responda STOP para cancelar, HELP para ajuda.",
+  "Get Shortcut": "Obter Atalho",
+  "Get the Shoutfetti shortcut": "Obtenha o atalho do Shoutfetti",
+  "Open this page on your iPhone, tap the button, then Add Shortcut. It asks for the setup code Shoutfetti showed you.": "Abra esta página no seu iPhone, toque no botão e depois em Adicionar Atalho. Ele pede o código de configuração que o Shoutfetti mostrou."
 }

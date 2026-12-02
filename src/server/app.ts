@@ -36,9 +36,11 @@ import { emailStatus, makeEmailContext, markNoticesRead, setEmailLive, testMailC
 import * as send from './texting/campaign-send.ts';
 import { inboxPicture, listInbox, markRead, reviewHold } from './texting/inbox.ts';
 import { receive } from './texting/inbound.ts';
+import { pairPhone, unpairPhone } from './texting/phone.ts';
+import { phoneRoutes } from './texting/phone-routes.ts';
 import { publicRoutes } from './texting/public.ts';
 import { isLive, type TextingContext } from './texting/sender.ts';
-import { saveCredentials, savedCredentials, saveTextingSettings } from './texting/settings.ts';
+import { saveCredentials, savedCredentials, saveTextingSettings, textingSettings } from './texting/settings.ts';
 import { connectWebhook, findNumbers, webhookState } from './texting/connect.ts';
 import { addressStatus, saveWizard, wizardState } from './wizard.ts';
 import { makeContext, setLive, testConnection, textingStatus } from './texting/status.ts';
@@ -104,6 +106,7 @@ export function createApp(
   });
 
   // Reachable without signing in; each route there protects itself.
+  app.route('/', phoneRoutes(texting));
   app.route('/', publicRoutes(texting, email, config, (c) => c.req.header('cf-connecting-ip') ?? 'direct'));
 
   app.use('/api/*', async (c, next) => {
@@ -498,7 +501,12 @@ export function createApp(
   });
   app.put('/api/texting/settings', async (c) => {
     const who = needSession(c);
-    saveTextingSettings(db, await body(c), who.actor);
+    const input = await body<Partial<import('../shared/texting.ts').TextingSettings>>(c);
+    // Who carries the texts cannot change under a send in progress.
+    if (input.sendVia !== undefined && input.sendVia !== textingSettings(db).sendVia && isLive(db)) {
+      throw new UserError(msg('Switch real texting off before changing how texts are sent.'), 409);
+    }
+    saveTextingSettings(db, input, who.actor);
     return c.json(textingStatus(db, config));
   });
   app.put('/api/texting/credentials', async (c) => {
@@ -534,6 +542,19 @@ export function createApp(
   app.get('/api/address', async (c) => {
     need(c, 'read');
     return c.json(await addressStatus(config, c.req.query('check') === '1'));
+  });
+  // The owner's iPhone. The key is shown once, here, and only a fingerprint of it is kept.
+  app.post('/api/texting/phone/pair', (c) => {
+    const who = needSession(c);
+    if (isLive(db)) setLive(db, config, false, false, who.actor);
+    const key = pairPhone(db, who.actor);
+    return c.json({ key, address: config.publicOrigin, setup: `${config.publicOrigin}|${key}`, status: textingStatus(db, config) });
+  });
+  app.delete('/api/texting/phone', (c) => {
+    const who = needSession(c);
+    if (isLive(db)) setLive(db, config, false, false, who.actor);
+    unpairPhone(db, who.actor);
+    return c.json(textingStatus(db, config));
   });
   app.post('/api/texting/test-connection', async (c) => {
     await testConnection(texting, needSession(c).actor);

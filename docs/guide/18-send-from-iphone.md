@@ -1,0 +1,98 @@
+---
+title: Send from your own iPhone
+description: Text customers from your real phone number, with no texting service to pay or register with. Best for a small list.
+---
+
+# Send from your own iPhone
+
+Instead of a texting service, Shoutfetti can send from **your own iPhone**. Customers see your real number, there is **nothing to register and no per-text fee**, and their replies land in your Messages as usual.
+
+## Is this right for you?
+
+It is a good fit if you have a **few hundred customers**, you would rather not deal with registration, and the texts come from a number people already know.
+
+It is **not** a good fit for thousands of people. Phone companies may slow or block a personal line that sends many marketing texts, and no service stands behind it to sort that out. If that worries you, use [Twilio](04-register-twilio.md).
+
+> **Not tried on a real iPhone.** The part on the computer is tested. The shortcut that runs on the phone was written from Apple's documentation, and has not yet been run on a real iPhone. Treat your first send as a test, to your own number.
+
+## How it works, in plain words
+
+Apple does not let any app send a text for you. Its **Shortcuts** app can, once you have run a shortcut. So:
+
+1. You write and approve a message in Shoutfetti, as always.
+2. When you run the **Shoutfetti shortcut** on your iPhone, it asks Shoutfetti what is ready, sends each text itself, and reports how each one went.
+3. A second setting makes the shortcut run **whenever a text arrives**, so Shoutfetti hears replies and **STOP** straight away.
+
+All the usual rules still apply: only people who opted in, your sending hours, the daily limit, the stop list, and the monthly promise on your sign-up page. Each text is checked again at the moment the phone is given it.
+
+## What you need
+
+- An iPhone with the **Shortcuts** app (it comes with iOS).
+- Shoutfetti running with a **public https address**, so your phone can reach it. See [Public pages on Cloudflare](03-public-pages-cloudflare.md).
+- A **contact email** and your business name, saved under **Inbox, then Texting setup**.
+
+## Step 1: Choose your iPhone
+
+Open **Inbox**, then **Texting setup**. Under **How do texts get sent?** choose **From my own iPhone**.
+
+## Step 2: Connect it
+
+Under **Your iPhone**, press **Connect my iPhone**. Shoutfetti shows a **setup code** that looks like an address, a line and a long key. It is shown **once**. Only a fingerprint is kept, so nobody can read it back, including you. If you lose it, make a new one.
+
+## Step 3: Install the shortcut
+
+1. On your iPhone, open the page Shoutfetti shows (it ends in `/shortcut`), and tap **Get Shortcut**.
+2. Tap **Add Shortcut**. When it asks for the **setup code**, paste the one from Step 2.
+3. Run the shortcut once. iOS asks to let it **send messages**. Allow it.
+
+Back in Shoutfetti, the card now says your iPhone has checked in.
+
+## Step 4: Let it hear replies
+
+This is the step that keeps STOP working. Do not skip it.
+
+1. In **Shortcuts**, open **Automation** and tap **New Automation**.
+2. Choose **Message**. Leave the sender empty.
+3. Choose **Run Immediately**, then pick the **Shoutfetti** shortcut.
+4. Ask a friend to text your number. Check the message appears in Shoutfetti's **Inbox**.
+
+Shoutfetti will not let you switch texting on until it has heard a reply this way.
+
+## Step 5 (optional): Run it by itself
+
+You can tap the shortcut whenever you send. To have it run at set times, make an automation in Shortcuts with **Time of Day**, for example 10:00 and 15:00, that runs the Shoutfetti shortcut. Texts and sign-up confirmations wait until the shortcut next runs, so a few set times keep waits short.
+
+## Step 6: Switch texting on
+
+Back under **Texting setup**, tick the box that says you understand the texts come from your own number, and press **Switch real texting on**.
+
+Send your first message to **only yourself and one friend**.
+
+## What is different from Twilio
+
+| | Your iPhone | Twilio |
+|---|---|---|
+| Cost | None beyond your phone plan | A little per text, plus registration fees |
+| Registration | None | Required, takes days |
+| Number customers see | Your own | A new number |
+| Speed | A text every few seconds, while the shortcut runs | Fast |
+| Delivery reports | Only whether the shortcut sent it | Per text |
+| Pictures | Sent as a link, shown as the picture | Real picture messages |
+| Replies | In your Messages, also in Inbox | Forwarded to your cell |
+| Works when the phone is off | No: texts wait | Yes |
+
+## If something does not work
+
+- **"Your iPhone has not checked in yet."** Run the shortcut by hand. If it shows an error about the address, the setup code was pasted wrongly or Shoutfetti's public address is not reachable from the phone's network. Open the address in Safari to test.
+- **The shortcut will not install.** Open the page in **Safari** itself, not inside another app. If iOS still refuses it, tell us which iOS version you have, and use the hand-built version in [the reference](../PHONE.md).
+- **Texts are "unknown".** The phone took them and never said how they went, for example because the shortcut was stopped part way. Shoutfetti never sends an unknown text again by itself. Check your Messages to see whether it was sent, then mark it in **History**.
+- **A text did not leave.** Open Shortcuts, run it, and watch for a permission question on the first run.
+- **Replies do not appear.** Open the Message automation in Shortcuts and check it is set to **Run Immediately** and is switched on.
+
+## Keeping it safe
+
+- The setup code is a key to your texting. Treat it like a password and never share it. **Disconnect** under **Your iPhone** stops it at once.
+- Only the Shoutfetti shortcut should use it. The shortcut file itself holds no key.
+- Shoutfetti only gives the phone texts for people who opted in, and never repeats a text it cannot confirm.
+
+See also: [Rules](11-rules.md), [Keeping it safe](10-keeping-it-safe.md), [Troubleshooting](12-troubleshooting.md).

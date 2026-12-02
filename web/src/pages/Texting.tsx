@@ -3,6 +3,7 @@ import { EARLIEST_HOUR, type InboxMessage, LATEST_HOUR, type TextingSettings, ty
 import { api, useLoad } from '../api.ts';
 import { ErrorNote, PageHead, Tabs, useAction, when } from '../ui.tsx';
 import { EmailNotices, EmailSetup } from './Email.tsx';
+import { PhoneSetup } from './PhoneSetup.tsx';
 import { TwilioConnect } from './TwilioConnect.tsx';
 import { msg, language, t, tm } from '../i18n.ts';
 
@@ -90,6 +91,7 @@ function Setup({ status, onChange }: { status: TextingStatus; onChange: () => Pr
     setNote(done);
   });
   const set = (patch: Partial<TextingSettings>) => setForm({ ...form, ...patch });
+  const viaPhone = form.sendVia === 'phone';
   const text = (key: 'contactEmail' | 'forwardTo' | 'directNumber', label: string, type = 'text') => (
     <label>{t(label)}<input type={type} value={form[key]} onChange={(e) => set({ [key]: e.target.value })} /></label>
   );
@@ -113,27 +115,37 @@ function Setup({ status, onChange }: { status: TextingStatus; onChange: () => Pr
           <>
             {status.blockers.length > 0 && <><p>{t('Still to do:')}</p><ul>{status.blockers.map((b) => <li key={b}>{tm(b)}</li>)}</ul></>}
             <label className="check">
-              <input type="checkbox" checked={approved} onChange={(e) => setApproved(e.target.checked)} />{t('Twilio has approved my texting campaign for this business and this kind of message.')}</label>
+              <input type="checkbox" checked={approved} onChange={(e) => setApproved(e.target.checked)} />{viaPhone
+                ? t('I understand these texts come from my own phone number, and that a phone company may limit a personal line used for marketing.')
+                : t('Twilio has approved my texting campaign for this business and this kind of message.')}</label>
             <p><button className="primary" disabled={busy || !approved || status.blockers.length > 0} onClick={() => act(t('Real texting is on.'), () => api('/api/texting/live', 'POST', { on: true, carrierApproved: approved }))}>{t('Switch real texting on')}</button></p>
           </>
         )}
       </div>
 
+      <div className="card">
+        <h2>{t('How do texts get sent?')}</h2>
+        <label className="check"><input type="radio" name="via" checked={!viaPhone} disabled={busy || status.live} onChange={() => void act(t('Settings saved.'), async () => setForm((await api<TextingStatus>('/api/texting/settings', 'PUT', { sendVia: 'twilio' })).settings))} /> {t('Through Twilio, a texting service. It has a registration process and costs a little for each text.')}</label>
+        <label className="check"><input type="radio" name="via" checked={viaPhone} disabled={busy || status.live} onChange={() => void act(t('Settings saved.'), async () => setForm((await api<TextingStatus>('/api/texting/settings', 'PUT', { sendVia: 'phone' })).settings))} /> {t('From my own iPhone, so texts come from my real number. No service to pay, best for a small list.')}</label>
+        {status.live && <p className="muted">{t('Switch real texting off to change this.')}</p>}
+      </div>
+      {viaPhone && <PhoneSetup status={status} onChange={onChange} />}
+
       <form className="card" onSubmit={(e) => { e.preventDefault(); void act(t('Settings saved.'), async () => setForm((await api<TextingStatus>('/api/texting/settings', 'PUT', form)).settings)); }}>
         <h2>{t('Replies and sign-ups')}</h2>
         <div className="grid">
           {text('contactEmail', msg('Contact email (shown on your terms pages)'), 'email')}
-          {text('forwardTo', msg('Your cell: replies are forwarded here'), 'tel')}
-          {text('directNumber', msg('Number customers may text you on directly'), 'tel')}
+          {!viaPhone && text('forwardTo', msg('Your cell: replies are forwarded here'), 'tel')}
+          {!viaPhone && text('directNumber', msg('Number customers may text you on directly'), 'tel')}
           {number('messagesPerMonth', t('Most marketing texts per month'))}
-          <label>{t('Who answers STOP and HELP?')}<select value={form.keywordReplies} onChange={(e) => set({ keywordReplies: e.target.value as 'twilio' | 'app' })}>
+          {!viaPhone && <label>{t('Who answers STOP and HELP?')}<select value={form.keywordReplies} onChange={(e) => set({ keywordReplies: e.target.value as 'twilio' | 'app' })}>
               <option value="twilio">{t('Twilio (usual)')}</option>
               <option value="app">{t('Shoutfetti')}</option>
             </select>
-          </label>
+          </label>}
         </div>
-        <p className="muted">{t('Choose Shoutfetti only if Twilio’s own STOP and HELP replies are turned off, or people get two.')}</p>
-        <p><label className="check"><input type="checkbox" checked={form.autoReply} onChange={(e) => set({ autoReply: e.target.checked })} />{' '}{t('Tell people who reply how to reach you directly (at most every 3 days)')}</label></p>
+        {!viaPhone && <p className="muted">{t('Choose Shoutfetti only if Twilio’s own STOP and HELP replies are turned off, or people get two.')}</p>}
+        {!viaPhone && <p><label className="check"><input type="checkbox" checked={form.autoReply} onChange={(e) => set({ autoReply: e.target.checked })} />{' '}{t('Tell people who reply how to reach you directly (at most every 3 days)')}</label></p>}
         <p><label className="check"><input type="checkbox" checked={form.signupOpen} onChange={(e) => set({ signupOpen: e.target.checked })} />{' '}{t('Accept sign-ups on the web form (needs real texting on)')}</label></p>
         <h2>{t('When campaigns may send')}</h2>
         <p className="muted">{t('Only when it is within these hours in every time zone you tick. Check the rules where your customers live: some are stricter.')}</p>
@@ -154,7 +166,7 @@ function Setup({ status, onChange }: { status: TextingStatus; onChange: () => Pr
           {number('dailyCap', t('Most texts in 24 hours'))}
           {number('secondsBetween', t('Seconds between texts'))}
         </div>
-        <h2>{t('Send while this computer is off')}</h2>
+        {!viaPhone && <><h2>{t('Send while this computer is off')}</h2>
         <p className="muted">{t('When you approve a send, the Cloudflare Worker keeps that batch and sends it on schedule, even if this computer is asleep. It holds your Twilio sign-in, and only the people in each approved batch, sealed, and clears them when done. Writing and approving still happen here.')}</p>
         {status.cloud.available ? (
           <>
@@ -165,11 +177,11 @@ function Setup({ status, onChange }: { status: TextingStatus; onChange: () => Pr
         ) : (
           <p className="muted">{t('This needs your public pages on a Cloudflare Worker, up to date. Run npm run setup to update it.')}</p>
         )}
-        {status.cloud.problem && <p className="notice bad">{tm(status.cloud.problem)}</p>}
+        {status.cloud.problem && <p className="notice bad">{tm(status.cloud.problem)}</p>}</>}
         <p><button className="primary" disabled={busy}>{t('Save settings')}</button></p>
       </form>
 
-      <form className="card" onSubmit={(e) => {
+      {!viaPhone && <form className="card" onSubmit={(e) => {
         e.preventDefault();
         void act(t('Twilio details saved. Now test the connection.'), async () => { await api('/api/texting/credentials', 'PUT', account); setAccount({ ...account, authToken: '' }); });
       }}>
@@ -185,9 +197,9 @@ function Setup({ status, onChange }: { status: TextingStatus; onChange: () => Pr
           <button disabled={busy}>{t('Save Twilio details')}</button>
           <button type="button" disabled={busy || !status.hasToken} onClick={() => act(t('The connection works.'), () => api('/api/texting/test-connection', 'POST', {}))}>{t('Test connection')}</button>
         </p>
-      </form>
+      </form>}
 
-      <div className="card">
+      {!viaPhone && <div className="card">
         <h2>{t('Incoming texts')}</h2>
         {status.hasToken ? <TwilioConnect version={`${status.accountSid} ${status.number}`} /> : <p className="muted">{t('Save your Twilio details first.')}</p>}
         <details>
@@ -195,7 +207,7 @@ function Setup({ status, onChange }: { status: TextingStatus; onChange: () => Pr
           <p className="muted">{t('In Twilio, set the number’s incoming message webhook (HTTP POST) to:')}</p>
           <code className="secret">{status.webhookUrl}</code>
         </details>
-      </div>
+      </div>}
 
       <div className="card">
         <h2>{t('Your sign-up page')}</h2>

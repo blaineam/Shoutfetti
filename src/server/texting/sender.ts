@@ -8,6 +8,7 @@ import { drawFlyer, prepareFlyer } from '../render.ts';
 import { languageFor } from '../settings.ts';
 import type { SecretBox } from '../secrets.ts';
 import { fetchPublic, publicName, publish } from './public-media.ts';
+import { expireHandouts, type Handout, MIN_SECONDS_BETWEEN } from './phone.ts';
 import { credentials, read, textingSettings, write } from './settings.ts';
 import { type RemoteMessage, Twilio, TwilioError } from './twilio.ts';
 import { isOpen, nextOpen } from './window.ts';
@@ -30,6 +31,8 @@ export interface TextingContext {
   clock: () => number;
   /** With a Cloudflare Worker: puts a picture where Twilio can fetch it before the text is sent. */
   publishPicture?: (name: string, data: Uint8Array, type: string, keepDays?: number) => Promise<void>;
+  /** Set by the sender: what an iPhone running the shortcut is given to send. */
+  handOut?: (max: number) => Promise<{ texts: Handout[]; waitSeconds: number; reason: string }>;
 }
 
 export interface IncomingText {
@@ -174,6 +177,7 @@ export class Sender {
 
   constructor(ctx: TextingContext) {
     this.ctx = ctx;
+    ctx.handOut = (max) => this.handOut(max);
     // Anything caught mid-send by a crash may already be with the carrier.
     ctx.db.exec(`UPDATE runs SET state = 'paused', note = 'Paused: Shoutfetti stopped in the middle of a send. Check it before continuing.'
       WHERE state IN ('scheduled','sending') AND id IN (SELECT run_id FROM outbox WHERE status = 'sending');
@@ -236,6 +240,14 @@ export class Sender {
     const { db, clock } = this.ctx;
     if (!isLive(db)) return;
     const now = clock();
+    if (textingSettings(db).sendVia === 'phone') {
+      // Nothing is pushed to an iPhone: it comes and asks. Here we only look after what it has taken.
+      write(db, 'heartbeat', now);
+      write(db, 'problem', '');
+      expireHandouts(db, now);
+      finishRuns(db);
+      return;
+    }
     let twilio: Twilio | null;
     try {
       twilio = client(this.ctx);
@@ -275,38 +287,70 @@ export class Sender {
     ).run(now - MISSED_AFTER_MS);
   }
 
-  async #campaignStep(twilio: Twilio, now: number): Promise<void> {
+  /** 'again' means a text was settled without being sent, so the next one may be tried now. */
+  async #campaignStep(twilio: Twilio | null, now: number, out?: Handout[]): Promise<'handed' | 'again' | 'idle'> {
     const { db } = this.ctx;
     const run = db.prepare(
       "SELECT * FROM runs WHERE kind = 'live' AND cloud = '' AND state IN ('scheduled','sending') AND next_at <= ? ORDER BY next_at, id LIMIT 1",
     ).get(now);
-    if (!run) return;
+    if (!run) return 'idle';
     const settings = textingSettings(db);
     const later = (at: number, note: string) =>
       db.prepare('UPDATE runs SET next_at = ?, note = ? WHERE id = ?').run(at, note, run.id as number);
     if (!isOpen(settings, now)) {
       later(nextOpen(settings, now) ?? now + 3600 * 1000, msg('Waiting for sending hours.'));
-      return;
+      return 'idle';
     }
     const today = Number(db.prepare('SELECT count(*) AS n FROM outbox WHERE attempted_at > ?').get(now - 24 * 3600 * 1000)!.n);
     if (today >= settings.dailyCap) {
       later(now + 15 * 60 * 1000, msg('Waiting: today’s sending limit is reached.'));
-      return;
+      return 'idle';
     }
     const row = db.prepare("SELECT * FROM outbox WHERE run_id = ? AND status = 'queued' AND not_before <= ? ORDER BY id LIMIT 1")
       .get(run.id as number, now);
     if (!row) {
       later(now + 30_000, '');
-      return;
+      return 'idle';
     }
     db.prepare("UPDATE runs SET state = 'sending', note = '' WHERE id = ?").run(run.id as number);
-    const attempted = await this.#deliver(twilio, row, run);
-    if (!attempted) return;
+    const attempted = await this.#deliver(twilio, row, run, out);
+    if (!attempted) return 'again';
     const inWave = Number(run.wave_sent) + 1;
     const waveDone = Number(run.wave_size) > 0 && inWave >= Number(run.wave_size);
     db.prepare("UPDATE runs SET wave_sent = ?, next_at = ?, note = CASE WHEN state = 'sending' THEN ? ELSE note END WHERE id = ?")
       .run(waveDone ? 0 : inWave, waveDone ? this.ctx.clock() + Number(run.wave_gap_minutes) * 60_000 : this.ctx.clock(),
         waveDone ? msg('Waiting for the next wave.') : '', run.id as number);
+    return 'handed';
+  }
+
+  /**
+   * What an iPhone running the shortcut should send now: replies first, then the next campaign texts,
+   * under the same hours, daily limit and waves as any send. Each is checked again as it is handed over.
+   * Texts that must wait for the next wave or sending hours simply are not given yet.
+   */
+  async handOut(max: number): Promise<{ texts: Handout[]; waitSeconds: number; reason: string }> {
+    const { db, clock } = this.ctx;
+    const settings = textingSettings(db);
+    const waitSeconds = Math.max(settings.secondsBetween, MIN_SECONDS_BETWEEN);
+    if (settings.sendVia !== 'phone') return { texts: [], waitSeconds, reason: msg('Texts are not being sent from an iPhone.') };
+    if (!isLive(db)) return { texts: [], waitSeconds, reason: msg('Texting is switched off.') };
+    const out: Handout[] = [];
+    write(db, 'heartbeat', clock());
+    expireHandouts(db, clock());
+    // Settling a text without sending it makes progress too, so this is bounded rather than trusted to end.
+    for (let tries = 0; out.length < max && tries < max * 4 + 10; tries++) {
+      const now = clock();
+      const reply = db.prepare(
+        "SELECT * FROM outbox WHERE kind != 'campaign' AND status = 'queued' AND not_before <= ? ORDER BY id LIMIT 1",
+      ).get(now);
+      if (reply) {
+        await this.#deliver(null, reply, undefined, out);
+        continue;
+      }
+      if (await this.#campaignStep(null, now, out) === 'idle') break;
+    }
+    finishRuns(db);
+    return { texts: out, waitSeconds, reason: '' };
   }
 
   #picture(row: Row, run: Row | undefined): Promise<string[]> {
@@ -314,7 +358,7 @@ export class Sender {
   }
 
   /** Returns true if Twilio was contacted. */
-  async #deliver(twilio: Twilio, row: Row, run?: Row): Promise<boolean> {
+  async #deliver(twilio: Twilio | null, row: Row, run?: Row, out?: Handout[]): Promise<boolean> {
     const { db, config, clock } = this.ctx;
     const id = Number(row.id);
     let mediaUrls: string[];
@@ -336,8 +380,14 @@ export class Sender {
     }
     db.prepare("UPDATE outbox SET status = 'sending', attempted_at = ? WHERE id = ?").run(now, id);
     this.#lastSend = now;
+    if (out) {
+      // An iPhone sends it: a picture goes as a link, which Messages shows as the picture.
+      const body = [row.body, ...mediaUrls].join('\n');
+      out.push({ id, to: row.to_phone, body });
+      return true;
+    }
     try {
-      const sid = await twilio.send({
+      const sid = await twilio!.send({
         to: row.to_phone, body: row.body, mediaUrls, statusCallback: `${config.publicOrigin}/hooks/twilio/status`,
       });
       db.prepare("UPDATE outbox SET status = 'sent', sid = ?, reason = '' WHERE id = ?").run(sid, id);

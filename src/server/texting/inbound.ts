@@ -158,7 +158,8 @@ function handle(ctx: TextingContext, message: IncomingText, pictures: Array<{ ty
   const reported = message.optOutType?.toUpperCase();
   const keyword: Keyword | null = reported === 'STOP' ? 'stop' : reported === 'START' ? 'start' : reported === 'HELP' ? 'help'
     : keywordOf(message.body);
-  const appAnswers = settings.keywordReplies === 'app' && !reported;
+  const phoneMode = settings.sendVia === 'phone';
+  const appAnswers = (settings.keywordReplies === 'app' || phoneMode) && !reported;
   const language = languageOfNumber(db, phone);
   const reply = (kind: 'reply' | 'stop_reply', body: string, topic: string) => {
     if (live && fresh && !findLeftover(body)) enqueue(db, { kind, to: phone, body, topic }, now);
@@ -216,7 +217,8 @@ function handle(ctx: TextingContext, message: IncomingText, pictures: Array<{ ty
     return;
   }
 
-  if (settings.forwardTo && now - message.at < DAY) {
+  // From the owner's own phone, customers' replies are already in her Messages: nothing to forward.
+  if (settings.forwardTo && !phoneMode && now - message.at < DAY) {
     const owner = languageFor(db);
     const name = contactId ? oneLine(displayName(getContact(db, contactId)), 60) : tr(owner, 'Someone new');
     const attachments = pictures.map((p) => publish(db, p.data, p.type, now));
@@ -232,7 +234,7 @@ function handle(ctx: TextingContext, message: IncomingText, pictures: Array<{ ty
   }
 
   // The automatic note is never sent to someone who may be asking to stop.
-  if (!flagged && settings.autoReply && settings.directNumber && fresh && !stoppedAt(db, phone) &&
+  if (!flagged && !phoneMode && settings.autoReply && settings.directNumber && fresh && !stoppedAt(db, phone) &&
       queuedSince(db, phone, 'reply', now - AUTO_REPLY_EVERY_MS, 'auto') === 0) {
     reply('reply', tr(language, '{business}: Thanks! This number is for updates only. Text or call me directly at {number}.', { business, number: settings.directNumber }), 'auto');
   }

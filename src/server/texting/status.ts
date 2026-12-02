@@ -5,6 +5,7 @@ import { audit, type DB, transaction } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import type { SecretBox } from '../secrets.ts';
 import { footerProblem, getSettings } from '../settings.ts';
+import { phoneBlockers, phoneStatus } from './phone.ts';
 import { read, savedCredentials, textingSettings, write } from './settings.ts';
 import { isLive, type TextingContext, client } from './sender.ts';
 import { msg } from '../../shared/i18n/core.ts';
@@ -15,6 +16,11 @@ export function blockers(db: DB, config: Config): string[] {
   const footer = footerProblem(getSettings(db));
   if (footer) out.push(footer);
   if (!settings.contactEmail) out.push(msg('Add a contact email for your terms and privacy pages.'));
+  if (settings.sendVia === 'phone') {
+    // The owner's own phone is the number: there is no separate cell to forward replies to.
+    out.push(...phoneBlockers(db, config.publicOrigin));
+    return out;
+  }
   if (!settings.forwardTo) out.push(msg('Add your own cell number, for forwarded replies and tests.'));
   if (!savedCredentials(db)) out.push(msg('Enter your Twilio account details.'));
   else if (!read(db, 'verified', false)) out.push(msg('Test the Twilio connection.'));
@@ -42,6 +48,7 @@ export function textingStatus(db: DB, config: Config): TextingStatus {
   const cloudRuns = Number(db.prepare("SELECT count(*) AS n FROM runs WHERE cloud = 'active' AND state IN ('scheduled','sending','paused','held')").get()!.n);
   return {
     settings,
+    phone: phoneStatus(db, config.publicOrigin),
     cloud: { available: read(db, 'cloudAvailable', false), ready: read(db, 'cloudReady', false), problem: read(db, 'cloudProblem', ''), runs: cloudRuns },
     accountSid: saved?.accountSid ?? '', number: saved?.number ?? '', sender: saved && saved.sender !== saved.number ? saved.sender : '',
     hasToken: Boolean(saved), live: isLive(db), simulated: config.simulated, blockers: blockers(db, config), warnings,

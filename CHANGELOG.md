@@ -6,6 +6,14 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 (one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
 been run against the real Twilio or an email provider.
 
+### Send from your own iPhone
+- **Texts can go out from the owner's own iPhone** ([guide](docs/guide/18-send-from-iphone.md), [reference](docs/PHONE.md)),
+  so they come from her real number with no texting service or registration. A signed Shortcuts file asks Shoutfetti
+  what is ready, sends each text, and reports how it went; a Message automation passes replies and STOPs back.
+  Every rule is checked again as each text is handed over, a text the phone never reports on becomes "unknown" and is
+  never repeated, and switching on needs the phone to have heard a real reply. The computer side is tested
+  (13 tests); the shortcut has **not yet run on a real iPhone**.
+
 ### Docs
 - The guide's search only puts relative addresses into its results and script tag (code-scanning hardening).
 

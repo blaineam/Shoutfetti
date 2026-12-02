@@ -30,6 +30,8 @@ person, from your own computer.
   customer can opt in to texts. Every change of consent is kept as history.
 - **Messages that never look broken.** Tap to insert a detail and say what to use when someone
   does not have it. A final check blocks anything that still looks like a placeholder.
+- **Send from your own iPhone.** Texts from your real number through the Shortcuts app, with no texting
+  service to register with or pay. Best for a small list. [Guide](docs/guide/18-send-from-iphone.md).
 - **Repeating sends.** A message that goes out again by itself every month or week, or around a
   holiday (Valentine's Day, Black Friday and the like) or a date of your own. Birthday-month messages
   work the same way. Each time is a normal send with the same checks; a missed time is skipped, not
