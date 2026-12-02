@@ -34,6 +34,11 @@
 - [x] A private way to [report security problems](../SECURITY.md#reporting-a-problem)
 - [ ] Check the name's trademarks
 
+## Hosted mode (optional)
+
+- [ ] [Run everything on Cloudflare](HOSTED.md), encrypted so only the owner's passkey opens it, for
+  people with no always-on computer. Design written; nothing built yet
+
 ## Phases
 
 1. **Desk** — built. Passkeys, contacts, consent, imports, messages, practice sends, backups,

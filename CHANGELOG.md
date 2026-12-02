@@ -6,6 +6,9 @@ Built 2026-11-30. Not yet released, and never run against the real Twilio, Smart
 provider.
 
 ### Setup
+- **Hosted mode design** ([docs](docs/HOSTED.md)): an optional way to run the whole app on Cloudflare,
+  with customer data encrypted so only the owner's passkey opens it. Design and build order only;
+  nothing built yet.
 - **Public pages on Cloudflare Workers** ([docs](docs/CLOUDFLARE.md)): a small dependency-free Worker
   serves the sign-up form, terms and privacy pages, holds pictures for Twilio, and keeps a mailbox
   of sign-ups, Twilio webhooks and email unsubscribes while the computer is off. The computer only
