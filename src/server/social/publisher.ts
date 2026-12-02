@@ -7,9 +7,9 @@ import type { Config } from '../config.ts';
 import { audit, type DB } from '../db.ts';
 import type { SecretBox } from '../secrets.ts';
 import { getSocialMedia, mediaDir } from './media.ts';
-import { finishChange, getPost, remoteBody } from './posts.ts';
+import { fillNext, finishChange, getPost, remoteBody } from './posts.ts';
 import { checkPost } from './rules.ts';
-import { accounts, refreshAccounts, slotLimit, smartpost, socialIsLive, write } from './settings.ts';
+import { accounts, autoFill, refreshAccounts, slotLimit, smartpost, socialIsLive, write } from './settings.ts';
 import { type RemotePost, type SmartPost, SocialError } from './smartpost.ts';
 
 const MINUTE = 60_000;
@@ -19,6 +19,11 @@ const MAX_TRIES = 6;
 const PACE_MS = 7000;
 const PRACTICE_PACE_MS = 200;
 const REFRESH_ACCOUNTS_MS = 12 * HOUR;
+/** How often drafts are looked at for room, when they are scheduled by themselves. */
+const FILL_EVERY_MS = 30 * MINUTE;
+
+/** What SmartPost is holding: each account in a post counts, until it has gone out or failed. */
+const held = (posts: RemotePost[]) => posts.reduce((sum, p) => sum + (p.destinations ?? []).filter((d) => d.status !== 'published' && d.status !== 'failed').length, 0);
 
 export interface SocialContext {
   db: DB;
@@ -33,6 +38,7 @@ export class Publisher {
   ctx: SocialContext;
   #busy = false;
   #last = 0;
+  #filled = 0;
 
   constructor(ctx: SocialContext) {
     this.ctx = ctx;
@@ -72,6 +78,7 @@ export class Publisher {
         return;
       }
     }
+    if (socialIsLive(db) && autoFill(db) && slotLimit(db) && now - this.#filled >= FILL_EVERY_MS && await this.#fill(client)) return;
     // Following up only reads, so it carries on even with posting switched off.
     const due = db.prepare(
       "SELECT * FROM social_posts WHERE state = 'scheduled' AND remote_ids != '[]' AND check_at <= ? ORDER BY check_at LIMIT 1",
@@ -80,6 +87,32 @@ export class Publisher {
       this.#last = now;
       await this.#follow(client, due);
     }
+  }
+
+  /**
+   * With "schedule drafts as room opens" on, moves the earliest drafts that fit into the queue. Only when nothing is already
+   * waiting, so the order stays earliest first. They are then sent like any scheduled post. True when something was queued.
+   */
+  async #fill(client: SmartPost): Promise<boolean> {
+    const { db, clock } = this.ctx;
+    this.#filled = clock();
+    if (db.prepare("SELECT 1 FROM social_posts WHERE state IN ('queued','uploading','sending')").get()) return false;
+    let room: number;
+    try {
+      room = slotLimit(db) - held(await client.scheduled());
+    } catch {
+      this.#filled = clock() - FILL_EVERY_MS + 15 * MINUTE; // only a look: try again in 15 minutes
+      return false;
+    }
+    let added = 0;
+    for (let i = 0; i < 25 && room > 0; i++) {
+      const used = fillNext(db, 'auto-schedule', clock(), room);
+      if (!used) break;
+      room -= used;
+      added++;
+    }
+    if (added) audit(db, 'auto-schedule', 'social.autofill', `${added} posts`);
+    return added > 0;
   }
 
   #set(id: number, state: string, note = '', extra: Record<string, string | number> = {}): void {
@@ -210,7 +243,7 @@ export class Publisher {
     if (!limit) return true;
     let used: number;
     try {
-      used = (await client.scheduled()).reduce((sum, p) => sum + (p.destinations ?? []).filter((d) => d.status !== 'published' && d.status !== 'failed').length, 0);
+      used = held(await client.scheduled());
     } catch (error) {
       // Only a look: nothing was sent, so it does not count as a failed try.
       if (db.prepare('SELECT state FROM social_posts WHERE id = ?').get(id)?.state !== 'uploading') return false;

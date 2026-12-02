@@ -85,6 +85,15 @@ export function SocialConnection({ status, reload }: { status: SocialStatus; rel
             <p><button disabled={busy}>{t('Save')}</button></p>
           </form>
           <div className="card">
+            <h2>{t('Schedule drafts by themselves')}</h2>
+            <p className="muted">{t('Normally a draft is never sent. Switch this on and, whenever there is room in SmartPost, Shoutfetti schedules your drafts for you, earliest first, with the same checks as when you schedule one yourself. Keep Shoutfetti running. A draft that fails a check is left alone, with the reason on it.')}</p>
+            <label className="row">
+              <input type="checkbox" checked={status.autoFill} disabled={busy || (!status.slotLimit && !status.autoFill) || !status.live} onChange={(e) => void act(() => api('/api/social/auto-fill', 'PUT', { on: e.target.checked }))} />
+              {t('Schedule my drafts as room opens')}
+            </label>
+            {!status.slotLimit && <p className="muted">{t('Save how many posts SmartPost can hold first.')}</p>}
+          </div>
+          <div className="card">
             <h2>{t('Connection')}</h2>
             {replacing ? form : (
               <p className="row">

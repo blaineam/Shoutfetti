@@ -9,6 +9,14 @@ been run against the real Twilio or an email provider.
 ### Docs
 - The guide's search only puts relative addresses into its results and script tag (code-scanning hardening).
 
+### Drafts that schedule themselves
+- **Optional "schedule my drafts as room opens"** ([docs](docs/SOCIAL.md#drafts-that-schedule-themselves)). Off by
+  default; needs your SmartPost number. About every half hour, when nothing is waiting, it schedules your earliest
+  drafts that fit, with the same checks as doing it yourself, and leaves a failing draft alone with the reason.
+  Switch it on under Social > Accounts or with `social auto on|off`.
+- Uploads from a newer Node no longer fail with "The upload was interrupted": SmartPost's upload grant carries a
+  `Content-Length`, and ours was added a second time.
+
 ### Sending while the computer is off
 - **The Worker can send your approved texts** ([docs](docs/CLOUDFLARE.md#sending-while-your-computer-is-off)).
   Optional, switched on under Inbox > Texting setup. You still write and approve on the computer; the

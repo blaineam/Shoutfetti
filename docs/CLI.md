@@ -86,6 +86,8 @@ shoutfetti social upload clip.mp4
 shoutfetti social template > posts.csv
 shoutfetti social drafts posts.csv
 shoutfetti social drafts posts.csv --apply
+shoutfetti social auto on     # schedule drafts by themselves as room opens in SmartPost
+shoutfetti social auto off
 shoutfetti social schedule --drafts
 shoutfetti social schedule posts.csv
 shoutfetti social schedule --apply --plan PLAN_ID

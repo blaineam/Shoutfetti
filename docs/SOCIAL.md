@@ -45,7 +45,8 @@ Press **New post**.
 4. Choose the date and time, at least 5 minutes ahead and within a year.
 5. Fix anything shown in red, then **Review and schedule**, and **Schedule post**.
 
-**Save draft** keeps an idea on the calendar. A draft is never sent.
+**Save draft** keeps an idea on the calendar. A draft is never sent, unless you switch on
+[scheduling drafts by themselves](#drafts-that-schedule-themselves).
 
 Shoutfetti hands the post to SmartPost **soon after you schedule it**, not at the post's time.
 Once the calendar shows **Scheduled**, SmartPost has it, and your computer does not need to be on
@@ -114,6 +115,19 @@ waiting is held for you to choose a new time. Posts you added in SmartPost itsel
 
 If you leave the number empty, Shoutfetti sends every post straight away. What SmartPost answers
 when it is full is not in its API description.
+
+### Drafts that schedule themselves
+
+To plan a whole year and let it feed SmartPost as room opens, enter your plan's number as above, then
+switch on **Schedule my drafts as room opens** (Social, then Accounts), or run `shoutfetti social auto on`.
+It is off until you switch it on, and it needs the number, because that is how Shoutfetti knows there is room.
+
+While it is on, about every half hour, when nothing is already waiting, Shoutfetti asks SmartPost how much room it has
+and schedules your drafts earliest first, one at a time, with the same preview checks as when you schedule one yourself.
+Only drafts with a time within the coming year are considered. A draft that fails a check is left alone, with the
+reason on it, and the rest carry on. A draft that is too big for the room stops the pass, so a later, smaller
+one cannot jump ahead. Keep Shoutfetti running, and switch it off again with `social auto off` whenever you like.
+Clearing the number or disconnecting SmartPost switches it off.
 
 SmartPost's API has no drafts, so Shoutfetti's drafts stay on your computer and do not appear in
 SmartPost's own Drafts page.

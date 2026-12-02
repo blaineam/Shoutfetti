@@ -121,4 +121,6 @@ export interface SocialStatus {
   storageBytes: number;
   /** How many posts SmartPost can hold at once; 0 means not set. */
   slotLimit: number;
+  /** Drafts are scheduled by themselves as room opens in SmartPost. */
+  autoFill: boolean;
 }

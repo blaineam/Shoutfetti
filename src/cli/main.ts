@@ -35,6 +35,7 @@ const HELP = `shoutfetti: bulk actions from the command line
   social schedule --drafts               the same, for every draft whose time is still ahead
   social schedule --apply --plan ID      schedule exactly what that plan showed
   social cancel <id>
+  social auto on|off                     schedule drafts by themselves as room opens in SmartPost
 
   labels sheets | themes                 the label sheets and designs to choose from
   labels return --out labels.pdf [--sheet 5160] [--theme spring-bloom] [--count N] [--start N] [--outlines]
@@ -241,6 +242,16 @@ async function social(command: string | undefined, target: string | undefined, o
     const list = await client.get<Array<{ id: number; state: string; scheduledAt: number; content: string; note: string }>>('/api/social/posts');
     if (options.json) console.log(JSON.stringify(list));
     else for (const p of list) console.log(`${p.id}\t${p.state}\t${new Date(p.scheduledAt).toISOString()}\t${printable(p.content.slice(0, 60))}${p.note ? `\t${printable(p.note)}` : ''}`);
+    return EXIT.ok;
+  }
+  if (command === 'auto') {
+    if (target !== 'on' && target !== 'off') {
+      const { autoFill } = await client.get<{ autoFill: boolean }>('/api/social');
+      console.log(`Scheduling drafts by themselves is ${autoFill ? 'on' : 'off'}. Use: social auto on|off`);
+      return EXIT.ok;
+    }
+    await api('/api/social/auto-fill', { on: target === 'on' }, 'PUT');
+    console.log(target === 'on' ? 'On. Drafts are scheduled by themselves, earliest first, as room opens in SmartPost.' : 'Off. Drafts stay drafts until you schedule them.');
     return EXIT.ok;
   }
   if (command === 'cancel') {

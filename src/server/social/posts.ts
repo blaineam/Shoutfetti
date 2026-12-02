@@ -159,6 +159,31 @@ export function planDrafts(db: DB, actor: string, at: number) {
   return planPosts(db, rows, actor, at);
 }
 
+/**
+ * Schedules the earliest draft that fits in `room` posts, through the same preview and checks as a person would.
+ * Returns how many posts it used, or 0 when nothing more fits. Drafts that fail a check are left alone, with the reason noted on them.
+ * A draft that is too big for the room stops the pass, so a later, smaller one cannot take its place.
+ */
+export function fillNext(db: DB, actor: string, at: number, room: number): number {
+  const drafts = listPosts(db, at + SOONEST_MS).filter((p) => p.state === 'draft' && p.scheduledAt <= at + 360 * 24 * 3600 * 1000);
+  for (const d of drafts) {
+    const row: BulkRow = { row: d.id, draftId: d.id, draft: cleanDraft(d) };
+    const result = evaluateRows(db, [row], at).results[0]!;
+    if (result.action !== 'schedule') {
+      // Fails a check, or is a duplicate: say why on the draft and move on.
+      const note = result.reason ? msg('Not scheduled automatically: {why}', { why: result.reason }) : '';
+      if (d.note !== note) db.prepare("UPDATE social_posts SET note = ? WHERE id = ? AND state = 'draft'").run(note, d.id);
+      continue;
+    }
+    const needed = d.destinations.length;
+    if (needed > room) return 0;
+    const plan = planPosts(db, [row], actor, at);
+    const done = applyPosts(db, plan.planId, actor, at, d.id);
+    return done.some((r) => r.postId) ? needed : 0;
+  }
+  return 0;
+}
+
 /** True when the draft a row came from has since been edited or removed. */
 function draftMoved(db: DB, { draft, draftId }: BulkRow): boolean {
   if (!draftId) return false;

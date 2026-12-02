@@ -21,7 +21,7 @@ import { cancelOutside, FRESH_MS, outsideFile, outsidePosts, prepareEdit, remote
 import { probeVideo } from '../src/server/social/probe.ts';
 import { Publisher } from '../src/server/social/publisher.ts';
 import { checkPost } from '../src/server/social/rules.ts';
-import { accounts, connect, disconnect, setSlotLimit, setSocialLive, smartpost, socialIsLive, socialStatus } from '../src/server/social/settings.ts';
+import { accounts, connect, disconnect, setAutoFill, setSlotLimit, setSocialLive, smartpost, socialIsLive, socialStatus } from '../src/server/social/settings.ts';
 import { platformOf, type SocialAccount, type SocialDraft, type SocialMedia } from '../src/shared/social.ts';
 
 const MINUTE = 60_000;
@@ -842,4 +842,55 @@ test('a post not yet in SmartPost goes back to a draft to be edited', async (t) 
   w.schedule(w.draft({ content: 'Again' }));
   await w.tick(10_000);
   assert.throws(() => unschedule(w.db, listPosts(w.db).find((p) => p.content === 'Again')!.id, 't'), /no longer be changed/);
+});
+
+test('drafts are never sent unless scheduling by themselves is switched on, and that needs a number', async (t) => {
+  const w = await world(t);
+  assert.throws(() => setAutoFill(w.db, true, 't'), /how many posts/);
+  saveDraft(w.db, w.draft({ content: 'Idea' }), 't');
+  setSlotLimit(w.db, 5, 't');
+  for (let i = 0; i < 4; i++) await w.tick(31 * MINUTE);
+  assert.equal(w.fake.state.creates, 0);
+  assert.equal(listPosts(w.db)[0]!.state, 'draft');
+  setAutoFill(w.db, true, 't');
+  assert.equal(socialStatus(w.db, w.config).autoFill, true);
+  // Without a number there is no way to tell when there is room, so it switches itself off.
+  setSlotLimit(w.db, '', 't');
+  assert.equal(socialStatus(w.db, w.config).autoFill, false);
+});
+
+test('with scheduling by themselves on, drafts fill the room earliest first and wait for more', async (t) => {
+  const w = await world(t);
+  setSlotLimit(w.db, 3, 't');
+  const two = [{ accountId: FACE }, { accountId: SKY }];
+  const at = (hours: number) => w.clock() + hours * HOUR;
+  saveDraft(w.db, w.draft({ content: 'Third, small', scheduledAt: at(300) }), 't');
+  saveDraft(w.db, w.draft({ content: 'First', destinations: two, scheduledAt: at(100) }), 't');
+  saveDraft(w.db, w.draft({ content: 'Second', destinations: two, scheduledAt: at(200) }), 't');
+  setAutoFill(w.db, true, 't');
+  for (let i = 0; i < 4; i++) await w.tick(31 * MINUTE);
+  // Two accounts used 2 of 3. The second needs 2, so it waits, and the smaller third waits behind it.
+  assert.equal(w.fake.state.creates, 1);
+  const states = Object.fromEntries(listPosts(w.db).map((p) => [p.content, p.state]));
+  assert.deepEqual(states, { First: 'scheduled', Second: 'draft', 'Third, small': 'draft' });
+  w.fake.publish([...w.fake.state.posts.keys()][0]!);
+  for (let i = 0; i < 6; i++) await w.tick(31 * MINUTE);
+  assert.equal(w.fake.state.creates, 3);
+  assert.ok(listPosts(w.db).every((p) => p.state === 'scheduled'));
+});
+
+test('a draft that fails a check is left alone with the reason, and later drafts still go', async (t) => {
+  const w = await world(t);
+  setSlotLimit(w.db, 10, 't');
+  saveDraft(w.db, w.draft({ content: 'Too far', scheduledAt: w.clock() + 362 * 24 * HOUR }), 't');
+  saveDraft(w.db, w.draft({ content: 'Fine', scheduledAt: w.clock() + 50 * HOUR }), 't');
+  saveDraft(w.db, w.draft({ content: 'Broken', destinations: [{ accountId: 999 }], scheduledAt: w.clock() + 20 * HOUR }), 't');
+  setAutoFill(w.db, true, 't');
+  for (let i = 0; i < 4; i++) await w.tick(31 * MINUTE);
+  const posts = Object.fromEntries(listPosts(w.db).map((p) => [p.content, p]));
+  assert.equal(posts.Fine!.state, 'scheduled');
+  // Too far ahead for now: it waits without a complaint. The broken one says why.
+  assert.equal(posts['Too far']!.state, 'draft');
+  assert.equal(posts.Broken!.state, 'draft');
+  assert.match(posts.Broken!.note, /Not scheduled automatically/);
 });

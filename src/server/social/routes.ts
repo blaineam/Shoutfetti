@@ -14,7 +14,7 @@ import type { SecretBox } from '../secrets.ts';
 import { addSocialMedia, deleteSocialMedia, getSocialMedia, listSocialMedia, mediaDir } from './media.ts';
 import { cancelOutside, outsideFile, outsidePosts, prepareEdit } from './outside.ts';
 import * as posts from './posts.ts';
-import { connect, disconnect, refreshAccounts, setSlotLimit, setSocialLive, smartpost, socialStatus } from './settings.ts';
+import { connect, disconnect, refreshAccounts, setAutoFill, setSlotLimit, setSocialLive, smartpost, socialStatus } from './settings.ts';
 
 export interface SocialRouteHelpers {
   need: (c: Context<any>, scope: Scope) => { actor: string };
@@ -47,6 +47,11 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
     const who = needSession(c);
     const input = await body<{ on?: boolean }>(c);
     setSocialLive(db, input.on === true, who.actor);
+    return c.json(status());
+  });
+  app.put('/api/social/auto-fill', async (c) => {
+    const who = need(c, 'send');
+    setAutoFill(db, (await body<{ on?: boolean }>(c)).on, who.actor);
     return c.json(status());
   });
   app.put('/api/social/limit', async (c) => {
