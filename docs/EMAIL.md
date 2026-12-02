@@ -138,3 +138,7 @@ asks for honest sender and subject lines, identification as an ad, a postal addr
 opt out that works for at least 30 days, opt-outs honored within 10 business days, and no more than
 a reply or one web page to opt out. Shoutfetti adds the footer and links and acts at once; **honest
 subjects and content are yours.** Other countries have their own laws. This is not legal advice.
+
+## Sending while your computer is off
+
+With a [Cloudflare Worker](CLOUDFLARE.md#sending-while-your-computer-is-off) the Worker can send what you have approved, so the computer may sleep. It uses the same mail server and the same rules (daily limit, pauses, waves, unsubscribes). A mail server that needs port 25 cannot be used this way.

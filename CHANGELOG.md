@@ -16,9 +16,19 @@ been run against the real Twilio or an email provider.
   and results come back to History ("From Cloudflare") the next time the computer is on. The Worker
   holds the Twilio sign-in and each waiting message **sealed**, and wipes a message when it is sent.
   A send with no clear answer is never repeated and cannot be retried from History. Existing
-  Workers need `npm run setup` to update. Texts only; email still sends from the computer. Tested
+  Workers need `npm run setup` to update. Tested
   end to end against a stand-in for D1 and on Cloudflare's local runtime (`wrangler dev`), never on
   a real Cloudflare or Twilio account. On the free plan it sends roughly 10 to 15 texts a minute.
+- **The Worker can send your approved email too.** Same idea and the same switch, under Email setup. It
+  sends through the mail server you already entered, over `cloudflare:sockets` (ports 465 and 587; not
+  25), with a small SMTP client and message builder of its own, and the same protections: only the
+  approved batch is handed over, the mail sign-in and every waiting message are sealed, the
+  unsubscribe link in a waiting email takes that person off at once, a message the server took but
+  never confirmed is never sent again, and a busy server is retried slower each time. A flyer picture
+  is kept once, by its fingerprint. Bounce and spam reports, unsubscribe-by-reply and a click on an
+  older email's link still need the computer, and are applied when it is next on. Verified against the
+  pretend mail server, including on Cloudflare's local runtime; never against a real mail server, so
+  real TLS and STARTTLS handshakes are untried.
 - The sending hours, Twilio answer rules and STOP words now live in `src/shared`, so the computer's
   sender and the Worker's use one copy.
 

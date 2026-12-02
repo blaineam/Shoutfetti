@@ -18,7 +18,7 @@ export function write(db: DB, key: string, value: unknown): void {
 
 const DEFAULTS: EmailSettings = {
   fromName: '', fromAddress: '', replyTo: '', postalAddress: '', unsubscribeAddress: '', dailyCap: 200,
-  secondsBetween: 2, signupOpen: false, sesTopicArn: '', sendgridKey: '',
+  secondsBetween: 2, signupOpen: false, sesTopicArn: '', sendgridKey: '', cloudSending: false,
 };
 
 export const emailSettings = (db: DB): EmailSettings => ({ ...DEFAULTS, ...read(db, 'settings', {}) });
@@ -44,6 +44,7 @@ export function saveEmailSettings(db: DB, input: Partial<EmailSettings>, actor: 
     next[key] = n;
   }
   if (input.signupOpen !== undefined) next.signupOpen = Boolean(input.signupOpen);
+  if (input.cloudSending !== undefined) next.cloudSending = Boolean(input.cloudSending);
   if (input.sesTopicArn !== undefined) {
     next.sesTopicArn = line(input.sesTopicArn, 250);
     if (next.sesTopicArn && !/^arn:aws[a-z-]*:sns:[a-z0-9-]+:\d{12}:[A-Za-z0-9_.-]+$/.test(next.sesTopicArn)) {

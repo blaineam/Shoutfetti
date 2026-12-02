@@ -76,7 +76,7 @@ function Composer({ initial, plannedFor, customFields, tags, flyers, onBack }: {
   const previewKey = JSON.stringify([draft.parts, draft.subject, draft.audience, draft.flyerId, draft.directNumber]);
   const channelStatus = useLoad<{ live: boolean; settings?: { cloudSending?: boolean }; cloud?: { ready: boolean } }>(email ? '/api/email' : '/api/texting');
   const live = channelStatus.data?.live ?? false;
-  const cloud = !email && Boolean(channelStatus.data?.settings?.cloudSending && channelStatus.data?.cloud?.ready);
+  const cloud = Boolean(channelStatus.data?.settings?.cloudSending && channelStatus.data?.cloud?.ready);
   const flyer = flyers.find((f) => f.id === draft.flyerId);
   useUnsaved(dirty);
 

@@ -87,14 +87,14 @@ Next: [Register for texting with Twilio](04-register-twilio.md).
 
 ## Send while this computer is off
 
-Optional, and for texts only for now. Once you approve a send, the Worker can send it on schedule, so your computer can sleep. You still write and approve on the computer.
+Optional, for texts and for email. Once you approve a send, the Worker can send it on schedule, so your computer can sleep. You still write and approve on the computer.
 
 1. Run `npm run setup` once to update your Worker. It adds a once-a-minute timer.
-2. In Shoutfetti, open **Inbox**, then **Texting setup**, then **Send while this computer is off**.
-3. Tick **Let the Cloudflare Worker send my approved texts** and press **Save settings**. The page says **Ready** when it is set.
+2. In Shoutfetti, open **Inbox**, then **Texting setup** (for texts) or **Email setup** (for email), then find **Send while this computer is off**.
+3. Tick **Let the Cloudflare Worker send my approved texts** (or **email**) and press **Save settings**. The page says **Ready** when it is set. You can switch texts and email on separately.
 
 From then on, **Check and send** says *It will be sent from Cloudflare, so this computer may go to sleep*. History shows **From Cloudflare** next to those sends.
 
-**What the Worker keeps.** Your Twilio sign-in and only the people in each approved batch, both sealed, and it clears each message as soon as it is sent. It does not get your contact list. **STOP still works at once**, even with the computer off.
+**What the Worker keeps.** Your Twilio sign-in (or your mail server's) and only the people in each approved batch, both sealed, and it clears each message as soon as it is sent. It does not get your contact list. **STOP still works at once**, even with the computer off. For email, the unsubscribe link in a waiting message works at once too.
 
-**Honest limits.** On Cloudflare's free plan it sends about 10 to 15 texts a minute. A send that gets no clear answer from Twilio pauses and is never repeated for you. Anyone who controls your Cloudflare account could read what is waiting. More in [Cloudflare Worker notes](../CLOUDFLARE.md#sending-while-your-computer-is-off). Email still sends from your computer.
+**Honest limits.** On Cloudflare's free plan it sends about 10 to 15 messages a minute. A send that gets no clear answer pauses and is never repeated for you. Email needs a mail server on port 587 or 465 (Cloudflare does not allow port 25). Bounce and spam reports, and unsubscribes sent by replying, wait for your computer to be on. Anyone who controls your Cloudflare account could read what is waiting. More in [Cloudflare Worker notes](../CLOUDFLARE.md#sending-while-your-computer-is-off).

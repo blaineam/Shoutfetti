@@ -27,7 +27,7 @@ Nothing is texted, emailed or posted until you switch it on. Until then you are 
 
 | Thing | Why | Cost |
 |---|---|---|
-| A Mac that can stay on and plugged in (Linux also works, see [Install](02-install.md#other-computers)) | Shoutfetti runs there. It can sleep once you let a Cloudflare Worker send your approved texts | Free |
+| A Mac that can stay on and plugged in (Linux also works, see [Install](02-install.md#other-computers)) | Shoutfetti runs there. It can sleep once you let a Cloudflare Worker send your approved texts and email | Free |
 | A free Cloudflare account | Hosts your public sign-up page, so customers can reach it even when your computer is off | Free plan |
 | A Twilio account and one phone number | Carries your texts | Twilio charges. See [Register for texting](04-register-twilio.md#what-it-costs) |
 | An email service, for email | Sends your email | Depends on the service |

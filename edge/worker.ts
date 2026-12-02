@@ -13,14 +13,16 @@
 // computer. By default this Worker holds no Twilio or email secret. The one secret it holds is
 // EDGE_KEY, which only lets your computer read the queue and publish pages.
 //
-// The one exception is opt-in: "Send while this computer is off" (edge/sender.ts). The owner
-// switches it on, the computer then gives the Worker the Twilio sign-in (sealed), and the Worker
-// sends texts the computer has already approved. See that file for what it holds and for how long.
+// The one exception is opt-in: "Send while this computer is off" (edge/sender.ts for texts,
+// edge/mailer.ts for email). The owner switches it on, the computer then gives the Worker the Twilio
+// sign-in or the mail server's (sealed), and the Worker sends what the computer has already
+// approved. See those files for what it holds and for how long.
 //
 // No dependencies beyond the shared rules in src/shared, so it can be read in one sitting.
 import { EDGE_VERSION } from '../src/shared/edge-version.ts';
 import { fromAcceptHeader, isLanguage, type Language } from '../src/shared/i18n/core.ts';
-import { actOnTwilio, runSender, SENDER_SCHEMA, senderRequest } from './sender.ts';
+import { actOnUnsubscribe } from './mailer.ts';
+import { actOnTwilio, runSender, SENDER_SCHEMA, SENDER_UPGRADES, senderRequest } from './sender.ts';
 
 
 export interface Statement {
@@ -45,6 +47,8 @@ export interface Env {
   TWILIO_API?: string;
   /** Database calls and fetches one sending run may use; Workers Paid can raise it. */
   SENDER_BUDGET?: string;
+  /** Only for tests: lets email go to a mail server without TLS. A real Worker never accepts that. */
+  ALLOW_PLAIN_SMTP?: string;
 }
 
 const MAX_FORM = 64 * 1024;
@@ -71,7 +75,12 @@ const ready = new WeakMap<Database, Promise<unknown>>();
 function prepared(env: Env): Promise<unknown> {
   let found = ready.get(env.DB);
   if (!found) {
-    found = env.DB.batch(SCHEMA.map((sql) => env.DB.prepare(sql))).catch((error) => {
+    found = env.DB.batch(SCHEMA.map((sql) => env.DB.prepare(sql))).then(async () => {
+      // A database made before a column existed gets it now. Each is tried alone, and "already there" is fine.
+      for (const sql of SENDER_UPGRADES) {
+        try { await env.DB.prepare(sql).run(); } catch { /* already there */ }
+      }
+    }).catch((error) => {
       ready.delete(env.DB);
       throw error;
     });
@@ -261,6 +270,8 @@ async function publicRequest(env: Env, request: Request, now: number): Promise<R
     const body = await limitedBody(request, MAX_FORM);
     if (!body) return text('Too large', 413);
     if (!await enqueue(env, request, body, now)) return text('Busy', 503);
+    // With sending from the Worker on, following the link in a waiting message takes that person off its batch at once.
+    if (link[1] === 'u') await actOnUnsubscribe(env, link[2]!, now);
     return show(env, link[1] === 'u' ? 'unsub-done' : 'confirm-done', await language(env, request));
   }
   return text('Not found', 404);

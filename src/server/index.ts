@@ -25,7 +25,7 @@ const box = SecretBox.fromDataDir(config.dataDir);
 const sender = new Sender(makeContext(db, config, box, receive));
 const mailer = new EmailSender(makeEmailContext(db, config, box));
 const edge = new EdgeSync(sender.ctx, config);
-const cloud = new CloudSender(sender.ctx, edge);
+const cloud = new CloudSender(sender.ctx, edge, () => Date.now(), mailer.ctx);
 if (edge.enabled) sender.ctx.publishPicture = (name, data, type) => edge.publishPicture(name, data, type);
 const publisher = new Publisher({ db, config, box, clock: () => Date.now() });
 

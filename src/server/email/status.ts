@@ -59,8 +59,11 @@ export function emailStatus(db: DB, config: Config): EmailStatus {
   }
   const unknown = Number(db.prepare("SELECT count(*) AS n FROM email_outbox WHERE status = 'unknown'").get()!.n);
   if (unknown) warnings.push(msg('{unknown} email(s) may or may not have been sent. Check them under History.', { unknown: unknown }));
+  const cloudRuns = Number(db.prepare("SELECT count(*) AS n FROM runs WHERE kind = 'email' AND cloud = 'active' AND state IN ('scheduled','sending','paused','held')").get()!.n);
   return {
-    settings, smtp: server('smtp'), imap: server('imap'), live: emailIsLive(db), simulated: emailSimulated(db),
+    settings,
+    cloud: { available: read(db, 'cloudAvailable', false), ready: read(db, 'cloudReady', false), problem: read(db, 'cloudProblem', ''), runs: cloudRuns },
+    smtp: server('smtp'), imap: server('imap'), live: emailIsLive(db), simulated: emailSimulated(db),
     blockers: emailBlockers(db, config), warnings, problem: read(db, 'problem', ''),
     mailboxCheckedAt: read<number | null>(db, 'mailboxCheckedAt', null),
     sesWebhookUrl: `${config.publicOrigin}/hooks/ses`, sendgridWebhookUrl: `${config.publicOrigin}/hooks/sendgrid`,

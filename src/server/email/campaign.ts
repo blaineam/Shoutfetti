@@ -5,15 +5,19 @@ import { getContact } from '../contacts.ts';
 import { audit, type DB, now } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import { applyPlan } from '../plans.ts';
+import { refuseCloudRetry } from '../edge/cloud.ts';
 import { emailFooterProblem } from './eligibility.ts';
 import { newRef } from './ref.ts';
 import { emailIsLive } from './sender.ts';
-import { emailSettings } from './settings.ts';
+import { emailSettings, read } from './settings.ts';
 import { msg } from '../../shared/i18n/core.ts';
 
 export const requireEmailLive = (db: DB) => {
   if (!emailIsLive(db)) throw new UserError(msg('Real email is switched off. Turn it on under Inbox > Email setup, or record a practice send.'), 409);
 };
+
+/** True when the owner switched on sending email from the Cloudflare Worker and the Worker has the mail server's sign-in. */
+const sendsFromCloud = (db: DB): boolean => emailSettings(db).cloudSending && read(db, 'cloudReady', false);
 
 const whole = (value: unknown, max: number) => Math.min(max, Math.max(0, Math.trunc(Number(value) || 0)));
 
@@ -34,9 +38,9 @@ export function startEmailSend(db: DB, campaignId: number, planId: string, optio
     ({ preview, flyer }) => {
       const runId = Number(
         db.prepare(
-          `INSERT INTO runs (campaign_id, kind, actor, at, flyer_name, flyer_doc, state, next_at, wave_size, wave_gap_minutes)
-           VALUES (?, 'email', ?, ?, ?, ?, 'scheduled', ?, ?, ?)`,
-        ).run(campaignId, actor, now(), flyer?.name ?? '', flyer ? JSON.stringify(flyer.doc) : '', sendAt || at, waveSize, waveGap).lastInsertRowid,
+          `INSERT INTO runs (campaign_id, kind, actor, at, flyer_name, flyer_doc, state, next_at, wave_size, wave_gap_minutes, cloud)
+           VALUES (?, 'email', ?, ?, ?, ?, 'scheduled', ?, ?, ?, ?)`,
+        ).run(campaignId, actor, now(), flyer?.name ?? '', flyer ? JSON.stringify(flyer.doc) : '', sendAt || at, waveSize, waveGap, sendsFromCloud(db) ? 'pending' : '').lastInsertRowid,
       );
       // What was approved is what gets stored, so later edits cannot change what goes out.
       const add = db.prepare(
@@ -102,6 +106,7 @@ export function resolveUnknownEmail(db: DB, outboxId: number, action: 'sent' | '
   if (action === 'sent') set("status = 'sent', reason = 'Marked as sent by you'");
   else if (action === 'drop') set("status = 'cancelled', reason = 'You chose not to resend'");
   else if (action === 'retry') {
+    refuseCloudRetry(db, outboxId, 'email_outbox');
     requireEmailLive(db);
     set("status = 'queued', reason = '', tries = 0, not_before = 0, queued_at = ?, attempted_at = NULL", at);
     if (row.run_id) {

@@ -125,21 +125,23 @@ for the mailbox every 5 seconds is about 17,000 requests a day. Check
 
 ## Sending while your computer is off
 
-Optional, and texts only for now (email still sends from your computer). Without it, nothing is
-texted unless your computer is awake, because the computer does the sending. With it, **writing and
-approving still happen on your computer**, but once you approve a send the Worker sends it on
-schedule, so the computer can sleep or be switched off.
+Optional, for texts and for email. Without it, nothing is sent unless your computer is awake,
+because the computer does the sending. With it, **writing and approving still happen on your
+computer**, but once you approve a send the Worker sends it on schedule, so the computer can sleep
+or be switched off. Texts and email are switched on separately.
 
 **Turn it on:** run `npm run setup` once to update the Worker (it adds a once-a-minute timer), then
-open **Inbox**, **Texting setup**, **Send while this computer is off**, tick the box and save. The
-page says *Ready* when the Worker has what it needs.
+open **Inbox**, then **Texting setup** (for texts) or **Email setup** (for email), find **Send while
+this computer is off**, tick the box and save. The page says *Ready* when the Worker has what it
+needs.
 
 **What happens to a send**
 
 1. You write it and press **Check and send**, as usual. Consent, opt-outs, the daily limit and the
    wording are all checked on your computer.
-2. The computer hands the Worker **only that batch**: each person's number and finished message,
-   plus the time, the waves and your sending hours. The Worker never receives your address book.
+2. The computer hands the Worker **only that batch**: each person's number or address and finished
+   message, plus the time and the waves (and, for texts, your sending hours). The Worker never
+   receives your address book.
 3. Once a minute the Worker sends part of the batch through your own Twilio account, inside your
    sending hours, with the same pauses between texts, the same daily limit and the same waves.
 4. **STOP works at once.** A STOP Twilio reports (its signature is checked at the Worker) puts that
@@ -154,16 +156,37 @@ page says *Ready* when the Worker has what it needs.
 
 - Your Twilio sign-in (account SID, auth token, sender), in its database, **sealed**: encrypted with
   a key made from the Worker's secret key, so a copy of the database alone shows nothing.
-- Each waiting message and number, sealed the same way, until it is sent, skipped or cancelled.
+- Each waiting message and number or address, sealed the same way, until it is sent, skipped or
+  cancelled. For email, also your mail server's sign-in.
 - The stop list, as keyed hashes (no readable numbers).
 - It can read all of that while sending, so this is not the same as the encrypted hosted mode
   described in [Hosted mode](HOSTED.md). Anyone who controls your Cloudflare account or can change
   the Worker's code could read what is waiting. Switch the option off and the sign-in is removed.
 
+**Email, specifically**
+
+- The Worker sends through the **same mail server you entered for the computer**, so there is
+  nothing new to sign up for. It opens its own connection to that server and signs in the way the
+  computer does. Cloudflare allows connections to **ports 465 (TLS) and 587 (STARTTLS)**, not to
+  port 25, and Shoutfetti will not hand over a sign-in for an unencrypted connection to a real
+  server. If your server uses port 25, the page says to switch.
+- Each email is built from what the computer handed over, so it is the same message the computer
+  would send: the same words, your postal address, a personal unsubscribe link, the one-click
+  unsubscribe headers and, if there is one, the flyer inside the message. A picture used by several
+  people is kept once, by its fingerprint.
+- **The unsubscribe link in a waiting email works at once**: following it takes that person off the
+  batch. What the Worker cannot do alone is hear about **bounces and spam reports** from your
+  provider, an unsubscribe sent **by replying**, or a click on the link in an **older** email. Those
+  reach your computer, which applies them the next time it is on and before it hands over anything
+  new, so the gap is the time the computer is off.
+- A message the mail server **took but never confirmed** is never sent again for you, and the batch
+  pauses. A server that is busy is tried again later, a little slower each time, and the batch
+  pauses after a few tries.
+
 **Limits to know**
 
 - On Cloudflare's **free plan** a run may make about fifty database calls and requests, so the
-  Worker sends roughly 10 to 15 texts a minute. A 250-person send takes under half an hour. The
+  Worker sends roughly 10 to 15 texts or emails a minute. A 250-person send takes under half an hour. The
   **Workers Paid** plan (about $5 a month) allows far more; set `SENDER_BUDGET` to raise the number
   the Worker uses per run. Pace is also limited by your **Seconds between texts**.
 - A picture text keeps its pictures on the Worker for up to 28 days, so a send with pictures is

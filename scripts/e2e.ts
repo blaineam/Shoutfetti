@@ -508,6 +508,10 @@ try {
   await button('Switch real email on').click();
   await page.getByRole('heading', { name: 'Real email is ON' }).waitFor();
   await page.getByText('SIMULATED MAIL SERVER').waitFor();
+  // Sending from the Worker is offered for email too, but needs a Worker: with none here it says what to do.
+  await page.getByRole('heading', { name: 'Send while this computer is off' }).waitFor();
+  await page.getByText(/Run npm run setup to update it/).waitFor();
+  assert.equal(await page.getByLabel('Let the Cloudflare Worker send my approved email').count(), 0);
   await page.screenshot({ path: join(shots, 'email-setup.png'), fullPage: true });
   step('email setup, connection test and the on switch');
 

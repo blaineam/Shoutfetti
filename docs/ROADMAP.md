@@ -45,9 +45,10 @@
 
 ## Hosted mode (optional)
 
-- [x] [Let the Worker send approved texts](CLOUDFLARE.md#sending-while-your-computer-is-off) so the
-  computer can sleep. Built and tested on Cloudflare's local runtime, never on a real account
-- [ ] The same for approved email (needs SES or SendGrid over HTTP; SMTP cannot run on a Worker)
+- [x] [Let the Worker send approved texts and email](CLOUDFLARE.md#sending-while-your-computer-is-off)
+  so the computer can sleep. Built and tested on Cloudflare's local runtime, never on a real account
+  (email: never against a real TLS mail server)
+- [ ] Let the Worker act on bounce and spam reports and unsubscribe-by-reply itself
 - [ ] [Run everything on Cloudflare](HOSTED.md), encrypted so only the owner's passkey opens it, for
   people with no always-on computer. Design written; nothing built yet
 

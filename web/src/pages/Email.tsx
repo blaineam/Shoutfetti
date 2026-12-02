@@ -155,6 +155,19 @@ function Setup({ status, reload }: { status: EmailStatus; reload: () => Promise<
         <p className="muted">{t('Subscribe the topic to this HTTPS address:')} <code>{status.sesWebhookUrl}</code></p>
         {text('sendgridKey', msg('SendGrid: signed event webhook verification key'))}
         <p className="muted">{t('Point the event webhook at this address:')} <code>{status.sendgridWebhookUrl}</code></p>
+        <h2>{t('Send while this computer is off')}</h2>
+        <p className="muted">{t('When you approve a send, the Cloudflare Worker keeps that batch and sends it on schedule, even if this computer is asleep. It holds your mail server sign-in, and only the people in each approved batch, sealed, and clears them when done. Writing and approving still happen here.')}</p>
+        {status.cloud.available ? (
+          <>
+            <p><label className="check"><input type="checkbox" checked={form.cloudSending} onChange={(e) => setForm({ ...form, cloudSending: e.target.checked })} />{' '}{t('Let the Cloudflare Worker send my approved email')}</label></p>
+            {status.settings.cloudSending && status.cloud.ready && !status.cloud.problem && <p className="notice good">{t('Ready: new sends will go from the Cloudflare Worker.')}</p>}
+            {status.settings.cloudSending && !status.cloud.ready && !status.cloud.problem && <p className="muted">{t('Setting up the Worker…')}</p>}
+            <p className="muted">{t('Bounce and spam reports, and unsubscribes sent by replying, are applied the next time this computer is on.')}</p>
+          </>
+        ) : (
+          <p className="muted">{t('This needs your public pages on a Cloudflare Worker, up to date. Run npm run setup to update it.')}</p>
+        )}
+        {status.cloud.problem && <p className="notice bad">{tm(status.cloud.problem)}</p>}
         <p><button className="primary" disabled={busy}>{t('Save email settings')}</button></p>
       </form>
 

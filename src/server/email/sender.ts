@@ -28,6 +28,61 @@ type Row = Record<string, any>;
 export const unsubscribeUrl = (ctx: Pick<EmailContext, 'db' | 'config' | 'clock'>, address: string) =>
   `${ctx.config.publicOrigin}/u/${makeToken(ctx.db, { purpose: 'unsubscribe', address, at: ctx.clock() })}`;
 
+/** Why this message must not go out now, or ''. Shared with the hand-over to the Cloudflare Worker. */
+export function emailRowBlocker(db: DB, row: Row, now: number): string {
+  if (findLeftover(row.subject) || findLeftover(row.body)) return msg('Contains something that looks like a placeholder');
+  if (row.kind === 'campaign') {
+    if (!row.contact_id) return msg('The contact was deleted');
+    const c = getContact(db, row.contact_id);
+    if (c.email !== row.to_email) return msg('Their email address changed');
+    return emailFooterProblem(db) ?? emailBlocker(db, c);
+  }
+  if (now - Number(row.queued_at) > SHORT_LIVED_MS) return msg('Too old to send');
+  if (row.kind === 'confirm') {
+    return db.prepare('SELECT 1 FROM email_signups WHERE email = ?').get(row.to_email) && !isSuppressed(db, 'email', row.to_email)
+      ? '' : msg('No longer waiting for confirmation');
+  }
+  return isSuppressed(db, 'email', row.to_email) ? msg('That address has unsubscribed') : '';
+}
+
+/** One person's finished message: also what the Worker is handed, so both senders send the same words. */
+export async function buildOutgoing(ctx: EmailContext, row: Row, run: Row | undefined): Promise<Outgoing> {
+  const { db, config } = ctx;
+  const settings = emailSettings(db);
+  const message: Outgoing = {
+    from: { name: settings.fromName || getSettings(db).businessName, address: settings.fromAddress },
+    replyTo: settings.replyTo || undefined,
+    to: row.to_email, subject: row.subject, text: '', html: '',
+    headers: { 'X-Shoutfetti-Id': row.ref },
+  };
+  let composed: Composed;
+  if (row.kind === 'confirm') {
+    const request = db.prepare('SELECT details FROM email_signups WHERE email = ?').get(row.to_email);
+    composed = composeConfirmation(db, row.body, languageFor(db, request ? JSON.parse(request.details as string).language : ''));
+  } else {
+    const flyerDoc: string = run?.flyer_doc || row.flyer_doc;
+    let picture: { src: string; alt: string } | undefined;
+    if (flyerDoc) {
+      const doc = JSON.parse(flyerDoc) as FlyerDoc;
+      const prepared = prepareFlyer(db, doc, JSON.parse(row.flyer_values), languageFor(db, row.contact_id ? getContact(db, row.contact_id).language : ''));
+      if (prepared.problems.length) throw new Error(`Flyer: ${prepared.problems.map((p) => p.message).join('; ')}`);
+      message.inline = { cid: PICTURE_ID, data: await drawFlyer(db, doc, prepared, 'mms') };
+      picture = { src: `cid:${PICTURE_ID}`, alt: prepared.wording.filter(Boolean).join('. ') || 'Flyer' };
+    }
+    const url = unsubscribeUrl(ctx, row.to_email);
+    const own = row.contact_id ? getContact(db, row.contact_id).language : '';
+    composed = composeCampaign(db, { subject: row.subject, body: row.body }, url, picture, undefined, languageFor(db, own));
+    // One-click unsubscribe, RFC 8058. A mail address is offered only if its mail gets read.
+    const links = [`<${url}>`];
+    if (settings.unsubscribeAddress && serverLogin(db, ctx.box, 'imap')) {
+      links.push(`<mailto:${settings.unsubscribeAddress}?subject=unsubscribe%20${url.slice(`${config.publicOrigin}/u/`.length)}>`);
+    }
+    message.headers['List-Unsubscribe'] = links.join(', ');
+    message.headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
+  }
+  return Object.assign(message, composed);
+}
+
 export class EmailSender {
   ctx: EmailContext;
   #busy = false;
@@ -102,7 +157,7 @@ export class EmailSender {
       return;
     }
     await this.#campaignStep(smtp, now);
-    db.exec(`UPDATE runs SET state = 'done', note = '' WHERE kind = 'email' AND state IN ('scheduled','sending')
+    db.exec(`UPDATE runs SET state = 'done', note = '' WHERE kind = 'email' AND cloud = '' AND state IN ('scheduled','sending')
       AND NOT EXISTS (SELECT 1 FROM email_outbox WHERE run_id = runs.id AND status IN ('queued','sending'))`);
   }
 
@@ -111,13 +166,13 @@ export class EmailSender {
     if (heartbeat !== null && now - heartbeat <= MISSED_AFTER_MS) return;
     this.ctx.db.prepare(
       `UPDATE runs SET state = 'held', note = 'Missed its time while Shoutfetti was off or offline. Send it now, or cancel.'
-        WHERE kind = 'email' AND state IN ('scheduled','sending') AND next_at < ?`,
+        WHERE kind = 'email' AND cloud = '' AND state IN ('scheduled','sending') AND next_at < ?`,
     ).run(now - MISSED_AFTER_MS);
   }
 
   async #campaignStep(smtp: ServerLogin, now: number): Promise<void> {
     const { db } = this.ctx;
-    const run = db.prepare("SELECT * FROM runs WHERE kind = 'email' AND state IN ('scheduled','sending') AND next_at <= ? ORDER BY next_at, id LIMIT 1").get(now);
+    const run = db.prepare("SELECT * FROM runs WHERE kind = 'email' AND cloud = '' AND state IN ('scheduled','sending') AND next_at <= ? ORDER BY next_at, id LIMIT 1").get(now);
     if (!run) return;
     const later = (at: number, note: string) =>
       db.prepare('UPDATE runs SET next_at = ?, note = ? WHERE id = ?').run(at, note, run.id as number);
@@ -140,58 +195,8 @@ export class EmailSender {
         waveDone ? msg('Waiting for the next wave.') : '', run.id as number);
   }
 
-  #blocker(row: Row, now: number): string {
-    const { db } = this.ctx;
-    if (findLeftover(row.subject) || findLeftover(row.body)) return msg('Contains something that looks like a placeholder');
-    if (row.kind === 'campaign') {
-      if (!row.contact_id) return msg('The contact was deleted');
-      const c = getContact(db, row.contact_id);
-      if (c.email !== row.to_email) return msg('Their email address changed');
-      return emailFooterProblem(db) ?? emailBlocker(db, c);
-    }
-    if (now - Number(row.queued_at) > SHORT_LIVED_MS) return msg('Too old to send');
-    if (row.kind === 'confirm') {
-      return db.prepare('SELECT 1 FROM email_signups WHERE email = ?').get(row.to_email) && !isSuppressed(db, 'email', row.to_email)
-        ? '' : msg('No longer waiting for confirmation');
-    }
-    return isSuppressed(db, 'email', row.to_email) ? msg('That address has unsubscribed') : '';
-  }
-
-  async #build(row: Row, run: Row | undefined): Promise<Outgoing> {
-    const { db, config } = this.ctx;
-    const settings = emailSettings(db);
-    const message: Outgoing = {
-      from: { name: settings.fromName || getSettings(db).businessName, address: settings.fromAddress },
-      replyTo: settings.replyTo || undefined,
-      to: row.to_email, subject: row.subject, text: '', html: '',
-      headers: { 'X-Shoutfetti-Id': row.ref },
-    };
-    let composed: Composed;
-    if (row.kind === 'confirm') {
-      const request = db.prepare('SELECT details FROM email_signups WHERE email = ?').get(row.to_email);
-      composed = composeConfirmation(db, row.body, languageFor(db, request ? JSON.parse(request.details as string).language : ''));
-    } else {
-      const flyerDoc: string = run?.flyer_doc || row.flyer_doc;
-      let picture: { src: string; alt: string } | undefined;
-      if (flyerDoc) {
-        const doc = JSON.parse(flyerDoc) as FlyerDoc;
-        const prepared = prepareFlyer(db, doc, JSON.parse(row.flyer_values), languageFor(db, row.contact_id ? getContact(db, row.contact_id).language : ''));
-        if (prepared.problems.length) throw new Error(`Flyer: ${prepared.problems.map((p) => p.message).join('; ')}`);
-        message.inline = { cid: PICTURE_ID, data: await drawFlyer(db, doc, prepared, 'mms') };
-        picture = { src: `cid:${PICTURE_ID}`, alt: prepared.wording.filter(Boolean).join('. ') || 'Flyer' };
-      }
-      const url = unsubscribeUrl(this.ctx, row.to_email);
-      const own = row.contact_id ? getContact(db, row.contact_id).language : '';
-      composed = composeCampaign(db, { subject: row.subject, body: row.body }, url, picture, undefined, languageFor(db, own));
-      // One-click unsubscribe, RFC 8058. A mail address is offered only if its mail gets read.
-      const links = [`<${url}>`];
-      if (settings.unsubscribeAddress && serverLogin(db, this.ctx.box, 'imap')) {
-        links.push(`<mailto:${settings.unsubscribeAddress}?subject=unsubscribe%20${url.slice(`${config.publicOrigin}/u/`.length)}>`);
-      }
-      message.headers['List-Unsubscribe'] = links.join(', ');
-      message.headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
-    }
-    return Object.assign(message, composed);
+  #build(row: Row, run: Row | undefined): Promise<Outgoing> {
+    return buildOutgoing(this.ctx, row, run);
   }
 
   /** Returns true if the mail server was contacted. */
@@ -212,7 +217,7 @@ export class EmailSender {
     const current = db.prepare('SELECT * FROM email_outbox WHERE id = ?').get(id);
     if (!current || current.status !== 'queued' || !emailIsLive(db)) return false;
     if (run && db.prepare('SELECT state FROM runs WHERE id = ?').get(run.id as number)?.state !== 'sending') return false;
-    const blocked = this.#blocker(current, now);
+    const blocked = emailRowBlocker(db, current, now);
     if (blocked) {
       set(row.kind === 'campaign' ? 'skipped' : 'cancelled', blocked);
       return false;
