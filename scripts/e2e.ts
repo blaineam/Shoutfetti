@@ -734,9 +734,37 @@ try {
   await page.screenshot({ path: join(shots, 'social-calendar-texts.png') });
   step('calendar: plan a text or email on a day, and scheduled sends show on it');
 
+  // Repeating sends: a message that goes out again by itself, here around Black Friday.
+  await go('Repeating sends');
+  await page.getByRole('heading', { level: 1, name: 'Repeating sends' }).waitFor();
+  await page.getByText(/These send by themselves, with nobody checking first/).waitFor();
+  await button('New repeating send').click();
+  await page.getByRole('combobox', { name: /^How often/ }).selectOption('holiday');
+  await page.getByRole('combobox', { name: /^Holiday/ }).selectOption('black-friday');
+  await page.getByRole('combobox', { name: /^Time of day/ }).selectOption('9');
+  await page.getByText(/^Next:/).waitFor();
+  assert.ok(await button('Start repeating').isDisabled(), 'it asks you to understand that it sends by itself');
+  await page.getByLabel('I understand this sends by itself every time, with nobody checking first.').check();
+  await button('Start repeating').click();
+  await page.getByText(/7 days before Black Friday, every year, at 9 AM/).waitFor();
+  await page.screenshot({ path: join(shots, 'repeating-sends.png') });
+  // A weekly one is always close enough to show on the calendar. Either can be paused.
+  await button('New repeating send').click();
+  await page.getByRole('combobox', { name: /^How often/ }).selectOption('weekly');
+  await page.getByLabel('I understand this sends by itself every time, with nobody checking first.').check();
+  await button('Start repeating').click();
+  await page.getByText(/Every Friday at 9 AM/).waitFor();
+  await go('Social');
+  await button('Calendar').click();
+  await page.locator('.cal-run.planned').first().waitFor();
+  await go('Repeating sends');
+  await button('Pause').first().click();
+  await page.getByText('Paused', { exact: true }).waitFor();
+  step('repeating sends: plan around a holiday and every week, see it on the calendar, pause it');
+
   await go('Contacts');
   await page.setViewportSize({ width: 375, height: 812 });
-  for (const name of ['Home', 'Social', 'Contacts', 'Messages', 'Flyers', 'Labels', 'Inbox', 'Import', 'History', 'Settings']) {
+  for (const name of ['Home', 'Social', 'Contacts', 'Messages', 'Repeating sends', 'Flyers', 'Labels', 'Inbox', 'Import', 'History', 'Settings']) {
     await go(name);
     await page.getByRole('heading', { level: 1, name: name === 'Import' ? 'Import and bulk changes' : name === 'Inbox' ? 'Inbox and setup' : name }).waitFor();
     await page.waitForLoadState('networkidle');
@@ -759,7 +787,7 @@ try {
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await visitor.emulateMedia({ colorScheme: scheme });
-    for (const name of ['Home', 'Social', 'Contacts', 'Messages', 'Flyers', 'Labels', 'Inbox', 'Import', 'History', 'Settings']) {
+    for (const name of ['Home', 'Social', 'Contacts', 'Messages', 'Repeating sends', 'Flyers', 'Labels', 'Inbox', 'Import', 'History', 'Settings']) {
       await go(name);
       await page.getByRole('heading', { level: 1 }).first().waitFor();
       await page.waitForLoadState('networkidle');

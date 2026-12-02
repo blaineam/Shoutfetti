@@ -30,6 +30,10 @@ person, from your own computer.
   customer can opt in to texts. Every change of consent is kept as history.
 - **Messages that never look broken.** Tap to insert a detail and say what to use when someone
   does not have it. A final check blocks anything that still looks like a placeholder.
+- **Repeating sends.** A message that goes out again by itself every month or week, or around a
+  holiday (Valentine's Day, Black Friday and the like) or a date of your own. Birthday-month messages
+  work the same way. Each time is a normal send with the same checks; a missed time is skipped, not
+  sent late, and it can have an end date.
 - **Flyer studio.** More than fifty original designs in every size you need: posts, stories,
   profile pictures and frames, covers for Facebook, X, LinkedIn, YouTube, Bluesky and Pinterest, and
   print. Twenty-five fonts plus your own, photos, shapes and decorations, with a preview for each

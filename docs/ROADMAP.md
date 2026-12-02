@@ -62,7 +62,7 @@
    Nine languages were added alongside it. **No native speaker has reviewed them.**
 5. **Social** — built against a pretend SmartPost, [video](SOCIAL.md#video) included. **Only a first
    run with the real service: one video scheduled and cancelled (2026-12-01).** A redesign around a Home page came with it.
-6. **More** — birthday and reorder automations, extra workspaces, support tickets.
+6. **More** — repeating sends (built: monthly, weekly and holiday sends, birthday months), reorder reminders, extra workspaces, support tickets.
 
 ## Not yet tried on real equipment
 

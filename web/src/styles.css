@@ -284,6 +284,9 @@ button.cal-post.s-failed, button.cal-post.s-held, button.cal-post.s-unknown, but
 .cal-menu button { display: flex; align-items: center; gap: .35rem; min-height: 0; padding: .25rem .4rem; font-size: .75rem; justify-content: flex-start; }
 .cal-menu svg { width: .9rem; height: .9rem; flex: none; }
 button.cal-run { border-left-color: var(--accent-2); }
+button.cal-run.planned { border-left-style: dashed; background: var(--card-2); }
+li.schedule { padding: .6rem 0; }
+li.schedule .small { font-size: .82rem; margin: .2rem 0 0; padding-left: 1.1rem; }
 button.cal-run .cal-line svg { width: .8rem; height: .8rem; }
 button.cal-run.s-done { border-left-color: var(--good); }
 button.cal-run.s-failed, button.cal-run.s-paused, button.cal-run.s-held { border-left-color: var(--warn); }

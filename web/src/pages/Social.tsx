@@ -4,7 +4,8 @@ import type { SocialMedia, SocialPost, SocialStatus } from '../../../src/shared/
 import { api, useLoad } from '../api.ts';
 import { Dialog, ErrorNote, PageHead, Tabs, useAction } from '../ui.tsx';
 import { mayLeave } from '../unsaved.ts';
-import { Calendar, type CalendarRun } from './SocialCalendar.tsx';
+import { Calendar, type CalendarRun, type PlannedRepeat } from './SocialCalendar.tsx';
+import type { Schedule } from './Schedules.tsx';
 import { type ComposerDraft, Composer, newDraft } from './SocialComposer.tsx';
 import { SocialConnection } from './SocialConnection.tsx';
 import { PostDetails } from './SocialDetails.tsx';
@@ -21,6 +22,8 @@ export function Social({ action }: { action: string }) {
   const media = useLoad<SocialMedia[]>('/api/social/media');
   const posts = useLoad<SocialPost[]>('/api/social/posts');
   const runs = useLoad<CalendarRun[]>('/api/runs');
+  const repeats = useLoad<{ schedules: Schedule[] }>('/api/schedules');
+  const planned: PlannedRepeat[] = (repeats.data?.schedules ?? []).flatMap((s) => s.upcoming.map((at) => ({ at, name: s.name, channel: s.channel })));
   const [tab, setTab] = useState<Tab>(action === 'library' || action === 'connection' ? action : 'calendar');
   const [draft, setDraft] = useState<ComposerDraft | null>(() => (action === 'new' ? newDraft() : null));
   const [open, setOpen] = useState<number | null>(null);
@@ -96,7 +99,7 @@ export function Social({ action }: { action: string }) {
           <Calendar
             posts={(posts.data ?? []).filter((p) => p.state !== 'cancelled')} accounts={accounts} media={media.data ?? []}
             outside={status.data?.connected ? outside.data?.posts ?? [] : []} onOpenOutside={setOpenOutside}
-            runs={runs.data ?? []} onOpenRun={() => { location.hash = '#/history'; }}
+            runs={runs.data ?? []} planned={planned} onOpenRun={() => { location.hash = '#/history'; }}
             onPlan={(channel, at) => { location.hash = `#/messages/${channel === 'email' ? 'email' : 'text'}@${at}`; }}
             onOpen={setOpen} onDay={(at) => { setDone(''); setDraft(newDraft(at)); }}
           />

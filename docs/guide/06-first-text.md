@@ -114,3 +114,7 @@ By default **Twilio** answers STOP and HELP, and Shoutfetti stays quiet. You can
 Just before each text, Shoutfetti checks again that real texting is still on, the send is not paused, the person is still opted in, and nothing looks like a leftover placeholder. It also reads recent incoming texts from Twilio, so a STOP that came in while your Mac was off is applied first. If it cannot check, it sends nothing. The full list is in [Going live with texting](../TEXTING.md#how-sending-stays-safe).
 
 Next: [Email](07-email.md).
+
+## Sending the same message again
+
+To send a message every month, every week or around a holiday without remembering to, use a [repeating send](17-repeating-sends.md).

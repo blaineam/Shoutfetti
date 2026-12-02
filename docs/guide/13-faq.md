@@ -19,6 +19,10 @@ Shoutfetti is free and open source (AGPL-3.0). The services you connect have the
 
 On your computer, in your [data folder](14-glossary.md#data-folder). There is no tracking. If you use a Cloudflare Worker, sign-ups and replies pass through Cloudflare for a few seconds until your computer collects them. See [What Cloudflare can see](03-public-pages-cloudflare.md#what-cloudflare-can-see).
 
+### Can it send by itself every month, or around a holiday?
+
+Yes. A [repeating send](17-repeating-sends.md) goes out again on its own: every month or week, or a set number of days before a holiday such as Valentine's Day or Black Friday, or before a date of your own. A birthday message to people whose birthday is that month works the same way. They send without asking, so each one can have an end date, can be paused or skipped, and a time that was missed is skipped rather than sent late.
+
 ### Does my computer have to stay on?
 
 To **write and approve** a send and to look at History, the computer has to be on (or reachable). To **send**, it does not have to stay on if you use a Cloudflare Worker and switch on [Send while this computer is off](03-public-pages-cloudflare.md#send-while-this-computer-is-off), for texts, for email or both: once you approve a send, the Worker sends it on schedule. Without that option nothing is sent until the computer is back. The Worker also keeps your sign-up page up and catches STOP replies while the computer is off. Bounce and spam reports, and unsubscribes sent by replying, wait for the computer to be on. Posts already **Scheduled** in SmartPost publish with the computer off, too.

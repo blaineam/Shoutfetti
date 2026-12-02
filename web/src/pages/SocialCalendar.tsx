@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Mail, MessageSquareText, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Mail, MessageSquareText, Plus, Repeat } from 'lucide-react';
 import { useState } from 'react';
 import type { OutsidePost, SocialAccount, SocialMedia, SocialPost } from '../../../src/shared/social.ts';
 import { clockTime, OutsideRow, PlatformBadge, PostRow } from './socialParts.tsx';
@@ -6,6 +6,9 @@ import { language, t } from '../i18n.ts';
 
 /** Where the week starts on Sunday. */
 const SUNDAY_FIRST = ['en', 'ja', 'ko', 'pt-BR'];
+/** A repeating send that is coming up, from /api/schedules. */
+export interface PlannedRepeat { at: number; name: string; channel: 'sms' | 'email' }
+
 /** A text or email campaign, as /api/runs lists it. */
 export interface CalendarRun { id: number; kind: string; channel: 'sms' | 'email'; name: string; state: string; at: string; nextAt: number }
 
@@ -13,8 +16,8 @@ export interface CalendarRun { id: number; kind: string; channel: 'sms' | 'email
 export const runTime = (r: CalendarRun) => (['scheduled', 'sending', 'paused', 'held'].includes(r.state) && r.nextAt ? r.nextAt : Date.parse(r.at));
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
-export function Calendar({ posts, outside, runs, accounts, media, onOpen, onOpenOutside, onOpenRun, onDay, onPlan }: {
-  posts: SocialPost[]; outside: OutsidePost[]; runs: CalendarRun[]; accounts: SocialAccount[]; media: SocialMedia[]; onOpen: (id: number) => void;
+export function Calendar({ posts, outside, runs, planned, accounts, media, onOpen, onOpenOutside, onOpenRun, onDay, onPlan }: {
+  posts: SocialPost[]; outside: OutsidePost[]; runs: CalendarRun[]; planned: PlannedRepeat[]; accounts: SocialAccount[]; media: SocialMedia[]; onOpen: (id: number) => void;
   onOpenOutside: (id: number) => void; onOpenRun: (id: number) => void; onDay: (at: number) => void; onPlan: (channel: 'sms' | 'email', at: number) => void;
 }) {
   const [planning, setPlanning] = useState<string | null>(null);
@@ -24,11 +27,12 @@ export function Calendar({ posts, outside, runs, accounts, media, onOpen, onOpen
   const length = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const cells = Array.from({ length: Math.ceil((offset + length) / 7) * 7 }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i - offset + 1));
   // Posts made here and posts made in SmartPost, together in time order.
-  type Entry = { at: number; key: string; mine?: SocialPost; theirs?: OutsidePost; run?: CalendarRun };
+  type Entry = { at: number; key: string; mine?: SocialPost; theirs?: OutsidePost; run?: CalendarRun; plan?: PlannedRepeat };
   const inMonth = [
     ...posts.map((p): Entry => ({ at: p.scheduledAt, key: `p${p.id}`, mine: p })),
     ...outside.map((p): Entry => ({ at: p.scheduledAt, key: `o${p.ids[0]}`, theirs: p })),
     ...runs.filter((r) => r.kind !== 'practice' && r.state !== 'cancelled').map((r): Entry => ({ at: runTime(r), key: `r${r.id}`, run: r })),
+    ...planned.map((p, i): Entry => ({ at: p.at, key: `p${i}-${p.at}`, plan: p })),
   ].filter(({ at }) => new Date(at).getMonth() === month.getMonth() && new Date(at).getFullYear() === month.getFullYear())
     .sort((a, b) => a.at - b.at);
   const move = (by: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + by, 1));
@@ -69,7 +73,15 @@ export function Calendar({ posts, outside, runs, accounts, media, onOpen, onOpen
                   <button type="button" onClick={() => { setPlanning(null); onPlan('email', new Date(d.getFullYear(), d.getMonth(), d.getDate(), 10).getTime()); }}><Mail aria-hidden="true" />{t('Email')}</button>
                 </div>
               )}
-              {!outsideMonth && day.map(({ key, at, mine, theirs, run }) => {
+              {!outsideMonth && day.map(({ key, at, mine, theirs, run, plan }) => {
+                if (plan) {
+                  return (
+                    <button type="button" key={key} className="cal-post cal-run planned" onClick={() => { location.hash = '#/schedules'; }}>
+                      <span className="cal-line">{clockTime(at)}<Repeat aria-label={t('Repeating')} />{plan.channel === 'email' ? <Mail aria-label={t('Email')} /> : <MessageSquareText aria-label={t('Text')} />}</span>
+                      <span className="cal-text">{plan.name}</span>
+                    </button>
+                  );
+                }
                 if (run) {
                   return (
                     <button type="button" key={key} className={`cal-post cal-run s-${run.state}`} onClick={() => onOpenRun(run.id)}>
@@ -104,9 +116,14 @@ export function Calendar({ posts, outside, runs, accounts, media, onOpen, onOpen
       <div className="agenda">
         {inMonth.length === 0 && <p className="muted">{t('Nothing planned this month.')}</p>}
         <ul className="list">
-          {inMonth.map(({ key, at, mine, theirs, run }) => (
+          {inMonth.map(({ key, at, mine, theirs, run, plan }) => (
             <li key={key}>
-              {run ? (
+              {plan ? (
+                <button type="button" className="item button" onClick={() => { location.hash = '#/schedules'; }}>
+                  <span><strong>{plan.name}</strong><br /><span className="muted">{new Date(at).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}</span></span>
+                  <span className="badge">{t('Repeating')}</span>
+                </button>
+              ) : run ? (
                 <button type="button" className="item button" onClick={() => onOpenRun(run.id)}>
                   <span><strong>{run.name}</strong><br /><span className="muted">{new Date(at).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}</span></span>
                   <span className="badge">{run.channel === 'email' ? t('Email') : t('Text')}</span>

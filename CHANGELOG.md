@@ -17,6 +17,21 @@ been run against the real Twilio or an email provider.
 - Uploads from a newer Node no longer fail with "The upload was interrupted": SmartPost's upload grant carries a
   `Content-Length`, and ours was added a second time.
 
+### Repeating sends
+- **A message that goes out again by itself** ([guide](docs/guide/17-repeating-sends.md)). Every month
+  (a day from 1 to 28, or the last), every week, a number of days before a holiday every year (21
+  United States holidays and the first days of the seasons, with Easter and Thanksgiving worked out),
+  or before a date of your own. A birthday message can go to people whose birthday is *this* or
+  *next* month, counted at the time it goes out. Under Repeating sends; upcoming ones also show on
+  the calendar. As chosen, they **send without asking**, so the care is around it: each time is a
+  fresh, ordinary send (consent, STOP, sending hours, daily limit and the Worker all as usual); a
+  time missed by more than a day and a half is skipped, not sent late; there is an optional end date,
+  pause, and skip-the-next-one; every time is recorded (sent to how many, or why skipped); a time can
+  be lost to a crash but never sent twice; and a warning appears when repeating texts could go out
+  more often than the sign-up page promises. Creating or changing one needs a signed-in passkey
+  session, not an API token. Not built: reorder reminders, and holidays outside the United States
+  (use a date of your own).
+
 ### Sending while the computer is off
 - **The Worker can send your approved texts** ([docs](docs/CLOUDFLARE.md#sending-while-your-computer-is-off)).
   Optional, switched on under Inbox > Texting setup. You still write and approve on the computer; the

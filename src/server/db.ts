@@ -276,6 +276,36 @@ const MIGRATIONS = [
   -- The state last told to the Worker (pause, resume, cancel), to know what still needs saying.
   ALTER TABLE runs ADD COLUMN cloud_pushed TEXT NOT NULL DEFAULT '';
   `,
+  // 9: repeating sends
+  `
+  -- A message that goes out again on a schedule: every month or week, or around a holiday or a date.
+  CREATE TABLE schedules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id),
+    -- The message to repeat. Each time, a fresh copy of it is sent, because one message goes to a person only once.
+    campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    rule TEXT NOT NULL,
+    -- '' for the message's own audience; 'this' or 'next' to send to people whose birthday is in that month.
+    birthdays TEXT NOT NULL DEFAULT '',
+    -- After this moment it stops repeating. 0 means never.
+    ends_at INTEGER NOT NULL DEFAULT 0,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    next_at INTEGER NOT NULL,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+  );
+  -- Every time one came due, so nothing is sent twice however often the app restarts.
+  CREATE TABLE schedule_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    schedule_id INTEGER NOT NULL REFERENCES schedules(id) ON DELETE CASCADE,
+    due_at INTEGER NOT NULL, at INTEGER NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('sending','sent','skipped')),
+    note TEXT NOT NULL DEFAULT '', run_id INTEGER, queued INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (schedule_id, due_at)
+  );
+  -- The copies a schedule makes are listed under the schedule, not among the messages.
+  ALTER TABLE campaigns ADD COLUMN schedule_id INTEGER;
+  `,
 ];
 
 export const DB_FILE = 'shoutfetti.db';

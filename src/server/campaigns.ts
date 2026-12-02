@@ -29,7 +29,7 @@ const fromRow = (r: Row): Campaign => ({
 });
 
 export function listCampaigns(db: DB): Campaign[] {
-  return db.prepare('SELECT * FROM campaigns WHERE workspace_id = 1 ORDER BY updated_at DESC, id DESC').all()
+  return db.prepare('SELECT * FROM campaigns WHERE workspace_id = 1 AND schedule_id IS NULL ORDER BY updated_at DESC, id DESC').all()
     .map((r) => fromRow(r as Row));
 }
 

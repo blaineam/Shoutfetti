@@ -83,3 +83,7 @@ The consent, privacy and automatic messages are translated by AI. **No native sp
 - [ ] After sending, I will check **History** and **Inbox**.
 
 Next: [Troubleshooting](12-troubleshooting.md).
+
+## Repeating sends and how often you text
+
+Your sign-up page tells people how many texts to expect a month. [Repeating sends](17-repeating-sends.md) send by themselves, so they can add up without you noticing. Shoutfetti warns you when your repeating texts could go out more often than that promise. Keep to it: texting people more often than you told them is the quickest way to lose their trust, and to be reported.

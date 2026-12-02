@@ -8,6 +8,8 @@ import * as auth from './auth.ts';
 import { createBackup, listBackups } from './backup.ts';
 import { applyBulk, BULK_KINDS, type BulkKind, exportContacts, previewBulk, resultsCsv, templateCsv } from './bulk.ts';
 import * as campaigns from './campaigns.ts';
+import * as schedules from './schedules.ts';
+import { HOLIDAYS, holidayOn, parseRule, upcoming as upcomingTimes } from '../shared/schedule.ts';
 import type { Config } from './config.ts';
 import { consentHistory, createContact, deleteContact, editContact, getContact, listContacts, setConsent } from './contacts.ts';
 import type { DB } from './db.ts';
@@ -438,6 +440,36 @@ export function createApp(
     campaigns.deleteCampaign(db, id(c), need(c, 'edit').actor);
     return c.json({ ok: true });
   });
+  // Repeating sends. They send without asking, so changing them needs a signed-in person, not a token.
+  app.get('/api/schedules', (c) => {
+    need(c, 'read');
+    const at = texting.clock();
+    const year = new Date(at).getUTCFullYear();
+    const holidays = HOLIDAYS.map((h) => {
+      const date = [year, year + 1].map((y) => holidayOn(h.key, y)!).find((d) => Date.UTC(d.year, d.month - 1, d.day) + 86_400_000 > at)!;
+      return { key: h.key, name: h.name, ...date };
+    });
+    return c.json({ schedules: schedules.listSchedules(db, at), zone: schedules.zoneOf(db), holidays, warning: schedules.frequencyWarning(db) });
+  });
+  app.post('/api/schedules/preview', async (c) => {
+    need(c, 'read');
+    const parsed = parseRule((await body<{ rule?: unknown }>(c)).rule);
+    if ('error' in parsed) throw new UserError(parsed.error);
+    return c.json({ times: upcomingTimes(parsed.rule, texting.clock(), schedules.zoneOf(db), 6) });
+  });
+  app.post('/api/schedules', async (c) => {
+    const who = needSession(c);
+    return c.json(schedules.saveSchedule(db, await body(c), who.actor, texting.clock()), 201);
+  });
+  app.put('/api/schedules/:id', async (c) => {
+    const who = needSession(c);
+    return c.json(schedules.saveSchedule(db, await body(c), who.actor, texting.clock(), id(c)));
+  });
+  app.delete('/api/schedules/:id', (c) => {
+    schedules.deleteSchedule(db, id(c), needSession(c).actor, texting.clock());
+    return c.json({ ok: true });
+  });
+  app.post('/api/schedules/:id/skip', (c) => c.json(schedules.skipNext(db, id(c), needSession(c).actor, texting.clock())));
   // Changes nothing, but previews unsaved drafts, so it is a POST.
   app.post('/api/preview', async (c) => {
     need(c, 'read');

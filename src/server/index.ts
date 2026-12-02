@@ -16,6 +16,7 @@ import { receive } from './texting/inbound.ts';
 import { isLive, Sender } from './texting/sender.ts';
 import { makeContext } from './texting/status.ts';
 import { CloudSender } from './edge/cloud.ts';
+import { runDue } from './schedules.ts';
 import { EdgeSync } from './edge/sync.ts';
 
 const config = loadConfig();
@@ -43,6 +44,9 @@ function housekeeping() {
 }
 housekeeping();
 const timer = setInterval(housekeeping, 3600 * 1000);
+// Repeating sends are looked at every half minute, and only once the Worker's mailbox has been read,
+// so a STOP that arrived while this computer was off is applied before anything new is planned.
+setInterval(() => { if (edge.fresh()) runDue(db, Date.now()); }, 30_000);
 let held = false;
 const sending = setInterval(() => {
   edge.tick().catch((error: Error) => console.error(`CLOUDFLARE WORKER: ${error.stack}`));
