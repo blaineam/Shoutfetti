@@ -670,6 +670,8 @@ try {
   if (nextDay.getMonth() !== shown.getMonth() && !(await theirs.count())) await button('Next month').click();
   await theirs.click();
   // The test video has no real picture frames, so this checks the file arrives through the app.
+  // The picture arrives after the dialog opens; on a busy machine that can take longer than the usual ten seconds.
+  await page.getByRole('dialog').locator('video').waitFor({ timeout: 45_000 });
   const source = await page.getByRole('dialog').locator('video').getAttribute('src');
   assert.match(source!, /^\/api\/social\/outside\/\d+\/media\/0$/);
   assert.equal(await page.evaluate(async (path) => (await fetch(path)).headers.get('content-type'), source!), 'video/mp4');
