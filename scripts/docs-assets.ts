@@ -288,6 +288,13 @@ export const DOCS_JS = `(function () {
   var loading = false;
   var selected = -1;
 
+  // Both addresses come from the build, but they are checked anyway: only a relative path (no scheme,
+  // no leading slash) is ever put into a link or a script tag.
+  function relativePath(value) {
+    var v = String(value == null ? '' : value);
+    return /^(?![a-zA-Z][a-zA-Z0-9+.-]*:)(?![\\/\\\\])[^\\u0000-\\u001f]*$/.test(v) ? v : null;
+  }
+
   function load(then) {
     if (index) return then();
     if (window.__SF_SEARCH) { index = window.__SF_SEARCH; return then(); }
@@ -295,7 +302,9 @@ export const DOCS_JS = `(function () {
     loading = true;
     status.textContent = 'Loading the search...';
     var script = document.createElement('script');
-    script.src = body.getAttribute('data-search');
+    var searchPath = relativePath(body.getAttribute('data-search'));
+    if (!searchPath) { loading = false; status.textContent = 'Search could not be loaded.'; return; }
+    script.src = searchPath;
     script.onload = function () { index = window.__SF_SEARCH || []; loading = false; status.textContent = ''; then(); };
     script.onerror = function () { loading = false; status.textContent = 'Search could not be loaded.'; };
     document.head.appendChild(script);
@@ -372,7 +381,9 @@ export const DOCS_JS = `(function () {
     found.forEach(function (entry) {
       var li = document.createElement('li');
       var a = document.createElement('a');
-      a.href = root + entry.u;
+      var target = relativePath(root + entry.u);
+      if (!target) return;
+      a.href = target;
       var title = document.createElement('span');
       mark(title, entry.h ? entry.p + ': ' + entry.h : entry.p, terms);
       var small = document.createElement('small');

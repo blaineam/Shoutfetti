@@ -6,6 +6,9 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 (one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
 been run against the real Twilio or an email provider.
 
+### Docs
+- The guide's search only puts relative addresses into its results and script tag (code-scanning hardening).
+
 ### Sending while the computer is off
 - **The Worker can send your approved texts** ([docs](docs/CLOUDFLARE.md#sending-while-your-computer-is-off)).
   Optional, switched on under Inbox > Texting setup. You still write and approve on the computer; the
