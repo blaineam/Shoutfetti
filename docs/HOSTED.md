@@ -34,6 +34,36 @@ owner is signed in with her passkey (or while she has approved a send).
   during an unlock window. It also does not hide that the account exists, or
   message counts and times.
 
+## Rolling passkeys
+
+Adding, removing and recovery codes already work on the Mac install. Hosted mode
+keeps all of that and adds what encryption needs: every passkey owns its own
+**key slot**, a copy of the data key wrapped by that passkey's secret (the way
+disk encryption handles several unlock methods). The recovery code and any
+passphrase are slots too.
+
+- **Add a passkey** (new phone, new iPad): while signed in, register it. The
+  browser holds the data key, wraps a copy for the new passkey and stores that
+  slot. Nothing else is re-encrypted.
+- **Replace a passkey** (a guided "roll"): add the new one, ask her to sign in
+  with it once to prove it opens the data, then offer to remove the old one.
+  The old one is never removed first, and the last slot can never be removed.
+- **Remove a passkey** (device sold or lost, nothing suspected): delete its
+  slot. That device can no longer sign in or unwrap anything.
+- **Recovery code sign-in** forces her to add a new passkey straight away and
+  issues a fresh recovery code, so a code is not left as the only way in.
+- **Rotate the keys** (a passkey or code may have been stolen): removing a slot
+  does not help against someone who already unwrapped the data key, so this
+  option makes a new data key and a new inbound keypair, re-encrypts everything
+  in the background with a visible progress bar, then drops every old slot. The
+  old inbound private key stays wrapped under the new data key until the last
+  sealed item is re-sealed, so nothing that arrived mid-rotation is lost. It can
+  be resumed if it stops partway.
+- A passkey whose device cannot do PRF can still sign in to the app but cannot
+  hold a slot; setup offers a passphrase slot for it instead.
+- Every add, replace, remove and rotation is written to the activity log, and
+  other sessions are signed out.
+
 ## Every feature, and how it runs
 
 | Feature | Today (Mac) | Hosted |
@@ -78,8 +108,9 @@ owner is signed in with her passkey (or while she has approved a send).
    sharp); WASM in hosted mode. Compare output with the Mac's on the existing
    flyer fixtures.
 4. **Email.** HTTP sending, webhook-based inbound; IMAP over sockets later.
-5. **Encryption.** Passkey-wrapped data key, field and object encryption, sealed
-   inbound, blind-index opt-outs, unlock windows, recovery code.
+5. **Encryption.** Passkey-wrapped data key in key slots, field and object
+   encryption, sealed inbound, blind-index opt-outs, unlock windows, recovery
+   code, and passkey add, replace, remove and key rotation.
 6. **Installer.** A hosted choice in `npm run setup` and `install.sh` that
    deploys the whole app to her Cloudflare account, plus a migration from the
    Mac install (the same shape as the Worker migration).
