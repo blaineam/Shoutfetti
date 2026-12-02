@@ -15,6 +15,7 @@ import { addSocialMedia, deleteSocialMedia, getSocialMedia, listSocialMedia, med
 import { cancelOutside, outsideFile, outsidePosts, prepareEdit } from './outside.ts';
 import * as posts from './posts.ts';
 import { disconnectMeta, finishLogin, metaClient, saveMetaApp, startLogin, directAccounts, directToken, markReconnect } from './meta-accounts.ts';
+import { disconnectX, finishXLogin, saveXApp, startXLogin } from './x-accounts.ts';
 import { connect, disconnect, refreshAccounts, setAutoFill, setSlotLimit, setSocialLive, smartpost, socialStatus, write } from './settings.ts';
 import { SocialError } from './smartpost.ts';
 
@@ -110,6 +111,35 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
   });
   app.delete('/api/social/meta', (c) => {
     disconnectMeta(db, needSession(c).actor);
+    return c.json(status());
+  });
+
+  // X, connected straight to X with the owner's own X developer app. Each post is billed by X.
+  app.put('/api/social/x/app', async (c) => {
+    const who = needSession(c);
+    saveXApp(db, box, await body(c), who.actor);
+    return c.json(status());
+  });
+  app.post('/api/social/x/login', (c) => {
+    needSession(c);
+    return c.json({ url: startXLogin(db, config, clock()) });
+  });
+  // Protected by the single-use state made when the login started, since the sign-in cookie is not sent on a return from another site.
+  app.get('/api/social/x/callback', async (c) => {
+    const back = `${config.origin}/#/social/connection`;
+    if (c.req.query('error')) {
+      write(db, 'xProblem', msg('X did not give permission, so nothing was connected.'));
+      return c.redirect(back);
+    }
+    try {
+      await finishXLogin(db, box, config, String(c.req.query('code') ?? ''), String(c.req.query('state') ?? ''), clock(), 'x');
+    } catch (error) {
+      write(db, 'xProblem', (error as Error).message);
+    }
+    return c.redirect(back);
+  });
+  app.delete('/api/social/x', (c) => {
+    disconnectX(db, needSession(c).actor);
     return c.json(status());
   });
 

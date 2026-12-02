@@ -6,6 +6,15 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 (one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
 been run against the real Twilio or an email provider.
 
+### Post to X directly
+- **X can be posted to without SmartPost** ([guide](docs/guide/21-x.md)), with an X developer app of the owner's own.
+  Log in with X (OAuth 2.0 with PKCE and a single-use state), then pick the account like any other. **X has no free plan
+  since February 2026 and bills each post to the developer account** (about 1.5 cents, 20 cents with a link, as reported
+  by third parties), so the app says so when a post is planned. X cannot hold a post for later, so Shoutfetti posts at the
+  time and never late. The sign-in is renewed before it ends, and the new refresh token is saved first. Each post is asked
+  for once. Direct accounts (Facebook, Instagram, X) may share a post; SmartPost's may not join them. Tested against a
+  stand-in (9 tests); **not tried with a real X app**.
+
 ### Post to Facebook and Instagram directly
 - **Facebook Pages and Instagram can be posted to without SmartPost** ([guide](docs/guide/20-facebook-instagram.md)), with a
   free Meta app of the owner's own. Log in with Facebook (single-use state, no cookie needed on the way back), then pick the

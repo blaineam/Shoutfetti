@@ -30,6 +30,8 @@ person, from your own computer.
   customer can opt in to texts. Every change of consent is kept as history.
 - **Messages that never look broken.** Tap to insert a detail and say what to use when someone
   does not have it. A final check blocks anything that still looks like a placeholder.
+- **X, directly.** Post to X without SmartPost, with an X developer app of your own. X bills each post.
+  [Guide](docs/guide/21-x.md).
 - **Facebook and Instagram, directly.** Post to your Page and Instagram without SmartPost, with a free Meta app of
   your own. [Guide](docs/guide/20-facebook-instagram.md).
 - **Send through Telnyx.** A texting service that usually costs less per text than Twilio, chosen in setup.

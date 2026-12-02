@@ -33,6 +33,8 @@ export interface SocialContext {
   clock: () => number;
   /** With a Cloudflare Worker: puts a picture where Instagram can fetch it. */
   publishPicture?: (name: string, data: Uint8Array, type: string, keepDays?: number) => Promise<void>;
+  /** Waiting for something to finish, such as X processing a video. Tests make it instant. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 type Row = Record<string, any>;

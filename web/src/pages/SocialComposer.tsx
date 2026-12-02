@@ -1,7 +1,7 @@
 import { ArrowLeft, Palette, TriangleAlert, Upload, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Flyer } from '../../../src/shared/flyer.ts';
-import type { Destination, PostCheck, SocialAccount, SocialMedia, SocialPost, SocialStatus } from '../../../src/shared/social.ts';
+import { type Destination, type PostCheck, placeOf, type SocialAccount, type SocialMedia, type SocialPost, type SocialStatus } from '../../../src/shared/social.ts';
 import { api, message, useLoad } from '../api.ts';
 import { Dialog, ErrorNote, useAction } from '../ui.tsx';
 import { mayLeave, useUnsaved } from '../unsaved.ts';
@@ -155,17 +155,17 @@ export function Composer({ initial, status, library, reloadLibrary, onBack }: {
           <div className="card">
             <h2>{t('Where to post')}</h2>
             {status.accounts.length === 0 && <p className="muted">{t('No accounts yet.')} <a href="#/social/connection" onClick={(e) => { if (!mayLeave()) e.preventDefault(); }}>{t('Connect an account')}</a></p>}
-            {new Set(status.accounts.map((a) => a.source ?? 'smartpost')).size > 1 && <p className="muted">{t('A post uses accounts from one place: SmartPost, or Facebook and Instagram connected directly. Make a second post for the other.')}</p>}
+            {new Set(status.accounts.map(placeOf)).size > 1 && <p className="muted">{t('A post uses accounts from one place: SmartPost, or Facebook and Instagram connected directly. Make a second post for the other.')}</p>}
             <div className="account-grid">
               {status.accounts.map((a) => {
                 const on = draft.destinations.some((d) => d.accountId === a.id);
                 // Once an account is chosen, only accounts from the same place can join it.
-                const other = !on && chosen.length > 0 && (chosen[0]!.source ?? 'smartpost') !== (a.source ?? 'smartpost');
+                const other = !on && chosen.length > 0 && placeOf(chosen[0]!) !== placeOf(a);
                 return (
                   <label key={a.id} className={`account${on ? ' on' : ''}`}>
                     <input type="checkbox" checked={on} disabled={other} onChange={(e) => toggle(a, e.target.checked)} />
                     <PlatformBadge platform={a.platform} />
-                    <span><strong>{a.name}</strong><span className="muted">{platformName(a.platform)}{a.source === 'meta' ? ` · ${t('direct')}` : ''}</span></span>
+                    <span><strong>{a.name}</strong><span className="muted">{platformName(a.platform)}{a.source && a.source !== 'smartpost' ? ` · ${t('direct')}` : ''}</span></span>
                   </label>
                 );
               })}
@@ -293,7 +293,7 @@ function AccountOptions({ account, value, onChange, check }: {
         {account.platform === 'pinterest' && <label>{t('Link for the Pin (optional)')}<input type="url" value={value.pinterestUrl ?? ''} onChange={(e) => onChange({ pinterestUrl: e.target.value })} /></label>}
       </div>
       {needs && <p className="muted">{t('SmartPost asks for these numbers but does not document what they mean. Ask SmartPost, and check your first post.')}</p>}
-      {(account.platform === 'instagram' || account.platform === 'facebook') && account.source !== 'meta' && (
+      {(account.platform === 'instagram' || account.platform === 'facebook') && (account.source ?? 'smartpost') === 'smartpost' && (
         <label className="check"><input type="checkbox" checked={Boolean(value.isStory)} onChange={(e) => onChange({ isStory: e.target.checked })} />{t('Post as a Story')}</label>
       )}
       <details open={Boolean(value.caption)}>

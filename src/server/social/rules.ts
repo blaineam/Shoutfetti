@@ -1,7 +1,7 @@
 // What each network accepts. Most of this comes from SmartPost's API documentation, including
 // the length and shape rules that its API says it does NOT check itself.
 import { msg } from '../../shared/i18n/core.ts';
-import { type Destination, type Platform, PLATFORMS, type PostCheck, type SocialAccount, type SocialDraft, type SocialMedia } from '../../shared/social.ts';
+import { type Destination, type Platform, PLATFORMS, placeOf, type PostCheck, type SocialAccount, type SocialDraft, type SocialMedia } from '../../shared/social.ts';
 import { findLeftover } from '../../shared/template.ts';
 
 interface Rule {
@@ -48,7 +48,7 @@ export function checkPost(draft: SocialDraft, accounts: SocialAccount[], media: 
   }
 
   // SmartPost holds and publishes a post, or Shoutfetti does it through Meta. A post cannot be both.
-  const places = new Set(draft.destinations.map((d) => accounts.find((a) => a.id === d.accountId)?.source ?? 'smartpost'));
+  const places = new Set(draft.destinations.map((d) => placeOf(accounts.find((a) => a.id === d.accountId) ?? {})));
   if (places.size > 1) stop(msg('Choose accounts from one place: either the ones connected through SmartPost, or Facebook and Instagram connected directly. Make a second post for the other.'));
 
   for (const destination of draft.destinations) {
@@ -59,7 +59,7 @@ export function checkPost(draft: SocialDraft, accounts: SocialAccount[], media: 
     }
     const where = PLATFORMS[account.platform] === 'Other' ? account.name : `${PLATFORMS[account.platform]} (${account.name})`;
     const bad = (message: string) => stop(message, account.id);
-    const direct = account.source === 'meta';
+    const direct = placeOf(account) === 'direct';
     if (account.needsReactivation) bad(direct ? msg('{account} needs to be connected again under Social.', { account: where }) : msg('{account} needs to be reconnected in SmartPost.', { account: where }));
     else if (!account.canPublish) bad(msg('SmartPost cannot publish to {account} on your plan or right now.', { account: where }));
     if (direct) {
@@ -124,7 +124,16 @@ export function checkPost(draft: SocialDraft, accounts: SocialAccount[], media: 
       }
     }
     if (direct && account.platform === 'instagram' && [...words].length > 2200) bad(msg('An Instagram caption can be 2,200 characters at most.'));
-    if (account.platform === 'x') {
+    if (direct && account.platform === 'x') {
+      warn(msg('X bills each post to your X developer account: about 1.5 cents, or 20 cents if the post has a link.'), account.id);
+      for (const item of media) {
+        if (item.kind === 'image' && item.size > 5 * 1024 * 1024) bad(msg('X pictures can be 5 MB at most.'));
+        if (item.kind === 'gif' && item.size > 15 * 1024 * 1024) bad(msg('X GIFs can be 15 MB at most.'));
+        if (item.kind === 'video' && item.size > 512 * 1024 * 1024) bad(msg('X videos can be 512 MB at most.'));
+        if (item.kind === 'video' && item.duration && item.duration > 140) warn(msg('X may refuse a video longer than 2 minutes 20 seconds unless your X account allows longer ones.'), account.id);
+      }
+      if ([...words].length > 280) warn(msg('This is longer than 280 characters. X may refuse it unless your X account allows longer posts.'), account.id);
+    } else if (account.platform === 'x') {
       if ([...words].length > 280) warn(msg('This is longer than 280 characters. X may refuse it unless your X account allows longer posts.'), account.id);
       warn(msg('Scheduling to X needs a SmartPost Premium or Pro plan.'), account.id);
     }

@@ -17,11 +17,13 @@ export function platformOf(accountType: string): Platform {
 /** Accounts connected straight to Meta have numbers at or above this, so they never clash with SmartPost's. */
 export const DIRECT_BASE = 1_000_000_000_000;
 export const isDirectAccount = (id: number) => id >= DIRECT_BASE;
+/** A post uses one place: SmartPost, or Shoutfetti publishing itself ("direct": Meta, X). Direct accounts may share a post. */
+export const placeOf = (account: { source?: string }): 'smartpost' | 'direct' => (account.source && account.source !== 'smartpost' ? 'direct' : 'smartpost');
 
 export interface SocialAccount {
   id: number;
   /** Where the account is connected: SmartPost, or straight to Meta (Facebook and Instagram). */
-  source?: 'smartpost' | 'meta';
+  source?: 'smartpost' | 'meta' | 'x';
   name: string;
   accountType: string;
   platform: Platform;
@@ -131,4 +133,6 @@ export interface SocialStatus {
   autoFill: boolean;
   /** Facebook and Instagram connected straight to Meta. */
   meta: { appSaved: boolean; appId: string; connected: number; redirectUri: string; problem: string };
+  /** X (Twitter), connected straight to X. Each post costs money, billed by X. */
+  x: { appSaved: boolean; clientId: string; connected: boolean; username: string; redirectUri: string; problem: string };
 }

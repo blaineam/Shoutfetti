@@ -22,6 +22,7 @@ export interface Config {
   twilioApi: string;
   telnyxApi: string;
   metaApi: string;
+  xApi: string;
   simulated: boolean;
   /** Where SmartPost's API is. Only ever changed to a pretend one on this computer. */
   smartpostApi: string;
@@ -100,6 +101,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (metaSimulated && !['127.0.0.1', 'localhost'].includes(metaApi.hostname)) {
     throw new Error('SHOUTFETTI_META_API can only point to a simulator on this computer.');
   }
+  const xApi = new URL(env.SHOUTFETTI_X_API || 'https://api.x.com');
+  const xSimulated = xApi.origin !== 'https://api.x.com';
+  // The X sign-in is sent to this address, so it may only be the real one or this computer.
+  if (xSimulated && !['127.0.0.1', 'localhost'].includes(xApi.hostname)) {
+    throw new Error('SHOUTFETTI_X_API can only point to a simulator on this computer.');
+  }
   const smartpostApi = new URL(env.SHOUTFETTI_SMARTPOST_API || 'https://api.smartpostapp.com');
   const socialSimulated = smartpostApi.origin !== 'https://api.smartpostapp.com';
   // The SmartPost token is sent to this address, so it may only be the real one or this computer.
@@ -119,8 +126,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     twilioApi: twilioApi.origin,
     telnyxApi: telnyxApi.origin,
     metaApi: metaApi.origin,
+    xApi: xApi.origin,
     simulated: simulated || telnyxSimulated,
     smartpostApi: smartpostApi.origin,
-    socialSimulated: socialSimulated || metaSimulated,
+    socialSimulated: socialSimulated || metaSimulated || xSimulated,
   };
 }

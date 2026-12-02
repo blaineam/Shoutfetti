@@ -5,6 +5,7 @@ import { api } from '../api.ts';
 import { ErrorNote, useAction, when } from '../ui.tsx';
 import { PlatformBadge, platformName } from './socialParts.tsx';
 import { MetaConnect } from './MetaConnect.tsx';
+import { XConnect } from './XConnect.tsx';
 import { t, tm } from '../i18n.ts';
 
 export function SocialConnection({ status, reload }: { status: SocialStatus; reload: () => void }) {
@@ -36,7 +37,8 @@ export function SocialConnection({ status, reload }: { status: SocialStatus; rel
       <ErrorNote>{error}</ErrorNote>
       {status.problem && <div className="notice bad">{tm(status.problem)}</div>}
       <MetaConnect status={status} reload={reload} />
-      {!status.connected && status.meta.connected === 0 ? (
+      <XConnect status={status} reload={reload} />
+      {!status.connected && status.meta.connected === 0 && !status.x.connected ? (
         <div className="card">
           <h2>{t('Connect SmartPost')}</h2>
           <ol>
@@ -55,7 +57,7 @@ export function SocialConnection({ status, reload }: { status: SocialStatus; rel
                 ? t('Posts you schedule are sent to SmartPost, which publishes them at their time. Switching off holds anything still waiting here; posts already in SmartPost still go out unless you cancel them.')
                 : t('While this is off, nothing is sent to SmartPost. You can still plan drafts.')}
             </p>}
-            {status.meta.connected > 0 && <p className="muted">{t('Posts to Facebook and Instagram connected directly are sent by Shoutfetti at their time, so keep it running. Facebook can hold a post made at least 20 minutes ahead, even if this computer is off.')}</p>}
+            {(status.meta.connected > 0 || status.x.connected) && <p className="muted">{t('Posts to Facebook, Instagram and X connected directly are sent by Shoutfetti at their time, so keep it running. Facebook can hold a post made at least 20 minutes ahead, even if this computer is off.')}</p>}
             <button className={status.live ? '' : 'primary'} disabled={busy} onClick={() => act(() => api('/api/social/live', 'POST', { on: !status.live }))}>
               {status.live ? t('Switch posting off') : t('Switch posting on')}
             </button>
@@ -70,8 +72,8 @@ export function SocialConnection({ status, reload }: { status: SocialStatus; rel
             <ul className="list">
               {status.accounts.map((a) => (
                 <li key={a.id} className="row between">
-                  <span className="person"><PlatformBadge platform={a.platform} /><span><strong>{a.name}</strong><br /><span className="muted">{platformName(a.platform)}{a.source === 'meta' ? ` · ${t('direct')}` : ''}</span></span></span>
-                  {a.needsReactivation ? <span className="badge bad">{a.source === 'meta' ? t('Connect again below') : t('Reconnect in SmartPost')}</span>
+                  <span className="person"><PlatformBadge platform={a.platform} /><span><strong>{a.name}</strong><br /><span className="muted">{platformName(a.platform)}{a.source && a.source !== 'smartpost' ? ` · ${t('direct')}` : ''}</span></span></span>
+                  {a.needsReactivation ? <span className="badge bad">{a.source && a.source !== 'smartpost' ? t('Connect again below') : t('Reconnect in SmartPost')}</span>
                     : a.canPublish ? <span className="badge good">{t('Ready')}</span> : <span className="badge warn">{t('Cannot publish')}</span>}
                 </li>
               ))}

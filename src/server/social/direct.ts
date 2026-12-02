@@ -17,6 +17,7 @@ import { audit } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import { fetchPublic, publicName, publish } from '../texting/public-media.ts';
 import { directToken, markReconnect, metaClient } from './meta-accounts.ts';
+import { markXReconnect, xClient, xToken } from './x-accounts.ts';
 import type { Meta } from './meta.ts';
 import { getSocialMedia, mediaDir } from './media.ts';
 import { getPost } from './posts.ts';
@@ -113,9 +114,10 @@ export class DirectPublisher {
       const account = accounts(db).find((a) => a.id === destination.accountId)!;
       const lead = post.scheduledAt - clock();
       // Facebook holds it itself when it can; otherwise this waits for the time. Instagram is always made ready just before.
+      // X cannot hold a post for later, so, like a close Facebook post, it is made at its time.
       const due = account.platform === 'instagram' ? post.scheduledAt - INSTAGRAM_PREPARES
-        : lead >= FACEBOOK_HOLDS_FROM && lead <= FACEBOOK_HOLDS_UNTIL ? clock()
-        : lead > FACEBOOK_HOLDS_UNTIL ? post.scheduledAt - 28 * DAY : post.scheduledAt;
+        : account.platform === 'facebook' && lead >= FACEBOOK_HOLDS_FROM && lead <= FACEBOOK_HOLDS_UNTIL ? clock()
+        : account.platform === 'facebook' && lead > FACEBOOK_HOLDS_UNTIL ? post.scheduledAt - 28 * DAY : post.scheduledAt;
       db.prepare("INSERT OR IGNORE INTO social_direct (post_id, account_id, state, due_at) VALUES (?, ?, 'pending', ?)").run(id, destination.accountId, Math.max(due, 0));
     }
     db.prepare("UPDATE social_posts SET state = 'scheduled', note = '', check_at = 0 WHERE id = ?").run(id);
@@ -137,12 +139,12 @@ export class DirectPublisher {
   }
 
   async #step(row: Row): Promise<void> {
-    const { db, box, clock } = this.ctx;
+    const { db, box, config, clock } = this.ctx;
     const post = Number(row.post_id);
     const accountId = Number(row.account_id);
-    const found = directToken(db, box, accountId);
-    if (!found) return this.#fail(post, accountId, msg('This account is no longer connected.'));
-    if (found.account.needsReactivation) return this.#fail(post, accountId, msg('This account needs to be connected again under Social.'));
+    const account = accounts(db).find((a) => a.id === accountId);
+    if (!account) return this.#fail(post, accountId, msg('This account is no longer connected.'));
+    if (account.needsReactivation) return this.#fail(post, accountId, msg('This account needs to be connected again under Social.'));
     const when = Number(row.scheduled_at);
     const now = clock();
     // Never publish something whose time was missed by a long way.
@@ -150,6 +152,12 @@ export class DirectPublisher {
       return this.#fail(post, accountId, msg('Its time passed while Shoutfetti was not running, so it was not posted late.'));
     }
     try {
+      if (account.platform === 'x') {
+        await this.#x(row, await xToken(db, box, config, now));
+        return;
+      }
+      const found = directToken(db, box, accountId);
+      if (!found) return this.#fail(post, accountId, msg('This account is no longer connected.'));
       if (found.account.platform === 'facebook') await this.#facebook(row, found.account.pageId, found.token);
       else await this.#instagram(row, found.account.igId, found.token);
     } catch (error) {
@@ -165,7 +173,8 @@ export class DirectPublisher {
     const current = db.prepare('SELECT state, tries FROM social_direct WHERE post_id = ? AND account_id = ?').get(post, accountId);
     if (!current || current.state === 'published' || current.state === 'failed') return;
     if (error.outcome === 'auth') {
-      markReconnect(db, accountId);
+      if (accounts(db).find((a) => a.id === accountId)?.platform === 'x') markXReconnect(db);
+      else markReconnect(db, accountId);
       return this.#fail(post, accountId, error.message);
     }
     if (error.outcome === 'rejected') return this.#fail(post, accountId, error.message);
@@ -191,6 +200,24 @@ export class DirectPublisher {
       const m = getSocialMedia(this.ctx.db, id);
       return { ...m, path: join(mediaDir(this.ctx.config.dataDir), m.file) };
     });
+  }
+
+  // ---- X ----------------------------------------------------------------------------------------
+
+  async #x(row: Row, auth: { token: string; username: string }): Promise<void> {
+    const x = xClient(this.ctx.config);
+    const destination = (JSON.parse(row.destinations) as Dest[]).find((d) => d.accountId === Number(row.account_id))!;
+    const words = wordsFor(String(row.content), destination);
+    const ids: string[] = [];
+    // Uploads are only files waiting at X, so doing them again after a crash does no harm.
+    for (const file of this.#files(row)) {
+      ids.push(file.kind === 'video' ? await x.uploadVideo(auth.token, file, this.ctx.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms)))) : await x.uploadSmall(auth.token, file));
+    }
+    // From here the request may make a post, which X bills for, so it is never repeated.
+    this.#set(row, { state: 'publishing' });
+    const id = await x.post(auth.token, words, ids);
+    this.#set(row, { state: 'published', remote_id: id, url: `https://x.com/${auth.username}/status/${id}` });
+    this.#settle(Number(row.post_id));
   }
 
   // ---- Facebook ---------------------------------------------------------------------------------

@@ -135,9 +135,13 @@ export function markReconnect(db: DB, accountId: number): void {
 }
 
 export function disconnectMeta(db: DB, actor: string): void {
+  const ids = new Set(directAccounts(db).map((a) => a.id));
   db.prepare("DELETE FROM social WHERE key IN ('metaApp','metaAccounts','metaState','metaProblem')").run();
   // Anything waiting here for those accounts is held. What Facebook already holds for its own time stays there.
-  db.prepare("UPDATE social_posts SET state = 'held', note = ? WHERE source = 'direct' AND state IN ('queued','uploading')")
-    .run(msg('Facebook and Instagram were disconnected.'));
+  for (const post of db.prepare("SELECT id, destinations FROM social_posts WHERE source = 'direct' AND state IN ('queued','uploading')").all()) {
+    if ((JSON.parse(String(post.destinations)) as Array<{ accountId: number }>).some((d) => ids.has(d.accountId))) {
+      db.prepare("UPDATE social_posts SET state = 'held', note = ? WHERE id = ?").run(msg('Facebook and Instagram were disconnected.'), post.id as number);
+    }
+  }
   audit(db, actor, 'social.meta.disconnect');
 }
