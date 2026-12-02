@@ -8,6 +8,44 @@ today, and stay the default.
 In hosted mode the whole app runs in the owner's own Cloudflare account: no
 server of ours, no computer at home. It works from any device at any time.
 
+## Stage 0: the Worker sends (the Mac does not have to stay on)
+
+Most of what an owner needs while her computer sleeps is **sending on schedule**.
+Writing, reviewing and approving can wait until she opens the app. So the first
+step needs no full port.
+
+How it would work:
+
+1. She opens Shoutfetti on the Mac (or any device that reaches it), writes a
+   text or email, and approves it, as today. Consent, opt-outs, limits and the
+   preview are all checked on the Mac at that moment.
+2. The Mac hands the **approved batch** to the Worker: each recipient's number or
+   address, the finished message, the send time, and the wave and quiet-hour
+   rules. The Worker does not receive her address book, only what she approved.
+3. A Cron Trigger on the Worker sends the batch at its pace and inside sending
+   hours, through her own Twilio or email account. The Mac can be asleep or off.
+4. **STOP and unsubscribe work in between.** The Worker already receives those
+   replies; before each message it checks a stop list it keeps up to date, so a
+   person who opts out after approval is never texted.
+5. Delivery receipts queue on the Worker, and the Mac collects them the next time
+   it connects. History and results update then.
+6. A batch is deleted from the Worker when it finishes or is cancelled. The
+   protection is not "cannot be read" (the Worker must read it to send) but
+   "holds only what she approved, only for as long as it takes to send".
+
+Scheduled social posts already go out without the Mac, because SmartPost holds
+them. This step does the same for texts and email.
+
+What the Mac is still needed for: writing and approving, the contact list, flyers,
+history, backups. That is the "connects when she wants to use it" case. A later
+stage (everything below) removes even that.
+
+Honest limits: Cron runs once a minute at best; the sending rules (hours, limits,
+waves) must exist in one shared module used by both the Mac and the Worker so
+they cannot drift; a batch approved on the Mac cannot be edited, only cancelled
+and sent again; if she cancels while the Mac is off, the cancel waits until it
+connects, unless she cancels from the Worker's own small status page.
+
 ## The privacy promise
 
 Customer data is encrypted before it is stored, and only decrypted while the
@@ -99,6 +137,9 @@ passphrase are slots too.
 
 ## Build order
 
+0. **Worker sender** (above): a shared sending-rules module, an outbox in D1, a
+   Cron Trigger sender, a stop list, receipts back to the Mac, and a cancel
+   control. Ships first and stands alone.
 1. **Async data layer.** One interface over SQLite and D1. Convert the 338 call
    sites (39 files) area by area, keeping the unit and e2e suites green at every
    step. The Mac keeps SQLite; nothing changes for it.

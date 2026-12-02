@@ -45,6 +45,8 @@
 
 ## Hosted mode (optional)
 
+- [ ] [Let the Worker send approved texts and emails](HOSTED.md#stage-0-the-worker-sends-the-mac-does-not-have-to-stay-on)
+  so the Mac can sleep; first step, nothing built yet
 - [ ] [Run everything on Cloudflare](HOSTED.md), encrypted so only the owner's passkey opens it, for
   people with no always-on computer. Design written; nothing built yet
 
