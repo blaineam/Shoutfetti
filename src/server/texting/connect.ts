@@ -4,7 +4,7 @@ import { msg } from '../../shared/i18n/core.ts';
 import type { TwilioNumber, WebhookState } from '../../shared/wizard.ts';
 import { audit } from '../db.ts';
 import { UserError } from '../normalize.ts';
-import { client, type TextingContext } from './sender.ts';
+import { twilioClient as client, type TextingContext } from './sender.ts';
 import { savedCredentials } from './settings.ts';
 import { type OwnedNumber, Twilio } from './twilio.ts';
 

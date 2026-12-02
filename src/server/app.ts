@@ -40,7 +40,7 @@ import { pairPhone, unpairPhone } from './texting/phone.ts';
 import { phoneRoutes } from './texting/phone-routes.ts';
 import { publicRoutes } from './texting/public.ts';
 import { isLive, type TextingContext } from './texting/sender.ts';
-import { saveCredentials, savedCredentials, saveTextingSettings, textingSettings } from './texting/settings.ts';
+import { saveCredentials, saveTelnyx, saveTextingSettings, textingSettings, businessNumber } from './texting/settings.ts';
 import { connectWebhook, findNumbers, webhookState } from './texting/connect.ts';
 import { addressStatus, saveWizard, wizardState } from './wizard.ts';
 import { makeContext, setLive, testConnection, textingStatus } from './texting/status.ts';
@@ -517,6 +517,13 @@ export function createApp(
     saveCredentials(db, box, input as Parameters<typeof saveCredentials>[2], who.actor);
     return c.json(textingStatus(db, config));
   });
+  app.put('/api/texting/telnyx', async (c) => {
+    const who = needSession(c);
+    // Changing the account or number always switches real texting off first.
+    if (isLive(db)) setLive(db, config, false, false, who.actor);
+    saveTelnyx(db, box, await body(c), who.actor);
+    return c.json(textingStatus(db, config));
+  });
   // These use the account sign-in, so they need a passkey session like the rest of setup.
   app.post('/api/texting/numbers', async (c) => {
     needSession(c);
@@ -569,7 +576,7 @@ export function createApp(
   app.get('/api/texting/join-qr.svg', async (c) => {
     need(c, 'read');
     c.header('Content-Type', 'image/svg+xml');
-    const number = savedCredentials(db)?.number;
+    const number = businessNumber(db);
     // "text": the phone opens its messages with the number and JOIN already filled in.
     const data = c.req.query('kind') === 'text' && number ? joinTextLink(number) : `${config.publicOrigin}/join`;
     return c.body(await joinQrSvg(data));

@@ -32,8 +32,8 @@ export interface TextingSettings {
   signupOpen: boolean;
   /** Send approved texts from the Cloudflare Worker, so this computer can be off. */
   cloudSending: boolean;
-  /** Who carries the texts: Twilio, or the owner's own iPhone running the Shoutfetti shortcut. */
-  sendVia: 'twilio' | 'phone';
+  /** Who carries the texts: Twilio, Telnyx, or the owner's own iPhone running the Shoutfetti shortcut. */
+  sendVia: 'twilio' | 'telnyx' | 'phone';
 }
 
 /** The owner's iPhone, when texts are sent from it. */
@@ -67,9 +67,12 @@ export interface TextingStatus {
   settings: TextingSettings;
   cloud: CloudStatus;
   phone: PhoneStatus;
+  telnyx: { hasKey: boolean; number: string; publicKey: boolean; webhookUrl: string };
   accountSid: string;
   sender: string;
   number: string;
+  /** The number customers text, whichever way texts are sent. */
+  businessNumber: string;
   hasToken: boolean;
   live: boolean;
   /** True when pointed at a pretend carrier for testing. */

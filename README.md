@@ -30,6 +30,8 @@ person, from your own computer.
   customer can opt in to texts. Every change of consent is kept as history.
 - **Messages that never look broken.** Tap to insert a detail and say what to use when someone
   does not have it. A final check blocks anything that still looks like a placeholder.
+- **Send through Telnyx.** A texting service that usually costs less per text than Twilio, chosen in setup.
+  [Guide](docs/guide/19-telnyx.md).
 - **Send from your own iPhone.** Texts from your real number through the Shortcuts app, with no texting
   service to register with or pay. Best for a small list. [Guide](docs/guide/18-send-from-iphone.md).
 - **Repeating sends.** A message that goes out again by itself every month or week, or around a

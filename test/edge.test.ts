@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { fakeCloudflare as makeCloudflare } from '../scripts/fake-cloudflare.ts';
+import { FAKE_TELNYX, startFakeTelnyx } from '../scripts/fake-telnyx.ts';
 import { FAKE, startFakeTwilio } from '../scripts/fake-twilio.ts';
 import { createApp } from '../src/server/app.ts';
 import { loadConfig } from '../src/server/config.ts';
@@ -15,7 +16,7 @@ import { EdgeSync } from '../src/server/edge/sync.ts';
 import { SecretBox } from '../src/server/secrets.ts';
 import { saveSettings } from '../src/server/settings.ts';
 import { receive } from '../src/server/texting/inbound.ts';
-import { saveCredentials, saveTextingSettings } from '../src/server/texting/settings.ts';
+import { saveCredentials, saveTelnyx, saveTextingSettings } from '../src/server/texting/settings.ts';
 import { flyerImage } from '../src/server/flyers.ts';
 import { prepareFlyer } from '../src/server/render.ts';
 import { joinTextLink, makeSignupSigns } from '../src/server/texting/signup-sign.ts';
@@ -51,7 +52,7 @@ async function world(t: TestContext) {
   const join_ = (fields: Record<string, string>, headers: Record<string, string> = {}) =>
     visitor('/join', { method: 'POST', body: new URLSearchParams(fields).toString(),
       headers: { 'content-type': 'application/x-www-form-urlencoded', origin: EDGE, 'cf-connecting-ip': '203.0.113.7', ...headers } });
-  return { fake, db, config, ctx, cloud, edge, app, visitor, join: join_ };
+  return { fake, db, config, box, ctx, cloud, edge, app, visitor, join: join_ };
 }
 
 test('the app addresses customers at the Worker, and keeps its own sign-in local', async (t) => {
@@ -140,6 +141,24 @@ test('Twilio’s texts reach the app signed, and a forged one does not', async (
   assert.equal(w.cloud.rows('SELECT * FROM queue').length, 0);
   const inbox = w.db.prepare('SELECT body FROM inbox').all().map((r) => r.body);
   assert.deepEqual(inbox, ['Do you have the red one?'], 'only the genuine one was applied');
+});
+
+test('Telnyx’s texts reach the app through the Worker, signed, and an unsigned one does not', async (t) => {
+  const w = await world(t);
+  const telnyx = await startFakeTelnyx();
+  t.after(() => telnyx.close());
+  saveTextingSettings(w.db, { sendVia: 'telnyx' }, 't');
+  saveTelnyx(w.db, w.box, { apiKey: FAKE_TELNYX.apiKey, publicKey: telnyx.publicKey, number: FAKE_TELNYX.number }, 't');
+  await w.edge.publishPages();
+  const signed = telnyx.received('+12025550133', 'Do you have the red one?');
+  const answer = await w.visitor('/hooks/telnyx', { method: 'POST', body: signed.body, headers: signed.headers });
+  assert.equal(answer.status, 200);
+  assert.equal((await w.visitor('/hooks/telnyx', { method: 'POST', body: '{}' })).status, 403, 'no signature at all is turned away');
+  const forged = telnyx.received('+12025550134', 'STOP');
+  await w.visitor('/hooks/telnyx', { method: 'POST', body: forged.body.replace('STOP', 'ok'), headers: forged.headers });
+  assert.equal(w.cloud.rows('SELECT * FROM queue').length, 2);
+  await w.edge.pull();
+  assert.deepEqual(w.db.prepare('SELECT body FROM inbox').all().map((r) => r.body), ['Do you have the red one?'], 'only the genuine one was applied');
 });
 
 test('pictures are held at the Worker for Twilio, under the names Twilio asks for', async (t) => {

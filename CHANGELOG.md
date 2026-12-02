@@ -6,6 +6,13 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 (one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
 been run against the real Twilio or an email provider.
 
+### Send through Telnyx
+- **Telnyx is a second texting service** ([guide](docs/guide/19-telnyx.md)), chosen under **How do texts get sent?** next to
+  Twilio and the iPhone. Replies and delivery reports arrive at one signed address (`/hooks/telnyx`, Ed25519, five-minute
+  window), also through the Cloudflare Worker (Worker version 3). Telnyx cannot list old messages, so a STOP missed while
+  the computer was off cannot be caught up the way Twilio's can: the guide says so. Sending from the Worker is still
+  Twilio-only. Tested against a stand-in (10 tests plus one Worker test); **not tried with a real Telnyx account**.
+
 ### Send from your own iPhone
 - **Texts can go out from the owner's own iPhone** ([guide](docs/guide/18-send-from-iphone.md), [reference](docs/PHONE.md)),
   so they come from her real number with no texting service or registration. A signed Shortcuts file asks Shoutfetti

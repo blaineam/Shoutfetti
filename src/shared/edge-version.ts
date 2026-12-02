@@ -1,4 +1,8 @@
 /** Bump when the interface between the Worker (worker.ts) and the app changes. */
-export const EDGE_VERSION = 2;
-/** The oldest Worker this app can still read the queue from. Sending from the Worker needs EDGE_VERSION. */
+export const EDGE_VERSION = 3;
+/** The oldest Worker this app can still read the queue from. */
 export const EDGE_OLDEST = 1;
+/** The first Worker that can send texts and email itself. */
+export const EDGE_SENDS = 2;
+/** The first Worker that passes Telnyx's webhooks to this computer. */
+export const EDGE_TELNYX = 3;

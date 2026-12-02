@@ -21,7 +21,8 @@ import { type Language, LANGUAGES, msg } from '../../shared/i18n/core.ts';
 import { tr } from '../i18n.ts';
 import { fetchPublic } from './public-media.ts';
 import { applyDelivery, isLive, type TextingContext } from './sender.ts';
-import { credentials, savedCredentials, textingSettings } from './settings.ts';
+import { credentials, savedCredentials, savedTelnyx, textingSettings } from './settings.ts';
+import { validTelnyxSignature } from './telnyx.ts';
 import { validSignature } from './twilio.ts';
 
 const HOUR = 3600 * 1000;
@@ -305,6 +306,43 @@ export function publicRoutes(ctx: TextingContext, emailCtx: EmailContext, config
     if (!params) return c.text('Not from Twilio', 403);
     applyDelivery(db, params.MessageSid ?? '', params.MessageStatus ?? '', params.ErrorCode ? Number(params.ErrorCode) : null);
     return c.body(null, 204);
+  });
+
+  /**
+   * Telnyx sends every event for the number to one address, signed with its Ed25519 key: replies to
+   * this number, and what happened to each text sent. Anything not signed by that key is refused.
+   */
+  app.post('/hooks/telnyx', small, async (c) => {
+    const saved = savedTelnyx(db);
+    if (!saved || textingSettings(db).sendVia !== 'telnyx') return c.text('Not accepted', 403);
+    const raw = await c.req.text();
+    if (!validTelnyxSignature(saved.publicKey, c.req.header('telnyx-timestamp') ?? '', raw, c.req.header('telnyx-signature-ed25519') ?? '', clock())) {
+      return c.text('Not from Telnyx', 403);
+    }
+    let event: any;
+    try {
+      event = JSON.parse(raw)?.data;
+    } catch {
+      return c.text('Not accepted', 400);
+    }
+    const payload = event?.payload ?? {};
+    if (event?.event_type === 'message.received' && payload.direction === 'inbound') {
+      const to = Array.isArray(payload.to) ? String(payload.to[0]?.phone_number ?? '') : '';
+      const media = (Array.isArray(payload.media) ? payload.media : []).map((m: any) => String(m?.url ?? '')).filter((u: string) => u.startsWith('https://'));
+      if (to === saved.number && typeof payload.id === 'string' && payload.id) {
+        await ctx.receive(ctx, {
+          sid: `telnyx-${payload.id}`, from: String(payload.from?.phone_number ?? ''), body: String(payload.text ?? ''), at: clock(),
+          pictures: Math.min(10, media.length), mediaUrls: media.slice(0, 5),
+        });
+      }
+    } else if (event?.event_type === 'message.finalized' && typeof payload.id === 'string') {
+      const status = String(Array.isArray(payload.to) ? payload.to[0]?.status ?? '' : '');
+      const code = Array.isArray(payload.errors) && payload.errors[0]?.code ? Number(payload.errors[0].code) : null;
+      // Telnyx's words, in Twilio's: delivered, undelivered (the carrier refused it), failed (it never left).
+      const mapped = status === 'delivered' ? 'delivered' : status === 'delivery_failed' ? 'undelivered' : status === 'sending_failed' ? 'failed' : '';
+      if (mapped) applyDelivery(db, payload.id, mapped, code);
+    }
+    return c.body(null, 200);
   });
 
   return app;

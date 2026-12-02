@@ -5,8 +5,9 @@ import { audit, type DB, transaction } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import type { SecretBox } from '../secrets.ts';
 import { footerProblem, getSettings } from '../settings.ts';
+import { EDGE_TELNYX } from '../../shared/edge-version.ts';
 import { phoneBlockers, phoneStatus } from './phone.ts';
-import { read, savedCredentials, textingSettings, write } from './settings.ts';
+import { businessNumber, read, savedCredentials, savedTelnyx, textingSettings, write } from './settings.ts';
 import { isLive, type TextingContext, client } from './sender.ts';
 import { msg } from '../../shared/i18n/core.ts';
 
@@ -22,10 +23,13 @@ export function blockers(db: DB, config: Config): string[] {
     return out;
   }
   if (!settings.forwardTo) out.push(msg('Add your own cell number, for forwarded replies and tests.'));
-  if (!savedCredentials(db)) out.push(msg('Enter your Twilio account details.'));
+  if (settings.sendVia === 'telnyx') {
+    if (!savedTelnyx(db)) out.push(msg('Enter your Telnyx account details.'));
+    else if (!read(db, 'verified', false)) out.push(msg('Test the Telnyx connection.'));
+  } else if (!savedCredentials(db)) out.push(msg('Enter your Twilio account details.'));
   else if (!read(db, 'verified', false)) out.push(msg('Test the Twilio connection.'));
   if (!config.simulated && !config.publicOrigin.startsWith('https://')) {
-    out.push(msg('Set up the public https address (your tunnel) so Twilio and customers can reach Shoutfetti.'));
+    out.push(msg('Set up the public https address (your tunnel) so your texting service and customers can reach Shoutfetti.'));
   }
   return out;
 }
@@ -38,6 +42,10 @@ export function textingStatus(db: DB, config: Config): TextingStatus {
     warnings.push(msg('Your own cell texted STOP to the business number, so replies cannot be forwarded. Text JOIN from it.'));
   }
   if (settings.autoReply && !settings.directNumber) warnings.push(msg('The automatic reply is off until you add the number customers should use.'));
+  const worker = read<number | null>(db, 'workerVersion', null);
+  if (settings.sendVia === 'telnyx' && config.edge && worker !== null && worker < EDGE_TELNYX) {
+    warnings.push(msg('Your Cloudflare Worker is too old to pass on Telnyx messages. Run npm run setup to update it.'));
+  }
   const unknown = Number(db.prepare("SELECT count(*) AS n FROM outbox WHERE status = 'unknown'").get()!.n);
   if (unknown) warnings.push(msg('{unknown} message(s) may or may not have been sent. Check them under History.', { unknown: unknown }));
   const failedForwards = Number(
@@ -49,8 +57,9 @@ export function textingStatus(db: DB, config: Config): TextingStatus {
   return {
     settings,
     phone: phoneStatus(db, config.publicOrigin),
+    telnyx: { hasKey: Boolean(savedTelnyx(db)), number: savedTelnyx(db)?.number ?? '', publicKey: Boolean(savedTelnyx(db)?.publicKey), webhookUrl: `${config.publicOrigin}/hooks/telnyx` },
     cloud: { available: read(db, 'cloudAvailable', false), ready: read(db, 'cloudReady', false), problem: read(db, 'cloudProblem', ''), runs: cloudRuns },
-    accountSid: saved?.accountSid ?? '', number: saved?.number ?? '', sender: saved && saved.sender !== saved.number ? saved.sender : '',
+    accountSid: saved?.accountSid ?? '', number: saved?.number ?? '', businessNumber: businessNumber(db), sender: saved && saved.sender !== saved.number ? saved.sender : '',
     hasToken: Boolean(saved), live: isLive(db), simulated: config.simulated, blockers: blockers(db, config), warnings,
     lastChecked: read<number | null>(db, 'checkedThrough', null), problem: read(db, 'problem', ''),
     webhookUrl: `${config.publicOrigin}/hooks/twilio/inbound`, statusUrl: `${config.publicOrigin}/hooks/twilio/status`,
@@ -62,11 +71,11 @@ export function textingStatus(db: DB, config: Config): TextingStatus {
 
 export async function testConnection(ctx: TextingContext, actor: string): Promise<void> {
   const twilio = client(ctx);
-  if (!twilio) throw new UserError(msg('Enter your Twilio account details first.'));
+  if (!twilio) throw new UserError(textingSettings(ctx.db).sendVia === 'telnyx' ? msg('Enter your Telnyx account details first.') : msg('Enter your Twilio account details first.'));
   try {
     await twilio.check();
-    // Reading messages is what protects missed opt-outs, so it must work too.
-    await twilio.list({ To: twilio.credentials.number }, ctx.clock());
+    // Reading messages is what protects missed opt-outs, so it must work too (where the carrier allows it).
+    if (twilio.history) await twilio.list({ To: twilio.number }, ctx.clock());
   } catch (error) {
     write(ctx.db, 'verified', false);
     throw new UserError((error as Error).message, 409);

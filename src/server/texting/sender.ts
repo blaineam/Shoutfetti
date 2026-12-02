@@ -9,7 +9,9 @@ import { languageFor } from '../settings.ts';
 import type { SecretBox } from '../secrets.ts';
 import { fetchPublic, publicName, publish } from './public-media.ts';
 import { expireHandouts, type Handout, MIN_SECONDS_BETWEEN } from './phone.ts';
-import { credentials, read, textingSettings, write } from './settings.ts';
+import { credentials, read, telnyxCredentials, textingSettings, write } from './settings.ts';
+import type { Carrier } from './carrier.ts';
+import { Telnyx } from './telnyx.ts';
 import { type RemoteMessage, Twilio, TwilioError } from './twilio.ts';
 import { isOpen, nextOpen } from './window.ts';
 import { msg } from '../../shared/i18n/core.ts';
@@ -47,7 +49,20 @@ export interface IncomingText {
 
 export const isLive = (db: DB) => read(db, 'live', false);
 
-export function client(ctx: TextingContext): Twilio | null {
+/** The Twilio account, whichever carrier is in use. Only for setting up Twilio. */
+export function twilioClient(ctx: TextingContext): Twilio | null {
+  const found = credentials(ctx.db, ctx.box);
+  return found && new Twilio(found, ctx.config.twilioApi);
+}
+
+/** Whoever carries the texts: Twilio or Telnyx. An iPhone is not a carrier and has no client. */
+export function client(ctx: TextingContext): Carrier | null {
+  const via = textingSettings(ctx.db).sendVia;
+  if (via === 'phone') return null;
+  if (via === 'telnyx') {
+    const found = telnyxCredentials(ctx.db, ctx.box);
+    return found && new Telnyx(found, ctx.config.telnyxApi);
+  }
   const found = credentials(ctx.db, ctx.box);
   return found && new Twilio(found, ctx.config.twilioApi);
 }
@@ -193,14 +208,15 @@ export class Sender {
    * Reads recent incoming messages from Twilio and applies any that were missed, such as STOP
    * while this computer was off. Nothing is sent until this has succeeded recently.
    */
-  async catchUp(twilio: Twilio): Promise<void> {
+  async catchUp(twilio: Carrier): Promise<void> {
     const { db, clock } = this.ctx;
     const started = clock();
     const last = read<number | null>(db, 'checkedThrough', null);
     const since = last ? last - OVERLAP_MS : started - FIRST_LOOKBACK_MS;
-    const incoming = (await twilio.list({ To: twilio.credentials.number }, since))
-      .filter((m) => m.direction === 'inbound')
-      .sort((a, b) => a.at - b.at);
+    // Telnyx cannot list old messages: it blocks anyone who texted STOP, and retries what it could not deliver.
+    const incoming = twilio.history
+      ? (await twilio.list({ To: twilio.number }, since)).filter((m) => m.direction === 'inbound').sort((a, b) => a.at - b.at)
+      : [];
     for (const m of incoming) {
       await this.ctx.receive(this.ctx, { sid: m.sid, from: m.from, body: m.body, at: m.at, pictures: m.pictures });
     }
@@ -210,8 +226,9 @@ export class Sender {
   }
 
   /** Settles uncertain sends only when Twilio clearly has them. Otherwise a person decides. */
-  async #resolveUnknown(twilio: Twilio): Promise<void> {
+  async #resolveUnknown(twilio: Carrier): Promise<void> {
     const { db } = this.ctx;
+    if (!twilio.history) return;
     const rows = db.prepare("SELECT id, to_phone, body, attempted_at, queued_at FROM outbox WHERE status = 'unknown' LIMIT 20").all();
     for (const row of rows) {
       const from = Number(row.attempted_at ?? row.queued_at) - 5 * 60 * 1000;
@@ -248,7 +265,7 @@ export class Sender {
       finishRuns(db);
       return;
     }
-    let twilio: Twilio | null;
+    let twilio: Carrier | null;
     try {
       twilio = client(this.ctx);
       if (!twilio) return;
@@ -288,7 +305,7 @@ export class Sender {
   }
 
   /** 'again' means a text was settled without being sent, so the next one may be tried now. */
-  async #campaignStep(twilio: Twilio | null, now: number, out?: Handout[]): Promise<'handed' | 'again' | 'idle'> {
+  async #campaignStep(twilio: Carrier | null, now: number, out?: Handout[]): Promise<'handed' | 'again' | 'idle'> {
     const { db } = this.ctx;
     const run = db.prepare(
       "SELECT * FROM runs WHERE kind = 'live' AND cloud = '' AND state IN ('scheduled','sending') AND next_at <= ? ORDER BY next_at, id LIMIT 1",
@@ -358,7 +375,7 @@ export class Sender {
   }
 
   /** Returns true if Twilio was contacted. */
-  async #deliver(twilio: Twilio | null, row: Row, run?: Row, out?: Handout[]): Promise<boolean> {
+  async #deliver(twilio: Carrier | null, row: Row, run?: Row, out?: Handout[]): Promise<boolean> {
     const { db, config, clock } = this.ctx;
     const id = Number(row.id);
     let mediaUrls: string[];
@@ -388,7 +405,8 @@ export class Sender {
     }
     try {
       const sid = await twilio!.send({
-        to: row.to_phone, body: row.body, mediaUrls, statusCallback: `${config.publicOrigin}/hooks/twilio/status`,
+        to: row.to_phone, body: row.body, mediaUrls,
+        statusCallback: `${config.publicOrigin}${textingSettings(db).sendVia === 'telnyx' ? '/hooks/telnyx' : '/hooks/twilio/status'}`,
       });
       db.prepare("UPDATE outbox SET status = 'sent', sid = ?, reason = '' WHERE id = ?").run(sid, id);
     } catch (error) {
@@ -409,7 +427,7 @@ export class Sender {
       db.prepare("UPDATE outbox SET not_before = ? WHERE id = ?").run(now + 15 * 60_000, id);
     } else if (error.outcome === 'rejected') {
       setStatus(db, id, 'failed', error.message);
-      if (error.code === 21610) recordCarrierBlock(db, row.to_phone);
+      if (error.code === 21610 || (error.code === 40300 && textingSettings(db).sendVia === 'telnyx')) recordCarrierBlock(db, row.to_phone);
     } else {
       setStatus(db, id, 'unknown', msg('{message} It may or may not have been sent.', { message: error.message }));
       if (row.run_id) holdRun(db, Number(row.run_id), 'paused', msg('Paused: a send had no clear answer. Check it before continuing.'));

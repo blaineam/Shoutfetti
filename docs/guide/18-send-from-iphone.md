@@ -11,7 +11,7 @@ Instead of a texting service, Shoutfetti can send from **your own iPhone**. Cust
 
 It is a good fit if you have a **few hundred customers**, you would rather not deal with registration, and the texts come from a number people already know.
 
-It is **not** a good fit for thousands of people. Phone companies may slow or block a personal line that sends many marketing texts, and no service stands behind it to sort that out. If that worries you, use [Twilio](04-register-twilio.md).
+It is **not** a good fit for thousands of people. Phone companies may slow or block a personal line that sends many marketing texts, and no service stands behind it to sort that out. If that worries you, use [Twilio](04-register-twilio.md) or [Telnyx](19-telnyx.md).
 
 > **Not tried on a real iPhone.** The part on the computer is tested. The shortcut that runs on the phone was written from Apple's documentation, and has not yet been run on a real iPhone. Treat your first send as a test, to your own number.
 

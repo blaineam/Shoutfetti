@@ -3,6 +3,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { msg } from '../../shared/i18n/core.ts';
 import { outcomeFor } from '../../shared/sending.ts';
+import type { Carrier } from './carrier.ts';
 
 export interface Credentials {
   accountSid: string;
@@ -63,9 +64,14 @@ const toMessage = (m: Json): RemoteMessage => ({
   at: Date.parse(m.date_sent || m.date_created) || 0,
 });
 
-export class Twilio {
+export class Twilio implements Carrier {
   credentials: Credentials;
   base: string;
+  readonly history = true;
+
+  get number() {
+    return this.credentials.number;
+  }
 
   constructor(credentials: Credentials, base = 'https://api.twilio.com') {
     this.credentials = credentials;

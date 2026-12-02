@@ -20,7 +20,7 @@ import { emailSimulated } from '../email/status.ts';
 import { UserError } from '../normalize.ts';
 import { credentials, read, textingSettings, write } from '../texting/settings.ts';
 import { applyDelivery, blocker, pictureUrls, recordCarrierBlock, type TextingContext } from '../texting/sender.ts';
-import { EDGE_VERSION } from '../../shared/edge-version.ts';
+import { EDGE_SENDS } from '../../shared/edge-version.ts';
 import { MAILBOX } from '../../shared/email.ts';
 import { msg } from '../../shared/i18n/core.ts';
 import type { EdgeSync } from './sync.ts';
@@ -69,11 +69,13 @@ export class CloudSender {
 
   /** The Worker is there and is new enough to send. */
   #available(): boolean {
-    return this.#edge.enabled && (this.#edge.workerVersion() ?? 0) >= EDGE_VERSION;
+    return this.#edge.enabled && (this.#edge.workerVersion() ?? 0) >= EDGE_SENDS;
   }
 
   /** Kept in the database, so the status page needs nothing but the database to show it. */
   #publish(available: boolean, problem: string, mailProblem: string): void {
+    const version = this.#edge.workerVersion();
+    if (this.#edge.enabled && version !== null && read<number | null>(this.#db, 'workerVersion', null) !== version) write(this.#db, 'workerVersion', version);
     if (read(this.#db, 'cloudAvailable', false) !== available) write(this.#db, 'cloudAvailable', available);
     if (read(this.#db, 'cloudProblem', '') !== problem) write(this.#db, 'cloudProblem', problem);
     if (!this.#mail) return;

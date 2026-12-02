@@ -20,6 +20,7 @@ export interface Config {
   webDir: string;
   /** Where Twilio's API is. Only ever changed to a pretend one on this computer, for testing. */
   twilioApi: string;
+  telnyxApi: string;
   simulated: boolean;
   /** Where SmartPost's API is. Only ever changed to a pretend one on this computer. */
   smartpostApi: string;
@@ -86,6 +87,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (simulated && !['127.0.0.1', 'localhost'].includes(twilioApi.hostname)) {
     throw new Error('SHOUTFETTI_TWILIO_API can only point to a simulator on this computer.');
   }
+  const telnyxApi = new URL(env.SHOUTFETTI_TELNYX_API || 'https://api.telnyx.com');
+  const telnyxSimulated = telnyxApi.origin !== 'https://api.telnyx.com';
+  // The Telnyx key is sent to this address, so it may only be the real one or this computer.
+  if (telnyxSimulated && !['127.0.0.1', 'localhost'].includes(telnyxApi.hostname)) {
+    throw new Error('SHOUTFETTI_TELNYX_API can only point to a simulator on this computer.');
+  }
   const smartpostApi = new URL(env.SHOUTFETTI_SMARTPOST_API || 'https://api.smartpostapp.com');
   const socialSimulated = smartpostApi.origin !== 'https://api.smartpostapp.com';
   // The SmartPost token is sent to this address, so it may only be the real one or this computer.
@@ -103,7 +110,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     backupDir: resolve(env.SHOUTFETTI_BACKUPS || join(dataDir, 'backups')),
     webDir: resolve(import.meta.dirname, '../../web/dist'),
     twilioApi: twilioApi.origin,
-    simulated,
+    telnyxApi: telnyxApi.origin,
+    simulated: simulated || telnyxSimulated,
     smartpostApi: smartpostApi.origin,
     socialSimulated,
   };

@@ -142,7 +142,7 @@ async function meta(env: Env, key: string): Promise<string | null> {
   return (await env.DB.prepare('SELECT value FROM meta WHERE key = ?').bind(key).first<{ value: string }>())?.value ?? null;
 }
 
-const FORWARDED_HEADERS = ['content-type', 'x-twilio-signature', 'x-twilio-email-event-webhook-signature', 'x-twilio-email-event-webhook-timestamp', 'x-amz-sns-message-type'];
+const FORWARDED_HEADERS = ['content-type', 'x-twilio-signature', 'x-twilio-email-event-webhook-signature', 'x-twilio-email-event-webhook-timestamp', 'x-amz-sns-message-type', 'telnyx-signature-ed25519', 'telnyx-timestamp'];
 
 async function enqueue(env: Env, request: Request, body: Uint8Array, now: number): Promise<boolean> {
   const count = await env.DB.prepare('SELECT count(*) AS n FROM queue').first<{ n: number }>();
@@ -223,6 +223,7 @@ async function webhook(env: Env, request: Request, now: number, path: string): P
   // A cheap first filter. The app checks the real signature.
   const looksRight = path.startsWith('/hooks/twilio/') ? request.headers.has('x-twilio-signature')
     : path === '/hooks/ses' ? request.headers.has('x-amz-sns-message-type')
+    : path === '/hooks/telnyx' ? request.headers.has('telnyx-signature-ed25519')
     : request.headers.has('x-twilio-email-event-webhook-signature');
   if (!looksRight) return text('Not accepted', 403);
   const body = await limitedBody(request, MAX_HOOK);
@@ -233,7 +234,7 @@ async function webhook(env: Env, request: Request, now: number, path: string): P
   if (path === '/hooks/twilio/inbound') {
     return new Response('<?xml version="1.0" encoding="UTF-8"?><Response/>', { headers: { 'content-type': 'text/xml' } });
   }
-  return path === '/hooks/ses' ? text('ok') : new Response(null, { status: 204 });
+  return path === '/hooks/ses' || path === '/hooks/telnyx' ? text('ok') : new Response(null, { status: 204 });
 }
 
 async function publicRequest(env: Env, request: Request, now: number): Promise<Response> {
@@ -241,7 +242,7 @@ async function publicRequest(env: Env, request: Request, now: number): Promise<R
   const path = url.pathname;
   const post = request.method === 'POST';
   if (path === '/healthz' && request.method === 'GET') return text('ok');
-  if (post && ['/hooks/twilio/inbound', '/hooks/twilio/status', '/hooks/ses', '/hooks/sendgrid'].includes(path)) return webhook(env, request, now, path);
+  if (post && ['/hooks/twilio/inbound', '/hooks/twilio/status', '/hooks/telnyx', '/hooks/ses', '/hooks/sendgrid'].includes(path)) return webhook(env, request, now, path);
 
   if (request.method === 'GET' || request.method === 'HEAD') {
     const lang = await language(env, request);
