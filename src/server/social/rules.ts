@@ -47,6 +47,10 @@ export function checkPost(draft: SocialDraft, accounts: SocialAccount[], media: 
     else if (video.duration > MAX_VIDEO_SECONDS) stop(msg('Videos can be 5 minutes at most.'));
   }
 
+  // SmartPost holds and publishes a post, or Shoutfetti does it through Meta. A post cannot be both.
+  const places = new Set(draft.destinations.map((d) => accounts.find((a) => a.id === d.accountId)?.source ?? 'smartpost'));
+  if (places.size > 1) stop(msg('Choose accounts from one place: either the ones connected through SmartPost, or Facebook and Instagram connected directly. Make a second post for the other.'));
+
   for (const destination of draft.destinations) {
     const account = accounts.find((a) => a.id === destination.accountId);
     if (!account) {
@@ -55,8 +59,18 @@ export function checkPost(draft: SocialDraft, accounts: SocialAccount[], media: 
     }
     const where = PLATFORMS[account.platform] === 'Other' ? account.name : `${PLATFORMS[account.platform]} (${account.name})`;
     const bad = (message: string) => stop(message, account.id);
-    if (account.needsReactivation) bad(msg('{account} needs to be reconnected in SmartPost.', { account: where }));
+    const direct = account.source === 'meta';
+    if (account.needsReactivation) bad(direct ? msg('{account} needs to be connected again under Social.', { account: where }) : msg('{account} needs to be reconnected in SmartPost.', { account: where }));
     else if (!account.canPublish) bad(msg('SmartPost cannot publish to {account} on your plan or right now.', { account: where }));
+    if (direct) {
+      // What the direct route does not do yet, so a post is never accepted and then dropped.
+      if (destination.isStory) bad(msg('Stories are not available when posting directly. Use SmartPost for a Story.'));
+      if (account.platform === 'instagram') {
+        if (gifs.length) bad(msg('Instagram does not take GIFs when posting directly.'));
+        if (media.some((m) => m.kind === 'image' && m.mime !== 'image/jpeg')) bad(msg('Instagram needs JPEG pictures when posting directly.'));
+        if (media.length > 1 && videos.length) bad(msg('Instagram carousels take pictures only.'));
+      }
+    }
     const words = destination.caption?.trim() ? destination.caption : draft.content;
     for (const text of [words, destination.youTubeTitle ?? '']) {
       const leftover = findLeftover(text);
@@ -109,6 +123,7 @@ export function checkPost(draft: SocialDraft, accounts: SocialAccount[], media: 
         if (item.kind === 'image' && !destination.isStory) warn(msg('Instagram will crop a picture of this shape.'), account.id);
       }
     }
+    if (direct && account.platform === 'instagram' && [...words].length > 2200) bad(msg('An Instagram caption can be 2,200 characters at most.'));
     if (account.platform === 'x') {
       if ([...words].length > 280) warn(msg('This is longer than 280 characters. X may refuse it unless your X account allows longer posts.'), account.id);
       warn(msg('Scheduling to X needs a SmartPost Premium or Pro plan.'), account.id);

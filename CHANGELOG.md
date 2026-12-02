@@ -6,6 +6,15 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 (one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
 been run against the real Twilio or an email provider.
 
+### Post to Facebook and Instagram directly
+- **Facebook Pages and Instagram can be posted to without SmartPost** ([guide](docs/guide/20-facebook-instagram.md)), with a
+  free Meta app of the owner's own. Log in with Facebook (single-use state, no cookie needed on the way back), then pick the
+  accounts like any other. A post uses SmartPost accounts or direct ones, not both. Facebook holds a post made 20 minutes or
+  more ahead for its time; everything else Shoutfetti publishes at the time, and a time missed while it was off is never
+  published late. Each account has its own row, and anything that cannot safely be repeated is recorded before it is asked,
+  so a crash or a lost answer never posts twice. No Stories, no Instagram GIFs, Instagram needs JPEG. Tested against a
+  stand-in (18 tests); **not tried with a real Meta app**, and Meta's Live-mode requirements are the likeliest thing to differ.
+
 ### Send through Telnyx
 - **Telnyx is a second texting service** ([guide](docs/guide/19-telnyx.md)), chosen under **How do texts get sent?** next to
   Twilio and the iPhone. Replies and delivery reports arrive at one signed address (`/hooks/telnyx`, Ed25519, five-minute

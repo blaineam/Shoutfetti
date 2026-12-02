@@ -10,6 +10,7 @@ import { getSocialMedia, mediaDir } from './media.ts';
 import { fillNext, finishChange, getPost, remoteBody } from './posts.ts';
 import { checkPost } from './rules.ts';
 import { accounts, autoFill, refreshAccounts, slotLimit, smartpost, socialIsLive, write } from './settings.ts';
+import { DirectPublisher } from './direct.ts';
 import { type RemotePost, type SmartPost, SocialError } from './smartpost.ts';
 
 const MINUTE = 60_000;
@@ -30,21 +31,25 @@ export interface SocialContext {
   config: Config;
   box: SecretBox;
   clock: () => number;
+  /** With a Cloudflare Worker: puts a picture where Instagram can fetch it. */
+  publishPicture?: (name: string, data: Uint8Array, type: string, keepDays?: number) => Promise<void>;
 }
 
 type Row = Record<string, any>;
 
 export class Publisher {
   ctx: SocialContext;
+  direct: DirectPublisher;
   #busy = false;
   #last = 0;
   #filled = 0;
 
   constructor(ctx: SocialContext) {
     this.ctx = ctx;
+    this.direct = new DirectPublisher(ctx);
     // An interrupted upload made no post, so it is safe to start over. An interrupted create may have.
-    ctx.db.prepare("UPDATE social_posts SET state = 'queued' WHERE state = 'uploading'").run();
-    ctx.db.prepare("UPDATE social_posts SET state = 'unknown', note = ? WHERE state = 'sending'")
+    ctx.db.prepare("UPDATE social_posts SET state = 'queued' WHERE state = 'uploading' AND source = 'smartpost'").run();
+    ctx.db.prepare("UPDATE social_posts SET state = 'unknown', note = ? WHERE state = 'sending' AND source = 'smartpost'")
       .run(msg('Shoutfetti stopped while sending this. Check SmartPost.'));
   }
 
@@ -52,6 +57,7 @@ export class Publisher {
     if (this.#busy) return;
     this.#busy = true;
     try {
+      await this.direct.tick();
       await this.#work();
     } finally {
       this.#busy = false;
@@ -71,7 +77,7 @@ export class Publisher {
     }
     if (!client) return;
     if (socialIsLive(db)) {
-      const queued = db.prepare("SELECT * FROM social_posts WHERE state = 'queued' AND not_before <= ? ORDER BY scheduled_at, id LIMIT 1").get(now);
+      const queued = db.prepare("SELECT * FROM social_posts WHERE state = 'queued' AND source = 'smartpost' AND not_before <= ? ORDER BY scheduled_at, id LIMIT 1").get(now);
       if (queued) {
         this.#last = now;
         await this.#send(client, queued);

@@ -14,8 +14,14 @@ export function platformOf(accountType: string): Platform {
   return found ?? (type === 'x' || type.includes('twitter') ? 'x' : 'other');
 }
 
+/** Accounts connected straight to Meta have numbers at or above this, so they never clash with SmartPost's. */
+export const DIRECT_BASE = 1_000_000_000_000;
+export const isDirectAccount = (id: number) => id >= DIRECT_BASE;
+
 export interface SocialAccount {
   id: number;
+  /** Where the account is connected: SmartPost, or straight to Meta (Facebook and Instagram). */
+  source?: 'smartpost' | 'meta';
   name: string;
   accountType: string;
   platform: Platform;
@@ -123,4 +129,6 @@ export interface SocialStatus {
   slotLimit: number;
   /** Drafts are scheduled by themselves as room opens in SmartPost. */
   autoFill: boolean;
+  /** Facebook and Instagram connected straight to Meta. */
+  meta: { appSaved: boolean; appId: string; connected: number; redirectUri: string; problem: string };
 }

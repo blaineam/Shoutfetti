@@ -1,10 +1,13 @@
 // Planning, scheduling and managing social posts.
 import { msg } from '../../shared/i18n/core.ts';
-import type { Destination, PostCheck, SocialDraft, SocialMedia, SocialPost } from '../../shared/social.ts';
+import { type Destination, isDirectAccount, type PostCheck, type SocialDraft, type SocialMedia, type SocialPost } from '../../shared/social.ts';
 import { WORKSPACE } from '../contacts.ts';
 import { audit, type DB, now, transaction } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import { applyPlan, digestOf, savePlan } from '../plans.ts';
+import type { Config } from '../config.ts';
+import type { SecretBox } from '../secrets.ts';
+import { withdraw } from './direct.ts';
 import { getSocialMedia } from './media.ts';
 import { dropOutsideItem, outsideItem } from './outside.ts';
 import { checkPost, SOONEST_MS, toRemoteDestination } from './rules.ts';
@@ -95,10 +98,10 @@ export function getPost(db: DB, id: number): SocialPost {
 
 function insert(db: DB, draft: SocialDraft, state: 'draft' | 'queued', actor: string): number {
   return Number(db.prepare(
-    `INSERT INTO social_posts (workspace_id, content, media, destinations, scheduled_at, state, row_key, actor, created_at, replaces)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO social_posts (workspace_id, content, media, destinations, scheduled_at, state, row_key, actor, created_at, replaces, source)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(WORKSPACE, draft.content, JSON.stringify(draft.media), JSON.stringify(draft.destinations), draft.scheduledAt, state,
-    rowKey(db, draft), actor, now(), draft.replaces ?? null).lastInsertRowid);
+    rowKey(db, draft), actor, now(), draft.replaces ?? null, draft.destinations.some((d) => isDirectAccount(d.accountId)) ? 'direct' : 'smartpost').lastInsertRowid);
 }
 
 /** Ideas on the calendar. A draft is never sent anywhere. */
@@ -165,7 +168,8 @@ export function planDrafts(db: DB, actor: string, at: number) {
  * A draft that is too big for the room stops the pass, so a later, smaller one cannot take its place.
  */
 export function fillNext(db: DB, actor: string, at: number, room: number): number {
-  const drafts = listPosts(db, at + SOONEST_MS).filter((p) => p.state === 'draft' && p.scheduledAt <= at + 360 * 24 * 3600 * 1000);
+  // Room is SmartPost's, so drafts for accounts connected straight to Meta are left to be scheduled by hand.
+  const drafts = listPosts(db, at + SOONEST_MS).filter((p) => p.state === 'draft' && p.scheduledAt <= at + 360 * 24 * 3600 * 1000 && !p.destinations.some((d) => isDirectAccount(d.accountId)));
   for (const d of drafts) {
     const row: BulkRow = { row: d.id, draftId: d.id, draft: cleanDraft(d) };
     const result = evaluateRows(db, [row], at).results[0]!;
@@ -281,7 +285,9 @@ export function unschedule(db: DB, id: number, actor: string): SocialPost {
 }
 
 /** Removes a post here, and in SmartPost first if it is already there. */
-export async function cancelPost(db: DB, id: number, client: SmartPost | null, actor: string): Promise<void> {
+const isDirectPost = (db: DB, id: number) => db.prepare('SELECT source FROM social_posts WHERE id = ?').get(id)?.source === 'direct';
+
+export async function cancelPost(db: DB, id: number, client: SmartPost | null, actor: string, direct?: { box: SecretBox; config: Config }): Promise<void> {
   const post = getPost(db, id);
   if (post.state === 'draft') {
     db.prepare('DELETE FROM social_posts WHERE id = ?').run(id);
@@ -290,7 +296,10 @@ export async function cancelPost(db: DB, id: number, client: SmartPost | null, a
   if (post.state === 'uploading' || post.state === 'sending') throw new UserError(msg('It is being sent right now. Try again in a moment.'), 409);
   if (post.state === 'unknown') throw new UserError(msg('First decide what happened to this post.'), 409);
   if (post.state === 'published' || post.state === 'partial') throw new UserError(msg('It has been published. Remove it on the network itself.'), 409);
-  if (post.state === 'scheduled') {
+  if (post.state === 'scheduled' && isDirectPost(db, id)) {
+    // Facebook may be holding it for its time: take it back first.
+    await withdraw(db, direct!.box, direct!.config, id);
+  } else if (post.state === 'scheduled') {
     if (!client) throw new UserError(msg('Connect SmartPost to cancel a post that is scheduled there.'), 409);
     for (const remote of remoteIds(db, id)) {
       try {
@@ -305,12 +314,17 @@ export async function cancelPost(db: DB, id: number, client: SmartPost | null, a
   audit(db, actor, 'social.cancel', `id ${id}`);
 }
 
-export async function reschedule(db: DB, id: number, when: number, client: SmartPost | null, actor: string, at: number): Promise<SocialPost> {
+export async function reschedule(db: DB, id: number, when: number, client: SmartPost | null, actor: string, at: number, direct?: { box: SecretBox; config: Config }): Promise<SocialPost> {
   const post = getPost(db, id);
   if (when < at + SOONEST_MS) throw new UserError(msg('Choose a time at least 5 minutes from now.'));
   const draft: SocialDraft = { content: post.content, media: post.media, destinations: post.destinations, scheduledAt: when };
   const key = rowKey(db, draft);
-  if (post.state === 'scheduled') {
+  if (post.state === 'scheduled' && isDirectPost(db, id)) {
+    requireLive(db);
+    // Take it back from Facebook if it is held there, then it waits again for the new time.
+    await withdraw(db, direct!.box, direct!.config, id);
+    db.prepare("UPDATE social_posts SET scheduled_at = ?, row_key = ?, state = 'queued', note = '', tries = 0, not_before = 0, results = '{}' WHERE id = ?").run(when, key, id);
+  } else if (post.state === 'scheduled') {
     requireLive(db);
     const [remote, ...more] = remoteIds(db, id);
     if (!client || !remote || more.length) throw new UserError(msg('Change the time in SmartPost, or cancel and schedule again.'), 409);

@@ -200,6 +200,7 @@ Set as environment variables.
 | `SHOUTFETTI_BACKUPS` | `backups` in the data folder | Where backups go: another drive or synced folder is better. |
 | `SHOUTFETTI_TWILIO_API` | Twilio | Testing only. Accepts only a simulator on this computer. |
 | `SHOUTFETTI_TELNYX_API` | Telnyx | Testing only. Accepts only a simulator on this computer. |
+| `SHOUTFETTI_META_API` | Facebook and Instagram | Testing only. Accepts only a simulator on this computer. |
 | `SHOUTFETTI_SMARTPOST_API` | SmartPost | Testing only. Accepts only a simulator on this computer. |
 
 `npm start` keeps `SHOUTFETTI_DATA`, `SHOUTFETTI_BACKUPS` and `SHOUTFETTI_HOST` for the

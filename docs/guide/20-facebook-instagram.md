@@ -1,0 +1,92 @@
+---
+title: Post to Facebook and Instagram directly
+description: Connect your Facebook Page and Instagram account straight to Meta with a free app of your own, so you do not need SmartPost for them.
+---
+
+# Post to Facebook and Instagram directly
+
+You can post to your **Facebook Page** and your **Instagram** business account without SmartPost. Shoutfetti talks to Meta itself, using a free Meta app that you make once. It costs nothing, and you keep the connection in your own hands.
+
+> **Not tried with a real Meta app.** Shoutfetti's side is tested against a stand-in built from Meta's documentation. Meta changes its screens and rules often. If a screen differs from what is written here, trust the screen, and tell us. The step most likely to differ is [Step 5](#step-5-publish-the-app).
+
+## Is this right for you?
+
+Choose this if you post to Facebook and Instagram and want to skip a monthly SmartPost plan for those two. Keep [SmartPost](08-social-and-calendar.md) for the networks you cannot connect directly. You can use both at once. One post uses one or the other (a post cannot mix them), so make a second post for the other side.
+
+## What it can and cannot do
+
+| | Direct to Meta |
+|---|---|
+| Facebook Page | words, one picture, several pictures, one video |
+| Instagram | one picture, several pictures (a carousel), one video as a Reel |
+| Stories | **not available.** Use SmartPost for a Story |
+| Instagram GIFs | not available |
+| Instagram pictures | **JPEG only**, 8 MB at most. Flyers are JPEG already |
+| Scheduling | Facebook can hold a post made 20 minutes or more ahead, even if this computer is off. Instagram cannot: Shoutfetti makes it ready a few minutes before, and **publishes at the time, so it must be running** |
+
+## What you need
+
+- A **Facebook Page** that you manage.
+- For Instagram: an **Instagram professional account** (business or creator) that is **linked to that Page**. In the Instagram app: Settings, then Account type and tools, then switch to a professional account. Then link the Page in the Page's settings.
+- A Facebook account that manages the Page, and a free **Meta developer** account (the same login).
+
+## Step 1: Make a Meta app
+
+1. Go to **developers.facebook.com** and sign in. Accept the developer terms if asked.
+2. Choose **My Apps, then Create App**. Pick the option for **Business** (or **Other**, then **Business**), give it a name such as "My Shoutfetti", and create it.
+3. Open **App settings, then Basic**. Copy the **App ID**, and show and copy the **App Secret**. Keep the secret private, like a password.
+
+## Step 2: Add Facebook Login
+
+1. In your app's dashboard, **Add a product** and choose **Facebook Login**.
+2. Open its settings. Under **Valid OAuth Redirect URIs**, add the address Shoutfetti shows in **Social, then Connection, then Facebook and Instagram, directly**. It ends in `/api/social/meta/callback`. It must match exactly. Save.
+
+## Step 3: Tell Shoutfetti about the app
+
+In Shoutfetti, open **Social**, then **Connection**. Under **Facebook and Instagram, directly**, enter the **Meta app ID** and **Meta app secret** and press **Save app details**. The secret is stored encrypted and never shown again.
+
+## Step 4: Log in with Facebook
+
+Press **Log in with Facebook**. Facebook asks which Pages and Instagram accounts the app may use. **Choose the Page and its Instagram account**, and allow every permission it lists. You come back to Shoutfetti, and your accounts appear under **Your accounts**, marked **direct**.
+
+If you are not the person who made the app, add yourself first: in the Meta app, open **App roles, then Roles**, and add the person as an **Administrator** or **Tester**. They accept the invitation on Facebook.
+
+## Step 5: Publish the app
+
+> **Do this if your Facebook posts show only to you.** A Meta app that is still in **Development mode** may show what it posts only to the people with a role on the app. Instagram posts are not affected in the same way.
+
+1. In the Meta app, fill in what it asks for under **App settings, then Basic**: an app icon, a category, and a **Privacy Policy URL**. Use your own page, shown in Shoutfetti under **Texting setup** as **Privacy policy**.
+2. Switch the app from **Development** to **Live** with the toggle at the top.
+
+Because only you and the people you gave roles use the app, Meta should not need to review it. If Meta asks for a review or for business verification, stop and tell us what it asked for.
+
+## Step 6: Post
+
+Open **New post**. Under **Where to post**, pick your Facebook Page and Instagram account. Write the words, add a picture or video, choose a time, and press **Review and schedule**.
+
+- Your accounts from SmartPost and your direct accounts sit side by side. Once you pick one, the other kind is greyed out for that post.
+- **Switch posting on** under **Social, then Connection** when you are ready. Switching it off holds anything still waiting here.
+
+## When it goes out
+
+- **Facebook**, 20 minutes or more ahead: Shoutfetti gives Facebook the post straight away, and Facebook publishes it at the time. Shoutfetti checks afterwards and shows the link.
+- **Facebook**, closer than that, and **all Instagram posts**: Shoutfetti publishes at the time. Keep it running. Instagram pictures are made ready about ten minutes earlier.
+- If the time passed while Shoutfetti was off, the post is **not published late**. It shows as failed, with the reason, so an old offer never goes out.
+- Cancel or move a post in Shoutfetti, and a post Facebook is holding is taken back first.
+
+## If something does not work
+
+- **"Meta no longer accepts this sign-in."** Someone changed the Facebook password, or removed the app. Press **Connect again with Facebook**.
+- **No Pages listed.** On Facebook's permission screen, choose the Page, and allow every permission. You can press **Connect again with Facebook** to redo it.
+- **Instagram is not listed.** The Instagram account must be a professional account and linked to the Page.
+- **"Facebook did not post it at its time."** Check the Page, then schedule it again.
+- **A post shows "failed: it may or may not have been posted".** Shoutfetti asked and heard nothing back. It never asks twice. Look at the Page, and post again by hand if it is not there.
+- **Instagram says the picture is not allowed.** Use a JPEG, at most 8 MB, between 4:5 and 1.91:1 in shape.
+
+## Keeping it safe
+
+- The app secret and each Page's key are stored encrypted on this computer, and are never shown again. **Disconnect** removes them all.
+- Shoutfetti only posts what you have approved, to the accounts you chose, and never repeats a post it cannot be sure about.
+- You can also remove the app in Facebook at any time, under **Settings, then Business Integrations**.
+
+See also: [Social posts and the calendar](08-social-and-calendar.md), [Keeping it safe](10-keeping-it-safe.md).

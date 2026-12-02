@@ -28,7 +28,7 @@ const mailer = new EmailSender(makeEmailContext(db, config, box));
 const edge = new EdgeSync(sender.ctx, config);
 const cloud = new CloudSender(sender.ctx, edge, () => Date.now(), mailer.ctx);
 if (edge.enabled) sender.ctx.publishPicture = (name, data, type) => edge.publishPicture(name, data, type);
-const publisher = new Publisher({ db, config, box, clock: () => Date.now() });
+const publisher = new Publisher({ db, config, box, clock: () => Date.now(), publishPicture: edge.enabled ? (name, data, type, keepDays) => edge.publishPicture(name, data, type, keepDays) : undefined });
 
 // Checked hourly rather than at a set time, so a sleeping computer catches up when it wakes.
 function housekeeping() {

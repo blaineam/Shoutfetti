@@ -14,7 +14,9 @@ import type { SecretBox } from '../secrets.ts';
 import { addSocialMedia, deleteSocialMedia, getSocialMedia, listSocialMedia, mediaDir } from './media.ts';
 import { cancelOutside, outsideFile, outsidePosts, prepareEdit } from './outside.ts';
 import * as posts from './posts.ts';
-import { connect, disconnect, refreshAccounts, setAutoFill, setSlotLimit, setSocialLive, smartpost, socialStatus } from './settings.ts';
+import { disconnectMeta, finishLogin, metaClient, saveMetaApp, startLogin, directAccounts, directToken, markReconnect } from './meta-accounts.ts';
+import { connect, disconnect, refreshAccounts, setAutoFill, setSlotLimit, setSocialLive, smartpost, socialStatus, write } from './settings.ts';
+import { SocialError } from './smartpost.ts';
 
 export interface SocialRouteHelpers {
   need: (c: Context<any>, scope: Scope) => { actor: string };
@@ -64,6 +66,50 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
     const connected = client();
     if (!connected) throw new UserError(msg('Connect SmartPost first.'), 409);
     await refreshAccounts(db, connected, clock());
+    return c.json(status());
+  });
+
+  // Facebook and Instagram, connected straight to Meta with the owner's own Meta app.
+  app.put('/api/social/meta/app', async (c) => {
+    const who = needSession(c);
+    saveMetaApp(db, box, await body(c), who.actor);
+    return c.json(status());
+  });
+  app.post('/api/social/meta/login', (c) => {
+    needSession(c);
+    return c.json({ url: startLogin(db, config, clock()) });
+  });
+  // Meta sends the person's browser back here. Their sign-in cookie is not sent on a return from another site,
+  // so this is protected by the single-use state made when the login started, not by the cookie.
+  app.get('/api/social/meta/callback', async (c) => {
+    const back = `${config.origin}/#/social/connection`;
+    if (c.req.query('error')) {
+      write(db, 'metaProblem', msg('Facebook did not give permission, so nothing was connected.'));
+      return c.redirect(back);
+    }
+    try {
+      await finishLogin(db, box, config, String(c.req.query('code') ?? ''), String(c.req.query('state') ?? ''), clock(), 'meta');
+    } catch (error) {
+      write(db, 'metaProblem', (error as Error).message);
+    }
+    return c.redirect(back);
+  });
+  app.post('/api/social/meta/check', async (c) => {
+    need(c, 'edit');
+    const meta = metaClient(config);
+    for (const account of directAccounts(db)) {
+      const found = directToken(db, box, account.id);
+      if (!found || account.platform !== 'facebook') continue;
+      try {
+        await meta.checkPage(account.pageId, found.token);
+      } catch (error) {
+        if ((error as SocialError).outcome === 'auth') markReconnect(db, account.id);
+      }
+    }
+    return c.json(status());
+  });
+  app.delete('/api/social/meta', (c) => {
+    disconnectMeta(db, needSession(c).actor);
     return c.json(status());
   });
 
@@ -175,13 +221,13 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
     // Throwing away a draft sends nothing; cancelling anything else does.
     const draft = posts.getPost(db, id(c)).state === 'draft';
     const who = need(c, draft ? 'edit' : 'send');
-    await posts.cancelPost(db, id(c), client(), who.actor);
+    await posts.cancelPost(db, id(c), client(), who.actor, { box, config });
     return c.json({ ok: true });
   });
   app.put('/api/social/posts/:id/time', async (c) => {
     const who = need(c, 'send');
     const input = await body<{ scheduledAt?: number }>(c);
-    return c.json(await posts.reschedule(db, id(c), Number(input.scheduledAt) || 0, client(), who.actor, clock()));
+    return c.json(await posts.reschedule(db, id(c), Number(input.scheduledAt) || 0, client(), who.actor, clock(), { box, config }));
   });
   app.post('/api/social/posts/:id/resolve', async (c) => {
     const who = need(c, 'send');

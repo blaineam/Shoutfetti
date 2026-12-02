@@ -130,3 +130,6 @@ Use an account you can safely post to, and delete the posts afterwards.
 If anything differs, switch posting off and write down exactly what SmartPost showed.
 
 Next: [Flyers and labels](09-flyers-and-labels.md).
+
+
+> **Facebook and Instagram without SmartPost.** You can also connect them [directly](20-facebook-instagram.md). A single post uses either SmartPost accounts or direct ones.

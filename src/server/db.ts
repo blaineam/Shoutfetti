@@ -306,6 +306,27 @@ const MIGRATIONS = [
   -- The copies a schedule makes are listed under the schedule, not among the messages.
   ALTER TABLE campaigns ADD COLUMN schedule_id INTEGER;
   `,
+  // 10: posting straight to Facebook and Instagram, without SmartPost
+  `
+  -- Who publishes a post: 'smartpost' (SmartPost holds and publishes it) or 'direct' (Shoutfetti, through Meta).
+  ALTER TABLE social_posts ADD COLUMN source TEXT NOT NULL DEFAULT 'smartpost';
+  -- One row for each account in a direct post, so each can succeed or fail on its own.
+  CREATE TABLE social_direct (
+    post_id INTEGER NOT NULL REFERENCES social_posts(id) ON DELETE CASCADE,
+    account_id INTEGER NOT NULL,
+    -- pending: not started. scheduled: Facebook holds it for its time. ready: Instagram has the pictures, waiting for its time.
+    -- publishing: asked to publish and no answer yet (never repeated). published, failed.
+    state TEXT NOT NULL CHECK (state IN ('pending','scheduled','ready','publishing','published','failed')),
+    -- The post on Facebook, or the Instagram media made ready for publishing.
+    remote_id TEXT NOT NULL DEFAULT '',
+    container TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL DEFAULT '', error TEXT NOT NULL DEFAULT '',
+    tries INTEGER NOT NULL DEFAULT 0,
+    -- When this account's post needs looking at next.
+    due_at INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (post_id, account_id)
+  );
+  `,
 ];
 
 export const DB_FILE = 'shoutfetti.db';

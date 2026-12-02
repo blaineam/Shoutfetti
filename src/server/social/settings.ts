@@ -22,7 +22,10 @@ const forgetOutsidePosts = (db: DB) =>
   void db.prepare("DELETE FROM social WHERE key IN ('outside','outsideTried','outsideProblem','outsideWait')").run();
 
 export const socialIsLive = (db: DB) => read(db, 'live', false);
-export const accounts = (db: DB) => read<SocialAccount[]>(db, 'accounts', []);
+import { directAsAccounts, directAccounts, metaStatus } from './meta-accounts.ts';
+
+/** Every account that can be posted to: SmartPost's, and any connected straight to Meta. */
+export const accounts = (db: DB) => [...read<SocialAccount[]>(db, 'accounts', []).map((a) => ({ ...a, source: 'smartpost' as const })), ...directAsAccounts(db)];
 /** How many posts the SmartPost plan can hold at once. 0 means not set. */
 export const slotLimit = (db: DB) => read(db, 'slotLimit', 0);
 
@@ -96,7 +99,7 @@ export function switchSocialOff(db: DB, reason = msg('Posting was switched off.'
 }
 
 export function setSocialLive(db: DB, on: boolean, actor: string): void {
-  if (on && !read(db, 'token', '')) throw new UserError(msg('Connect SmartPost first.'), 409);
+  if (on && !read(db, 'token', '') && !directAccounts(db).length) throw new UserError(msg('Connect SmartPost, or Facebook and Instagram, first.'), 409);
   if (on) write(db, 'live', true);
   else transaction(db, () => switchSocialOff(db));
   audit(db, actor, on ? 'social.live.on' : 'social.live.off');
@@ -105,7 +108,7 @@ export function setSocialLive(db: DB, on: boolean, actor: string): void {
 export function socialStatus(db: DB, config: Config): SocialStatus {
   return {
     connected: Boolean(read(db, 'token', '')), live: socialIsLive(db), simulated: config.socialSimulated,
-    accounts: accounts(db), usage: read<SocialStatus['usage']>(db, 'usage', null), problem: read(db, 'problem', ''),
+    accounts: accounts(db), meta: metaStatus(db, config), usage: read<SocialStatus['usage']>(db, 'usage', null), problem: read(db, 'problem', ''),
     accountsAt: read<number | null>(db, 'accountsAt', null), storageBytes: storageUsed(db), slotLimit: slotLimit(db), autoFill: autoFill(db),
   };
 }

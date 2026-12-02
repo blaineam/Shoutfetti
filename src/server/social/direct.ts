@@ -1,0 +1,320 @@
+// Posting straight to Facebook Pages and Instagram, without SmartPost. Shoutfetti does the publishing.
+//
+// Each account in a post has its own row, so one can succeed while another fails. Anything that cannot
+// safely be repeated (asking Facebook to post, asking Instagram to publish) is recorded as "publishing"
+// BEFORE the request, and a row left like that is never tried again: it becomes a failure that says to check.
+//
+// Facebook can hold a post for its time itself, so a Facebook post made at least 20 minutes ahead goes out even if this
+// computer is off. Instagram cannot: Shoutfetti makes the post ready a few minutes before, and publishes at the time.
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { msg } from '../../shared/i18n/core.ts';
+import type { DestinationResult, SocialMedia } from '../../shared/social.ts';
+import type { Config } from '../config.ts';
+import type { DB } from '../db.ts';
+import type { SecretBox } from '../secrets.ts';
+import { audit } from '../db.ts';
+import { UserError } from '../normalize.ts';
+import { fetchPublic, publicName, publish } from '../texting/public-media.ts';
+import { directToken, markReconnect, metaClient } from './meta-accounts.ts';
+import type { Meta } from './meta.ts';
+import { getSocialMedia, mediaDir } from './media.ts';
+import { getPost } from './posts.ts';
+import { checkPost } from './rules.ts';
+import { accounts, socialIsLive, write } from './settings.ts';
+import { SocialError } from './smartpost.ts';
+import type { SocialContext } from './publisher.ts';
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+/** Facebook holds a post for its time only when it is at least this far ahead, and at most 29 days. */
+const FACEBOOK_HOLDS_FROM = 20 * MINUTE;
+const FACEBOOK_HOLDS_UNTIL = 29 * DAY;
+/** Instagram's pictures are made ready this long before the time. */
+const INSTAGRAM_PREPARES = 10 * MINUTE;
+/** A post whose time went by while Shoutfetti was off is not published late. */
+const TOO_LATE = 25 * MINUTE;
+const MAX_TRIES = 4;
+/** Instagram takes pictures up to 8 MB. */
+const MAX_INSTAGRAM_PICTURE = 8 * 1024 * 1024;
+
+type Row = Record<string, any>;
+type Dest = { accountId: number; caption?: string };
+
+const wordsFor = (content: string, destination: Dest) => (destination.caption?.trim() ? destination.caption : content);
+
+export class DirectPublisher {
+  ctx: SocialContext;
+  meta: Meta;
+  #busy = false;
+
+  constructor(ctx: SocialContext) {
+    this.ctx = ctx;
+    this.meta = metaClient(ctx.config);
+    // Asked, and no answer seen: it may be posted, so it is never asked again.
+    const stuck = ctx.db.prepare("SELECT post_id, account_id FROM social_direct WHERE state = 'publishing'").all();
+    for (const row of stuck) {
+      ctx.db.prepare("UPDATE social_direct SET state = 'failed', error = ? WHERE post_id = ? AND account_id = ?")
+        .run(msg('Shoutfetti stopped while sending this. Check the page itself: it may already be posted.'), row.post_id as number, row.account_id as number);
+      this.#settle(Number(row.post_id));
+    }
+  }
+
+  async tick(): Promise<void> {
+    if (this.#busy) return;
+    this.#busy = true;
+    try {
+      await this.#work();
+    } catch (error) {
+      console.error(`DIRECT POSTING: ${(error as Error).stack ?? String(error)}`);
+    } finally {
+      this.#busy = false;
+    }
+  }
+
+  async #work(): Promise<void> {
+    const { db, clock } = this.ctx;
+    if (!socialIsLive(db)) return;
+    const now = clock();
+    const queued = db.prepare("SELECT * FROM social_posts WHERE source = 'direct' AND state = 'queued' AND not_before <= ? ORDER BY scheduled_at, id LIMIT 1").get(now);
+    if (queued) {
+      this.#accept(queued);
+      return;
+    }
+    const due = db.prepare(
+      `SELECT d.*, p.scheduled_at, p.content, p.media, p.destinations FROM social_direct d JOIN social_posts p ON p.id = d.post_id
+        WHERE p.source = 'direct' AND p.state = 'scheduled' AND d.state IN ('pending','scheduled','ready') AND d.due_at <= ? ORDER BY d.due_at LIMIT 1`,
+    ).get(now);
+    if (due) await this.#step(due);
+  }
+
+  #fail(post: number, account: number, why: string): void {
+    this.ctx.db.prepare("UPDATE social_direct SET state = 'failed', error = ? WHERE post_id = ? AND account_id = ?").run(why.slice(0, 300), post, account);
+    this.#settle(post);
+  }
+
+  /** Looks at a queued post once more, and gives each of its accounts a row to be worked on. */
+  #accept(row: Row): void {
+    const { db, config, clock } = this.ctx;
+    const id = Number(row.id);
+    const post = getPost(db, id);
+    const hold = (state: 'held' | 'failed', note: string) => void db.prepare('UPDATE social_posts SET state = ?, note = ? WHERE id = ?').run(state, note, id);
+    if (post.scheduledAt < clock() + MINUTE) return hold('held', msg('Its time passed before it could be sent. Choose a new time.'));
+    let files: Array<SocialMedia & { file: string }>;
+    try {
+      files = post.media.map((each) => getSocialMedia(db, each));
+    } catch (error) {
+      return hold('failed', (error as Error).message);
+    }
+    if (files.some((f) => !existsSync(join(mediaDir(config.dataDir), f.file)))) return hold('failed', msg('This file is missing. Add it again.'));
+    const problems = checkPost({ content: post.content, media: post.media, destinations: post.destinations, scheduledAt: clock() + 10 * MINUTE }, accounts(db), files, clock()).problems;
+    if (problems.length) return hold('failed', problems.map((p) => p.message).join('; '));
+    for (const destination of post.destinations) {
+      const account = accounts(db).find((a) => a.id === destination.accountId)!;
+      const lead = post.scheduledAt - clock();
+      // Facebook holds it itself when it can; otherwise this waits for the time. Instagram is always made ready just before.
+      const due = account.platform === 'instagram' ? post.scheduledAt - INSTAGRAM_PREPARES
+        : lead >= FACEBOOK_HOLDS_FROM && lead <= FACEBOOK_HOLDS_UNTIL ? clock()
+        : lead > FACEBOOK_HOLDS_UNTIL ? post.scheduledAt - 28 * DAY : post.scheduledAt;
+      db.prepare("INSERT OR IGNORE INTO social_direct (post_id, account_id, state, due_at) VALUES (?, ?, 'pending', ?)").run(id, destination.accountId, Math.max(due, 0));
+    }
+    db.prepare("UPDATE social_posts SET state = 'scheduled', note = '', check_at = 0 WHERE id = ?").run(id);
+    this.#settle(id);
+  }
+
+  /** The post's own state, and what the screens show, from its accounts' rows. */
+  #settle(postId: number): void {
+    const { db } = this.ctx;
+    const rows = db.prepare('SELECT * FROM social_direct WHERE post_id = ? ORDER BY rowid').all(postId);
+    const shown = (state: string) => (state === 'published' ? 'published' : state === 'failed' ? 'failed' : state === 'publishing' ? 'sending' : 'scheduled');
+    const destinations: DestinationResult[] = rows.map((r) => ({ accountId: Number(r.account_id), status: shown(String(r.state)), url: String(r.url), error: String(r.error) }));
+    db.prepare('UPDATE social_posts SET results = ? WHERE id = ?').run(JSON.stringify({ destinations, processing: [] }), postId);
+    if (!rows.length || rows.some((r) => ['pending', 'scheduled', 'ready', 'publishing'].includes(String(r.state)))) return;
+    const failed = rows.filter((r) => r.state === 'failed').length;
+    const state = !failed ? 'published' : failed === rows.length ? 'failed' : 'partial';
+    db.prepare("UPDATE social_posts SET state = ?, note = ? WHERE id = ? AND state = 'scheduled'")
+      .run(state, failed ? msg('Check the accounts that failed.') : '', postId);
+  }
+
+  async #step(row: Row): Promise<void> {
+    const { db, box, clock } = this.ctx;
+    const post = Number(row.post_id);
+    const accountId = Number(row.account_id);
+    const found = directToken(db, box, accountId);
+    if (!found) return this.#fail(post, accountId, msg('This account is no longer connected.'));
+    if (found.account.needsReactivation) return this.#fail(post, accountId, msg('This account needs to be connected again under Social.'));
+    const when = Number(row.scheduled_at);
+    const now = clock();
+    // Never publish something whose time was missed by a long way.
+    if (row.state !== 'scheduled' && now - when > TOO_LATE) {
+      return this.#fail(post, accountId, msg('Its time passed while Shoutfetti was not running, so it was not posted late.'));
+    }
+    try {
+      if (found.account.platform === 'facebook') await this.#facebook(row, found.account.pageId, found.token);
+      else await this.#instagram(row, found.account.igId, found.token);
+    } catch (error) {
+      this.#problem(row, error instanceof SocialError ? error : new SocialError(msg('Unexpected problem'), 'unknown'));
+    }
+  }
+
+  /** What an error from Meta means for one account's post. */
+  #problem(row: Row, error: SocialError): void {
+    const { db, clock } = this.ctx;
+    const post = Number(row.post_id);
+    const accountId = Number(row.account_id);
+    const current = db.prepare('SELECT state, tries FROM social_direct WHERE post_id = ? AND account_id = ?').get(post, accountId);
+    if (!current || current.state === 'published' || current.state === 'failed') return;
+    if (error.outcome === 'auth') {
+      markReconnect(db, accountId);
+      return this.#fail(post, accountId, error.message);
+    }
+    if (error.outcome === 'rejected') return this.#fail(post, accountId, error.message);
+    // Asked to post and no clear answer: it may be posted, so it is not asked again.
+    if (current.state === 'publishing') {
+      return this.#fail(post, accountId, msg('{reason} It may or may not have been posted. Check the page.', { reason: error.message }));
+    }
+    const tries = Number(current.tries) + 1;
+    if (tries >= MAX_TRIES && error.outcome !== 'busy') return this.#fail(post, accountId, msg('Gave up after {tries} tries. {message}', { tries, message: error.message }));
+    const wait = error.outcome === 'busy' ? Math.max(error.retryAfterMs, 5 * MINUTE) : Math.min(30, 2 ** tries) * MINUTE;
+    db.prepare("UPDATE social_direct SET tries = ?, due_at = ?, error = '' WHERE post_id = ? AND account_id = ?").run(tries, clock() + wait, post, accountId);
+    write(db, 'problem', error.message);
+  }
+
+  #set(row: Row, fields: Record<string, string | number>): void {
+    const columns = Object.keys(fields);
+    this.ctx.db.prepare(`UPDATE social_direct SET ${columns.map((c) => `${c} = ?`).join(', ')} WHERE post_id = ? AND account_id = ?`)
+      .run(...Object.values(fields), Number(row.post_id), Number(row.account_id));
+  }
+
+  #files(row: Row) {
+    return (JSON.parse(row.media) as number[]).map((id) => {
+      const m = getSocialMedia(this.ctx.db, id);
+      return { ...m, path: join(mediaDir(this.ctx.config.dataDir), m.file) };
+    });
+  }
+
+  // ---- Facebook ---------------------------------------------------------------------------------
+
+  async #facebook(row: Row, pageId: string, token: string): Promise<void> {
+    const { clock } = this.ctx;
+    const when = Number(row.scheduled_at);
+    if (row.state === 'scheduled') return this.#facebookCheck(row, token);
+    const destination = (JSON.parse(row.destinations) as Dest[]).find((d) => d.accountId === Number(row.account_id))!;
+    const words = wordsFor(String(row.content), destination);
+    const files = this.#files(row);
+    const lead = when - clock();
+    const hold = lead >= FACEBOOK_HOLDS_FROM && lead <= FACEBOOK_HOLDS_UNTIL ? when : 0;
+    // Pictures go up first without being shown. A second look after a failure only makes more unshown pictures.
+    const photos: string[] = [];
+    // One picture is a post of its own and carries the words; several are uploaded now and attached to one post.
+    if (files.length > 1) {
+      for (const file of files) photos.push((await this.meta.facebookPhoto(pageId, token, file, { hidden: true })).id);
+    }
+    // From here the request may make a post, so it is never repeated.
+    this.#set(row, { state: 'publishing' });
+    let remote: string;
+    if (files.length === 1 && files[0]!.kind === 'video') {
+      remote = await this.meta.facebookVideo(pageId, token, files[0]!, { description: words, scheduledAt: hold || undefined });
+    } else if (files.length === 1) {
+      remote = (await this.meta.facebookPhoto(pageId, token, files[0]!, { caption: words, scheduledAt: hold || undefined })).postId;
+    } else {
+      remote = await this.meta.facebookFeed(pageId, token, { message: words, photoIds: photos, scheduledAt: hold || undefined });
+    }
+    if (hold) {
+      this.#set(row, { state: 'scheduled', remote_id: remote, due_at: when + 2 * MINUTE, tries: 0 });
+    } else {
+      const link = await this.meta.facebookStatus(remote, token).catch(() => ({ published: true, url: '' }));
+      this.#set(row, { state: 'published', remote_id: remote, url: link.url });
+    }
+    this.#settle(Number(row.post_id));
+  }
+
+  /** Facebook was given the post to hold. Afterwards, this only looks that it went out. */
+  async #facebookCheck(row: Row, token: string): Promise<void> {
+    const { clock } = this.ctx;
+    const status = await this.meta.facebookStatus(String(row.remote_id), token);
+    if (status.published) {
+      this.#set(row, { state: 'published', url: status.url });
+    } else if (clock() - Number(row.scheduled_at) > 30 * MINUTE) {
+      this.#set(row, { state: 'failed', error: msg('Facebook did not post it at its time. Check the page, or schedule it again.') });
+    } else {
+      this.#set(row, { due_at: clock() + 5 * MINUTE });
+    }
+    this.#settle(Number(row.post_id));
+  }
+
+  // ---- Instagram --------------------------------------------------------------------------------
+
+  /** A public address for a picture, which Instagram fetches itself. It expires after a few days. */
+  async #pictureUrl(file: { path: string; mime: string; size: number }): Promise<string> {
+    const { db, config, clock } = this.ctx;
+    if (file.size > MAX_INSTAGRAM_PICTURE) throw new SocialError(msg('Instagram pictures can be 8 MB at most.'), 'rejected');
+    const token = publish(db, readFileSync(file.path), file.mime, clock());
+    const name = publicName(db, token)!;
+    const found = fetchPublic(db, name, clock());
+    // With a Cloudflare Worker, Instagram fetches it from there, so it goes there first.
+    if (this.ctx.publishPicture && found) await this.ctx.publishPicture(name, found.data, found.type, 3);
+    return `${config.publicOrigin}/m/${name}`;
+  }
+
+  async #instagram(row: Row, igId: string, token: string): Promise<void> {
+    const { clock } = this.ctx;
+    const when = Number(row.scheduled_at);
+    if (row.state === 'ready') return this.#instagramPublish(row, igId, token);
+    const destination = (JSON.parse(row.destinations) as Dest[]).find((d) => d.accountId === Number(row.account_id))!;
+    const words = wordsFor(String(row.content), destination);
+    const files = this.#files(row);
+    let container: string;
+    if (files[0]!.kind === 'video') {
+      container = await this.meta.instagramReel(igId, token, files[0]!, words);
+    } else if (files.length === 1) {
+      container = await this.meta.instagramImage(igId, token, { imageUrl: await this.#pictureUrl(files[0]!), caption: words });
+    } else {
+      const children: string[] = [];
+      for (const file of files) children.push(await this.meta.instagramImage(igId, token, { imageUrl: await this.#pictureUrl(file), carouselItem: true }));
+      container = await this.meta.instagramCarousel(igId, token, children, words);
+    }
+    // Ready is only a place waiting, so making it twice after a crash does no harm.
+    this.#set(row, { state: 'ready', container, due_at: Math.max(when, clock()), tries: 0 });
+    this.#settle(Number(row.post_id));
+  }
+
+  async #instagramPublish(row: Row, igId: string, token: string): Promise<void> {
+    const { db, clock } = this.ctx;
+    const container = String(row.container);
+    const status = await this.meta.instagramStatus(container, token);
+    if (status === 'failed') return this.#fail(Number(row.post_id), Number(row.account_id), msg('Instagram could not process the picture or video.'));
+    if (status === 'working') {
+      // Videos take a while: look again soon.
+      this.#set(row, { due_at: clock() + 30_000 });
+      return;
+    }
+    if (!socialIsLive(db)) return;
+    this.#set(row, { state: 'publishing' });
+    const media = await this.meta.instagramPublish(igId, token, container);
+    const url = await this.meta.instagramLink(media, token).catch(() => '');
+    this.#set(row, { state: 'published', remote_id: media, url });
+    this.#settle(Number(row.post_id));
+  }
+}
+
+/**
+ * Takes a direct post back from Facebook (where it may be held) before it is cancelled or moved.
+ * Returns normally when nothing remains out there; throws when something could not be removed.
+ */
+export async function withdraw(db: DB, box: SecretBox, config: Config, postId: number): Promise<void> {
+  const meta = metaClient(config);
+  for (const row of db.prepare("SELECT * FROM social_direct WHERE post_id = ? AND state IN ('scheduled','publishing')").all(postId)) {
+    if (row.state === 'publishing') throw new UserError(msg('It is being sent right now. Try again in a moment.'), 409);
+    const found = directToken(db, box, Number(row.account_id));
+    if (!found) continue;
+    try {
+      await meta.facebookDelete(String(row.remote_id), found.token);
+    } catch (error) {
+      // Already gone is as good as removed.
+      if ((error as SocialError).status !== 404 && (error as SocialError).status !== 400) throw new UserError((error as Error).message, 409);
+    }
+  }
+  db.prepare('DELETE FROM social_direct WHERE post_id = ?').run(postId);
+  audit(db, 'social', 'social.direct.withdraw', `id ${postId}`);
+}
