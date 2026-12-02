@@ -29,7 +29,7 @@ export interface TextingContext {
   receive: (ctx: TextingContext, message: IncomingText) => Promise<void>;
   clock: () => number;
   /** With a Cloudflare Worker: puts a picture where Twilio can fetch it before the text is sent. */
-  publishPicture?: (name: string, data: Uint8Array, type: string) => Promise<void>;
+  publishPicture?: (name: string, data: Uint8Array, type: string, keepDays?: number) => Promise<void>;
 }
 
 export interface IncomingText {
@@ -60,7 +60,7 @@ export function holdRun(db: DB, runId: number, state: 'paused' | 'held', note: s
 }
 
 function finishRuns(db: DB): void {
-  db.exec(`UPDATE runs SET state = 'done', note = '' WHERE kind = 'live' AND state IN ('scheduled','sending')
+  db.exec(`UPDATE runs SET state = 'done', note = '' WHERE kind = 'live' AND cloud = '' AND state IN ('scheduled','sending')
     AND NOT EXISTS (SELECT 1 FROM outbox WHERE run_id = runs.id AND status IN ('queued','sending'))`);
 }
 
@@ -110,13 +110,60 @@ export function applyDelivery(db: DB, sid: string, status: string, errorCode: nu
   if (next && row.run_id) checkRunHealth(db, Number(row.run_id));
 }
 
-function recordCarrierBlock(db: DB, phone: string): void {
+export function recordCarrierBlock(db: DB, phone: string): void {
   transaction(db, () => {
     suppress(db, 'sms', phone);
     for (const c of db.prepare('SELECT id FROM contacts WHERE phone = ?').all(phone)) {
       optOut(db, Number(c.id), 'sms', msg('Twilio reports they opted out (21610)'), 'twilio');
     }
   });
+}
+
+/** Why this message must not go out now, or ''. Shared with the hand-over to the Cloudflare Worker. */
+export function blocker(db: DB, row: Row, now: number): string {
+  if (findLeftover(row.body)) return msg('Contains something that looks like a placeholder');
+  const suppressed = isSuppressed(db, 'sms', row.to_phone);
+  if (row.kind === 'campaign') {
+    if (!row.contact_id) return msg('The contact was deleted');
+    const c = getContact(db, row.contact_id);
+    if (c.phone !== row.to_phone) return msg('Their phone number changed');
+    if (suppressed || c.smsStatus === 'opted_out') return msg('Opted out');
+    if (c.smsStatus !== 'opted_in') return msg('No longer opted in to texts');
+    if (db.prepare("SELECT 1 FROM contacts WHERE id = ? AND sms_hold != ''").get(c.id)) {
+      return msg('On hold: their message may be asking you to stop');
+    }
+    return '';
+  }
+  if (now - Number(row.queued_at) > SHORT_LIVED_MS) return msg('Too old to send');
+  if (row.kind === 'stop_reply') return '';
+  if (row.kind === 'confirm') {
+    // Someone rejoining is still on the stop list until their YES. A STOP after this was queued wins.
+    const since = db.prepare("SELECT at FROM suppressions WHERE channel = 'sms' AND address = ?").get(row.to_phone);
+    return since && Date.parse(since.at as string) >= Number(row.queued_at) ? msg('Opted out') : '';
+  }
+  return suppressed ? msg('That number has opted out') : '';
+}
+
+/** The picture addresses for one message, drawing its flyer first. `keepDays` is for a send handed to the Worker well ahead of time. */
+export async function pictureUrls(ctx: TextingContext, row: Row, run: Row | undefined, keepDays?: number): Promise<string[]> {
+  const { db, config, clock } = ctx;
+  let tokens: string[] = JSON.parse(row.attachments);
+  if (run?.flyer_doc) {
+    const doc = JSON.parse(run.flyer_doc) as FlyerDoc;
+    const own = row.contact_id ? getContact(db, row.contact_id).language : '';
+    const prepared = prepareFlyer(db, doc, JSON.parse(row.flyer_values), languageFor(db, own));
+    if (prepared.problems.length) throw new Error(`Flyer: ${prepared.problems.map((p) => p.message).join('; ')}`);
+    tokens = [publish(db, await drawFlyer(db, doc, prepared, 'mms'), 'image/jpeg', clock())];
+  }
+  const names = tokens.map((t) => publicName(db, t)).filter((n) => n !== null);
+  // With a Cloudflare Worker, Twilio fetches pictures from there, so they go there first.
+  if (ctx.publishPicture) {
+    for (const name of names) {
+      const found = fetchPublic(db, name, clock());
+      if (found) await ctx.publishPicture(name, found.data, found.type, keepDays);
+    }
+  }
+  return names.map((name) => `${config.publicOrigin}/m/${name}`);
 }
 
 export class Sender {
@@ -224,14 +271,14 @@ export class Sender {
     if (heartbeat !== null && now - heartbeat <= MISSED_AFTER_MS) return;
     this.ctx.db.prepare(
       `UPDATE runs SET state = 'held', note = 'Missed its time while Shoutfetti was off or offline. Send it now, or cancel.'
-        WHERE kind = 'live' AND state IN ('scheduled','sending') AND next_at < ?`,
+        WHERE kind = 'live' AND cloud = '' AND state IN ('scheduled','sending') AND next_at < ?`,
     ).run(now - MISSED_AFTER_MS);
   }
 
   async #campaignStep(twilio: Twilio, now: number): Promise<void> {
     const { db } = this.ctx;
     const run = db.prepare(
-      "SELECT * FROM runs WHERE kind = 'live' AND state IN ('scheduled','sending') AND next_at <= ? ORDER BY next_at, id LIMIT 1",
+      "SELECT * FROM runs WHERE kind = 'live' AND cloud = '' AND state IN ('scheduled','sending') AND next_at <= ? ORDER BY next_at, id LIMIT 1",
     ).get(now);
     if (!run) return;
     const settings = textingSettings(db);
@@ -262,51 +309,8 @@ export class Sender {
         waveDone ? msg('Waiting for the next wave.') : '', run.id as number);
   }
 
-  /** Why this message must not go out now, or ''. */
-  #blocker(row: Row, now: number): string {
-    const { db } = this.ctx;
-    if (findLeftover(row.body)) return msg('Contains something that looks like a placeholder');
-    const suppressed = isSuppressed(db, 'sms', row.to_phone);
-    if (row.kind === 'campaign') {
-      if (!row.contact_id) return msg('The contact was deleted');
-      const c = getContact(db, row.contact_id);
-      if (c.phone !== row.to_phone) return msg('Their phone number changed');
-      if (suppressed || c.smsStatus === 'opted_out') return msg('Opted out');
-      if (c.smsStatus !== 'opted_in') return msg('No longer opted in to texts');
-      if (db.prepare("SELECT 1 FROM contacts WHERE id = ? AND sms_hold != ''").get(c.id)) {
-        return msg('On hold: their message may be asking you to stop');
-      }
-      return '';
-    }
-    if (now - Number(row.queued_at) > SHORT_LIVED_MS) return msg('Too old to send');
-    if (row.kind === 'stop_reply') return '';
-    if (row.kind === 'confirm') {
-      // Someone rejoining is still on the stop list until their YES. A STOP after this was queued wins.
-      const since = db.prepare("SELECT at FROM suppressions WHERE channel = 'sms' AND address = ?").get(row.to_phone);
-      return since && Date.parse(since.at as string) >= Number(row.queued_at) ? msg('Opted out') : '';
-    }
-    return suppressed ? msg('That number has opted out') : '';
-  }
-
-  async #picture(row: Row, run: Row | undefined): Promise<string[]> {
-    const { db, config, clock } = this.ctx;
-    let tokens: string[] = JSON.parse(row.attachments);
-    if (run?.flyer_doc) {
-      const doc = JSON.parse(run.flyer_doc) as FlyerDoc;
-      const own = row.contact_id ? getContact(db, row.contact_id).language : '';
-      const prepared = prepareFlyer(db, doc, JSON.parse(row.flyer_values), languageFor(db, own));
-      if (prepared.problems.length) throw new Error(`Flyer: ${prepared.problems.map((p) => p.message).join('; ')}`);
-      tokens = [publish(db, await drawFlyer(db, doc, prepared, 'mms'), 'image/jpeg', clock())];
-    }
-    const names = tokens.map((t) => publicName(db, t)).filter((n) => n !== null);
-    // With a Cloudflare Worker, Twilio fetches pictures from there, so they go there first.
-    if (this.ctx.publishPicture) {
-      for (const name of names) {
-        const found = fetchPublic(db, name, clock());
-        if (found) await this.ctx.publishPicture(name, found.data, found.type);
-      }
-    }
-    return names.map((name) => `${config.publicOrigin}/m/${name}`);
+  #picture(row: Row, run: Row | undefined): Promise<string[]> {
+    return pictureUrls(this.ctx, row, run);
   }
 
   /** Returns true if Twilio was contacted. */
@@ -325,7 +329,7 @@ export class Sender {
     const current = db.prepare('SELECT * FROM outbox WHERE id = ?').get(id);
     if (!current || current.status !== 'queued' || !isLive(db)) return false;
     if (run && db.prepare('SELECT state FROM runs WHERE id = ?').get(run.id as number)?.state !== 'sending') return false;
-    const blocked = this.#blocker(current, now);
+    const blocked = blocker(db, current, now);
     if (blocked) {
       setStatus(db, id, row.kind === 'campaign' ? 'skipped' : 'cancelled', blocked);
       return false;

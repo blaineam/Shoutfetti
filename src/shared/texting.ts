@@ -30,10 +30,24 @@ export interface TextingSettings {
   dailyCap: number;
   secondsBetween: number;
   signupOpen: boolean;
+  /** Send approved texts from the Cloudflare Worker, so this computer can be off. */
+  cloudSending: boolean;
+}
+
+/** Sending from the Cloudflare Worker. */
+export interface CloudStatus {
+  /** A Worker is set up and is new enough to send. */
+  available: boolean;
+  /** Its sender has the sign-in and rules, so a new send can be handed over. */
+  ready: boolean;
+  problem: string;
+  /** Sends the Worker is looking after right now. */
+  runs: number;
 }
 
 export interface TextingStatus {
   settings: TextingSettings;
+  cloud: CloudStatus;
   accountSid: string;
   sender: string;
   number: string;

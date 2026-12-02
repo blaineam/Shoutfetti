@@ -72,7 +72,8 @@ It gets Node.js if needed, downloads Shoutfetti and starts the setup. Or, with
 **`npm run setup` asks how you will use it.** Choose **this computer only** to try it, or use it for
 real with the public pages (sign-up form, terms, unsubscribe links, picture hosting, a mailbox
 for replies) on **[Cloudflare Workers](docs/CLOUDFLARE.md)**: free, nothing for you to host, and
-up even when your computer is off. Or serve them from your own web address through a tunnel. It
+up even when your computer is off. The Worker can also **send your approved texts while the computer
+sleeps**. Or serve the pages from your own web address through a tunnel. It
 then builds the app, starts it and opens your browser at the first sign-in.
 
 **A setup guide in the app** then walks you through your business, contacts, social accounts,

@@ -171,7 +171,8 @@ async function twilioSend(setup: SenderSetup, base: string, message: Payload, fe
     response = await fetchImpl(`${base}/2010-04-01/Accounts/${encodeURIComponent(setup.accountSid)}/Messages.json`, {
       method: 'POST',
       headers: { authorization: `Basic ${btoa(`${setup.accountSid}:${setup.authToken}`)}`, 'content-type': 'application/x-www-form-urlencoded' },
-      body: form, redirect: 'error', signal: AbortSignal.timeout(20_000),
+      // Workers do not accept redirect: 'error'. A redirect is simply not a success below.
+      body: form, redirect: 'manual', signal: AbortSignal.timeout(20_000),
     });
     data = (await response.json().catch(() => null)) as Row | null;
   } catch {
@@ -344,7 +345,10 @@ export async function actOnTwilio(env: Env, request: Request, body: Uint8Array, 
     const setup = await setupOf(env, keys);
     if (!setup) return;
     const params = Object.fromEntries(new URLSearchParams(decoder.decode(body)));
-    if (!await twilioSignatureOk(setup.authToken, request.url, params, request.headers.get('x-twilio-signature') ?? '')) return;
+    // Twilio signs the address it was told to call, which is the one the computer gave it: the same
+    // address the computer checks against. Not whatever address this request happened to arrive on.
+    const url = new URL(request.url);
+    if (!await twilioSignatureOk(setup.authToken, `${setup.origin}${url.pathname}${url.search}`, params, request.headers.get('x-twilio-signature') ?? '')) return;
     if (path === '/hooks/twilio/inbound') {
       const stop = params.OptOutType === 'STOP' || keywordOf(params.Body ?? '') === 'stop';
       if (!stop || !params.From) return;

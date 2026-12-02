@@ -12,8 +12,8 @@ const localValue = (at: number) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-export function SendDialog({ plan, email, flyerName, live, busy, plannedFor, onSend, onPractice, onClose }: {
-  plan: SendPlan; email: boolean; flyerName: string | undefined; live: boolean; busy: boolean; plannedFor?: number;
+export function SendDialog({ plan, email, flyerName, live, busy, plannedFor, cloud, onSend, onPractice, onClose }: {
+  plan: SendPlan; email: boolean; flyerName: string | undefined; live: boolean; busy: boolean; plannedFor?: number; cloud?: boolean;
   onSend: (choice: SendChoice) => void; onPractice: () => void; onClose: () => void;
 }) {
   const [later, setLater] = useState(plannedFor && plannedFor > Date.now() ? localValue(plannedFor) : '');
@@ -41,6 +41,7 @@ export function SendDialog({ plan, email, flyerName, live, busy, plannedFor, onS
               <label>{t('Minutes between waves')}<input type="number" min={1} value={gap} onChange={(e) => setGap(Number(e.target.value))} /></label>
             </div>
           )}
+          {cloud && <p className="notice">{t('It will be sent from Cloudflare, so this computer may go to sleep.')}</p>}
           <p className="notice bad">{email ? t('This sends real email.') : t('This sends real text messages.')}</p>
           <button className="primary" disabled={busy || (timing === 'later' && !sendAt)} onClick={() => onSend({ sendAt: sendAt || 0, waveSize: waves ? waveSize : 0, waveGapMinutes: waves ? gap : 0 })}>
             {timing === 'later' ? t('Schedule for {count}', { count: plan.eligibleCount }) : t('Send to {count}', { count: plan.eligibleCount })}

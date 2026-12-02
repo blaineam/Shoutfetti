@@ -39,8 +39,10 @@ export function textingStatus(db: DB, config: Config): TextingStatus {
       .get(Date.now() - 7 * 24 * 3600 * 1000)!.n,
   );
   if (failedForwards) warnings.push(msg('{failedForwards} forwarded reply(s) failed this week. Check the inbox below.', { failedForwards: failedForwards }));
+  const cloudRuns = Number(db.prepare("SELECT count(*) AS n FROM runs WHERE cloud = 'active' AND state IN ('scheduled','sending','paused','held')").get()!.n);
   return {
     settings,
+    cloud: { available: read(db, 'cloudAvailable', false), ready: read(db, 'cloudReady', false), problem: read(db, 'cloudProblem', ''), runs: cloudRuns },
     accountSid: saved?.accountSid ?? '', number: saved?.number ?? '', sender: saved && saved.sender !== saved.number ? saved.sender : '',
     hasToken: Boolean(saved), live: isLive(db), simulated: config.simulated, blockers: blockers(db, config), warnings,
     lastChecked: read<number | null>(db, 'checkedThrough', null), problem: read(db, 'problem', ''),

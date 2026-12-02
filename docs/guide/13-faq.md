@@ -21,7 +21,7 @@ On your computer, in your [data folder](14-glossary.md#data-folder). There is no
 
 ### Does my computer have to stay on?
 
-To **send** texts and emails, and to collect replies, yes. A Cloudflare Worker keeps your sign-up page up when the computer is off, but nothing is sent until the computer is back. Posts that are already **Scheduled** in SmartPost still publish with your computer off.
+To **write and approve** a send, to look at History and to send **email**, the computer has to be on (or reachable). To **send texts**, it does not have to stay on if you use a Cloudflare Worker and switch on [Send while this computer is off](03-public-pages-cloudflare.md#send-while-this-computer-is-off): once you approve a send, the Worker sends it on schedule. Without that option nothing is texted until the computer is back. The Worker also keeps your sign-up page up and catches STOP replies while the computer is off. Posts already **Scheduled** in SmartPost publish with the computer off, too.
 
 ### Can I use it on my phone?
 

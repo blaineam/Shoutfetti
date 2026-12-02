@@ -10,6 +10,12 @@ server of ours, no computer at home. It works from any device at any time.
 
 ## Stage 0: the Worker sends (the Mac does not have to stay on)
 
+**Status: built for texts** (2026-12-02); email still sends from the computer. How to use it:
+[Sending while your computer is off](CLOUDFLARE.md#sending-while-your-computer-is-off). The
+design below is what was built, with these differences: the Twilio sign-in is held sealed on the
+Worker (needed to send), a send with pictures is handed over within 24 days of its time, and on
+Cloudflare's free plan it sends roughly 10 to 15 texts a minute.
+
 Most of what an owner needs while her computer sleeps is **sending on schedule**.
 Writing, reviewing and approving can wait until she opens the app. So the first
 step needs no full port.

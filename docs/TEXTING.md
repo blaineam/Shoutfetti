@@ -127,6 +127,13 @@ Around that:
 Quiet hours use the time zones you tick, not each customer's location. **Some states have stricter
 rules**, including narrower hours. Check the rules where your customers live.
 
+## Sending while your computer is off
+
+With a [Cloudflare Worker](CLOUDFLARE.md#sending-while-your-computer-is-off) you can let the Worker
+send what you have approved, so the computer may sleep. Everything above (consent, limits, hours,
+STOP, the stop on many failures or opt-outs) applies the same way. The one rule that differs: a
+message the Worker could not confirm is never repeated for you, and cannot be retried from History.
+
 ## Costs
 
 Twilio charges for the number, registration, each text segment or picture message, and carrier

@@ -267,6 +267,15 @@ const MIGRATIONS = [
   -- The SmartPost post a waiting change is for. Empty for a new post.
   ALTER TABLE social_posts ADD COLUMN replaces INTEGER;
   `,
+  // 8: sending from the Cloudflare Worker while this computer is off
+  `
+  -- '' sent from this computer. 'pending': waiting to be handed to the Worker. 'active': the Worker has it.
+  ALTER TABLE runs ADD COLUMN cloud TEXT NOT NULL DEFAULT '';
+  -- The last outbox id already staged on the Worker, so a restart carries on where it stopped.
+  ALTER TABLE runs ADD COLUMN cloud_cursor INTEGER NOT NULL DEFAULT 0;
+  -- The state last told to the Worker (pause, resume, cancel), to know what still needs saying.
+  ALTER TABLE runs ADD COLUMN cloud_pushed TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 export const DB_FILE = 'shoutfetti.db';

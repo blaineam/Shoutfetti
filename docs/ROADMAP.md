@@ -45,8 +45,9 @@
 
 ## Hosted mode (optional)
 
-- [ ] [Let the Worker send approved texts and emails](HOSTED.md#stage-0-the-worker-sends-the-mac-does-not-have-to-stay-on)
-  so the Mac can sleep; first step, nothing built yet
+- [x] [Let the Worker send approved texts](CLOUDFLARE.md#sending-while-your-computer-is-off) so the
+  computer can sleep. Built and tested on Cloudflare's local runtime, never on a real account
+- [ ] The same for approved email (needs SES or SendGrid over HTTP; SMTP cannot run on a Worker)
 - [ ] [Run everything on Cloudflare](HOSTED.md), encrypted so only the owner's passkey opens it, for
   people with no always-on computer. Design written; nothing built yet
 

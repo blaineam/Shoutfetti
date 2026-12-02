@@ -85,8 +85,10 @@ To move back, delete `edge` from `config.json` in the data folder and restart.
   the last minute and was empty. So a customer who replied STOP, or unsubscribed, while your
   computer was off is applied **before** anything else is sent. If the Worker cannot be reached,
   sending pauses (social posting is not affected) and the log says why.
-- **The Worker holds no secrets of yours.** Not your Twilio token, not email passwords. Twilio's
-  signature is checked on your computer, so a forged request is queued and then dropped there.
+- **By default the Worker holds no secrets of yours.** Not your Twilio token, not email passwords.
+  Twilio's signature is checked on your computer, so a forged request is queued and then dropped
+  there. The exception is [sending while your computer is off](#sending-while-your-computer-is-off),
+  which you switch on yourself.
 - **Limits at the Worker.** Forms are limited to 6 an hour per visitor and 64 KB; the hidden
   trap field catches robots; the mailbox holds at most 2,000 items and refuses more, which
   protects your free plan. Your computer applies its stricter per-number limits as before.
@@ -120,3 +122,56 @@ for the mailbox every 5 seconds is about 17,000 requests a day. Check
 - **Several computers** cannot share one Worker: whichever collects an item takes it.
 - If your computer is off for days, sign-up confirmations ("reply YES") are not sent until it is
   back, and the confirmation window is 7 days.
+
+## Sending while your computer is off
+
+Optional, and texts only for now (email still sends from your computer). Without it, nothing is
+texted unless your computer is awake, because the computer does the sending. With it, **writing and
+approving still happen on your computer**, but once you approve a send the Worker sends it on
+schedule, so the computer can sleep or be switched off.
+
+**Turn it on:** run `npm run setup` once to update the Worker (it adds a once-a-minute timer), then
+open **Inbox**, **Texting setup**, **Send while this computer is off**, tick the box and save. The
+page says *Ready* when the Worker has what it needs.
+
+**What happens to a send**
+
+1. You write it and press **Check and send**, as usual. Consent, opt-outs, the daily limit and the
+   wording are all checked on your computer.
+2. The computer hands the Worker **only that batch**: each person's number and finished message,
+   plus the time, the waves and your sending hours. The Worker never receives your address book.
+3. Once a minute the Worker sends part of the batch through your own Twilio account, inside your
+   sending hours, with the same pauses between texts, the same daily limit and the same waves.
+4. **STOP works at once.** A STOP Twilio reports (its signature is checked at the Worker) puts that
+   number on a stop list, and every waiting message is checked against it right before sending.
+   Opting someone out on your computer takes them off a waiting batch too.
+5. Pause, resume and cancel on your computer are passed to the Worker.
+6. History shows **From Cloudflare**. Results (sent, skipped, failed, delivered) are applied to
+   History the next time your computer is on. A number and message are wiped from the Worker as
+   soon as that text is sent, skipped or cancelled.
+
+**What the Worker holds, and for how long**
+
+- Your Twilio sign-in (account SID, auth token, sender), in its database, **sealed**: encrypted with
+  a key made from the Worker's secret key, so a copy of the database alone shows nothing.
+- Each waiting message and number, sealed the same way, until it is sent, skipped or cancelled.
+- The stop list, as keyed hashes (no readable numbers).
+- It can read all of that while sending, so this is not the same as the encrypted hosted mode
+  described in [Hosted mode](HOSTED.md). Anyone who controls your Cloudflare account or can change
+  the Worker's code could read what is waiting. Switch the option off and the sign-in is removed.
+
+**Limits to know**
+
+- On Cloudflare's **free plan** a run may make about fifty database calls and requests, so the
+  Worker sends roughly 10 to 15 texts a minute. A 250-person send takes under half an hour. The
+  **Workers Paid** plan (about $5 a month) allows far more; set `SENDER_BUDGET` to raise the number
+  the Worker uses per run. Pace is also limited by your **Seconds between texts**.
+- A picture text keeps its pictures on the Worker for up to 28 days, so a send with pictures is
+  handed over within 24 days of its time. Text-only sends can be planned a year ahead.
+- A message that gets **no clear answer** from Twilio is never repeated, and the batch pauses. You
+  decide in History whether it went out. It cannot be retried from there; check Twilio first.
+- If you cancel while your computer is off, the cancel waits until it is back, unless it is quick
+  enough to be applied first. Pause from Twilio's side if you must stop a send immediately.
+- Sending hours are checked at the Worker with the same rule your computer uses.
+- Switching the option off removes the sign-in, pauses sends still waiting on the Worker, and sends
+  any send not yet handed over from your computer instead.

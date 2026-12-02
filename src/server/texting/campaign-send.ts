@@ -7,15 +7,22 @@ import { drawFlyer, prepareFlyer } from '../render.ts';
 import { requireEmailLive, startEmailSend } from '../email/campaign.ts';
 import { UserError } from '../normalize.ts';
 import { applyPlan } from '../plans.ts';
+import { refuseCloudRetry } from '../edge/cloud.ts';
 import { publish } from './public-media.ts';
 import { enqueue } from './queue.ts';
 import { isLive } from './sender.ts';
-import { textingSettings } from './settings.ts';
+import { read, textingSettings } from './settings.ts';
 import { msg } from '../../shared/i18n/core.ts';
 
 const requireLive = (db: DB) => {
   if (!isLive(db)) throw new UserError(msg('Real texting is switched off. Turn it on under Inbox > Texting setup, or record a practice send.'), 409);
 };
+
+/**
+ * True when the owner switched on sending from the Cloudflare Worker and the Worker has the
+ * sign-in and rules (the app records that after it sends them). Otherwise this computer sends.
+ */
+const sendsFromCloud = (db: DB): boolean => textingSettings(db).cloudSending && read(db, 'cloudReady', false);
 
 const whole = (value: unknown, max: number) => Math.min(max, Math.max(0, Math.trunc(Number(value) || 0)));
 
@@ -39,10 +46,10 @@ export function startSend(db: DB, campaignId: number, planId: string, options: S
     ({ preview, flyer }) => {
       const runId = Number(
         db.prepare(
-          `INSERT INTO runs (campaign_id, kind, actor, at, flyer_name, flyer_doc, state, next_at, wave_size, wave_gap_minutes)
-           VALUES (?, 'live', ?, ?, ?, ?, 'scheduled', ?, ?, ?)`,
+          `INSERT INTO runs (campaign_id, kind, actor, at, flyer_name, flyer_doc, state, next_at, wave_size, wave_gap_minutes, cloud)
+           VALUES (?, 'live', ?, ?, ?, ?, 'scheduled', ?, ?, ?, ?)`,
         ).run(campaignId, actor, now(), flyer?.name ?? '', flyer ? JSON.stringify(flyer.doc) : '',
-          sendAt || at, waveSize, waveGap).lastInsertRowid,
+          sendAt || at, waveSize, waveGap, sendsFromCloud(db) ? 'pending' : '').lastInsertRowid,
       );
       // What was approved is what gets stored, so later edits cannot change what goes out.
       const add = db.prepare(
@@ -103,6 +110,7 @@ export function resolveUnknown(db: DB, outboxId: number, action: 'sent' | 'retry
   if (action === 'sent') {
     db.prepare("UPDATE outbox SET status = 'sent', reason = 'Marked as sent by you' WHERE id = ?").run(outboxId);
   } else if (action === 'retry') {
+    refuseCloudRetry(db, outboxId);
     requireLive(db);
     db.prepare("UPDATE outbox SET status = 'queued', reason = '', queued_at = ?, attempted_at = NULL WHERE id = ?").run(at, outboxId);
     // A finished campaign has to be opened again to send it.

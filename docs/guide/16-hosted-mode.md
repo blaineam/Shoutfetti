@@ -39,4 +39,4 @@ Today you can already [add, replace and remove passkeys](10-keeping-it-safe.md#p
 
 The full design, including every feature and the build order, is in [Hosted mode (design)](../HOSTED.md). It is also on the [roadmap](../ROADMAP.md#hosted-mode-optional) as not started.
 
-If you want to be able to use Shoutfetti without a computer at home today, there is no way to do that yet. The nearest choice is a [Cloudflare Worker](03-public-pages-cloudflare.md) for your public pages, with Shoutfetti on a computer that stays on.
+If you want to use Shoutfetti without a computer that stays on, there is a first step today: a [Cloudflare Worker](03-public-pages-cloudflare.md) can hold your public pages **and send your approved texts** while the computer sleeps ([how](03-public-pages-cloudflare.md#send-while-this-computer-is-off)). You still write and approve on the computer, and email still sends from it. Running the whole of Shoutfetti in the cloud is the part that is not built.

@@ -10,10 +10,14 @@
 // Your computer asks for the queue over an outbound connection (GET /_edge/pull), replays each
 // item into the app exactly as if it had arrived there, and then says so (POST /_edge/ack). All
 // checks that matter (Twilio's signature, email tokens, limits) therefore happen on your
-// computer, and this Worker never holds your Twilio or email secrets. The one secret it holds is
+// computer. By default this Worker holds no Twilio or email secret. The one secret it holds is
 // EDGE_KEY, which only lets your computer read the queue and publish pages.
 //
-// No dependencies, so it can be read in one sitting.
+// The one exception is opt-in: "Send while this computer is off" (edge/sender.ts). The owner
+// switches it on, the computer then gives the Worker the Twilio sign-in (sealed), and the Worker
+// sends texts the computer has already approved. See that file for what it holds and for how long.
+//
+// No dependencies beyond the shared rules in src/shared, so it can be read in one sitting.
 import { EDGE_VERSION } from '../src/shared/edge-version.ts';
 import { fromAcceptHeader, isLanguage, type Language } from '../src/shared/i18n/core.ts';
 import { actOnTwilio, runSender, SENDER_SCHEMA, senderRequest } from './sender.ts';
@@ -49,6 +53,8 @@ const MAX_PAGE = 1024 * 1024;
 const MAX_PICTURE = 6 * 1024 * 1024;
 const MAX_QUEUE = 2000;
 const PICTURE_SECONDS = 3 * 24 * 3600;
+/** A send handed over ahead of time needs its pictures until it goes out, up to this long. */
+const MAX_PICTURE_DAYS = 28;
 const FORMS_PER_HOUR = 6;
 const KEEP_QUEUE_DAYS = 14;
 
@@ -312,7 +318,9 @@ async function ownerRequest(env: Env, request: Request, now: number): Promise<Re
     if (!['image/jpeg', 'image/png', 'image/gif'].includes(type)) return text('Bad type', 400);
     const data = await limitedBody(request, MAX_PICTURE);
     if (!data) return text('Too large', 413);
-    await env.FILES.put(`m:${picture[1]}`, data.buffer as ArrayBuffer, { expirationTtl: PICTURE_SECONDS, metadata: { type } });
+    const days = Number(request.headers.get('x-keep-days') ?? 0);
+    const keep = Number.isInteger(days) && days > 3 ? Math.min(days, MAX_PICTURE_DAYS) * 24 * 3600 : PICTURE_SECONDS;
+    await env.FILES.put(`m:${picture[1]}`, data.buffer as ArrayBuffer, { expirationTtl: keep, metadata: { type } });
     return json({ ok: true });
   }
   if (path === '/_edge/status' && request.method === 'GET') {

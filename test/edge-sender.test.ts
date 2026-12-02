@@ -11,6 +11,11 @@ const KEY = 'k'.repeat(40);
 const NOON = Date.parse('2027-03-17T17:00:00Z');
 const AUTH = { authorization: `Bearer ${KEY}`, 'content-type': 'application/json' };
 const sleep = async () => {};
+/** Node's fetch, but refusing what Cloudflare's runtime refuses, so a test cannot pass where the real Worker would fail. */
+const workersFetch: typeof fetch = async (input, init) => {
+  if (init?.redirect === 'error') throw new TypeError("Invalid redirect value, must be one of 'follow' or 'manual' (the Workers runtime has no 'error')");
+  return fetch(input, init);
+};
 
 const SETUP: SenderSetup = {
   accountSid: FAKE.accountSid, authToken: FAKE.authToken, sender: FAKE.number, origin: EDGE,
@@ -26,7 +31,7 @@ async function world(t: TestContext, setup: Partial<SenderSetup> | null = {}) {
   const owner = (path: string, method: string, body?: unknown) =>
     cloud.call(path, { method, headers: AUTH, body: body === undefined ? undefined : JSON.stringify(body) });
   if (setup) assert.equal((await owner('/_edge/sender/setup', 'PUT', { ...SETUP, ...setup })).status, 200);
-  const tick = () => runSender(cloud.env, { sleep });
+  const tick = () => runSender(cloud.env, { sleep, fetch: workersFetch });
   /** Hands over a batch the way the computer does: staged, then committed. */
   const hand = async (ref: number, people: Array<{ ref: number; to: string; body?: string }>, options: Record<string, unknown> = {}) => {
     const response = await owner('/_edge/sender/batch', 'POST', {

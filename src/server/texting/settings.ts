@@ -21,7 +21,7 @@ function defaults(): TextingSettings {
   return {
     contactEmail: '', forwardTo: '', directNumber: '', autoReply: true, messagesPerMonth: 4,
     keywordReplies: 'twilio', timeZones: [Object.hasOwn(TIME_ZONES, here) ? here : 'America/New_York'],
-    startHour: 10, endHour: 19, dailyCap: 250, secondsBetween: 2, signupOpen: false,
+    startHour: 10, endHour: 19, dailyCap: 250, secondsBetween: 2, signupOpen: false, cloudSending: false,
   };
 }
 
@@ -41,6 +41,7 @@ export function saveTextingSettings(db: DB, input: Partial<TextingSettings>, act
   }
   if (input.autoReply !== undefined) next.autoReply = Boolean(input.autoReply);
   if (input.signupOpen !== undefined) next.signupOpen = Boolean(input.signupOpen);
+  if (input.cloudSending !== undefined) next.cloudSending = Boolean(input.cloudSending);
   if (input.keywordReplies !== undefined) next.keywordReplies = input.keywordReplies === 'app' ? 'app' : 'twilio';
   if (input.messagesPerMonth !== undefined) next.messagesPerMonth = whole(input.messagesPerMonth, 1, 30, msg('Messages per month'));
   if (input.dailyCap !== undefined) next.dailyCap = whole(input.dailyCap, 1, 2000, msg('The daily limit'));

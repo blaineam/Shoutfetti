@@ -6,7 +6,7 @@ import { msg, t, tm } from '../i18n.ts';
 interface Run {
   id: number; kind: 'practice' | 'live'; state: string; note: string; nextAt: number; name: string; flyerName: string;
   at: string; actor: string; simulated: number; skipped: number; sent: number; delivered: number; waiting: number;
-  failed: number; unknown: number; channel: 'sms' | 'email';
+  failed: number; unknown: number; channel: 'sms' | 'email'; cloud: string;
 }
 interface Sent { id?: number; contactId: number | null; name: string; body: string; status: string; reason: string }
 
@@ -60,6 +60,7 @@ export function History() {
                 ) : (
                   <span className="row">
                     <span className={`badge ${STATE[r.state]?.[1] ?? ''}`}>{t(STATE[r.state]?.[0] ?? r.state)}</span>
+                    {r.cloud && <span className="badge">{t('From Cloudflare')}</span>}
                     <span className="badge good">{t('{sent} sent', { sent: r.sent })}{r.channel === 'sms' && t(' ({delivered} delivered)', { delivered: r.delivered })}</span>
                     {r.waiting > 0 && <span className="badge">{t('{waiting} waiting', { waiting: r.waiting })}</span>}
                     {r.failed > 0 && <span className="badge bad">{t('{failed} failed', { failed: r.failed })}</span>}

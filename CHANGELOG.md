@@ -5,6 +5,22 @@
 Built 2026-11-30. Not yet released, and never run against the real Twilio, SmartPost or an email
 provider.
 
+### Sending while the computer is off
+- **The Worker can send your approved texts** ([docs](docs/CLOUDFLARE.md#sending-while-your-computer-is-off)).
+  Optional, switched on under Inbox > Texting setup. You still write and approve on the computer; the
+  computer then hands the Worker only that batch, and a once-a-minute timer sends it through your own
+  Twilio account inside your sending hours, with the same pauses, daily limit and waves. A signed
+  STOP goes on a stop list at once and every waiting message is checked against it; opting someone
+  out on the computer takes them off the waiting batch. Pause, resume and cancel are passed along,
+  and results come back to History ("From Cloudflare") the next time the computer is on. The Worker
+  holds the Twilio sign-in and each waiting message **sealed**, and wipes a message when it is sent.
+  A send with no clear answer is never repeated and cannot be retried from History. Existing
+  Workers need `npm run setup` to update. Texts only; email still sends from the computer. Tested
+  end to end against a stand-in for D1 and on Cloudflare's local runtime (`wrangler dev`), never on
+  a real Cloudflare or Twilio account. On the free plan it sends roughly 10 to 15 texts a minute.
+- The sending hours, Twilio answer rules and STOP words now live in `src/shared`, so the computer's
+  sender and the Worker's use one copy.
+
 ### Calendar and flyer colors
 - **Plan texts and emails on the calendar.** The Social calendar now shows scheduled and sent texts
   and emails beside posts. The **+** on a future day offers a social post, a text or an email; a text

@@ -154,6 +154,18 @@ function Setup({ status, onChange }: { status: TextingStatus; onChange: () => Pr
           {number('dailyCap', t('Most texts in 24 hours'))}
           {number('secondsBetween', t('Seconds between texts'))}
         </div>
+        <h2>{t('Send while this computer is off')}</h2>
+        <p className="muted">{t('When you approve a send, the Cloudflare Worker keeps that batch and sends it on schedule, even if this computer is asleep. It holds your Twilio sign-in, and only the people in each approved batch, sealed, and clears them when done. Writing and approving still happen here.')}</p>
+        {status.cloud.available ? (
+          <>
+            <p><label className="check"><input type="checkbox" checked={form.cloudSending} onChange={(e) => set({ cloudSending: e.target.checked })} />{' '}{t('Let the Cloudflare Worker send my approved texts')}</label></p>
+            {status.settings.cloudSending && status.cloud.ready && !status.cloud.problem && <p className="notice good">{t('Ready: new sends will go from the Cloudflare Worker.')}</p>}
+            {status.settings.cloudSending && !status.cloud.ready && !status.cloud.problem && <p className="muted">{t('Setting up the Worker…')}</p>}
+          </>
+        ) : (
+          <p className="muted">{t('This needs your public pages on a Cloudflare Worker, up to date. Run npm run setup to update it.')}</p>
+        )}
+        {status.cloud.problem && <p className="notice bad">{tm(status.cloud.problem)}</p>}
         <p><button className="primary" disabled={busy}>{t('Save settings')}</button></p>
       </form>
 

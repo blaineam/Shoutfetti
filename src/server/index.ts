@@ -15,6 +15,7 @@ import { purgeOld } from './texting/inbox.ts';
 import { receive } from './texting/inbound.ts';
 import { isLive, Sender } from './texting/sender.ts';
 import { makeContext } from './texting/status.ts';
+import { CloudSender } from './edge/cloud.ts';
 import { EdgeSync } from './edge/sync.ts';
 
 const config = loadConfig();
@@ -24,6 +25,7 @@ const box = SecretBox.fromDataDir(config.dataDir);
 const sender = new Sender(makeContext(db, config, box, receive));
 const mailer = new EmailSender(makeEmailContext(db, config, box));
 const edge = new EdgeSync(sender.ctx, config);
+const cloud = new CloudSender(sender.ctx, edge);
 if (edge.enabled) sender.ctx.publishPicture = (name, data, type) => edge.publishPicture(name, data, type);
 const publisher = new Publisher({ db, config, box, clock: () => Date.now() });
 
@@ -44,6 +46,7 @@ const timer = setInterval(housekeeping, 3600 * 1000);
 let held = false;
 const sending = setInterval(() => {
   edge.tick().catch((error: Error) => console.error(`CLOUDFLARE WORKER: ${error.stack}`));
+  cloud.tick().catch((error: Error) => console.error(`CLOUD SENDING: ${error.stack}`));
   // With a Worker, nothing is sent until its queue has been read, so a STOP that arrived while
   // this computer was off is applied first.
   if (!edge.fresh()) {

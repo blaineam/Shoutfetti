@@ -74,8 +74,9 @@ function Composer({ initial, plannedFor, customFields, tags, flyers, onBack }: {
   const dirty = JSON.stringify(draft) !== saved;
   const email = initial.channel === 'email';
   const previewKey = JSON.stringify([draft.parts, draft.subject, draft.audience, draft.flyerId, draft.directNumber]);
-  const channelStatus = useLoad<{ live: boolean }>(email ? '/api/email' : '/api/texting');
+  const channelStatus = useLoad<{ live: boolean; settings?: { cloudSending?: boolean }; cloud?: { ready: boolean } }>(email ? '/api/email' : '/api/texting');
   const live = channelStatus.data?.live ?? false;
+  const cloud = !email && Boolean(channelStatus.data?.settings?.cloudSending && channelStatus.data?.cloud?.ready);
   const flyer = flyers.find((f) => f.id === draft.flyerId);
   useUnsaved(dirty);
 
@@ -212,7 +213,7 @@ function Composer({ initial, plannedFor, customFields, tags, flyers, onBack }: {
       </aside>
       </div>
       {plan && (
-        <SendDialog plan={plan} email={email} flyerName={flyer?.name} live={live} busy={busy} plannedFor={plannedFor} onSend={send} onPractice={practice} onClose={() => setPlan(null)} />
+        <SendDialog plan={plan} email={email} flyerName={flyer?.name} live={live} busy={busy} plannedFor={plannedFor} cloud={cloud} onSend={send} onPractice={practice} onClose={() => setPlan(null)} />
       )}
     </>
   );

@@ -62,7 +62,7 @@ When you get to [texting](04-register-twilio.md), you will need to:
 
 - **The key.** A secret key on your computer lets it read the mailbox and publish pages. Without the key, the Worker refuses everything private.
 - **Sending waits for the mailbox.** Nothing is texted or emailed unless the mailbox was read in the last minute. So if someone replied STOP while your computer was off, that is applied **before** anything else goes out. If the Worker cannot be reached, sending pauses. Social posting is not affected.
-- **The Worker holds none of your passwords.** Not your Twilio token, not your email passwords.
+- **By default the Worker holds none of your passwords.** Not your Twilio token, not your email passwords. The one exception is the optional [Send while this computer is off](#send-while-this-computer-is-off) below, which you switch on yourself.
 - **Limits.** The form allows 6 tries an hour per visitor, and a hidden trap catches robots.
 
 ## What Cloudflare can see
@@ -84,3 +84,17 @@ Cloudflare's free plan allows 100,000 Worker requests a day. Your computer asks 
 More detail is in [Public pages on Cloudflare Workers](../CLOUDFLARE.md).
 
 Next: [Register for texting with Twilio](04-register-twilio.md).
+
+## Send while this computer is off
+
+Optional, and for texts only for now. Once you approve a send, the Worker can send it on schedule, so your computer can sleep. You still write and approve on the computer.
+
+1. Run `npm run setup` once to update your Worker. It adds a once-a-minute timer.
+2. In Shoutfetti, open **Inbox**, then **Texting setup**, then **Send while this computer is off**.
+3. Tick **Let the Cloudflare Worker send my approved texts** and press **Save settings**. The page says **Ready** when it is set.
+
+From then on, **Check and send** says *It will be sent from Cloudflare, so this computer may go to sleep*. History shows **From Cloudflare** next to those sends.
+
+**What the Worker keeps.** Your Twilio sign-in and only the people in each approved batch, both sealed, and it clears each message as soon as it is sent. It does not get your contact list. **STOP still works at once**, even with the computer off.
+
+**Honest limits.** On Cloudflare's free plan it sends about 10 to 15 texts a minute. A send that gets no clear answer from Twilio pauses and is never repeated for you. Anyone who controls your Cloudflare account could read what is waiting. More in [Cloudflare Worker notes](../CLOUDFLARE.md#sending-while-your-computer-is-off). Email still sends from your computer.

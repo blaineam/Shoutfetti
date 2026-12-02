@@ -50,6 +50,7 @@ export class EdgeSync {
   #drained = false;
   #sent = new Map<string, string>();
   #media = new Set<string>();
+  #workerVersion: number | null = null;
   #failures = new Map<number, number>();
 
   constructor(ctx: TextingContext, config: Config, clock: () => number = () => Date.now(), fetchImpl: typeof fetch = fetch) {
@@ -71,6 +72,21 @@ export class EdgeSync {
   /** False while the Worker's queue may hold something not yet applied. Without a Worker, always true. */
   fresh(): boolean {
     return !this.enabled || (this.#drained && this.#clock() - this.#pulledAt < FRESH_MS);
+  }
+
+  /** When the queue was last read to the end, or 0 if it has not been. */
+  drainedAt(): number {
+    return this.#drained ? this.#pulledAt : 0;
+  }
+
+  /** The Worker's own version, once it has said (see EDGE_VERSION). */
+  workerVersion(): number | null {
+    return this.#workerVersion;
+  }
+
+  /** A call to the Worker as its owner, for the part of the app that hands it sends. */
+  async api(path: string, init: RequestInit = {}): Promise<Response> {
+    return this.#call(path, init);
   }
 
   status(): EdgeStatus {
@@ -115,6 +131,7 @@ export class EdgeSync {
     let done = 0;
     for (let round = 0; round < 20; round++) {
       const batch = await (await this.#call('/_edge/pull?limit=25')).json() as { version: number; items: QueuedItem[]; remaining: number };
+      this.#workerVersion = batch.version;
       if (batch.version < EDGE_OLDEST || batch.version > EDGE_VERSION) {
         throw new Error('The Cloudflare Worker is a different version from this app. Run "npm run setup" to update it.');
       }
@@ -188,11 +205,14 @@ export class EdgeSync {
     return changed;
   }
 
-  /** Puts a picture where Twilio can fetch it. Pictures are kept for three days. */
-  async publishPicture(name: string, data: Uint8Array, type: string): Promise<void> {
-    if (!this.enabled || this.#media.has(name)) return;
-    await this.#call(`/_edge/media/${name}`, { method: 'PUT', headers: { 'content-type': type }, body: data as BodyInit });
+  /** Puts a picture where Twilio can fetch it. Kept three days, or longer for a send handed over ahead of time. */
+  async publishPicture(name: string, data: Uint8Array, type: string, keepDays = 0): Promise<void> {
+    const key = `${name}:${keepDays}`;
+    if (!this.enabled || this.#media.has(key)) return;
+    await this.#call(`/_edge/media/${name}`, {
+      method: 'PUT', headers: { 'content-type': type, ...(keepDays > 3 ? { 'x-keep-days': String(keepDays) } : {}) }, body: data as BodyInit,
+    });
     if (this.#media.size > 500) this.#media.clear();
-    this.#media.add(name);
+    this.#media.add(key);
   }
 }

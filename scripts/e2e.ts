@@ -414,6 +414,10 @@ try {
   await button('Switch real texting on').click();
   await page.getByRole('heading', { name: 'Real texting is ON' }).waitFor();
   await page.getByText('SIMULATED CARRIER').waitFor();
+  // Sending from the Worker is offered, but needs a Worker: with none here it says what to do instead of showing a switch.
+  await page.getByRole('heading', { name: 'Send while this computer is off' }).waitFor();
+  await page.getByText(/Run npm run setup to update it/).waitFor();
+  assert.equal(await page.getByLabel('Let the Cloudflare Worker send my approved texts').count(), 0);
   await page.screenshot({ path: join(shots, 'texting-setup.png'), fullPage: true });
   step('texting setup, connection test and the on switch');
 

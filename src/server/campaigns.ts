@@ -259,7 +259,7 @@ export function practiceSend(db: DB, id: number, planId: string, actor: string) 
 
 export function listRuns(db: DB) {
   return db.prepare(
-    `SELECT r.id, r.kind, r.at, r.actor, r.flyer_name AS flyerName, r.state, r.note, r.next_at AS nextAt, c.name, c.channel,
+    `SELECT r.id, r.kind, r.at, r.actor, r.flyer_name AS flyerName, r.state, r.note, r.next_at AS nextAt, r.cloud, c.name, c.channel,
             (SELECT count(*) FROM messages WHERE run_id = r.id AND status = 'simulated') AS simulated,
             (SELECT count(*) FROM messages WHERE run_id = r.id AND status = 'skipped') +
               ((SELECT count(*) FROM outbox WHERE run_id = r.id AND status = 'skipped') +
