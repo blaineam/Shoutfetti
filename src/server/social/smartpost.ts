@@ -85,11 +85,14 @@ export class SmartPost {
     if (target.protocol !== 'https:' && !(isLocal(target) && isLocal(new URL(this.base)))) {
       throw new SocialError(msg('SmartPost gave an upload address that is not secure.'), 'rejected');
     }
-    const headers: Record<string, string> = {};
+    // A Headers object keeps one entry per name whatever its case. A plain object with both "Content-Length" (SmartPost's
+    // grant sends it) and "content-length" (ours) is refused by newer Node versions.
+    const headers = new Headers();
     for (const [key, value] of Object.entries(grant.headers ?? {})) {
-      if (!/^authorization$/i.test(key)) headers[key] = String(value);
+      // The token never goes to the upload address.
+      if (!/^authorization$/i.test(key)) headers.set(key, String(value));
     }
-    headers['content-length'] = String(file.size);
+    headers.set('content-length', String(file.size));
     let response: Response;
     try {
       response = await fetch(target, {

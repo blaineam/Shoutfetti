@@ -73,6 +73,8 @@ export async function startFakeSmartPost(port = 0) {
       if (fault) return send(fault, {});
       // The real upload address is signed storage: it refuses unexpected sign-ins and wrong sizes.
       if (request.headers.authorization) return send(400, { title: 'Unexpected Authorization header' });
+      // A grant that carries its own length must not make the sender repeat it.
+      if (!/^\d+$/.test(String(request.headers['content-length']))) return send(400, { title: 'Bad length' });
       if (!upload || raw.length !== upload.size || request.headers['x-upload-check'] !== 'yes') return send(400, { title: 'Bad upload' });
       if (upload.bytes) return send(412, {});
       upload.bytes = raw;
@@ -105,7 +107,7 @@ export async function startFakeSmartPost(port = 0) {
       const input = JSON.parse(raw.toString());
       const reference = `media-${state.next++}`;
       state.uploads.set(reference, { ...input, bytes: null });
-      return send(200, { url: `${origin}/upload/${reference}`, headers: { 'content-type': input.contentType, 'x-upload-check': 'yes' }, mediaReference: reference, expiresAt: new Date(Date.now() + 900_000).toISOString() });
+      return send(200, { url: `${origin}/upload/${reference}`, headers: { 'Content-Type': input.contentType, 'Content-Length': String(input.size), 'If-None-Match': '*', 'x-upload-check': 'yes' }, mediaReference: reference, expiresAt: new Date(Date.now() + 900_000).toISOString() });
     }
 
     const one = url.pathname.match(/^\/v1\/public\/posts\/(\d+)$/);
