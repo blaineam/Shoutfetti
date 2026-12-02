@@ -29,16 +29,21 @@ There is no offline mode: the app needs to reach the server.
 
 ## Where it runs
 
-**Local first** (decided 2026-11-30), for a computer such as a Mac that can stay on, with a
-Cloudflare Tunnel. If self-hosting stops working, the acceptable alternative is serverless:
-Cloudflare Workers, at most with a static site on GitHub. Neither is built:
+**Local first** (decided 2026-11-30), for a computer such as a Mac that can stay on. The public
+pages come from either a Cloudflare Tunnel on the owner's domain or, preferably, a small
+[Cloudflare Worker](CLOUDFLARE.md) (built 2026-12-01):
 
-- **A small Worker front door** could serve sign-up pages, queue incoming texts and hold pictures
-  while the Mac sleeps. Sending would still wait for the Mac, and some personal data would live at
-  Cloudflare.
-- **Everything on Workers** needs more than configuration: the database code (D1 is asynchronous;
-  Durable Objects with SQLite may need fewer changes), flyer rendering, scheduling, backups and
-  admin commands would need Worker versions.
+- The Worker (`edge/worker.ts`, no dependencies) serves pages the app publishes, holds pictures
+  for Twilio, and keeps a mailbox (D1) of everything that must not be lost while the computer is
+  off: sign-ups, Twilio webhooks and email unsubscribes, stored byte for byte.
+- The computer dials out, collects the mailbox and replays each item into the app's own routes,
+  so signature checks, consent and limits run in one place. Sending is held until the mailbox has
+  been read, so an opt-out is never missed.
+- Admin stays on `localhost`; the app's `publicOrigin` (links, webhooks, pictures) is the Worker.
+
+**Everything on Workers** is still not built; it needs more than configuration: the database code
+(D1 is asynchronous), flyer rendering, scheduling, backups and admin commands would need Worker
+versions.
 
 ## Data model
 

@@ -350,3 +350,5 @@ label.account input { flex: none; margin: 0; }
 .label-grid button { min-height: 0; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: var(--card); }
 .label-grid button.used { background: repeating-linear-gradient(45deg, var(--soft) 0 4px, transparent 4px 8px); opacity: .6; }
 .label-grid button[aria-pressed='true'] { background: var(--handle); border-color: var(--handle); }
+
+.qr-row{display:flex;gap:1.5rem;flex-wrap:wrap;margin:.5rem 0}.qr-row figure{margin:0;text-align:center}

@@ -6,6 +6,26 @@ Built 2026-11-30. Not yet released, and never run against the real Twilio, Smart
 provider.
 
 ### Setup
+- **Public pages on Cloudflare Workers** ([docs](docs/CLOUDFLARE.md)): a small dependency-free Worker
+  serves the sign-up form, terms and privacy pages, holds pictures for Twilio, and keeps a mailbox
+  of sign-ups, Twilio webhooks and email unsubscribes while the computer is off. The computer only
+  dials out, replays each item into the app (so Twilio signatures and consent are checked at home)
+  and holds all sending until the mailbox has been read. `npm run setup` choice 2 creates the
+  database and storage, deploys it and gives it its key. Tried only on Cloudflare's local runtime,
+  never on a real account. The app now separates the address you open it at from the address
+  customers use (`publicOrigin`).
+- **`npm run edge`** moves an existing install onto a Worker without changing its data, sign-in
+  address or passkeys ([how](docs/CLOUDFLARE.md#moving-an-install-you-already-have)).
+- **Text-to-join QR code and printable signs:** the Texting page shows a code that opens a text
+  with JOIN filled in beside the sign-up code, and one button makes two sign flyers meeting
+  Twilio's marketing-material checklist ([QR codes](docs/TWILIO-FORM.md#qr-codes)). A reply of `Y` now
+  counts as YES, as in Twilio's example, and the sign-up button reads "Yes, sign me up!".
+- **One-line install:** `curl -fsSL .../install.sh | sh` gets Node.js (checksum-checked) if
+  needed, downloads Shoutfetti, installs it and starts the setup.
+- **`npm run twilio-answers`** prints every answer for Twilio's registration screens from your own
+  settings ([guide](docs/TWILIO-FORM.md)). The texting guide wrongly said to register a "marketing"
+  campaign; a business without a tax ID uses the Sole Proprietor path, which has no such use case.
+- Setup's first question now has three choices; the tunnel is choice 3 (was 2).
 - `npm run setup` (or `setup.command` on a Mac): choose this computer or your own web address,
   create a Cloudflare Tunnel, build, start, and open the first sign-in with its code filled in.
 - A setup guide in the app for business, contacts, social, email (with provider presets) and

@@ -94,7 +94,8 @@ One campaign and one number. Sources disagree on throughput limits. A sole propr
 EIN is reported to need Standard or Low Volume registration instead. Check current pricing in
 the Console. Number rental and per-message and carrier fees are extra.
 
-Registration commonly needs a public opt-in page plus privacy policy and terms pages.
+A sole proprietor's registration has one use case, "Sole Proprietor", rather than Marketing;
+[the answers](TWILIO-FORM.md) describe the marketing in the campaign description. Registration commonly needs a public opt-in page plus privacy policy and terms pages.
 Shoutfetti serves `/join`, `/privacy` and `/terms`. They are generated starting points, not legal
 advice.
 

@@ -1401,5 +1401,15 @@
   "{width} × {height} pixels. “Print or large” is twice as big.": "{width} × {height} 픽셀. “인쇄용 또는 대형”은 두 배 큽니다.",
   "· {when} · by {actor}": "· {when} · 작업자: {actor}",
   "← All flyers": "← 모든 전단지",
-  "← All messages": "← 모든 메시지"
+  "← All messages": "← 모든 메시지",
+  "Sign-up page code": "가입 페이지 코드",
+  "Text JOIN code": "JOIN 문자 코드",
+  "Sign-up sign: scan to open the page": "가입 안내판: 스캔하여 페이지 열기",
+  "Sign-up sign: scan to text JOIN": "가입 안내판: 스캔하여 JOIN 보내기",
+  "Opens your sign-up page": "가입 페이지를 엽니다",
+  "Starts a text saying JOIN": "JOIN이 입력된 문자를 시작합니다",
+  "QR code that starts a text to JOIN": "JOIN 문자를 시작하는 QR 코드",
+  "Test both codes with an iPhone and an Android phone before printing.": "인쇄하기 전에 두 코드를 iPhone과 Android 휴대폰으로 모두 테스트하세요.",
+  "Make printable signs": "인쇄용 안내판 만들기",
+  "Two signs were added to Flyers. Open Flyers to restyle or print them.": "전단지에 안내판 두 개가 추가되었습니다. 전단지를 열어 스타일을 바꾸거나 인쇄하세요."
 }

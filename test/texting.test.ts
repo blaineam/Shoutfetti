@@ -124,6 +124,8 @@ test('keywords and plain-language requests', () => {
   for (const body of ['STOP', ' stop.', 'Unsubscribe', 'OPT OUT', 'quit!', 'Stop please', 'stop, thanks', 'REVOKE']) assert.equal(keywordOf(body), 'stop', body);
   for (const body of ['yes please send me two', 'can you stop by Tuesday?', 'I quit my job']) assert.equal(keywordOf(body), null, body);
   assert.equal(keywordOf('Join'), 'join');
+  assert.equal(keywordOf('Y'), 'yes', 'Twilio’s own example asks customers to reply Y');
+  assert.equal(keywordOf('y.'), 'yes');
   for (const body of ['please stop texting me', "don't text me again", 'remove me from your list', 'Stop sending these', 'STOP IT with these']) {
     assert.ok(soundsLikeStop(body), body);
   }
@@ -625,7 +627,7 @@ test('the sign-up form: consent wording, YES to confirm, and it cannot be used t
   const form = await (await get('/join')).text();
   assert.match(form, /Consent is not a condition/);
   assert.ok(!/name="sms"[^>]*checked/.test(form), 'the box starts unticked');
-  assert.match(await (await get('/privacy')).text(), /not sold or shared with third parties or affiliates for their marketing/);
+  assert.match(await (await get('/privacy')).text(), /We do not sell or share your SMS opt-in data or personal information with third parties for marketing purposes/);
   assert.equal((await get('/terms')).status, 200);
   let visitor = 0;
   const submit = (fields: Record<string, string>, headers: Record<string, string> = {}) =>

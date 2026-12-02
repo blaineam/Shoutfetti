@@ -16,5 +16,5 @@
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true
   },
-  "include": ["src", "web/src", "test", "scripts", "vite.config.ts"]
+  "include": ["edge", "src", "web/src", "test", "scripts", "vite.config.ts"]
 }

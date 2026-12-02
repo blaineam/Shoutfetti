@@ -39,7 +39,7 @@ export function requestEmailOptIn(ctx: EmailContext, address: string, details: R
   // A bouncing address gets no more mail until someone fixes it.
   if (!live || isBounced(db, address)) return;
   db.prepare('INSERT INTO email_signup_attempts (email, at) VALUES (?, ?)').run(address, now);
-  const url = `${config.origin}/c/${makeToken(db, { purpose: 'confirm', address, at: now })}`;
+  const url = `${config.publicOrigin}/c/${makeToken(db, { purpose: 'confirm', address, at: now })}`;
   db.prepare("INSERT INTO email_outbox (kind, to_email, ref, subject, body, status, queued_at) VALUES ('confirm', ?, ?, ?, ?, 'queued', ?)")
     .run(address, newRef(), 'Please confirm your email', url, now);
 }

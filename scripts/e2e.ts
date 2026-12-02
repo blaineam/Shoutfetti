@@ -421,7 +421,7 @@ try {
   await visitor.getByLabel('Mobile number').fill('(202) 555-0133');
   await visitor.getByLabel(/^First name/).fill('Robin');
   await visitor.getByRole('checkbox', { name: /recurring marketing text messages/ }).check();
-  await visitor.getByRole('button', { name: 'Sign up' }).click();
+  await visitor.getByRole('button', { name: 'Yes, sign me up!' }).click();
   await visitor.getByRole('heading', { name: 'One more step' }).waitFor();
   await until('the confirmation text', () => carrier.sends.some((s) => s.to === '+12025550133' && s.body.includes('Reply YES')));
   const hook = async (from: string, body: string) => {
@@ -499,7 +499,7 @@ try {
   await visitor.getByLabel(/^First name/).fill('Mia');
   await visitor.getByLabel('Email address').fill('mia@example.com');
   await visitor.getByRole('checkbox', { name: /email me news and offers/ }).check();
-  await visitor.getByRole('button', { name: 'Sign up' }).click();
+  await visitor.getByRole('button', { name: 'Yes, sign me up!' }).click();
   await visitor.getByRole('heading', { name: 'One more step' }).waitFor();
   await until('the confirmation email', () => mailServer.received.some((m) => m.to[0] === 'mia@example.com'));
   await visitor.goto(mailServer.received.find((m) => m.to[0] === 'mia@example.com')!.mail.text!.match(/http\S+\/c\/[A-Za-z0-9_-]+/)![0]);

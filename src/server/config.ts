@@ -5,6 +5,13 @@ import { join, resolve } from 'node:path';
 export interface Config {
   /** The exact address people type, e.g. https://desk.example.com. Passkeys are tied to it. */
   origin: string;
+  /**
+   * The address customers and Twilio use: sign-up pages, pictures, webhooks, links in messages.
+   * It is `origin` unless the public pages live on a Cloudflare Worker (see `edge`).
+   */
+  publicOrigin: string;
+  /** Set when a Cloudflare Worker is the public front desk. Your computer then only dials out. */
+  edge: { url: string; key: string } | null;
   rpID: string;
   port: number;
   host: string;
@@ -19,8 +26,19 @@ export interface Config {
   socialSimulated: boolean;
 }
 
+export const EDGE_KEY_FILE = 'edge.key';
+
+/** The secret that lets this computer read the Worker's queue. Only this file and the Worker have it. */
+export function readEdgeKey(dataDir: string): string | null {
+  try {
+    return readFileSync(join(dataDir, EDGE_KEY_FILE), 'utf8').trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 /** What "npm run setup" chose. Environment variables win over it. */
-function chosen(dataDir: string): { origin?: string; port?: number } {
+function chosen(dataDir: string): { origin?: string; port?: number; edge?: { url?: string } } {
   let text: string;
   try {
     text = readFileSync(join(dataDir, 'config.json'), 'utf8');
@@ -29,15 +47,18 @@ function chosen(dataDir: string): { origin?: string; port?: number } {
     throw error;
   }
   try {
-    return JSON.parse(text) as { origin?: string; port?: number };
+    return JSON.parse(text) as { origin?: string; port?: number; edge?: { url?: string } };
   } catch {
     // Guessing the address would break sign-ins, so say so.
     throw new Error(`${join(dataDir, 'config.json')} is damaged. Run "npm run setup" again, or delete the file.`);
   }
 }
 
+/** Where the data lives, without reading anything in it. */
+export const dataDirFrom = (env: NodeJS.ProcessEnv = process.env): string => resolve(env.SHOUTFETTI_DATA || join(homedir(), '.shoutfetti'));
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const dataDir = resolve(env.SHOUTFETTI_DATA || join(homedir(), '.shoutfetti'));
+  const dataDir = dataDirFrom(env);
   const file = chosen(dataDir);
   const port = Number(env.SHOUTFETTI_PORT || file.port || 8787);
   const url = new URL(env.SHOUTFETTI_ORIGIN || file.origin || `http://localhost:${port}`);
@@ -47,6 +68,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (/^[\d.]+$|^\[/.test(url.hostname)) {
     throw new Error('Passkeys need a name, not an IP address. Use http://localhost or your domain.');
+  }
+  const edgeUrl = env.SHOUTFETTI_EDGE_URL || file.edge?.url;
+  let edge: Config['edge'] = null;
+  if (edgeUrl) {
+    const address = new URL(edgeUrl);
+    const key = readEdgeKey(dataDir);
+    // Plain http only for trying the Worker on this computer (wrangler dev).
+    const loopback = ['localhost', '127.0.0.1'].includes(address.hostname);
+    if (address.protocol !== 'https:' && !loopback) throw new Error('The Cloudflare Worker address must use https://.');
+    if (!key) throw new Error(`The Worker's key is missing (${join(dataDir, EDGE_KEY_FILE)}). Run "npm run setup" again.`);
+    edge = { url: address.origin, key };
   }
   const twilioApi = new URL(env.SHOUTFETTI_TWILIO_API || 'https://api.twilio.com');
   const simulated = twilioApi.origin !== 'https://api.twilio.com';
@@ -62,6 +94,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   return {
     origin: url.origin,
+    publicOrigin: edge?.url ?? url.origin,
+    edge,
     rpID: url.hostname,
     port,
     host: env.SHOUTFETTI_HOST || '127.0.0.1',

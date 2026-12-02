@@ -7,7 +7,7 @@ import { audit, type DB, transaction } from '../db.ts';
 import { drawFlyer, prepareFlyer } from '../render.ts';
 import { languageFor } from '../settings.ts';
 import type { SecretBox } from '../secrets.ts';
-import { publicName, publish } from './public-media.ts';
+import { fetchPublic, publicName, publish } from './public-media.ts';
 import { credentials, read, textingSettings, write } from './settings.ts';
 import { type RemoteMessage, Twilio, TwilioError } from './twilio.ts';
 import { isOpen, nextOpen } from './window.ts';
@@ -28,6 +28,8 @@ export interface TextingContext {
   /** Handles one incoming message; wired up by the inbound module to avoid a circular import. */
   receive: (ctx: TextingContext, message: IncomingText) => Promise<void>;
   clock: () => number;
+  /** With a Cloudflare Worker: puts a picture where Twilio can fetch it before the text is sent. */
+  publishPicture?: (name: string, data: Uint8Array, type: string) => Promise<void>;
 }
 
 export interface IncomingText {
@@ -296,7 +298,15 @@ export class Sender {
       if (prepared.problems.length) throw new Error(`Flyer: ${prepared.problems.map((p) => p.message).join('; ')}`);
       tokens = [publish(db, await drawFlyer(db, doc, prepared, 'mms'), 'image/jpeg', clock())];
     }
-    return tokens.map((t) => publicName(db, t)).filter((n) => n !== null).map((name) => `${config.origin}/m/${name}`);
+    const names = tokens.map((t) => publicName(db, t)).filter((n) => n !== null);
+    // With a Cloudflare Worker, Twilio fetches pictures from there, so they go there first.
+    if (this.ctx.publishPicture) {
+      for (const name of names) {
+        const found = fetchPublic(db, name, clock());
+        if (found) await this.ctx.publishPicture(name, found.data, found.type);
+      }
+    }
+    return names.map((name) => `${config.publicOrigin}/m/${name}`);
   }
 
   /** Returns true if Twilio was contacted. */
@@ -324,7 +334,7 @@ export class Sender {
     this.#lastSend = now;
     try {
       const sid = await twilio.send({
-        to: row.to_phone, body: row.body, mediaUrls, statusCallback: `${config.origin}/hooks/twilio/status`,
+        to: row.to_phone, body: row.body, mediaUrls, statusCallback: `${config.publicOrigin}/hooks/twilio/status`,
       });
       db.prepare("UPDATE outbox SET status = 'sent', sid = ?, reason = '' WHERE id = ?").run(sid, id);
     } catch (error) {

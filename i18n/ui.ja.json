@@ -1401,5 +1401,15 @@
   "{width} × {height} pixels. “Print or large” is twice as big.": "{width} × {height} ピクセル。「印刷用・大」は2倍の大きさです。",
   "· {when} · by {actor}": "・{when}・実行者：{actor}",
   "← All flyers": "← すべてのチラシ",
-  "← All messages": "← すべてのメッセージ"
+  "← All messages": "← すべてのメッセージ",
+  "Sign-up page code": "登録ページのコード",
+  "Text JOIN code": "JOIN送信用コード",
+  "Sign-up sign: scan to open the page": "登録サイン：スキャンしてページを開く",
+  "Sign-up sign: scan to text JOIN": "登録サイン：スキャンして JOIN を送信",
+  "Opens your sign-up page": "登録ページを開きます",
+  "Starts a text saying JOIN": "JOIN と入力したメッセージを開始します",
+  "QR code that starts a text to JOIN": "JOIN を送信するメッセージを開始するQRコード",
+  "Test both codes with an iPhone and an Android phone before printing.": "印刷する前に、両方のコードをiPhoneとAndroidで試してください。",
+  "Make printable signs": "印刷用サインを作成",
+  "Two signs were added to Flyers. Open Flyers to restyle or print them.": "2つのサインがフライヤーに追加されました。フライヤーを開いてデザインの変更や印刷ができます。"
 }

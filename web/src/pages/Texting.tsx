@@ -189,7 +189,12 @@ function Setup({ status, onChange }: { status: TextingStatus; onChange: () => Pr
         <h2>{t('Your sign-up page')}</h2>
         <p><a href="/join" target="_blank" rel="noreferrer">{status.joinUrl}</a></p>
         <p className="muted">{t('Share the link or print the code. Customers can also text JOIN to your Twilio number. Either way, they confirm by replying YES.')} {t('Read your pages before using them: they are a starting point, not legal advice. They appear once your business name and contact email are saved.')} <a href="/terms" target="_blank" rel="noreferrer">{t('Terms')}</a> · <a href="/privacy" target="_blank" rel="noreferrer">{t('Privacy policy')}</a></p>
-        <img src="/api/texting/join-qr.svg" alt={t('QR code for your sign-up page')} width={180} height={180} />
+        <div className="qr-row">
+          <figure><img src="/api/texting/join-qr.svg" alt={t('QR code for your sign-up page')} width={180} height={180} /><figcaption className="muted">{t('Opens your sign-up page')}</figcaption></figure>
+          {status.number && <figure><img src="/api/texting/join-qr.svg?kind=text" alt={t('QR code that starts a text to JOIN')} width={180} height={180} /><figcaption className="muted">{t('Starts a text saying JOIN')}</figcaption></figure>}
+        </div>
+        <p className="muted">{t('Test both codes with an iPhone and an Android phone before printing.')}</p>
+        <button type="button" disabled={busy} onClick={() => act(t('Two signs were added to Flyers. Open Flyers to restyle or print them.'), () => api('/api/texting/signup-signs', 'POST'))}>{t('Make printable signs')}</button>
         {status.waitingForYes.length > 0 && (
           <>
             <h2>{t('Waiting for YES')}</h2>

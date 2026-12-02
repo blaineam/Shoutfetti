@@ -68,7 +68,7 @@ const code = await new Promise<string>((done, fail) => {
   for (const stream of [setup.stdout, setup.stderr]) {
     stream.on('data', (chunk) => {
       output += chunk;
-      for (const [question, answer] of [['Type 1 or 2:', '1']] as const) {
+      for (const [question, answer] of [['Type 1, 2 or 3:', '1']] as const) {
         if (output.includes(question) && !answered.has(question)) {
           answered.add(question);
           setup.stdin.write(`${answer}\n`);

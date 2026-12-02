@@ -26,7 +26,7 @@ export const emailIsLive = (db: DB) => read(db, 'live', false);
 type Row = Record<string, any>;
 
 export const unsubscribeUrl = (ctx: Pick<EmailContext, 'db' | 'config' | 'clock'>, address: string) =>
-  `${ctx.config.origin}/u/${makeToken(ctx.db, { purpose: 'unsubscribe', address, at: ctx.clock() })}`;
+  `${ctx.config.publicOrigin}/u/${makeToken(ctx.db, { purpose: 'unsubscribe', address, at: ctx.clock() })}`;
 
 export class EmailSender {
   ctx: EmailContext;
@@ -186,7 +186,7 @@ export class EmailSender {
       // One-click unsubscribe, RFC 8058. A mail address is offered only if its mail gets read.
       const links = [`<${url}>`];
       if (settings.unsubscribeAddress && serverLogin(db, this.ctx.box, 'imap')) {
-        links.push(`<mailto:${settings.unsubscribeAddress}?subject=unsubscribe%20${url.slice(`${config.origin}/u/`.length)}>`);
+        links.push(`<mailto:${settings.unsubscribeAddress}?subject=unsubscribe%20${url.slice(`${config.publicOrigin}/u/`.length)}>`);
       }
       message.headers['List-Unsubscribe'] = links.join(', ');
       message.headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';

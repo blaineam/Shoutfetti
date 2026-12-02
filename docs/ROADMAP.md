@@ -4,11 +4,11 @@
 
 - [ ] Send Twilio the question in [Compliance](COMPLIANCE.md) and get a written answer
 - [x] [Where it runs](DESIGN.md#where-it-runs): a Mac that can stay on, with a tunnel
-- [ ] Choose a domain and set up the tunnel
+- [ ] Choose how the public pages are served: a [Cloudflare Worker](CLOUDFLARE.md) (easiest) or a domain with a tunnel
 - [ ] [Prepare the Mac](INSTALL.md#1-prepare-the-mac) and install
 - [ ] If you sell for a company, [check its rules](COMPLIANCE.md#4-your-companys-own-rules)
 - [ ] Read and adjust expectations of the terms and privacy pages (consider legal advice)
-- [ ] A2P 10DLC marketing registration
+- [ ] A2P 10DLC registration ([answers](TWILIO-FORM.md))
 - [ ] Run the [first live test](TEXTING.md#5-first-live-test)
 - [ ] Plan how existing contacts will be invited to sign up
 
@@ -48,6 +48,8 @@
 
 ## Not yet tried on real equipment
 
+- Deploying the Worker to a real Cloudflare account (it has run only on `wrangler dev`), and the
+  one-line installer's Homebrew path
 - The setup command creating a real Cloudflare tunnel and Mac background services, and
   connecting a real Twilio number
 - SmartPost: every call, large video uploads, and publishing on each network

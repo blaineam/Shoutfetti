@@ -1401,5 +1401,15 @@
   "{width} × {height} pixels. “Print or large” is twice as big.": "{width} × {height} 像素。“打印或大图”是它的两倍大。",
   "· {when} · by {actor}": "· {when} · 操作者：{actor}",
   "← All flyers": "← 所有传单",
-  "← All messages": "← 所有消息"
+  "← All messages": "← 所有消息",
+  "Sign-up page code": "注册页面二维码",
+  "Text JOIN code": "发送 JOIN 的二维码",
+  "Sign-up sign: scan to open the page": "注册标牌：扫码打开页面",
+  "Sign-up sign: scan to text JOIN": "注册标牌：扫码发送 JOIN",
+  "Opens your sign-up page": "打开您的注册页面",
+  "Starts a text saying JOIN": "发起内容为 JOIN 的短信",
+  "QR code that starts a text to JOIN": "发起 JOIN 短信的二维码",
+  "Test both codes with an iPhone and an Android phone before printing.": "打印前，请用 iPhone 和 Android 手机分别测试两个二维码。",
+  "Make printable signs": "制作可打印标牌",
+  "Two signs were added to Flyers. Open Flyers to restyle or print them.": "已将两个标牌添加到传单中。打开传单即可调整样式或打印。"
 }

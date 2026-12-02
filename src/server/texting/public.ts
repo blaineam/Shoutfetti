@@ -17,7 +17,7 @@ import { confirmEmail, pendingConfirmation, requestEmailOptIn } from '../email/s
 import { openToken } from '../email/tokens.ts';
 import { handleSendgrid, handleSes } from '../email/webhooks.ts';
 import { escape, page, visitorLanguage } from '../public-page.ts';
-import { type Language, msg } from '../../shared/i18n/core.ts';
+import { type Language, LANGUAGES, msg } from '../../shared/i18n/core.ts';
 import { tr } from '../i18n.ts';
 import { fetchPublic } from './public-media.ts';
 import { applyDelivery, isLive, type TextingContext } from './sender.ts';
@@ -64,7 +64,7 @@ ${showText ? `<h2>${say('Texts')}</h2><label>${say('Mobile number')}<input name=
 ${showEmail ? `<h2>${say('Email')}</h2><label>${say('Email address')}<input name="email" type="email" autocomplete="email" maxlength="200"></label>
 <label class="check"><input type="checkbox" name="emailConsent" value="yes"><span>${escape(emailWording(db, language))}</span></label>` : ''}
 <div class="hp" aria-hidden="true"><label>${say('Leave this empty')}<input name="website" tabindex="-1" autocomplete="off"></label></div>
-<button${open ? '' : ' disabled'}>${say('Sign up')}</button></form>
+<button${open ? '' : ' disabled'}>${say('Yes, sign me up!')}</button></form>
 ${showText && number ? `<p><small>${say('You can also text JOIN to {number}. By doing so you ask to receive these marketing texts, up to {count} per month. Consent is not a condition of purchase. Message and data rates may apply. Reply STOP to cancel, HELP for help.', { number, count: settings.messagesPerMonth })}</small></p>` : ''}`;
 }
 
@@ -82,7 +82,7 @@ function policies(db: DB, language: Language): { terms: string; privacy: string 
     : '';
   return {
     terms: [
-      h('Text messages'),
+      h('SMS Terms'),
       p('{business} sends recurring marketing text messages, including promotions, event invitations and birthday greetings, to people who sign up and confirm by replying YES. Up to {count} marketing messages per month. You may also get replies to messages you send.'),
       p('Consent is not a condition of any purchase. Message and data rates may apply.'),
       p('To stop, reply STOP to any message. You may get one message confirming it. To rejoin, text JOIN. For help, reply HELP.'),
@@ -91,17 +91,34 @@ function policies(db: DB, language: Language): { terms: string; privacy: string 
       mail,
     ].join(''),
     privacy: [
+      p('This Privacy Policy explains how {business} collects and uses your information.'),
       h('What is collected'),
       p('The mobile number or email address you give, and anything else you choose to add, such as your name or birthday; the record of your consent; messages you send to the business; and whether messages to you could not be delivered.'),
       h('How it is used'), p('To send the messages you asked for, to answer you, and to keep proof of your choices.'),
       h('Sharing'),
-      `<p><strong>${escape(tr(language, 'Your mobile number and text messaging consent are not sold or shared with third parties or affiliates for their marketing.'))}</strong></p>`,
+      `<p><strong>${escape(tr(language, 'We do not sell or share your SMS opt-in data or personal information with third parties for marketing purposes.'))}</strong></p>`,
       p('They are shared only with the services needed to deliver messages, such as the text messaging provider, phone carriers and email provider, or when the law requires it.'),
       h('Your choices'),
       p('Reply STOP to stop texts. Use the unsubscribe link to stop email. To see, correct or delete your information, contact {business}. A record of an opt-out is kept so that you are not contacted again.'),
       reach,
     ].join(''),
   };
+}
+
+const button = (language: Language, label: string) => `<form method="post"><button>${escape(tr(language, label))}</button></form>`;
+const line = (language: Language, key: string, params: Record<string, string>) => `<p>${escape(tr(language, key, params))}</p>`;
+const isReady = (db: DB) => Boolean(getSettings(db).businessName && (offered(db).text || offered(db).email));
+
+/** What a visitor reads after the form: the same whatever happens, so it cannot reveal who is on the list. */
+function thanksBody(db: DB, language: Language, wantsText: boolean, wantsEmail: boolean): string {
+  const number = savedCredentials(db)?.number ?? '';
+  const contact = textingSettings(db).contactEmail || emailSettings(db).replyTo || emailSettings(db).fromAddress;
+  const paragraph = (key: string, params?: Record<string, string>) => `<p>${escape(tr(language, key, params))}</p>`;
+  return [
+    wantsText ? paragraph('If that number can receive it, you will get a text asking you to reply YES. No text? If you have opted out before, or have tried recently, text JOIN to {number} instead.', { number }) : '',
+    wantsEmail ? paragraph('If we can send to that address, you will get an email with a link to confirm. No email? Check your spam folder. If you unsubscribed before, write to {contact}.', { contact }) : '',
+    paragraph('Nothing else is sent until you confirm.'),
+  ].join('');
 }
 
 /** Call inside a transaction. */
@@ -131,7 +148,7 @@ export function publicRoutes(ctx: TextingContext, emailCtx: EmailContext, config
     return recent.length > max;
   };
   const small = bodyLimit({ maxSize: 64 * 1024 });
-  const ready = () => Boolean(getSettings(db).businessName && (offered(db).text || offered(db).email));
+  const ready = () => isReady(db);
   const notReady = (c: Context) => c.text('This page is not set up yet.', 404);
 
   app.get('/healthz', (c) => c.text('ok'));
@@ -140,7 +157,7 @@ export function publicRoutes(ctx: TextingContext, emailCtx: EmailContext, config
     const language = speak(c);
     return page(c, language, tr(language, title, { business: getSettings(db).businessName }), body(language), status, switchable);
   };
-  app.get('/terms', (c) => (ready() ? show(c, 'Terms', (l) => policies(db, l).terms, 200, '/terms') : notReady(c)));
+  app.get('/terms', (c) => (ready() ? show(c, 'Terms & Conditions', (l) => policies(db, l).terms, 200, '/terms') : notReady(c)));
   app.get('/privacy', (c) => (ready() ? show(c, 'Privacy Policy', (l) => policies(db, l).privacy, 200, '/privacy') : notReady(c)));
   app.get('/join', (c) => (ready() ? show(c, 'News from {business}', (l) => joinForm(db, l), 200, '/join') : notReady(c)));
 
@@ -151,7 +168,7 @@ export function publicRoutes(ctx: TextingContext, emailCtx: EmailContext, config
     const paragraph = (key: string, params?: Record<string, string>) => `<p>${escape(tr(language, key, params))}</p>`;
     if (!ready() || !(textOpen || mailOpen)) return show(c, 'Sign-ups are not open', () => paragraph('Please try again later.'), 400);
     const origin = c.req.header('origin');
-    if (origin !== undefined && origin !== config.origin) return c.text('This form came from another site.', 403);
+    if (origin !== undefined && origin !== config.publicOrigin) return c.text('This form came from another site.', 403);
     if (limited(clientOf(c), 6)) return show(c, 'Too many tries', () => paragraph('Please wait an hour.'), 429);
     const form = await c.req.parseBody();
     const field = (name: string) => String(form[name] ?? '').trim();
@@ -187,14 +204,7 @@ export function publicRoutes(ctx: TextingContext, emailCtx: EmailContext, config
       if (error instanceof UserError) return again('Please check your number, email address and birthday.');
       throw error;
     }
-    const number = savedCredentials(db)?.number ?? '';
-    const contact = textingSettings(db).contactEmail || emailSettings(db).replyTo || emailSettings(db).fromAddress;
-    // The same answer whatever happens, so the form cannot reveal who is on the list.
-    const thanks = () => show(c, 'One more step', () => [
-      wantsText ? paragraph('If that number can receive it, you will get a text asking you to reply YES. No text? If you have opted out before, or have tried recently, text JOIN to {number} instead.', { number }) : '',
-      wantsEmail && mailOpen ? paragraph('If we can send to that address, you will get an email with a link to confirm. No email? Check your spam folder. If you unsubscribed before, write to {contact}.', { contact }) : '',
-      paragraph('Nothing else is sent until you confirm.'),
-    ].join(''));
+    const thanks = () => show(c, 'One more step', (l) => thanksBody(db, l, wantsText, wantsEmail && mailOpen));
     // A robot filled in the hidden box.
     if (field('website')) return thanks();
     transaction(db, () => {
@@ -206,8 +216,6 @@ export function publicRoutes(ctx: TextingContext, emailCtx: EmailContext, config
   });
 
   const masked = (address: string) => address.replace(/^(.)[^@]*/, '$1•••');
-  const button = (language: Language, label: string) => `<form method="post"><button>${escape(tr(language, label))}</button></form>`;
-  const line = (language: Language, key: string, params: Record<string, string>) => `<p>${escape(tr(language, key, params))}</p>`;
   const badLink = (c: Context) =>
     show(c, 'This link does not work', (l) => line(l, 'It may be incomplete or too old.', {}), 400);
 
@@ -273,7 +281,7 @@ export function publicRoutes(ctx: TextingContext, emailCtx: EmailContext, config
     const params: Record<string, string> = {};
     for (const [key, value] of new URLSearchParams(await c.req.text())) params[key] = value;
     const requested = new URL(c.req.url);
-    const url = `${config.origin}${requested.pathname}${requested.search}`;
+    const url = `${config.publicOrigin}${requested.pathname}${requested.search}`;
     const given = c.req.header('x-twilio-signature') ?? '';
     return validSignature(found.authToken, url, params, given) && params.AccountSid === found.accountSid ? params : null;
   };
@@ -300,4 +308,69 @@ export function publicRoutes(ctx: TextingContext, emailCtx: EmailContext, config
   });
 
   return app;
+}
+
+export interface Snapshot {
+  key: string;
+  status: number;
+  html: string;
+  csp: string;
+}
+
+export interface EdgePages {
+  ready: boolean;
+  openText: boolean;
+  openEmail: boolean;
+  language: Language;
+  pages: Snapshot[];
+}
+
+/**
+ * Every public page, drawn once per language, for the Cloudflare Worker to show while this
+ * computer is off. The Worker cannot look anything up, so each page is complete. A link
+ * that needs a lookup (an email's unsubscribe or confirm link) gets a page that does not
+ * name the address; the Worker passes the click to this computer, which checks the link.
+ */
+export async function edgePages(ctx: TextingContext): Promise<EdgePages> {
+  const { db } = ctx;
+  const ready = isReady(db);
+  const out: EdgePages = { ready, openText: signupsOpen(db), openEmail: emailSignupsOpen(db), language: languageFor(db), pages: [] };
+  if (!ready) return out;
+  const business = getSettings(db).businessName;
+  const app = new Hono();
+  app.get('/:name/:lang', (c) => {
+    const language = c.req.param('lang') as Language;
+    const name = c.req.param('name');
+    const show = (title: string, body: string, status: 200 | 400 | 429 = 200, switchable = '') =>
+      page(c, language, tr(language, title, { business }), body, status, switchable);
+    const note = (key: string) => `<p class="note">${escape(tr(language, key))}</p>${joinForm(db, language)}`;
+    switch (name) {
+      case 'join': return show('News from {business}', joinForm(db, language), 200, '/join');
+      case 'terms': return show('Terms & Conditions', policies(db, language).terms, 200, '/terms');
+      case 'privacy': return show('Privacy Policy', policies(db, language).privacy, 200, '/privacy');
+      case 'closed': return show('Sign-ups are not open', line(language, 'Please try again later.', {}), 400);
+      case 'many': return show('Too many tries', line(language, 'Please wait an hour.', {}), 429);
+      case 'tick': return show('Please check the form', note('Tick a box to say what you would like.'), 400);
+      case 'bad': return show('Please check the form', note('Please check your number, email address and birthday.'), 400);
+      case 'thanks-text': return show('One more step', thanksBody(db, language, true, false));
+      case 'thanks-email': return show('One more step', thanksBody(db, language, false, true));
+      case 'thanks-both': return show('One more step', thanksBody(db, language, true, true));
+      case 'unsub': return show('Unsubscribe', line(language, 'Stop email from {business}?', { business }) + button(language, 'Unsubscribe'));
+      case 'unsub-done': return show('You are unsubscribed', line(language, 'No more email will go to this address.', {}));
+      case 'confirm': return show('Confirm your email', line(language, 'Get news and offers from {business} by email?', { business }) + button(language, 'Confirm'));
+      case 'confirm-done': return show('You are signed up', line(language, 'Thank you. You can unsubscribe from any email we send.', {}));
+      default: return c.text('Not found', 404);
+    }
+  });
+  const names = ['join', 'terms', 'privacy', 'closed', 'many', 'tick', 'bad', 'thanks-text', 'thanks-email', 'thanks-both', 'unsub', 'unsub-done', 'confirm', 'confirm-done'];
+  for (const language of Object.keys(LANGUAGES) as Language[]) {
+    for (const name of names) {
+      const response = await app.request(`/${name}/${language}`);
+      out.pages.push({
+        key: `${name}:${language}`, status: response.status, html: await response.text(),
+        csp: response.headers.get('content-security-policy') ?? '',
+      });
+    }
+  }
+  return out;
 }

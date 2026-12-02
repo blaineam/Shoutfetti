@@ -18,7 +18,7 @@ export function blockers(db: DB, config: Config): string[] {
   if (!settings.forwardTo) out.push(msg('Add your own cell number, for forwarded replies and tests.'));
   if (!savedCredentials(db)) out.push(msg('Enter your Twilio account details.'));
   else if (!read(db, 'verified', false)) out.push(msg('Test the Twilio connection.'));
-  if (!config.simulated && !config.origin.startsWith('https://')) {
+  if (!config.simulated && !config.publicOrigin.startsWith('https://')) {
     out.push(msg('Set up the public https address (your tunnel) so Twilio and customers can reach Shoutfetti.'));
   }
   return out;
@@ -44,8 +44,8 @@ export function textingStatus(db: DB, config: Config): TextingStatus {
     accountSid: saved?.accountSid ?? '', number: saved?.number ?? '', sender: saved && saved.sender !== saved.number ? saved.sender : '',
     hasToken: Boolean(saved), live: isLive(db), simulated: config.simulated, blockers: blockers(db, config), warnings,
     lastChecked: read<number | null>(db, 'checkedThrough', null), problem: read(db, 'problem', ''),
-    webhookUrl: `${config.origin}/hooks/twilio/inbound`, statusUrl: `${config.origin}/hooks/twilio/status`,
-    joinUrl: `${config.origin}/join`,
+    webhookUrl: `${config.publicOrigin}/hooks/twilio/inbound`, statusUrl: `${config.publicOrigin}/hooks/twilio/status`,
+    joinUrl: `${config.publicOrigin}/join`,
     waitingForYes: db.prepare('SELECT phone, source, at FROM signups ORDER BY at DESC LIMIT 50').all() as TextingStatus['waitingForYes'],
     unread: Number(db.prepare('SELECT count(*) AS n FROM inbox WHERE read = 0').get()!.n),
   };

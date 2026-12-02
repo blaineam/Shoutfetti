@@ -1401,5 +1401,15 @@
   "{width} × {height} pixels. “Print or large” is twice as big.": "{width} × {height} píxeles. “Impresión o grande” es el doble de grande.",
   "· {when} · by {actor}": "· {when} · por {actor}",
   "← All flyers": "← Todos los volantes",
-  "← All messages": "← Todos los mensajes"
+  "← All messages": "← Todos los mensajes",
+  "Sign-up page code": "Código de la página de registro",
+  "Text JOIN code": "Código para enviar JOIN",
+  "Sign-up sign: scan to open the page": "Cartel de registro: escanea para abrir la página",
+  "Sign-up sign: scan to text JOIN": "Cartel de registro: escanea para enviar JOIN",
+  "Opens your sign-up page": "Abre tu página de registro",
+  "Starts a text saying JOIN": "Inicia un mensaje con JOIN",
+  "QR code that starts a text to JOIN": "Código QR que inicia un mensaje con JOIN",
+  "Test both codes with an iPhone and an Android phone before printing.": "Prueba ambos códigos con un iPhone y un teléfono Android antes de imprimir.",
+  "Make printable signs": "Crear carteles para imprimir",
+  "Two signs were added to Flyers. Open Flyers to restyle or print them.": "Se añadieron dos carteles a Flyers. Abre Flyers para cambiar su estilo o imprimirlos."
 }

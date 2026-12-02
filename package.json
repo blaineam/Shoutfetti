@@ -13,6 +13,7 @@
   },
   "scripts": {
     "build": "vite build",
+    "edge": "node --disable-warning=ExperimentalWarning scripts/edge.ts",
     "setup": "node --disable-warning=ExperimentalWarning scripts/setup.ts",
     "start": "node --disable-warning=ExperimentalWarning scripts/service.ts start",
     "stop": "node --disable-warning=ExperimentalWarning scripts/service.ts stop",
@@ -24,6 +25,7 @@
     "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.ts\"",
     "e2e": "node --disable-warning=ExperimentalWarning scripts/e2e.ts && node --disable-warning=ExperimentalWarning scripts/e2e-setup.ts",
     "check": "npm run typecheck && npm test && npm run build && npm run e2e",
+    "twilio-answers": "node --disable-warning=ExperimentalWarning scripts/twilio-answers.ts",
     "fake-twilio": "node --disable-warning=ExperimentalWarning scripts/fake-twilio.ts",
     "screenshots": "node --disable-warning=ExperimentalWarning scripts/screenshots.ts",
     "i18n": "node --disable-warning=ExperimentalWarning scripts/i18n.ts",

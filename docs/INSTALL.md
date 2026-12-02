@@ -1,23 +1,38 @@
 # Installing
 
-The easy way is the [setup command](#the-setup-command). To do it by hand, or for Docker, see
-further down.
+## One line
+
+On a Mac or Linux computer, copy this into Terminal and press Return:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/blaineam/Shoutfetti/main/install.sh | sh
+```
+
+It gets Node.js if you do not have it (checked against Node's published checksums), downloads
+Shoutfetti into `~/Shoutfetti`, installs its parts and starts the [setup command](#the-setup-command),
+which asks a few questions and does the rest. It never uses `sudo`. Run the same line again to
+update. To read it first, open
+[install.sh](https://github.com/blaineam/Shoutfetti/blob/main/install.sh). The installer has been
+run for real only from a local copy, with and without Node.js already installed.
+
+To do it by hand, or for Docker, see further down.
 
 Real texting and email need a **public https address**, so Twilio and your customers can reach
-Shoutfetti. A Cloudflare Tunnel provides one without opening your router. Social posting works
-without one.
+Shoutfetti. The easiest is [Cloudflare Workers](CLOUDFLARE.md), which hosts the public pages for
+you, free, and keeps them up when your computer is off. Or a Cloudflare Tunnel on your own
+domain. Social posting works without either.
 
 > **How well this is tested.** The app is tested on macOS. The setup command's questions and
 > commands are tested against a pretend computer, and its this-computer-only path is run for real.
 > The background service's steps are tested the same way; the Linux one has never run on a real
-> Linux computer. **Setup has never created a real Cloudflare tunnel.** The tunnel steps follow
-> Cloudflare's documentation. The Docker files have **not been built or run**.
+> Linux computer. **Setup has never created a real Cloudflare tunnel or deployed a real Worker.**
+> Those steps follow Cloudflare's documentation. The Docker files have **not been built or run**.
 
 ## The setup command
 
-You need [Node.js](https://nodejs.org) 24 or newer. For a web address, you also need a domain name
-[set up on Cloudflare](https://developers.cloudflare.com/fundamentals/manage-domains/add-site/)
-(their free plan works).
+You need [Node.js](https://nodejs.org) 24 or newer (the one-line install gets it for you), and for
+real use a free Cloudflare account. For the tunnel choice you also need a domain name
+[set up on Cloudflare](https://developers.cloudflare.com/fundamentals/manage-domains/add-site/).
 
 **On a Mac that will run Shoutfetti all the time,** first [prepare the Mac](#1-prepare-the-mac).
 
@@ -30,17 +45,21 @@ Double-clicking `setup.command` on a Mac does the same.
 
 It asks:
 
-1. **This computer only, or your own web address?** Sign-ins belong to the address, so use the
-   address you will keep.
-2. For an address, it:
+1. **This computer only, Cloudflare Workers, or your own web address?** Sign-ins belong to the
+   address you open Shoutfetti at, so use the one you will keep.
+2. For **Cloudflare Workers** (recommended), it signs you in to Cloudflare, makes a small database
+   and storage, deploys the public pages and gives them a secret key. See
+   [Public pages on Cloudflare Workers](CLOUDFLARE.md). Shoutfetti itself stays at
+   `http://localhost:8787`.
+3. For **your own address through a tunnel**, it:
    - offers to install `cloudflared` with Homebrew, if it is missing;
    - opens your browser to sign in to Cloudflare, if this computer has not before;
    - creates a tunnel called `shoutfetti` and points your address at it. **It never replaces a DNS
      record that already exists**, so a live website is safe;
    - writes `~/.cloudflared/shoutfetti.yml`. Your other tunnel settings are not touched.
-3. It saves your choice in `config.json` in the data folder, and builds the app.
-4. On a Mac, it offers to run Shoutfetti and the tunnel in the background, starting when you sign in.
-5. It checks the address, then opens your browser with the setup code filled in.
+4. It saves your choice in `config.json` in the data folder, and builds the app.
+5. On a Mac, it offers to run Shoutfetti and the tunnel in the background, starting when you sign in.
+6. It checks the address, then opens your browser with the setup code filled in.
 
 If you do not use the background service, keep the window open. With a web address, also run the
 tunnel command it prints, in a second window.
@@ -173,6 +192,7 @@ Set as environment variables.
 |---|---|---|
 | `SHOUTFETTI_ORIGIN` | `http://localhost:<port>` | The address people type. Must be `https://` unless localhost. |
 | `SHOUTFETTI_PORT` | `8787` | Port to listen on. |
+| `SHOUTFETTI_EDGE_URL` | none | The address of your [Cloudflare Worker](CLOUDFLARE.md), when the public pages live there. Needs `edge.key` in the data folder. Setup saves it in `config.json`. |
 | `SHOUTFETTI_HOST` | `127.0.0.1` | Interface to listen on. The default is this computer only. |
 | `SHOUTFETTI_DATA` | `~/.shoutfetti` | Database and keys. |
 | `SHOUTFETTI_BACKUPS` | `backups` in the data folder | Where backups go: another drive or synced folder is better. |

@@ -15,6 +15,7 @@ import { purgeOld } from './texting/inbox.ts';
 import { receive } from './texting/inbound.ts';
 import { isLive, Sender } from './texting/sender.ts';
 import { makeContext } from './texting/status.ts';
+import { EdgeSync } from './edge/sync.ts';
 
 const config = loadConfig();
 const release = takeLock(config.dataDir);
@@ -22,6 +23,8 @@ const db = openDb(config.dataDir);
 const box = SecretBox.fromDataDir(config.dataDir);
 const sender = new Sender(makeContext(db, config, box, receive));
 const mailer = new EmailSender(makeEmailContext(db, config, box));
+const edge = new EdgeSync(sender.ctx, config);
+if (edge.enabled) sender.ctx.publishPicture = (name, data, type) => edge.publishPicture(name, data, type);
 const publisher = new Publisher({ db, config, box, clock: () => Date.now() });
 
 // Checked hourly rather than at a set time, so a sleeping computer catches up when it wakes.
@@ -38,14 +41,28 @@ function housekeeping() {
 }
 housekeeping();
 const timer = setInterval(housekeeping, 3600 * 1000);
+let held = false;
 const sending = setInterval(() => {
+  edge.tick().catch((error: Error) => console.error(`CLOUDFLARE WORKER: ${error.stack}`));
+  // With a Worker, nothing is sent until its queue has been read, so a STOP that arrived while
+  // this computer was off is applied first.
+  if (!edge.fresh()) {
+    if (!held) console.error('Sending is on hold until the Cloudflare Worker has been read.');
+    held = true;
+    publisher.tick().catch((error: Error) => console.error(`SOCIAL PROBLEM: ${error.stack}`));
+    return;
+  }
+  held = false;
   sender.tick().catch((error: Error) => console.error(`SENDING PROBLEM: ${error.stack}`));
   mailer.tick().catch((error: Error) => console.error(`EMAIL PROBLEM: ${error.stack}`));
   publisher.tick().catch((error: Error) => console.error(`SOCIAL PROBLEM: ${error.stack}`));
 }, 1000);
 
-const server = serve({ fetch: createApp(db, config, box, sender.ctx, mailer.ctx).fetch, port: config.port, hostname: config.host }, () => {
+const app = createApp(db, config, box, sender.ctx, mailer.ctx);
+edge.attach((request) => app.fetch(request));
+const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, () => {
   console.log(`Shoutfetti is running at ${config.origin}`);
+  if (config.edge) console.log(`Public pages are on your Cloudflare Worker: ${config.edge.url}`);
   console.log(`Data: ${config.dataDir}`);
   console.log(`Keep a copy of ${keyPath(config.dataDir)} somewhere safe. Backups cannot be opened without it.`);
   if (config.simulated) console.log(`SIMULATED CARRIER at ${config.twilioApi}: nothing reaches a real phone.`);

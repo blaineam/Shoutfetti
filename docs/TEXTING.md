@@ -36,9 +36,12 @@ demo folder; run `npm run demo` first if you want people in it.
 
 - Create the account and buy a **local** number that can send picture messages. Do not use
   toll-free for multi-level marketing (see [Compliance](COMPLIANCE.md)).
-- Complete **A2P 10DLC** registration as a **marketing** campaign. Describe both ways people opt
-  in, and give your `/join`, `/terms` and `/privacy` addresses. The form shows a "not open yet"
-  notice until you switch texting on.
+- Complete **A2P 10DLC** registration. [Filling in Twilio's registration](TWILIO-FORM.md) lists
+  every answer, and `npm run twilio-answers` prints them filled in. A business without a tax ID
+  uses the **Sole Proprietor** path, which has no separate "marketing" use case: the description
+  says the messages are marketing. Describe both ways people opt in, and give your `/join`,
+  `/terms` and `/privacy` addresses. The form shows a "not open yet" notice until you switch
+  texting on.
 - Wait for approval.
 - **Incoming texts** are connected from Shoutfetti in step 3. If you use a Messaging Service, its
   own inbound settings can override the number's: set `https://your-address/hooks/twilio/inbound`,

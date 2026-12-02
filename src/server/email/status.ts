@@ -36,7 +36,7 @@ export function emailBlockers(db: DB, config: Config): string[] {
   if (footer) out.push(footer);
   if (!savedServer(db, 'smtp')) out.push(msg('Enter your mail server details.'));
   else if (!read(db, 'verified', false)) out.push(msg('Test the mail connection.'));
-  if (!config.origin.startsWith('https://') && !emailSimulated(db)) {
+  if (!config.publicOrigin.startsWith('https://') && !emailSimulated(db)) {
     out.push(msg('Set up the public https address (your tunnel), so unsubscribe links work for the people you email.'));
   }
   if (settings.unsubscribeAddress && !savedServer(db, 'imap')) {
@@ -63,7 +63,7 @@ export function emailStatus(db: DB, config: Config): EmailStatus {
     settings, smtp: server('smtp'), imap: server('imap'), live: emailIsLive(db), simulated: emailSimulated(db),
     blockers: emailBlockers(db, config), warnings, problem: read(db, 'problem', ''),
     mailboxCheckedAt: read<number | null>(db, 'mailboxCheckedAt', null),
-    sesWebhookUrl: `${config.origin}/hooks/ses`, sendgridWebhookUrl: `${config.origin}/hooks/sendgrid`,
+    sesWebhookUrl: `${config.publicOrigin}/hooks/ses`, sendgridWebhookUrl: `${config.publicOrigin}/hooks/sendgrid`,
     unread: Number(db.prepare('SELECT count(*) AS n FROM email_notices WHERE read = 0').get()!.n),
   };
 }

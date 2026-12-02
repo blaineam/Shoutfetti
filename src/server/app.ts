@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { basename, extname, join, resolve, sep } from 'node:path';
 import { type Context, Hono } from 'hono';
-import QRCode from 'qrcode';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
@@ -14,6 +13,7 @@ import { consentHistory, createContact, deleteContact, editContact, getContact, 
 import type { DB } from './db.ts';
 import { flyerTemplates } from './flyer-templates.ts';
 import * as flyers from './flyers.ts';
+import { joinQrSvg, joinTextLink, makeSignupSigns } from './texting/signup-sign.ts';
 import { buildLabels, getLabelDefaults, labelsPdf, sampleLabel, saveLabelDefaults } from './labels.ts';
 import { labelThemes } from './flyer-templates.ts';
 import { MESSAGES, PAPER, SHEETS } from '../shared/labels.ts';
@@ -36,7 +36,7 @@ import { inboxPicture, listInbox, markRead, reviewHold } from './texting/inbox.t
 import { receive } from './texting/inbound.ts';
 import { publicRoutes } from './texting/public.ts';
 import { isLive, type TextingContext } from './texting/sender.ts';
-import { saveCredentials, saveTextingSettings } from './texting/settings.ts';
+import { saveCredentials, savedCredentials, saveTextingSettings } from './texting/settings.ts';
 import { connectWebhook, findNumbers, webhookState } from './texting/connect.ts';
 import { addressStatus, saveWizard, wizardState } from './wizard.ts';
 import { makeContext, setLive, testConnection, textingStatus } from './texting/status.ts';
@@ -69,7 +69,7 @@ export function createApp(
   const app = new Hono<Env>();
   const secure = config.origin.startsWith('https:');
   const cookie = secure ? '__Host-shoutfetti' : 'shoutfetti';
-  const allowedHosts = new Set([new URL(config.origin).host, `localhost:${config.port}`, `127.0.0.1:${config.port}`]);
+  const allowedHosts = new Set([new URL(config.origin).host, new URL(config.publicOrigin).host, `localhost:${config.port}`, `127.0.0.1:${config.port}`]);
   const limit = rateLimiter(30, 60_000);
 
   app.onError((error, c) => {
@@ -516,7 +516,14 @@ export function createApp(
   app.get('/api/texting/join-qr.svg', async (c) => {
     need(c, 'read');
     c.header('Content-Type', 'image/svg+xml');
-    return c.body(await QRCode.toString(`${config.origin}/join`, { type: 'svg', margin: 2 }));
+    const number = savedCredentials(db)?.number;
+    // "text": the phone opens its messages with the number and JOIN already filled in.
+    const data = c.req.query('kind') === 'text' && number ? joinTextLink(number) : `${config.publicOrigin}/join`;
+    return c.body(await joinQrSvg(data));
+  });
+  app.post('/api/texting/signup-signs', async (c) => {
+    const who = need(c, 'edit');
+    return c.json(await makeSignupSigns(db, config, who.actor), 201);
   });
   app.get('/api/inbox', (c) => {
     need(c, 'read');

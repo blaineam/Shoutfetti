@@ -24,7 +24,7 @@ export async function previewEmail(
     picture = { src: `data:image/jpeg;base64,${image.toString('base64')}`, alt: prepared.wording.filter(Boolean).join('. ') || 'Flyer' };
   }
   // A placeholder link: a preview must not contain a working unsubscribe address.
-  const composed = composeCampaign(db, { subject: recipient.subject!, body: recipient.body }, `${config.origin}/u/preview`, picture, scheme,
+  const composed = composeCampaign(db, { subject: recipient.subject!, body: recipient.body }, `${config.publicOrigin}/u/preview`, picture, scheme,
     languageFor(db, getContact(db, contactId).language));
   return { subject: composed.subject, html: composed.html, text: composed.text };
 }

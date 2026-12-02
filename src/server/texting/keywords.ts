@@ -4,7 +4,7 @@ export type Keyword = 'stop' | 'help' | 'join' | 'start' | 'yes';
 const WORDS: Record<string, Keyword> = {
   STOP: 'stop', STOPALL: 'stop', 'STOP ALL': 'stop', UNSUBSCRIBE: 'stop', CANCEL: 'stop', END: 'stop',
   QUIT: 'stop', REVOKE: 'stop', OPTOUT: 'stop', 'OPT OUT': 'stop', 'OPT-OUT': 'stop',
-  HELP: 'help', INFO: 'help', JOIN: 'join', START: 'start', UNSTOP: 'start', YES: 'yes',
+  HELP: 'help', INFO: 'help', JOIN: 'join', START: 'start', UNSTOP: 'start', YES: 'yes', Y: 'yes',
   // The same intentions in the other supported languages.
   PARAR: 'stop', ALTO: 'stop', BAJA: 'stop', ARRÊT: 'stop', ARRET: 'stop', STOPP: 'stop', ABMELDEN: 'stop', ANNULLA: 'stop',
   SAIR: 'stop', 停止: 'stop', 退订: 'stop', 配信停止: 'stop', 수신거부: 'stop', 그만: 'stop',

@@ -40,9 +40,9 @@ async function ownNumber(ctx: TextingContext): Promise<{ twilio: Twilio; owned: 
 }
 
 function describe(ctx: TextingContext, owned: OwnedNumber, usesService: boolean): WebhookState {
-  const target = `${ctx.config.origin}/hooks/twilio/inbound`;
+  const target = `${ctx.config.publicOrigin}/hooks/twilio/inbound`;
   let blocked = '';
-  if (!ctx.config.simulated && !ctx.config.origin.startsWith('https://')) {
+  if (!ctx.config.simulated && !ctx.config.publicOrigin.startsWith('https://')) {
     blocked = msg('Twilio can only reach a public https address. Run "npm run setup" on the computer to add one.');
   } else if (owned.smsApplicationSid) {
     blocked = msg('This number is controlled by a Twilio application, which overrides this setting. Remove it from the number in Twilio first.');

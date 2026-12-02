@@ -73,7 +73,7 @@ export function requestOptIn(
   for (const id of contactsWith(db, phone)) markPending(db, id, 'sms', source, wording);
   const now = clock();
   if (isLive(db) && now - at < DAY && queuedSince(db, phone, 'confirm', now - DAY) < MAX_CONFIRMS_PER_DAY) {
-    enqueue(db, { kind: 'confirm', to: phone, body: confirmationText(db, settings, config.origin, language) }, now);
+    enqueue(db, { kind: 'confirm', to: phone, body: confirmationText(db, settings, config.publicOrigin, language) }, now);
   }
 }
 

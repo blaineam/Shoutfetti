@@ -34,15 +34,15 @@ export function saveWizard(db: DB, input: Partial<WizardState>, actor: string): 
  * the server started, is ever asked.
  */
 export async function addressStatus(config: Config, check: boolean): Promise<AddressStatus> {
-  const isPublic = config.origin.startsWith('https://');
+  const isPublic = config.publicOrigin.startsWith('https://');
   let reachable: boolean | null = null;
   if (check && isPublic) {
     try {
-      const response = await fetch(`${config.origin}/healthz`, { redirect: 'error', signal: AbortSignal.timeout(8000) });
+      const response = await fetch(`${config.publicOrigin}/healthz`, { redirect: 'error', signal: AbortSignal.timeout(8000) });
       reachable = response.ok && (await response.text()) === 'ok';
     } catch {
       reachable = false;
     }
   }
-  return { origin: config.origin, public: isPublic, reachable };
+  return { origin: config.publicOrigin, public: isPublic, reachable };
 }
