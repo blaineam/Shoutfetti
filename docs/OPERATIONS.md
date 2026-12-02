@@ -93,9 +93,25 @@ afterwards.
 
 ## Moving to another computer
 
-Back up, copy the backup and `backup.key`, [install](INSTALL.md), then restore with `--key-file`.
-Keep the same public address so your passkeys still work. **Switch texting off on the old computer
-first** and stop it. Two running copies could both send.
+Switch real texting off on the old computer first, then **stop it**. Two running copies could both
+send. Then:
+
+1. Make a backup (`npm run cli -- admin backup`) and copy the `.sfbackup` file and `backup.key`.
+2. Copy the `social-media` folder from the data folder if you post pictures or video. It is not in
+   backups.
+3. If your public pages run on a [Cloudflare Worker](CLOUDFLARE.md), also copy `config.json` and
+   `edge.key` from the data folder. Together they are the link to the Worker. Without them, run
+   `npm run edge` on the new computer, which sets the Worker up again with a new key.
+4. [Install](INSTALL.md) on the new computer, keep the same address so passkeys still work, and
+   restore with `--key-file`. You enter the saved Twilio, mail and SmartPost tokens again.
+5. If you reach Shoutfetti through a Cloudflare tunnel, **stop the old computer's tunnel before you
+   start the new one.** Two connectors for one tunnel share the traffic, so half your visits would
+   reach the old computer. Move the tunnel's connector with it: the tunnel token, or the tunnel's
+   credentials file and `config.yml`.
+6. Turn texting back on only after you have checked Twilio for recent STOP replies.
+
+The same steps move an install into Docker, for example on a NAS: the repository's `compose.yaml`
+runs the app and a tunnel connector, with the data folder as a volume.
 
 ## Locked out
 
