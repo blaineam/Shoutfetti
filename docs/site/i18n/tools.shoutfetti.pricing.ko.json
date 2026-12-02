@@ -51,7 +51,7 @@
   "sendgrid-pricing.edb8a6": "SendGrid 요금",
   "setup.cdd7bb": "설정",
   "shoutfetti-is-free-the.9abf1b": "Shoutfetti는 무료예요. 연결하는 서비스는 각자의 요금이 있고, 그 서비스에 직접 내요. 모든 비용을 솔직하게 알려 드려요.",
-  "shoutfetti-itself-runs-on.b7291d": "Shoutfetti 자체는 계속 켜 두고 전원을 연결해 둘 수 있는 Mac에서 실행돼요. 이미 가진 도메인 이름을 쓴다면 Cloudflare에서 추가 비용은 들지 않아요.",
+  "shoutfetti-itself-runs-on.dddb2f": "Shoutfetti 자체는 Mac에서 실행돼요. Cloudflare Worker가 승인한 문자를 보내는 동안에는 잠자기 상태여도 돼요. Cloudflare 무료 플랜에서는 분당 열두 통 정도이고, 유료 Workers 플랜은 훨씬 많이 보낼 수 있어요. 내 도메인 이름을 쓰는 건, 도메인이 이미 Cloudflare에 있다면 추가 비용이 없어요.",
   "shoutfetti-never-handles-your.03aee6": "Shoutfetti는 결제를 직접 다루지 않아요. 요금은 바뀌니, 각 회사의 공식 페이지를 기준으로 삼으세요.",
   "social-posts.514450": "소셜 게시물",
   "someone-to-call-for.04be1a": "도움을 청할 전화 상대",

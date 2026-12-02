@@ -33,6 +33,9 @@ been run against the real Twilio or an email provider.
   background are flagged with a one-tap fix. Translated into all nine languages.
 
 ### Documentation
+- **Marketing pages updated** for sending while the computer sleeps: the "what you need" list, the
+  "does my computer have to stay on" and "where is my data" answers, the pricing note and a new
+  feature card, in all nine languages. The "hosted mode" card now says only its first step is built.
 - **A step-by-step guide site** ([docs/guide](docs/guide/01-start-here.md)): sixteen short pages for a
   non-technical owner, from "what do I need" through install, Cloudflare, Twilio registration,
   consent, the first text, email, social posts, flyers, safety and rules, to troubleshooting, an FAQ,
