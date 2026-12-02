@@ -7,7 +7,7 @@ description: Connect SmartPost, write and schedule social posts with pictures an
 
 Shoutfetti plans your posts and hands them to [SmartPost](14-glossary.md#smartpost), which publishes them to your accounts. You write, pick pictures, and choose a day. SmartPost does the posting.
 
-> **Not tried with the real SmartPost.** This was built from SmartPost's published description and tested against a pretend SmartPost. Follow the [first live test](#first-live-test) before you rely on it.
+> **Only briefly tried with the real SmartPost.** This was built from SmartPost's published description and tested against a pretend SmartPost, then one video was scheduled and cancelled for real. Follow the [first live test](#first-live-test) before you rely on it.
 
 ![Writing a social post, with a preview](../images/social-composer-light.png)
 

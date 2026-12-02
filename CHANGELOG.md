@@ -2,8 +2,9 @@
 
 ## Unreleased (0.1.0)
 
-Built 2026-11-30. Not yet released, and never run against the real Twilio, SmartPost or an email
-provider.
+Built 2026-11-30. Not yet released. Social had a first run against the real SmartPost on 2026-12-01
+(one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
+been run against the real Twilio or an email provider.
 
 ### Sending while the computer is off
 - **The Worker can send your approved texts** ([docs](docs/CLOUDFLARE.md#sending-while-your-computer-is-off)).

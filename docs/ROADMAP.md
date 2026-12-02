@@ -25,7 +25,7 @@
 - [ ] A SmartPost account with your social accounts connected, and a read and write token entered
   in the app
 - [ ] Ask SmartPost what its YouTube and TikTok numbers mean, and its account type names
-- [ ] The [first live test](SOCIAL.md#first-live-test), including one video
+- [ ] The [first live test](SOCIAL.md#first-live-test), including one video (a video was scheduled and cancelled on 2026-12-01; the rest is still open)
 
 ## Publishing the code
 
@@ -59,8 +59,8 @@
 3. **Texting** — built against a simulator. **Not tried with real Twilio or a carrier.**
 4. **Email** — built against a pretend mail server. **Not tried with a real provider or mailbox.**
    Nine languages were added alongside it. **No native speaker has reviewed them.**
-5. **Social** — built against a pretend SmartPost, [video](SOCIAL.md#video) included. **Not tried
-   with the real service.** A redesign around a Home page came with it.
+5. **Social** — built against a pretend SmartPost, [video](SOCIAL.md#video) included. **Only a first
+   run with the real service: one video scheduled and cancelled (2026-12-01).** A redesign around a Home page came with it.
 6. **More** — birthday and reorder automations, extra workspaces, support tickets.
 
 ## Not yet tried on real equipment

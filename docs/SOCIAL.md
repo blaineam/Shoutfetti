@@ -5,9 +5,10 @@
 Plan posts with pictures and video, and schedule them to your accounts through
 [SmartPost](https://api.smartpostapp.com/docs/index.html), which publishes them.
 
-> **Not tried with the real SmartPost.** This was built from SmartPost's published API description
-> and tested only against a pretend SmartPost on the same computer. Follow the
-> [first live test](#first-live-test) before relying on it.
+> **Only briefly tried with the real SmartPost.** This was built from SmartPost's published API
+> description and tested against a pretend SmartPost, then scheduled and cancelled one video for real
+> (see [what was tried](#first-live-test)). Follow the rest of the [first live test](#first-live-test)
+> before relying on it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/social-composer-dark.png">
@@ -228,6 +229,8 @@ your demo folder (`npm run demo`), not your real data. A banner says **SIMULATED
 Nothing leaves your computer. Passing here does not show that the real service behaves the same.
 
 ## First live test
+
+**What has been tried (2026-12-01).** On 2026-12-01 a first live run against a real SmartPost Premium account went through: it connected, listed every account, scheduled one video to one YouTube account almost a year ahead from a CSV file, and showed it as **Scheduled**. SmartPost held one post with the right title, category, visibility and time; its queue counter went up by one, matching Shoutfetti's own count; **Cancel post** removed it and the counter came back down. Not tried yet: a post publishing at its time, Instagram and X, pictures, changing a time, editing a scheduled post, texting and email.
 
 Use an account you can safely post to, and delete the posts afterwards.
 

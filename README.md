@@ -11,7 +11,9 @@ person, from your own computer.
 
 > **Status: early.** Social posting, texting and email are built and tested against a **pretend**
 > SmartPost, a **simulated** Twilio and a **pretend** mail server. All three are off until you switch
-> them on, and none has **ever been run against the real service, or a phone carrier**. Read the
+> them on. Social has had a short first run against the real SmartPost (scheduling and cancelling one
+> video, see [what was tried](docs/SOCIAL.md#first-live-test)); texting and email have **never been run
+> against a phone carrier or a real mail provider**. Read the
 > first live test for [social](docs/SOCIAL.md#first-live-test),
 > [texting](docs/TEXTING.md) or [email](docs/EMAIL.md) first. Some businesses
 > may not be allowed to send these texts at all: see [Compliance](docs/COMPLIANCE.md).
