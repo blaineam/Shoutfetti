@@ -3,7 +3,11 @@
 // The build FAILS on a broken link, a missing picture, a missing heading anchor or a picture
 // with no description, and then checks the finished pages again.
 //
-//   node scripts/docs.ts [--out dist-docs]
+//   node scripts/docs.ts [--out dist-docs] [--base https://example.com/docs/]
+//
+// With --base (the address the site will be served from, ending in a slash) every page also names its
+// own address as the canonical one, carries a share picture and links back to the project's home page,
+// which is one level above the base. Without it the pages use relative links only and work from any folder.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
@@ -13,6 +17,8 @@ import { anchorsOf, escapeHtml, plain, render, type Heading } from './docs-markd
 const root = resolve(import.meta.dirname, '..');
 const guideDir = join(root, 'docs', 'guide');
 const REPO = 'https://github.com/blaineam/Shoutfetti';
+/** The address the site will be served from, when the build was given one with --base. */
+let base: URL | null = null;
 const hash = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 10);
 
 interface Page {
@@ -190,6 +196,22 @@ interface LayoutInput {
   assets: { css: string; js: string; theme: string; search: string }; prev: Page | null; next: Page | null; ordered: Page[]; source: string;
 }
 
+/** The project's home page: one level above the docs, when a base address was given. */
+const homeUrl = (): string => new URL('../', base!).href;
+const homeLink = (): string => base ? `<a class="top__link" href="${homeUrl()}">Shoutfetti home</a>` : '';
+
+/** Canonical address, address and share picture for a page; nothing without --base. */
+function baseTags(i: LayoutInput): string {
+  if (!base) return '';
+  const url = new URL(i.home || !i.current ? '' : pageUrl(i.current), base).href;
+  const image = new URL('../assets/og.jpg', base).href;
+  return `
+<link rel="canonical" href="${url}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${image}">
+<meta name="twitter:card" content="summary_large_image">`;
+}
+
 function layout(i: LayoutInput): string {
   const nav = `<a href="index.html"${i.home ? ' aria-current="page"' : ''}>Overview</a>`;
   const groups = GROUPS.map(([label, slugs]) => {
@@ -208,7 +230,7 @@ function layout(i: LayoutInput): string {
 <meta name="description" content="${escapeHtml(i.description)}">
 <meta property="og:title" content="${escapeHtml(i.title)}">
 <meta property="og:description" content="${escapeHtml(i.description)}">
-<meta property="og:type" content="article">
+<meta property="og:type" content="article">${baseTags(i)}
 <meta name="color-scheme" content="light dark">
 <script src="assets/${i.assets.theme}"></script>
 <link rel="stylesheet" href="assets/${i.assets.css}">
@@ -219,7 +241,7 @@ function layout(i: LayoutInput): string {
   <button type="button" data-menu aria-label="Menu" aria-expanded="false" aria-controls="nav">${ICONS.menu}</button>
   <a class="top__brand" href="index.html">${ICONS.logo}<span>Shoutfetti <b>docs</b></span></a>
   <button type="button" data-search-open aria-label="Search the documentation (shortcut: slash)">${ICONS.search}<span>Search</span><kbd aria-hidden="true">/</kbd></button>
-  <a class="top__link" href="${REPO}" rel="noopener">GitHub</a>
+  ${homeLink()}<a class="top__link" href="${REPO}" rel="noopener">GitHub</a>
   <button type="button" data-theme-toggle aria-label="Switch between light and dark">${ICONS.theme}</button>
 </header>
 <div class="shell${i.home ? ' shell--home' : ''}">
@@ -235,7 +257,7 @@ ${i.body}
   </main>
   ${toc.length > 2 && !i.home ? `<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul>${toc.map((h) => `<li class="toc__${h.level}"><a href="#${h.id}">${escapeHtml(h.text)}</a></li>`).join('')}</ul></aside>` : ''}
 </div>
-<footer class="site-foot" role="contentinfo"><p>Shoutfetti is free and open source (AGPL-3.0). <a href="${REPO}" rel="noopener">Source code</a></p></footer>
+<footer class="site-foot" role="contentinfo"><p>Shoutfetti is free and open source (AGPL-3.0). ${base ? `<a href="${homeUrl()}">Shoutfetti home</a> · ` : ''}<a href="${REPO}" rel="noopener">Source code</a></p></footer>
 <div id="announce" class="visually-hidden" role="status" aria-live="polite"></div>
 <dialog class="finder" data-finder aria-label="Search the documentation">
   <div class="finder__body">
@@ -308,6 +330,11 @@ export function checkSite(out: string): string[] {
 function main(): void {
   const args = process.argv.slice(2);
   const outArg = args.includes('--out') ? args[args.indexOf('--out') + 1] : undefined;
+  const baseArg = args.includes('--base') ? args[args.indexOf('--base') + 1] : undefined;
+  if (args.includes('--base')) {
+    if (!baseArg || !/^https:\/\/\S+\/$/.test(baseArg)) throw new Error('--base needs an https address that ends in a slash, such as https://example.com/docs/');
+    base = new URL(baseArg);
+  }
   const out = resolve(root, outArg ?? 'dist-docs');
   if (relative(root, out).startsWith('..') || out === root) throw new Error(`Refusing to write to ${out}: it must be a folder inside the project.`);
   rmSync(out, { recursive: true, force: true });

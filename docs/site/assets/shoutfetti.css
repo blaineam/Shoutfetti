@@ -1,0 +1,115 @@
+/* Shoutfetti's pages under /tools/shoutfetti/. Loaded after /apps/app-showcase.css, /tools/_shared/tools.css
+ * (and /apps/_shared/depth.css on the depth pages), which carry the layout; this only re-tones the
+ * tokens to the app's own purple and adds the few pieces the shared sheets don't have (the install
+ * line with its copy button, the "what you need" list). */
+
+:root {
+  --tl-hero: linear-gradient(180deg, #120726 0%, #24104f 58%, #351a78 100%);
+  --tl-hero-glow: radial-gradient(ellipse 60% 45% at 50% 100%, rgba(232, 121, 249, 0.16) 0%, transparent 70%),
+                  radial-gradient(ellipse 45% 40% at 88% 4%, rgba(167, 139, 250, 0.30) 0%, transparent 70%);
+  --tl-hero-ink: #f6f2ff;
+  --tl-hero-em: #d6c8ff;
+  --tl-hero-kicker: rgba(196, 181, 253, 0.95);
+  --tl-btn: linear-gradient(90deg, #6d28d9, #a21caf);
+  --tl-btn-ink: #ffffff;
+  --tl-glow: rgba(167, 139, 250, 0.34);
+  --tl-accent-ink: #6d28d9;
+  --tl-term-cmd: #c4b5fd;
+  --tl-paper-2: #f6f2fd;
+  --tl-body: #2c2540;
+  --tl-quiet: #5e5578;
+  --primary-color: #24104f;
+  --secondary-color: #6d28d9;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tl-accent-ink: #c4b5fd;
+    --secondary-color: #c4b5fd;
+    --tl-paper: #0e0a1a;
+    --tl-paper-2: #150f26;
+    --tl-rule: rgba(214, 200, 255, 0.14);
+    --tl-quiet: #aaa0c4;
+    --tl-body: #dcd5ee;
+    --tl-card: #1b1430;
+    --primary-color: #efe9ff;
+    --text-primary: #f6f3ff;
+    --glass-bg: rgba(14, 10, 26, 0.82);
+    --glass-border: rgba(214, 200, 255, 0.08);
+  }
+}
+
+/* The buttons sit on a dark hero: a hairline keeps the purple readable there. */
+.tl-hero .btn-buy, .tl-closing .btn-buy, .dp-closing .btn-buy { background: var(--tl-btn); color: var(--tl-btn-ink); }
+.tl-hero .btn-buy { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3), 0 10px 30px rgba(167, 139, 250, 0.35); }
+
+/* A screenshot in the page: light and dark twins swap through <picture>. */
+.tl-shot { background: var(--tl-card); }
+.tl-figure picture, .tl-hero-figure picture { display: block; }
+.tl-figure.is-phone { width: min(72vw, 320px); }
+
+/* ---- Get started: what you need, then the one line ----------------------- */
+.sf-start { max-width: 46rem; margin: 0 auto; padding: clamp(4rem, 9vw, 7rem) 16px; border-top: 1px solid var(--tl-rule); }
+.sf-start .tl-eyebrow, .sf-start .tl-display, .sf-start > .tl-lede { text-align: center; margin-left: auto; margin-right: auto; }
+.sf-start .tl-display { max-width: 18ch; }
+.sf-start > .tl-lede { max-width: 34rem; }
+.sf-need { list-style: none; margin: 2rem 0 0; padding: 0; border-top: 1px solid var(--tl-rule); counter-reset: sf; }
+.sf-need li {
+  counter-increment: sf;
+  display: grid;
+  grid-template-columns: 2.2rem 1fr;
+  gap: 0.15rem 0.6rem;
+  padding: 1.1rem 0;
+  border-bottom: 1px solid var(--tl-rule);
+}
+.sf-need li::before {
+  content: counter(sf);
+  grid-row: 1 / span 2;
+  width: 2rem; height: 2rem;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--tl-accent-ink);
+  color: var(--tl-accent-ink);
+  font-weight: 700; font-size: 0.9rem;
+}
+.sf-need strong { color: var(--text-primary); font-size: 1.08rem; line-height: 1.35; }
+.sf-need span { color: var(--tl-body); line-height: 1.55; }
+.sf-step { margin: 2.2rem 0 0.8rem; text-align: center; font-weight: 600; color: var(--text-primary); }
+.sf-install { max-width: 40rem; margin: 0 auto; }
+.sf-install .tl-term { margin: 0; }
+.sf-install .tl-term pre { padding-right: 1.1rem; }
+.sf-copy {
+  display: flex; align-items: center; justify-content: center;
+  margin: 0.9rem auto 0;
+  min-height: 44px; padding: 0.6rem 1.4rem;
+  border: 1px solid var(--tl-accent-ink); border-radius: 999px;
+  background: transparent; color: var(--tl-accent-ink);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.sf-copy:hover, .sf-copy:focus-visible { background: var(--tl-accent-ink); color: var(--tl-paper); }
+.sf-copy [hidden] { display: none; }
+.sf-fine { margin: 1rem auto 0; max-width: 34rem; text-align: center; font-size: 0.92rem; line-height: 1.55; color: var(--tl-quiet); }
+.sf-next { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; margin-top: 2.2rem; }
+.sf-next .btn-buy { display: inline-flex; align-items: center; min-height: 44px; padding: 0.8rem 1.6rem; background: var(--tl-btn); color: var(--tl-btn-ink); }
+
+/* ---- Status note ---------------------------------------------------------- */
+.sf-status { max-width: 46rem; margin: 0 auto; padding: clamp(2.5rem, 6vw, 4rem) 16px 0; text-align: center; }
+.sf-status p:not(.tl-status) { margin: 0 auto; max-width: 36rem; font-size: 1.02rem; line-height: 1.65; color: var(--tl-body); }
+.sf-status a { color: var(--tl-accent-ink); }
+
+/* ---- Depth pages ----------------------------------------------------------- */
+.dp-card .dp-tag { color: var(--tl-accent-ink); }
+.dp-fine a, .dp-lede a, .faq-answer a { color: var(--tl-accent-ink); }
+.sf-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; margin-top: 1.4rem; }
+.sf-box { padding: 1.35rem; border: 1px solid var(--tl-rule); border-radius: 18px; background: var(--tl-card); }
+.sf-box a { color: var(--tl-accent-ink); }
+.dp-grid.sf-wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
+.dp-plan .dp-price { font-size: clamp(1.5rem, 2.6vw, 1.9rem); }
+.sf-box h3 { margin: 0 0 0.6rem; font-size: 1.08rem; color: var(--text-primary); }
+.sf-box ul { margin: 0; padding-left: 1.2rem; color: var(--tl-body); line-height: 1.6; }
+.sf-box p { margin: 0.6rem 0 0; color: var(--tl-body); line-height: 1.55; font-size: 0.96rem; }
+.dp-compare .is-us { color: var(--text-primary); }
+.dp-compare td { font-size: 0.93rem; }
+
+@media (max-width: 600px) {
+  .sf-need li { grid-template-columns: 2rem 1fr; }
+}
