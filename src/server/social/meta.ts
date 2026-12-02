@@ -139,13 +139,16 @@ export class Meta {
   }
 
   /** One picture, uploaded without being shown yet. Returns its number. */
-  async facebookPhoto(pageId: string, token: string, file: { path: string; name: string; mime: string }, options: { caption?: string; hidden?: boolean; scheduledAt?: number }): Promise<{ id: string; postId: string }> {
+  async facebookPhoto(pageId: string, token: string, file: { path: string; name: string; mime: string }, options: { caption?: string; hidden?: boolean; story?: boolean; scheduledAt?: number }): Promise<{ id: string; postId: string }> {
     const form = new FormData();
     form.set('source', await this.#file(file.path, file.name, file.mime), file.name);
     if (options.caption) form.set('caption', options.caption);
     if (options.hidden) {
       form.set('published', 'false');
       form.set('temporary', 'true');
+    } else if (options.story) {
+      // A Story's picture is put up unseen first, and the Story then makes it visible.
+      form.set('published', 'false');
     } else if (options.scheduledAt) {
       form.set('published', 'false');
       form.set('scheduled_publish_time', String(Math.floor(options.scheduledAt / 1000)));
@@ -191,6 +194,30 @@ export class Meta {
     await this.#call('DELETE', this.#url(id), token);
   }
 
+  /** Makes a picture put up with `story: true` into a Story. Not safe to repeat. */
+  async facebookPhotoStory(pageId: string, token: string, photoId: string): Promise<string> {
+    const data = await this.#call('POST', this.#url(`${pageId}/photo_stories`), token, this.#form({ photo_id: photoId }));
+    return typeof data.post_id === 'string' ? data.post_id : String(data.id ?? photoId);
+  }
+
+  /** A video Story: Meta gives a place to send the file, then is told it has all arrived. Not safe to repeat once finished. */
+  async facebookVideoStory(pageId: string, token: string, file: { path: string; size: number }): Promise<string> {
+    const start = await this.#call('POST', this.#url(`${pageId}/video_stories`), token, this.#form({ upload_phase: 'start' }));
+    if (typeof start.video_id !== 'string' || typeof start.upload_url !== 'string') throw new SocialError(msg('Meta sent an unexpected answer.'), 'unknown');
+    // The file, and the token, only ever go to Meta's own upload host.
+    const target = new URL(start.upload_url);
+    if (target.origin !== new URL(this.uploadBase).origin) throw new SocialError(msg('Meta sent an unexpected answer.'), 'unknown');
+    await this.#call('POST', target, null, await openAsBlob(file.path), 15 * 60_000, {
+      authorization: `OAuth ${token}`, offset: '0', file_size: String(file.size), 'content-type': 'application/octet-stream',
+    });
+    return start.video_id;
+  }
+
+  async facebookVideoStoryFinish(pageId: string, token: string, videoId: string): Promise<string> {
+    const data = await this.#call('POST', this.#url(`${pageId}/video_stories`), token, this.#form({ upload_phase: 'finish', video_id: videoId }));
+    return typeof data.post_id === 'string' ? data.post_id : videoId;
+  }
+
   // ---- Instagram --------------------------------------------------------------------------------
 
   async instagramImage(igId: string, token: string, options: { imageUrl: string; caption?: string; carouselItem?: boolean }): Promise<string> {
@@ -198,6 +225,16 @@ export class Meta {
     const data = await this.#call('POST', this.#url(`${igId}/media`), token, form);
     if (typeof data.id !== 'string') throw new SocialError(msg('Meta sent an unexpected answer.'), 'unknown');
     return data.id;
+  }
+
+  /** A Story is a container like any other, of the kind STORIES. A picture is fetched by Instagram; a video is sent in one piece. */
+  async instagramStory(igId: string, token: string, source: { imageUrl: string } | { path: string; size: number }): Promise<string> {
+    if ('imageUrl' in source) {
+      const data = await this.#call('POST', this.#url(`${igId}/media`), token, this.#form({ media_type: 'STORIES', image_url: source.imageUrl }));
+      if (typeof data.id !== 'string') throw new SocialError(msg('Meta sent an unexpected answer.'), 'unknown');
+      return data.id;
+    }
+    return this.#resumable(igId, token, source, { media_type: 'STORIES' });
   }
 
   async instagramCarousel(igId: string, token: string, children: string[], caption: string): Promise<string> {
@@ -208,9 +245,13 @@ export class Meta {
 
   /** A Reel: Meta makes a place for it, and the file is sent there in one piece. */
   async instagramReel(igId: string, token: string, file: { path: string; size: number }, caption: string): Promise<string> {
-    const made = await this.#call('POST', this.#url(`${igId}/media`), token, this.#form({ media_type: 'REELS', upload_type: 'resumable', caption }));
+    return this.#resumable(igId, token, file, { media_type: 'REELS', caption });
+  }
+
+  async #resumable(igId: string, token: string, file: { path: string; size: number }, fields: Record<string, string>): Promise<string> {
+    const made = await this.#call('POST', this.#url(`${igId}/media`), token, this.#form({ ...fields, upload_type: 'resumable' }));
     if (typeof made.id !== 'string') throw new SocialError(msg('Meta sent an unexpected answer.'), 'unknown');
-    // Only an address Meta named, on Meta's own upload host, ever receives the file.
+    // Only an address on Meta's own upload host ever receives the file.
     const target = new URL(`/ig-api-upload/${GRAPH_VERSION}/${made.id}`, this.uploadBase);
     await this.#call('POST', target, null, await openAsBlob(file.path), 15 * 60_000, {
       authorization: `OAuth ${token}`, offset: '0', file_size: String(file.size), 'content-type': 'application/octet-stream',

@@ -40,7 +40,7 @@ const MAX_TRIES = 4;
 const MAX_INSTAGRAM_PICTURE = 8 * 1024 * 1024;
 
 type Row = Record<string, any>;
-type Dest = { accountId: number; caption?: string };
+type Dest = { accountId: number; caption?: string; isStory?: boolean };
 
 const wordsFor = (content: string, destination: Dest) => (destination.caption?.trim() ? destination.caption : content);
 
@@ -114,10 +114,10 @@ export class DirectPublisher {
       const account = accounts(db).find((a) => a.id === destination.accountId)!;
       const lead = post.scheduledAt - clock();
       // Facebook holds it itself when it can; otherwise this waits for the time. Instagram is always made ready just before.
-      // X cannot hold a post for later, so, like a close Facebook post, it is made at its time.
+      // X cannot hold a post for later, nor can a Facebook Story, so those are made at their time.
       const due = account.platform === 'instagram' ? post.scheduledAt - INSTAGRAM_PREPARES
-        : account.platform === 'facebook' && lead >= FACEBOOK_HOLDS_FROM && lead <= FACEBOOK_HOLDS_UNTIL ? clock()
-        : account.platform === 'facebook' && lead > FACEBOOK_HOLDS_UNTIL ? post.scheduledAt - 28 * DAY : post.scheduledAt;
+        : account.platform === 'facebook' && !destination.isStory && lead >= FACEBOOK_HOLDS_FROM && lead <= FACEBOOK_HOLDS_UNTIL ? clock()
+        : account.platform === 'facebook' && !destination.isStory && lead > FACEBOOK_HOLDS_UNTIL ? post.scheduledAt - 28 * DAY : post.scheduledAt;
       db.prepare("INSERT OR IGNORE INTO social_direct (post_id, account_id, state, due_at) VALUES (?, ?, 'pending', ?)").run(id, destination.accountId, Math.max(due, 0));
     }
     db.prepare("UPDATE social_posts SET state = 'scheduled', note = '', check_at = 0 WHERE id = ?").run(id);
@@ -229,6 +229,7 @@ export class DirectPublisher {
     const destination = (JSON.parse(row.destinations) as Dest[]).find((d) => d.accountId === Number(row.account_id))!;
     const words = wordsFor(String(row.content), destination);
     const files = this.#files(row);
+    if (destination.isStory) return this.#facebookStory(row, pageId, token, files[0]!);
     const lead = when - clock();
     const hold = lead >= FACEBOOK_HOLDS_FROM && lead <= FACEBOOK_HOLDS_UNTIL ? when : 0;
     // Pictures go up first without being shown. A second look after a failure only makes more unshown pictures.
@@ -253,6 +254,22 @@ export class DirectPublisher {
       const link = await this.meta.facebookStatus(remote, token).catch(() => ({ published: true, url: '' }));
       this.#set(row, { state: 'published', remote_id: remote, url: link.url });
     }
+    this.#settle(Number(row.post_id));
+  }
+
+  /** A Story is made at its time, and shows no words. A picture goes up unseen first, and a video is sent to Meta's own place for it. */
+  async #facebookStory(row: Row, pageId: string, token: string, file: { path: string; name: string; mime: string; size: number; kind: string }): Promise<void> {
+    let remote: string;
+    if (file.kind === 'video') {
+      const video = await this.meta.facebookVideoStory(pageId, token, file);
+      this.#set(row, { state: 'publishing' });
+      remote = await this.meta.facebookVideoStoryFinish(pageId, token, video);
+    } else {
+      const photo = await this.meta.facebookPhoto(pageId, token, file, { story: true });
+      this.#set(row, { state: 'publishing' });
+      remote = await this.meta.facebookPhotoStory(pageId, token, photo.id);
+    }
+    this.#set(row, { state: 'published', remote_id: remote });
     this.#settle(Number(row.post_id));
   }
 
@@ -292,7 +309,9 @@ export class DirectPublisher {
     const words = wordsFor(String(row.content), destination);
     const files = this.#files(row);
     let container: string;
-    if (files[0]!.kind === 'video') {
+    if (destination.isStory) {
+      container = await this.meta.instagramStory(igId, token, files[0]!.kind === 'video' ? files[0]! : { imageUrl: await this.#pictureUrl(files[0]!) });
+    } else if (files[0]!.kind === 'video') {
       container = await this.meta.instagramReel(igId, token, files[0]!, words);
     } else if (files.length === 1) {
       container = await this.meta.instagramImage(igId, token, { imageUrl: await this.#pictureUrl(files[0]!), caption: words });

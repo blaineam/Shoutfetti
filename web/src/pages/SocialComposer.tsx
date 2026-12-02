@@ -293,7 +293,7 @@ function AccountOptions({ account, value, onChange, check }: {
         {account.platform === 'pinterest' && <label>{t('Link for the Pin (optional)')}<input type="url" value={value.pinterestUrl ?? ''} onChange={(e) => onChange({ pinterestUrl: e.target.value })} /></label>}
       </div>
       {needs && <p className="muted">{t('SmartPost asks for these numbers but does not document what they mean. Ask SmartPost, and check your first post.')}</p>}
-      {(account.platform === 'instagram' || account.platform === 'facebook') && (account.source ?? 'smartpost') === 'smartpost' && (
+      {(account.platform === 'instagram' || account.platform === 'facebook') && (
         <label className="check"><input type="checkbox" checked={Boolean(value.isStory)} onChange={(e) => onChange({ isStory: e.target.checked })} />{t('Post as a Story')}</label>
       )}
       <details open={Boolean(value.caption)}>

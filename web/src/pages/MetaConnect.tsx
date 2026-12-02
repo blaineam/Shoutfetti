@@ -19,7 +19,7 @@ export function MetaConnect({ status, reload }: { status: SocialStatus; reload: 
       <h2>{t('Facebook and Instagram, directly')}</h2>
       <ErrorNote>{error}</ErrorNote>
       {meta.problem && <div className="notice bad">{tm(meta.problem)}</div>}
-      <p className="muted">{t('Post to your Facebook Page and your Instagram business account without SmartPost, using a free Meta app of your own. Pictures, several pictures, and video work. Stories do not.')}</p>
+      <p className="muted">{t('Post to your Facebook Page and your Instagram business account without SmartPost, using a free Meta app of your own. Pictures, several pictures, video and Stories work.')}</p>
       <form onSubmit={(e) => {
         e.preventDefault();
         void act(async () => { await api('/api/social/meta/app', 'PUT', form); setForm({ ...form, appSecret: '' }); });

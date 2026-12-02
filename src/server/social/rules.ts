@@ -64,7 +64,7 @@ export function checkPost(draft: SocialDraft, accounts: SocialAccount[], media: 
     else if (!account.canPublish) bad(msg('SmartPost cannot publish to {account} on your plan or right now.', { account: where }));
     if (direct) {
       // What the direct route does not do yet, so a post is never accepted and then dropped.
-      if (destination.isStory) bad(msg('Stories are not available when posting directly. Use SmartPost for a Story.'));
+      if (destination.isStory) warn(msg('A Story shows no words. Only the picture or video is posted.'), account.id);
       if (account.platform === 'instagram') {
         if (gifs.length) bad(msg('Instagram does not take GIFs when posting directly.'));
         if (media.some((m) => m.kind === 'image' && m.mime !== 'image/jpeg')) bad(msg('Instagram needs JPEG pictures when posting directly.'));

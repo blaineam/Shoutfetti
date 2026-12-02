@@ -19,7 +19,7 @@ Choose this if you post to Facebook and Instagram and want to skip a monthly Sma
 |---|---|
 | Facebook Page | words, one picture, several pictures, one video |
 | Instagram | one picture, several pictures (a carousel), one video as a Reel |
-| Stories | **not available.** Use SmartPost for a Story |
+| Stories | a picture or a video, to Facebook or Instagram. A Story shows **no words**, and is made **at its time**, so Shoutfetti must be running |
 | Instagram GIFs | not available |
 | Instagram pictures | **JPEG only**, 8 MB at most. Flyers are JPEG already |
 | Scheduling | Facebook can hold a post made 20 minutes or more ahead, even if this computer is off. Instagram cannot: Shoutfetti makes it ready a few minutes before, and **publishes at the time, so it must be running** |
@@ -67,10 +67,16 @@ Open **New post**. Under **Where to post**, pick your Facebook Page and Instagra
 - Your accounts from SmartPost and your direct accounts sit side by side. Once you pick one, the other kind is greyed out for that post.
 - **Switch posting on** under **Social, then Connection** when you are ready. Switching it off holds anything still waiting here.
 
+## Stories
+
+Tick **Post as a Story** under the account when you write a post. A Story takes **exactly one picture or one video**, and shows no words, so only the picture or video is posted. Instagram Story videos must be 3 to 60 seconds. Make them tall (9:16, like 1080 by 1920) for the best fit.
+
+Facebook Stories need no extra setup, but they use a part of Meta's interface that is new, so check your first one.
+
 ## When it goes out
 
 - **Facebook**, 20 minutes or more ahead: Shoutfetti gives Facebook the post straight away, and Facebook publishes it at the time. Shoutfetti checks afterwards and shows the link.
-- **Facebook**, closer than that, and **all Instagram posts**: Shoutfetti publishes at the time. Keep it running. Instagram pictures are made ready about ten minutes earlier.
+- **Facebook**, closer than that, **Facebook Stories**, and **all Instagram posts**: Shoutfetti publishes at the time. Keep it running. Instagram pictures are made ready about ten minutes earlier.
 - If the time passed while Shoutfetti was off, the post is **not published late**. It shows as failed, with the reason, so an old offer never goes out.
 - Cancel or move a post in Shoutfetti, and a post Facebook is holding is taken back first.
 

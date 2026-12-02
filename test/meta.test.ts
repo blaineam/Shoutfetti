@@ -103,7 +103,6 @@ test('what the direct route cannot do is refused before anything is scheduled', 
   const media = (id: number) => [{ id, name: '', mime: id === png.id ? 'image/png' : 'image/jpeg', kind: 'image' as const, size: 1000, width: 1080, height: 1080, duration: null }];
   const problems = (d: SocialDraft, m = media(jpg.id)) => checkPost(d, accounts(w.db), m, w.clock()).problems.map((p) => p.message).join(' | ');
   assert.match(problems(w.draft({ destinations: [{ accountId: w.ig.id }], media: [png.id] }), media(png.id)), /JPEG/);
-  assert.match(problems(w.draft({ destinations: [{ accountId: w.fb.id, isStory: true }], media: [jpg.id] })), /Stories are not available/);
   assert.match(problems(w.draft({ destinations: [{ accountId: w.ig.id }], media: [] }), []), /needs a picture or a video/);
   assert.match(problems(w.draft({ destinations: [{ accountId: w.ig.id }], content: 'x'.repeat(2300), media: [jpg.id] })), /2,200/);
 });
@@ -375,4 +374,102 @@ test('only a signed-in person with a passkey can save the app, start a login or 
   assert.equal((await call('POST', '/api/social/meta/login', {})).status, 401);
   assert.equal((await call('DELETE', '/api/social/meta')).status, 401);
   assert.equal(directAccounts(w.db).length, 2);
+});
+
+test('an Instagram Story is a picture or a video, made ready ahead and published at its time, with no words', async (t) => {
+  const w = await world(t);
+  const picture = await w.add(await w.jpeg(1080, 1920), 'story.jpg');
+  const video = await w.add(sampleMp4({ seconds: 20, width: 1080, height: 1920 }), 'story.mp4');
+  const at = w.clock() + 2 * HOUR;
+  w.schedule(
+    w.draft({ destinations: [{ accountId: w.ig.id, isStory: true }], media: [picture.id], scheduledAt: at }),
+    w.draft({ destinations: [{ accountId: w.ig.id, isStory: true }], media: [video.id], scheduledAt: at + 30 * MINUTE, content: 'ignored words' }),
+  );
+  w.set(at - 9 * MINUTE);
+  await w.settle(4);
+  const made = w.meta.calls.filter((c) => c.path.endsWith('/media'));
+  const image = made.find((c) => c.fields.image_url)!;
+  assert.equal(image.fields.media_type, 'STORIES');
+  assert.equal(image.fields.caption, undefined, 'a Story has no words');
+  assert.equal(w.meta.state.published.length, 0, 'not yet its time');
+  w.set(at + 1000);
+  await w.settle(4);
+  assert.equal(w.meta.state.published.length, 1);
+  w.set(at + 21 * MINUTE);
+  await w.settle(5);
+  w.set(at + 31 * MINUTE);
+  await w.settle(5);
+  const clip = w.meta.calls.find((c) => c.fields.media_type === 'STORIES' && c.fields.upload_type === 'resumable')!;
+  assert.ok(clip, 'the video is sent in one piece');
+  assert.ok([...w.meta.state.containers.values()].some((c) => c.bytes > 1000));
+  assert.equal(w.meta.state.published.length, 2);
+  assert.ok(w.meta.calls.every((c) => c.fields.caption !== 'ignored words' || c.fields.media_type !== 'STORIES'));
+});
+
+test('a Facebook Story is not held ahead: a picture goes up unseen and then becomes the Story at its time, once', async (t) => {
+  const w = await world(t);
+  const picture = await w.add(await w.jpeg(1080, 1920), 'story.jpg');
+  const at = w.clock() + 2 * HOUR;
+  w.schedule(w.draft({ destinations: [{ accountId: w.fb.id, isStory: true }], media: [picture.id], scheduledAt: at }));
+  await w.settle(4);
+  assert.equal(w.meta.calls.filter((c) => c.path.endsWith('/photos') || c.path.endsWith('/feed')).length, 0, 'nothing is made ahead of time');
+  w.set(at + 1000);
+  await w.settle(5);
+  const photo = w.meta.calls.find((c) => c.path.endsWith('/photos'))!;
+  assert.equal(photo.fields.published, 'false');
+  assert.equal(photo.fields.temporary, undefined, 'kept, so the Story can use it');
+  assert.equal(w.meta.calls.filter((c) => c.path.endsWith('/photo_stories')).length, 1);
+  await w.settle(4);
+  assert.equal(w.meta.state.stories.length, 1, 'never made twice');
+  assert.equal(getPost(w.db, 1).state, 'published');
+});
+
+test('a Facebook video Story is sent to Meta’s own upload place, and nowhere else', async (t) => {
+  const w = await world(t);
+  const video = await w.add(sampleMp4({ seconds: 20, width: 1080, height: 1920 }), 'story.mp4');
+  const at = w.clock() + 2 * HOUR;
+  w.schedule(w.draft({ destinations: [{ accountId: w.fb.id, isStory: true }], media: [video.id], scheduledAt: at }));
+  await w.tick();
+  w.set(at + 1000);
+  await w.settle(5);
+  assert.equal(w.meta.state.stories.length, 1);
+  assert.ok(w.meta.state.stories[0]!.bytes > 1000, 'the video itself was sent');
+  assert.equal(getPost(w.db, 1).state, 'published');
+
+  const wrong = await world(t);
+  wrong.meta.state.foreignUpload = true;
+  const clip = await wrong.add(sampleMp4({ seconds: 20, width: 1080, height: 1920 }), 'story.mp4');
+  const when = wrong.clock() + 2 * HOUR;
+  wrong.schedule(wrong.draft({ destinations: [{ accountId: wrong.fb.id, isStory: true }], media: [clip.id], scheduledAt: when }));
+  await wrong.tick();
+  wrong.set(when + 1000);
+  await wrong.settle(6, 2 * MINUTE);
+  assert.equal(wrong.meta.state.stories.length, 0);
+  assert.equal(wrong.meta.calls.filter((c) => c.path.startsWith('/video-upload/')).length, 0, 'the token was not sent to a stranger’s address');
+});
+
+test('asking Facebook for a Story and hearing nothing back is never repeated', async (t) => {
+  const w = await world(t);
+  const picture = await w.add(await w.jpeg(1080, 1920), 'story.jpg');
+  const at = w.clock() + 2 * HOUR;
+  w.schedule(w.draft({ destinations: [{ accountId: w.fb.id, isStory: true }], media: [picture.id], scheduledAt: at }));
+  await w.tick();
+  w.set(at + 1000);
+  w.meta.faults.push({ on: '/photo_stories', drop: true });
+  await w.settle(6, 2 * MINUTE);
+  assert.match(String(w.rows()[0]!.error), /may or may not have been posted/);
+  assert.equal(w.meta.calls.filter((c) => c.path.endsWith('/photo_stories')).length, 1);
+});
+
+test('a Story needs exactly one picture or video, and says its words will not show', async (t) => {
+  const w = await world(t, { live: false });
+  const jpg = await w.add(await w.jpeg(1080, 1920), 'a.jpg');
+  const jpg2 = await w.add(await w.jpeg(1080, 1920), 'b.jpg');
+  const media = (...ids: number[]) => ids.map((id) => ({ id, name: '', mime: 'image/jpeg', kind: 'image' as const, size: 1000, width: 1080, height: 1920, duration: null }));
+  const check = (d: SocialDraft, m: ReturnType<typeof media>) => checkPost(d, accounts(w.db), m, w.clock());
+  const one = check(w.draft({ destinations: [{ accountId: w.fb.id, isStory: true }], media: [jpg.id] }), media(jpg.id));
+  assert.equal(one.problems.length, 0);
+  assert.ok(one.warnings.some((x) => /shows no words/.test(x.message)));
+  assert.ok(check(w.draft({ destinations: [{ accountId: w.ig.id, isStory: true }], media: [jpg.id, jpg2.id] }), media(jpg.id, jpg2.id)).problems.some((x) => /exactly one/.test(x.message)));
+  assert.ok(check(w.draft({ destinations: [{ accountId: w.fb.id, isStory: true }], media: [] }), []).problems.some((x) => /exactly one/.test(x.message)));
 });

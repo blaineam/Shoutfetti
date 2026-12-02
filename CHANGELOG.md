@@ -6,6 +6,12 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 (one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
 been run against the real Twilio or an email provider.
 
+### Stories, directly
+- **Facebook and Instagram Stories** can be posted directly: one picture or video, no words, made at its time (Meta cannot hold
+  a Story). Facebook's picture Story uses a picture put up unseen first; its video Story is sent only to the upload address Meta
+  names, and only if it is on Meta's own upload host. Instagram's are containers of the kind STORIES. Never asked for twice.
+  Tested against a stand-in (5 tests); **not tried with a real Meta app**.
+
 ### Post to X directly
 - **X can be posted to without SmartPost** ([guide](docs/guide/21-x.md)), with an X developer app of the owner's own.
   Log in with X (OAuth 2.0 with PKCE and a single-use state), then pick the account like any other. **X has no free plan

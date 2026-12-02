@@ -20,6 +20,11 @@ export async function startFakeMeta() {
     deleted: [] as string[],
     /** How many times a container says "in progress" before it is ready. */
     processingPolls: 0,
+    photoIds: new Set<string>(),
+    stories: [] as Array<{ kind: 'photo' | 'video'; id: string; bytes: number }>,
+    videoUploads: new Map<string, number>(),
+    /** Answers a video Story's start with an upload address that is not Meta's. */
+    foreignUpload: false,
     pages: [PAGE] as Array<typeof PAGE | { id: string; name: string; token: string; ig: null }>,
   };
 
@@ -29,6 +34,7 @@ export async function startFakeMeta() {
     request.on('end', () => done(Buffer.concat(chunks)));
   });
 
+  let origin = '';
   const server = createServer(async (request, response) => {
     const url = new URL(request.url!, 'http://localhost');
     const raw = await read(request);
@@ -87,7 +93,28 @@ export async function startFakeMeta() {
           return json(200, { id });
         }
         record(post, fields.caption);
+        state.photoIds.add(id);
         return json(200, { id, post_id: post });
+      }
+      if (rest === '/photo_stories') {
+        if (!state.photoIds.has(fields.photo_id ?? '')) return fail(400, 100, 'No such photo');
+        const id = made('s');
+        state.stories.push({ kind: 'photo', id, bytes: 0 });
+        return json(200, { success: true, post_id: id });
+      }
+      if (rest === '/video_stories') {
+        if (fields.upload_phase === 'start') {
+          const video = `v${++counter}`;
+          state.videoUploads.set(video, 0);
+          return json(200, { video_id: video, upload_url: state.foreignUpload ? 'https://evil.example/upload' : `${origin}/video-upload/v23.0/${video}` });
+        }
+        if (fields.upload_phase === 'finish') {
+          const bytes = state.videoUploads.get(fields.video_id ?? '');
+          if (!bytes) return fail(400, 100, 'Nothing was uploaded');
+          const id = made('s');
+          state.stories.push({ kind: 'video', id, bytes });
+          return json(200, { success: true, post_id: id });
+        }
       }
       if (rest === '/feed') {
         const id = made('p');
@@ -116,6 +143,13 @@ export async function startFakeMeta() {
         return json(200, { id });
       }
     }
+    if (path.startsWith('/video-upload/')) {
+      const video = path.split('/').pop()!;
+      if (!state.videoUploads.has(video)) return fail(404, 100);
+      if (auth !== PAGE.token) return fail(401, 190);
+      state.videoUploads.set(video, raw.length);
+      return json(200, { success: true });
+    }
     if (path.startsWith('/ig-api-upload/')) {
       const container = state.containers.get(path.split('/').pop()!);
       if (!container) return fail(404, 100);
@@ -143,6 +177,6 @@ export async function startFakeMeta() {
     return fail(404, 100, 'Unknown');
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
   return { origin, calls, faults, state, close: () => new Promise<void>((done) => { server.close(() => done()); server.closeAllConnections(); }) };
 }
