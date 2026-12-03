@@ -1967,5 +1967,17 @@
   "{width} × {height} pixels. “Print or large” is twice as big.": "{width} × {height} 像素。“打印或大图”是它的两倍大。",
   "· {when} · by {actor}": "· {when} · 操作者：{actor}",
   "← All flyers": "← 所有传单",
-  "← All messages": "← 所有消息"
+  "← All messages": "← 所有消息",
+  "Have someone text your number, and check the message shows in the Inbox here. That proves replies and STOPs will reach Shoutfetti.": "请别人给你的号码发一条短信，并确认它显示在这里的收件箱中。这能证明回复和 STOP 会送达 Shoutfetti。",
+  "Make it listen for replies: in Shortcuts, open Automation, tap New Automation, choose Message, leave the sender empty, choose Run Immediately, and pick the Shoutfetti shortcut. Then have someone text your number.": "让它监听回复：在“快捷指令”中打开“自动化”，点按“新建自动化”，选择“信息”，发件人留空，选择“立即运行”，再选中 Shoutfetti 快捷指令。然后请别人给你的号码发一条短信。",
+  "Give the time as hours and minutes, such as 09:00.": "请用时和分填写时间，例如 09:00。",
+  "That time zone is not known.": "无法识别该时区。",
+  "Choose at least one day.": "请至少选择一天。",
+  "It is outside your opening hours, so visitors are asked to leave a message.": "当前不在营业时间内，因此会请访客留言。",
+  "Opening hours": "营业时间",
+  "Outside these hours visitors are asked to leave a message, even if you have Shoutfetti open.": "在这些时间之外，即使 Shoutfetti 已打开，也会请访客留言。",
+  "Only chat during set hours": "仅在设定时间聊天",
+  "Days": "星期",
+  "To": "到",
+  "Time zone": "时区"
 }

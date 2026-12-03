@@ -39,7 +39,8 @@ Above the list, choose **Open**, **Unread**, **Left messages** or **Closed**, or
 
 Visitors are asked to **leave a message and an email address** when:
 
-- you press **Mark me away**, or
+- you press **Mark me away**,
+- it is outside your **opening hours** (set them under **Websites and rules**: the days, the times and the time zone; leave it off to be available whenever a window is open), or
 - no signed-in Shoutfetti window is open (the computer is off, or Shoutfetti is not open anywhere).
 
 The messages wait in **Chat**, marked *Left a message*. Write to the email address to answer. If you also reply in Shoutfetti, the visitor sees it if they come back to the chat.

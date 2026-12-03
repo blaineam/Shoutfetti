@@ -8,7 +8,7 @@ import { type TestContext, test } from 'node:test';
 import { createApp } from '../src/server/app.ts';
 import { createToken } from '../src/server/auth.ts';
 import {
-  addBlock, addCanned, listCanned, removeCanned, cleanOrigin, createSite, deleteConversation, listConversations, openConversation, originAllowed, ownerReplies, ownerSeen, purgeOldChat, setAway,
+  addBlock, setHours, addCanned, listCanned, removeCanned, cleanOrigin, createSite, deleteConversation, listConversations, openConversation, originAllowed, ownerReplies, ownerSeen, purgeOldChat, setAway,
   editSite,
 } from '../src/server/chat/chat.ts';
 import { loadConfig } from '../src/server/config.ts';
@@ -19,7 +19,7 @@ import { makeToken } from '../src/server/email/tokens.ts';
 import { SecretBox } from '../src/server/secrets.ts';
 import { saveSettings } from '../src/server/settings.ts';
 import { widgetScript } from '../src/server/chat/widget.ts';
-import { chatTranscript, filterConversations } from '../src/shared/chat.ts';
+import { type Hours, withinHours, chatTranscript, filterConversations } from '../src/shared/chat.ts';
 import { LANGUAGES } from '../src/shared/i18n/core.ts';
 
 const ORIGIN = 'https://shop.example.com';
@@ -329,4 +329,32 @@ test('quick replies are saved, replaced by name, limited, and only the owner can
   const editor = createToken(w.db, { name: 'e', scopes: ['read', 'edit'] }).token;
   assert.equal((await get('DELETE', '/api/chat/canned?title=q1', editor)).status, 200);
   assert.ok(!(await (await get('GET', '/api/chat', reader)).json() as { canned: Array<{ title: string }> }).canned.some((c) => c.title === 'q1'));
+});
+
+test('opening hours decide when the owner takes chats, in the owner\'s time zone', async (t) => {
+  const week: Hours = { enabled: true, days: [1, 2, 3, 4, 5], from: '09:00', to: '17:00', zone: 'America/New_York' };
+  const at = (iso: string) => Date.parse(iso);
+  assert.ok(withinHours(week, at('2027-03-01T15:00:00Z')), 'Monday 10:00 in New York');
+  assert.ok(!withinHours(week, at('2027-03-01T13:00:00Z')), 'Monday 08:00');
+  assert.ok(!withinHours(week, at('2027-03-01T22:00:00Z')), 'Monday 17:00 is closed');
+  assert.ok(!withinHours(week, at('2027-03-06T16:00:00Z')), 'Saturday');
+  assert.ok(withinHours({ ...week, enabled: false }, at('2027-03-06T16:00:00Z')), 'off means always');
+  const night: Hours = { ...week, days: [5], from: '22:00', to: '02:00' };
+  assert.ok(withinHours(night, at('2027-03-06T03:00:00Z')), 'Friday 22:00 to Saturday 02:00, seen at 22:00 Friday');
+  assert.ok(withinHours(night, at('2027-03-06T06:00:00Z')), 'Saturday 01:00 still counts');
+  assert.ok(!withinHours(night, at('2027-03-06T08:00:00Z')), 'Saturday 03:00 does not');
+
+  const w = world(t);
+  assert.throws(() => setHours(w.db, { enabled: true, days: [], from: '09:00', to: '17:00', zone: 'UTC' }, 't'), /at least one day/);
+  assert.throws(() => setHours(w.db, { enabled: true, days: [1], from: '9am', to: '17:00', zone: 'UTC' }, 't'), /such as 09:00/);
+  assert.throws(() => setHours(w.db, { enabled: true, days: [1], from: '09:00', to: '17:00', zone: 'Mars/Base' }, 't'), /not known/);
+  // Every day, around the clock but for one minute: certainly closed now unless it is that minute. Use a window that excludes the present instead.
+  const now = new Date();
+  const hour = (now.getUTCHours() + 12) % 24;
+  const away = `${String(hour).padStart(2, '0')}:00`;
+  setHours(w.db, { enabled: true, days: [0, 1, 2, 3, 4, 5, 6], from: away, to: `${String((hour + 1) % 24).padStart(2, '0')}:00`, zone: 'UTC' }, 't');
+  const cfg = await (await w.call(`/chat/api/config?key=${w.site.key}`)).json() as { online: boolean };
+  assert.equal(cfg.online, false, 'outside hours, visitors are asked for a message');
+  setHours(w.db, { enabled: false, days: [1], from: '09:00', to: '17:00', zone: 'UTC' }, 't');
+  assert.equal((await (await w.call(`/chat/api/config?key=${w.site.key}`)).json() as { online: boolean }).online, true);
 });

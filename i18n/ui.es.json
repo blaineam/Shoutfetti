@@ -1967,5 +1967,17 @@
   "{width} × {height} pixels. “Print or large” is twice as big.": "{width} × {height} píxeles. “Impresión o grande” es el doble de grande.",
   "· {when} · by {actor}": "· {when} · por {actor}",
   "← All flyers": "← Todos los volantes",
-  "← All messages": "← Todos los mensajes"
+  "← All messages": "← Todos los mensajes",
+  "Have someone text your number, and check the message shows in the Inbox here. That proves replies and STOPs will reach Shoutfetti.": "Pide a alguien que escriba a tu número y comprueba que el mensaje aparece en la Bandeja aquí. Así sabrás que las respuestas y los STOP llegarán a Shoutfetti.",
+  "Make it listen for replies: in Shortcuts, open Automation, tap New Automation, choose Message, leave the sender empty, choose Run Immediately, and pick the Shoutfetti shortcut. Then have someone text your number.": "Para que escuche las respuestas: en Atajos, abre Automatización, toca Nueva automatización, elige Mensaje, deja vacío el remitente, elige Ejecutar inmediatamente y selecciona el atajo Shoutfetti. Después pide a alguien que escriba a tu número.",
+  "Give the time as hours and minutes, such as 09:00.": "Indica la hora en horas y minutos, por ejemplo 09:00.",
+  "That time zone is not known.": "Esa zona horaria no se reconoce.",
+  "Choose at least one day.": "Elige al menos un día.",
+  "It is outside your opening hours, so visitors are asked to leave a message.": "Estás fuera de tu horario, así que se pide a los visitantes que dejen un mensaje.",
+  "Opening hours": "Horario de atención",
+  "Outside these hours visitors are asked to leave a message, even if you have Shoutfetti open.": "Fuera de este horario se pide a los visitantes que dejen un mensaje, aunque tengas Shoutfetti abierto.",
+  "Only chat during set hours": "Chatear solo en un horario",
+  "Days": "Días",
+  "To": "Hasta",
+  "Time zone": "Zona horaria"
 }

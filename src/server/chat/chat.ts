@@ -2,6 +2,7 @@
 // A visitor talks through the widget (chat/routes.ts); the owner replies in the Chat screen. Nothing here sends
 // email or texts, and a visitor's email address never becomes a contact without the usual confirmed opt-in.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { type Hours, NO_HOURS, withinHours } from '../../shared/chat.ts';
 import { msg } from '../../shared/i18n/core.ts';
 import { audit, type DB, now } from '../db.ts';
 import { UserError } from '../normalize.ts';
@@ -70,8 +71,36 @@ const lastSeen = new WeakMap<DB, number>();
 /** A signed-in Shoutfetti window is open. Called by the screens' regular check. */
 export const ownerSeen = (db: DB, at = Date.now()): void => void lastSeen.set(db, at);
 export const isAway = (db: DB): boolean => setting(db, 'away') === '1';
+export function getHours(db: DB): Hours {
+  try {
+    return { ...NO_HOURS, ...(JSON.parse(setting(db, 'hours') || '{}') as Partial<Hours>) };
+  } catch {
+    return NO_HOURS;
+  }
+}
+export function setHours(db: DB, input: Record<string, unknown>, actor: string): Hours {
+  const time = (v: unknown) => {
+    const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(v ?? ''));
+    if (!m) throw new UserError(msg('Give the time as hours and minutes, such as 09:00.'));
+    return `${m[1]}:${m[2]}`;
+  };
+  const zone = String(input.zone ?? '');
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+  } catch {
+    throw new UserError(msg('That time zone is not known.'));
+  }
+  const days = [...new Set((Array.isArray(input.days) ? input.days : []).map(Number))].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6).sort();
+  if (input.enabled === true && days.length === 0) throw new UserError(msg('Choose at least one day.'));
+  const hours: Hours = { enabled: input.enabled === true, days, from: time(input.from), to: time(input.to), zone };
+  putSetting(db, 'hours', JSON.stringify(hours));
+  audit(db, actor, 'chat.hours', hours.enabled ? `${hours.from}-${hours.to}` : 'off');
+  announce(db);
+  return hours;
+}
+export const inHours = (db: DB, at = Date.now()): boolean => withinHours(getHours(db), at);
 export function isOnline(db: DB, at = Date.now()): boolean {
-  return !isAway(db) && at - (lastSeen.get(db) ?? 0) < PRESENCE_MS;
+  return !isAway(db) && inHours(db, at) && at - (lastSeen.get(db) ?? 0) < PRESENCE_MS;
 }
 export function setAway(db: DB, away: boolean, actor: string): void {
   putSetting(db, 'away', away ? '1' : '0');

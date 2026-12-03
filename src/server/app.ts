@@ -231,7 +231,7 @@ export function createApp(
   });
 
   // Live chat, for the owner. Visitors reach it through chat/routes.ts.
-  const chatNumbers = () => ({ unread: chat.unreadCount(db), away: chat.isAway(db), online: chat.isOnline(db), version: chat.changeVersion(db) });
+  const chatNumbers = () => ({ unread: chat.unreadCount(db), away: chat.isAway(db), inHours: chat.inHours(db), online: chat.isOnline(db), version: chat.changeVersion(db) });
   const present = (c: Context<Env>) => {
     // Only a signed-in window counts as the owner being there, never a script holding a token.
     if (c.get('who')?.kind === 'session') chat.ownerSeen(db);
@@ -246,7 +246,7 @@ export function createApp(
     present(c);
     return c.json({
       ...chatNumbers(), sites: chat.listSites(db), conversations: chat.listConversations(db), blocks: chat.listBlocks(db),
-      canned: chat.listCanned(db), address: config.publicOrigin, liveReplies: !config.edge, limits: chat.LIMITS,
+      canned: chat.listCanned(db), hours: chat.getHours(db), address: config.publicOrigin, liveReplies: !config.edge, limits: chat.LIMITS,
     });
   });
   // Waits until something changes, so the screen shows a visitor's message at once without asking every second.
@@ -269,6 +269,7 @@ export function createApp(
     chat.deleteSite(db, id(c), need(c, 'edit').actor);
     return c.json({ ok: true });
   });
+  app.put('/api/chat/hours', async (c) => c.json(chat.setHours(db, await body(c), need(c, 'edit').actor)));
   app.post('/api/chat/canned', async (c) => c.json(chat.addCanned(db, await body(c), need(c, 'edit').actor), 201));
   app.delete('/api/chat/canned', (c) => c.json(chat.removeCanned(db, c.req.query('title') ?? '', need(c, 'edit').actor)));
   app.post('/api/chat/blocks', async (c) => {

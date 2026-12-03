@@ -37,3 +37,22 @@ export function chatTranscript(
   const body = lines.map((l) => `[${time(l.at)}] ${l.sender === 'owner' ? names.owner : names.visitor}: ${l.body.replace(/\r?\n/g, '\n    ')}`);
   return `${top}\n\n${body.join('\n')}\n`;
 }
+
+export interface Hours { enabled: boolean; days: number[]; from: string; to: string; zone: string }
+export const NO_HOURS: Hours = { enabled: false, days: [1, 2, 3, 4, 5], from: '09:00', to: '17:00', zone: 'UTC' };
+
+/** Whether the owner takes chats at this moment. Off means always. `days` are 0 (Sunday) to 6; a `to` earlier than `from` runs past midnight into the next day. */
+export function withinHours(hours: Hours, at: number): boolean {
+  if (!hours.enabled) return true;
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: hours.zone, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(at));
+  const get = (type: string) => parts.find((p) => p.type === type)!.value;
+  const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday'));
+  const minute = Number(get('hour')) * 60 + Number(get('minute'));
+  const [fh, fm] = hours.from.split(':').map(Number) as [number, number];
+  const [th, tm] = hours.to.split(':').map(Number) as [number, number];
+  const from = fh * 60 + fm;
+  const to = th * 60 + tm;
+  if (from === to) return hours.days.includes(day);
+  if (from < to) return hours.days.includes(day) && minute >= from && minute < to;
+  return (hours.days.includes(day) && minute >= from) || (hours.days.includes((day + 6) % 7) && minute < to);
+}

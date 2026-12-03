@@ -39,6 +39,7 @@ been run against the real Twilio or an email provider.
 - **Find a conversation**: the Chat screen can show open, unread, left-message or closed conversations, and search by name, email, words, website or page. A closed conversation returns to Open when something new arrives.
 - **Keep a conversation**: a button on each conversation saves it as a plain text file, oldest message first, for records or to send on.
 - **Quick replies**: save answers you send often (up to 20) under Websites and rules, and drop one into a reply with a menu, to edit before sending.
+- **Opening hours**: choose the days, times and time zone when you take chats. Outside them visitors are asked to leave a message, even with Shoutfetti open. Hours may run past midnight.
 - **Newsletter sign-up API**: `POST /api/public/newsletter` with a token that has only the new **Newsletter sign-ups only** permission.
   It records the consent text, time, source and tags, sends the usual confirmation, and never opts anyone in itself. Tested.
 

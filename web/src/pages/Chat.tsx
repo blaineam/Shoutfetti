@@ -2,8 +2,8 @@ import { ArrowLeft, Bell, Check, Copy, Download, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, message, useLoad } from '../api.ts';
 import { Avatar, ErrorNote, PageHead, Tabs, download, useAction, when } from '../ui.tsx';
-import { t } from '../i18n.ts';
-import { type ChatFilter, chatTranscript, filterConversations } from '../../../src/shared/chat.ts';
+import { language, t } from '../i18n.ts';
+import { type ChatFilter, type Hours, chatTranscript, filterConversations } from '../../../src/shared/chat.ts';
 
 interface Site { id: number; name: string; key: string; origins: string[]; enabled: boolean; retainDays: number }
 interface Summary {
@@ -12,7 +12,7 @@ interface Summary {
 }
 interface Line { id: number; sender: 'visitor' | 'owner'; body: string; at: number }
 interface Overview {
-  unread: number; away: boolean; online: boolean; version: number; sites: Site[]; conversations: Summary[]; blocks: Array<{ kind: string; value: string }>;
+  unread: number; away: boolean; inHours: boolean; online: boolean; hours: Hours; version: number; sites: Site[]; conversations: Summary[]; blocks: Array<{ kind: string; value: string }>;
   address: string; liveReplies: boolean; canned: Array<{ title: string; text: string }>;
 }
 
@@ -59,7 +59,7 @@ export function Chat() {
       {data && (
         <div className={`notice${data.away || !data.online ? ' warn' : ' good'}`}>
           <p className="row between">
-            <span>{data.away ? t('You are marked away. Visitors are asked to leave a message.') : data.online ? t('You are here. Visitors can chat with you now.') : t('No Shoutfetti window is open, so visitors are asked to leave a message.')}</span>
+            <span>{data.away ? t('You are marked away. Visitors are asked to leave a message.') : !data.inHours ? t('It is outside your opening hours, so visitors are asked to leave a message.') : data.online ? t('You are here. Visitors can chat with you now.') : t('No Shoutfetti window is open, so visitors are asked to leave a message.')}</span>
             <button type="button" disabled={busy} onClick={() => void run(async () => { await api('/api/chat/away', 'PUT', { away: !data.away }); await reload(); })}>
               {data.away ? t('I am back') : t('Mark me away')}
             </button>
@@ -228,6 +228,7 @@ function Sites({ data, reload }: { data: Overview; reload: () => Promise<void> }
         </form>
       </div>
       {data.sites.map((s) => <SiteCard key={s.id} site={s} snippet={snippet(s)} copied={copied === snippet(s)} copy={() => void copy(snippet(s))} reload={reload} />)}
+      <HoursCard hours={data.hours} reload={reload} />
       <div className="card">
         <h2>{t('Quick replies')}</h2>
         <p className="muted">{t('Answers you send often. Choose one while replying, then change it if you like before sending.')}</p>
@@ -294,6 +295,38 @@ function SiteCard({ site, snippet, copied, copy, reload }: { site: Site; snippet
             if (confirm(t('Remove this website and all its conversations? The chat disappears from it. This cannot be undone.'))) void run(async () => { await api(`/api/chat/sites/${site.id}`, 'DELETE'); await reload(); });
           }}>{t('Remove website')}</button>
         </p>
+      </form>
+    </div>
+  );
+}
+
+function HoursCard({ hours, reload }: { hours: Hours; reload: () => Promise<void> }) {
+  const { run, busy, error } = useAction();
+  const [form, setForm] = useState<Hours>({ ...hours, zone: hours.enabled ? hours.zone : Intl.DateTimeFormat().resolvedOptions().timeZone });
+  const names = [0, 1, 2, 3, 4, 5, 6].map((d) => [d, new Date(Date.UTC(2000, 0, 2 + d)).toLocaleDateString(language, { weekday: 'short', timeZone: 'UTC' })] as const);
+  return (
+    <div className="card">
+      <h2>{t('Opening hours')}</h2>
+      <ErrorNote>{error}</ErrorNote>
+      <p className="muted">{t('Outside these hours visitors are asked to leave a message, even if you have Shoutfetti open.')}</p>
+      <form onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('/api/chat/hours', 'PUT', form); await reload(); }); }}>
+        <label className="check"><input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} /> {t('Only chat during set hours')}</label>
+        {form.enabled && (
+          <>
+            <fieldset className="row">
+              <legend>{t('Days')}</legend>
+              {names.map(([d, label]) => (
+                <label key={d} className="check"><input type="checkbox" checked={form.days.includes(d)} onChange={(e) => setForm({ ...form, days: e.target.checked ? [...form.days, d] : form.days.filter((x) => x !== d) })} /> {label}</label>
+              ))}
+            </fieldset>
+            <div className="grid">
+              <label>{t('From')}<input type="time" required value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} /></label>
+              <label>{t('To')}<input type="time" required value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })} /></label>
+              <label>{t('Time zone')}<input required value={form.zone} onChange={(e) => setForm({ ...form, zone: e.target.value })} /></label>
+            </div>
+          </>
+        )}
+        <button className="primary" disabled={busy}>{t('Save')}</button>
       </form>
     </div>
   );

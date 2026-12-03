@@ -1967,5 +1967,17 @@
   "{width} × {height} pixels. “Print or large” is twice as big.": "{width} × {height} Pixel. „Druck oder groß“ ist doppelt so groß.",
   "· {when} · by {actor}": "· {when} · von {actor}",
   "← All flyers": "← Alle Flyer",
-  "← All messages": "← Alle Nachrichten"
+  "← All messages": "← Alle Nachrichten",
+  "Have someone text your number, and check the message shows in the Inbox here. That proves replies and STOPs will reach Shoutfetti.": "Lass jemanden deine Nummer anschreiben und prüfe, ob die Nachricht hier im Posteingang erscheint. Das zeigt, dass Antworten und STOPs Shoutfetti erreichen.",
+  "Make it listen for replies: in Shortcuts, open Automation, tap New Automation, choose Message, leave the sender empty, choose Run Immediately, and pick the Shoutfetti shortcut. Then have someone text your number.": "Antworten empfangen: Öffne in Kurzbefehle den Tab „Automation“, tippe auf „Neue Automation“, wähle „Nachricht“, lass den Absender leer, wähle „Sofort ausführen“ und den Kurzbefehl „Shoutfetti“. Lass dann jemanden deine Nummer anschreiben.",
+  "Give the time as hours and minutes, such as 09:00.": "Geben Sie die Uhrzeit als Stunden und Minuten an, zum Beispiel 09:00.",
+  "That time zone is not known.": "Diese Zeitzone ist nicht bekannt.",
+  "Choose at least one day.": "Wählen Sie mindestens einen Tag.",
+  "It is outside your opening hours, so visitors are asked to leave a message.": "Es ist außerhalb Ihrer Öffnungszeiten, daher werden Besucher gebeten, eine Nachricht zu hinterlassen.",
+  "Opening hours": "Öffnungszeiten",
+  "Outside these hours visitors are asked to leave a message, even if you have Shoutfetti open.": "Außerhalb dieser Zeiten werden Besucher gebeten, eine Nachricht zu hinterlassen, auch wenn Shoutfetti geöffnet ist.",
+  "Only chat during set hours": "Nur zu festen Zeiten chatten",
+  "Days": "Tage",
+  "To": "Bis",
+  "Time zone": "Zeitzone"
 }

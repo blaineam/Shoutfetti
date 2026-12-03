@@ -1967,5 +1967,17 @@
   "{width} × {height} pixels. “Print or large” is twice as big.": "{width} × {height} ピクセル。「印刷用・大」は2倍の大きさです。",
   "· {when} · by {actor}": "・{when}・実行者：{actor}",
   "← All flyers": "← すべてのチラシ",
-  "← All messages": "← すべてのメッセージ"
+  "← All messages": "← すべてのメッセージ",
+  "Have someone text your number, and check the message shows in the Inbox here. That proves replies and STOPs will reach Shoutfetti.": "誰かにあなたの番号へメッセージを送ってもらい、ここの受信箱に表示されることを確認してください。返信とSTOPがShoutfettiに届くことの確認になります。",
+  "Make it listen for replies: in Shortcuts, open Automation, tap New Automation, choose Message, leave the sender empty, choose Run Immediately, and pick the Shoutfetti shortcut. Then have someone text your number.": "返信を受け取る設定：ショートカットアプリで「オートメーション」を開き、「新規オートメーション」をタップして「メッセージ」を選び、送信者は空のまま、「すぐに実行」を選んで、Shoutfettiのショートカットを指定します。そのあと、誰かにあなたの番号へメッセージを送ってもらってください。",
+  "Give the time as hours and minutes, such as 09:00.": "時刻を 09:00 のように時と分で入力してください。",
+  "That time zone is not known.": "そのタイムゾーンは不明です。",
+  "Choose at least one day.": "少なくとも1日を選んでください。",
+  "It is outside your opening hours, so visitors are asked to leave a message.": "営業時間外のため、訪問者にはメッセージを残してもらいます。",
+  "Opening hours": "営業時間",
+  "Outside these hours visitors are asked to leave a message, even if you have Shoutfetti open.": "この時間以外は、Shoutfettiを開いていても、訪問者にはメッセージを残してもらいます。",
+  "Only chat during set hours": "決まった時間だけチャットする",
+  "Days": "曜日",
+  "To": "終了",
+  "Time zone": "タイムゾーン"
 }
