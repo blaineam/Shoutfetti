@@ -49,6 +49,8 @@ Back in Shoutfetti, the card now says your iPhone has checked in.
 
 ## Step 4: Let it hear replies
 
+> There is a step-by-step guide for every automation, with how to check each one: [Set up the iPhone automations](27-iphone-automations.md).
+
 This is the step that keeps STOP working. Do not skip it.
 
 1. In **Shortcuts**, open **Automation** and tap **New Automation**.

@@ -47,7 +47,7 @@ person, from your own computer.
 - **Send through Telnyx.** A texting service that usually costs less per text than Twilio, chosen in setup.
   [Guide](docs/guide/19-telnyx.md).
 - **Send from your own iPhone.** Texts from your real number through the Shortcuts app, with no texting
-  service to register with or pay. Best for a small list. [Guide](docs/guide/18-send-from-iphone.md).
+  service to register with or pay. Best for a small list. [Guide](docs/guide/18-send-from-iphone.md), and how to [set up its automations](docs/guide/27-iphone-automations.md).
 - **Repeating sends.** A message that goes out again by itself every month or week, or around a
   holiday (Valentine's Day, Black Friday and the like) or a date of your own. Birthday-month messages
   work the same way. Each time is a normal send with the same checks; a missed time is skipped, not
