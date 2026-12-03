@@ -75,7 +75,7 @@ test('the widget is served to anyone, and config answers only a listed website',
   assert.equal(script.status, 200);
   assert.match(script.headers.get('content-type')!, /javascript/);
   const ok = await w.call(`/chat/api/config?key=${w.site.key}`);
-  assert.deepEqual(await ok.json(), { enabled: true, online: true, business: 'Test Co' });
+  assert.deepEqual(await ok.json(), { enabled: true, online: true, business: 'Test Co', color: '', greeting: '' });
   assert.equal(ok.headers.get('access-control-allow-origin'), SITE);
   const other = await w.call(`/chat/api/config?key=${w.site.key}`, { origin: 'https://evil.example' });
   assert.deepEqual(await other.json(), { enabled: false });
