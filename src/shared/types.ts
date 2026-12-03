@@ -83,6 +83,8 @@ export interface Campaign {
   flyerId: number | null;
   /** Adds the owner's direct number above the footer. */
   directNumber: boolean;
+  /** Texts only: web addresses in the words are made short as the message is made, so the preview is exactly what is sent. */
+  shortenLinks: boolean;
   updatedAt: string;
 }
 

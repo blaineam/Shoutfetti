@@ -36,6 +36,8 @@ import { emailStatus, makeEmailContext, markNoticesRead, setEmailLive, testMailC
 import * as send from './texting/campaign-send.ts';
 import { inboxPicture, listInbox, markRead, reviewHold } from './texting/inbox.ts';
 import { receive } from './texting/inbound.ts';
+import { createLink, deleteLink, listLinks, rememberOrigin, shortenText } from './links.ts';
+import { linkRoutes } from './links-routes.ts';
 import { pairPhone, unpairPhone } from './texting/phone.ts';
 import { phoneRoutes } from './texting/phone-routes.ts';
 import { publicRoutes } from './texting/public.ts';
@@ -106,6 +108,8 @@ export function createApp(
   });
 
   // Reachable without signing in; each route there protects itself.
+  rememberOrigin(db, config.publicOrigin);
+  app.route('/', linkRoutes(db));
   app.route('/', phoneRoutes(texting));
   app.route('/', publicRoutes(texting, email, config, (c) => c.req.header('cf-connecting-ip') ?? 'direct'));
 
@@ -492,6 +496,26 @@ export function createApp(
     need(c, 'read');
     const kind = db.prepare('SELECT kind FROM runs WHERE id = ?').get(id(c))?.kind;
     return c.json(kind === 'live' ? send.liveRunMessages(db, id(c)) : kind === 'email' ? emailRunMessages(db, id(c)) : campaigns.runMessages(db, id(c)));
+  });
+
+  // Short links: made by someone who may edit, followed by anyone.
+  app.get('/api/links', (c) => {
+    need(c, 'read');
+    return c.json(listLinks(db));
+  });
+  app.post('/api/links', async (c) => {
+    const who = need(c, 'edit');
+    const input = await body<{ url?: unknown; label?: unknown }>(c);
+    return c.json(createLink(db, input.url, input.label, who.actor), 201);
+  });
+  app.delete('/api/links/:code', (c) => {
+    deleteLink(db, c.req.param('code'), need(c, 'edit').actor);
+    return c.json({ ok: true });
+  });
+  // For the box where words are written: the same words with their long links made short.
+  app.post('/api/links/shorten', async (c) => {
+    need(c, 'edit');
+    return c.json(shortenText(db, String((await body<{ text?: unknown }>(c)).text ?? '').slice(0, 20_000)));
   });
 
   // Texting: setting it up needs a passkey session, never a token.

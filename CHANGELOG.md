@@ -6,6 +6,14 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 (one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
 been run against the real Twilio or an email provider.
 
+### Short links
+- **Short links on the business's own address** ([guide](docs/guide/24-short-links.md)): `https://your-address/l/abc123` goes to a long
+  link, and clicks are counted. A **Short links** page makes, lists and deletes them. A text can have its long links made short as the
+  message is made, so the preview and the length counted are what is sent; the social composer has a "Make the links short" button.
+  They also work **while the computer is off**: the Cloudflare Worker (version 4) keeps them, serves them and counts clicks, which come
+  back and are taken off the Worker so none is counted twice. Only a signed-in editor can make one, only web addresses are accepted
+  (no user name or password in them), and anyone may follow one. Tested, including through the Worker.
+
 ### TikTok, directly
 - **TikTok can be posted to without SmartPost** ([guide](docs/guide/23-tiktok.md)), with a TikTok developer app of the owner's own. Two
   ways: **send to my TikTok drafts** (the person taps Post in TikTok) or **post directly** (who can watch is chosen every time, comments,

@@ -13,6 +13,7 @@ import { prepareFlyer } from './render.ts';
 import { footerProblem, getSettings, languageFor } from './settings.ts';
 import { textingSettings } from './texting/settings.ts';
 import { msg } from '../shared/i18n/core.ts';
+import { shortenText } from './links.ts';
 
 type Row = Record<string, string | number | null>;
 
@@ -25,6 +26,7 @@ const fromRow = (r: Row): Campaign => ({
   channel: r.channel as Campaign['channel'],
   subject: JSON.parse(r.subject as string),
   directNumber: Boolean(r.direct_number),
+  shortenLinks: Boolean(r.shorten_links),
   updatedAt: r.updated_at as string,
 });
 
@@ -45,6 +47,7 @@ export interface Draft {
   audience: Audience;
   flyerId: number | null;
   directNumber: boolean;
+  shortenLinks: boolean;
   channel: Campaign['channel'];
   subject: Part[];
 }
@@ -65,6 +68,7 @@ export function cleanDraft(db: DB, input: Partial<Draft>): Draft {
   return {
     flyerId,
     directNumber: channel === 'sms' && Boolean(input.directNumber),
+    shortenLinks: channel === 'sms' && Boolean(input.shortenLinks),
     channel,
     subject,
     name: String(input.name ?? '').trim().slice(0, 120) || msg('Untitled message'),
@@ -77,6 +81,7 @@ export function saveCampaign(db: DB, input: Partial<Draft>, actor: string, id?: 
   const draft = cleanDraft(db, input);
   if (id && getCampaign(db, id).channel !== draft.channel) throw new UserError(msg('A text cannot become an email, or the other way round.'));
   const values = [draft.name, JSON.stringify(draft.parts), JSON.stringify(draft.audience), draft.flyerId, draft.directNumber ? 1 : 0, now()];
+  const shorten = draft.shortenLinks ? 1 : 0;
   let saved = id;
   if (saved) {
     getCampaign(db, saved);
@@ -87,7 +92,7 @@ export function saveCampaign(db: DB, input: Partial<Draft>, actor: string, id?: 
         .run(...values, now(), draft.channel).lastInsertRowid,
     );
   }
-  db.prepare('UPDATE campaigns SET subject = ? WHERE id = ?').run(JSON.stringify(draft.subject), saved);
+  db.prepare('UPDATE campaigns SET subject = ?, shorten_links = ? WHERE id = ?').run(JSON.stringify(draft.subject), shorten, saved);
   audit(db, actor, 'campaign.save', `id ${saved}`);
   return getCampaign(db, saved);
 }
@@ -169,7 +174,9 @@ function buildPreview(db: DB, draft: Draft) {
   const recipients: Recipient[] = listContacts(db).filter((c) => inAudience(c, draft.audience)).map((c) => {
     const values = valuesOf(db, c);
     const language = languageFor(db, c.language);
-    const message = render(draft.parts, values);
+    const rendered = render(draft.parts, values);
+    // Shortened here, before the length is counted, so the preview and the segments are what will really go out.
+    const message = draft.shortenLinks && !rendered.blocked ? { ...rendered, text: shortenText(db, rendered.text).text } : rendered;
     const footer = [direct ? tr(language, 'Text or call me directly: {number}', { number: direct }) : '', settings.smsFooter].filter(Boolean).join('\n');
     const body = message.blocked || !footer ? message.text : `${message.text}\n${footer}`;
     const { segments, encoding } = countSegments(body);

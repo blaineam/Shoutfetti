@@ -30,6 +30,8 @@ person, from your own computer.
   customer can opt in to texts. Every change of consent is kept as history.
 - **Messages that never look broken.** Tap to insert a detail and say what to use when someone
   does not have it. A final check blocks anything that still looks like a placeholder.
+- **Short links.** Make long links short on your own address, with click counts. They work while your computer is off.
+  [Guide](docs/guide/24-short-links.md).
 - **TikTok, directly.** Send videos to your TikTok drafts, or post directly, with a TikTok developer app of your own.
   [Guide](docs/guide/23-tiktok.md).
 - **YouTube and Shorts, directly.** Upload to your channel without SmartPost, with a Google Cloud app of your own.

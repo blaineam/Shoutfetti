@@ -252,3 +252,38 @@ test('printable sign-up signs are real flyers with a scannable code, and the tex
   }
   assert.ok(JSON.stringify(signs[1]!.doc).includes(FAKE.number), 'the text sign names the number');
 });
+
+test('short links work at the Worker while the computer is off, and the clicks come back', async (t) => {
+  const { createLink, listLinks, deleteLink } = await import('../src/server/links.ts');
+  const w = await world(t);
+  const LONG = 'https://www.example.com/products/spring-collection/very-long-name?utm_source=text';
+  const link = createLink(w.db, LONG, '', 't');
+  const other = createLink(w.db, `${LONG}&second=1`, '', 't');
+  // The Worker's version is learned from the first read of its queue, then the links go over.
+  await w.edge.pull();
+  await w.edge.syncLinks();
+  const first = await w.visitor(`/l/${link.code}`);
+  assert.equal(first.status, 302);
+  assert.equal(first.headers.get('location'), LONG);
+  assert.equal(first.headers.get('referrer-policy'), 'no-referrer');
+  await w.visitor(`/l/${link.code}`);
+  assert.equal((await w.visitor('/l/zzzzzz')).status, 404);
+  // The computer is back: the two clicks are taken, and taken off the Worker so they are not counted twice.
+  await w.edge.syncLinks();
+  assert.equal(listLinks(w.db).find((l) => l.code === link.code)!.clicks, 2);
+  await w.edge.syncLinks();
+  assert.equal(listLinks(w.db).find((l) => l.code === link.code)!.clicks, 2, 'not counted twice');
+  // A click that arrives between reading and taking is kept for next time.
+  await w.visitor(`/l/${other.code}`);
+  await w.edge.syncLinks();
+  assert.equal(listLinks(w.db).find((l) => l.code === other.code)!.clicks, 1);
+
+  deleteLink(w.db, link.code, 't');
+  await w.edge.syncLinks();
+  assert.equal((await w.visitor(`/l/${link.code}`)).status, 404, 'removed there too');
+  assert.equal((await w.visitor(`/l/${other.code}`)).status, 302);
+  // The Worker's own list can only be changed by the computer.
+  assert.equal((await w.visitor('/_edge/links', { method: 'PUT', body: JSON.stringify({ links: [{ code: 'abcdef', url: 'https://evil.example' }] }) })).status, 401);
+  const bad = await w.visitor('/_edge/links', { method: 'PUT', headers: { authorization: `Bearer ${'k'.repeat(40)}` }, body: JSON.stringify({ links: [{ code: 'abcdef', url: 'javascript:alert(1)' }] }) });
+  assert.equal(bad.status, 400, 'only web addresses');
+});

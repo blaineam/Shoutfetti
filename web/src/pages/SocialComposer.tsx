@@ -57,6 +57,7 @@ export function Composer({ initial, status, library, reloadLibrary, onBack }: {
   const [plan, setPlan] = useState<{ planId: string; rows: PlanRow[] } | null>(null);
   const [picking, setPicking] = useState<'library' | 'flyer' | null>(null);
   const [previewOf, setPreviewOf] = useState<number | null>(null);
+  const [shortened, setShortened] = useState('');
   const { run, busy, error } = useAction();
   const dirty = JSON.stringify(draft) !== saved;
   const [filledIn, setFilledIn] = useState(false);
@@ -132,7 +133,17 @@ export function Composer({ initial, status, library, reloadLibrary, onBack }: {
         <div>
           <div className="card">
             <h2>{t('What to post')}</h2>
-            <label>{t('Words')}<textarea rows={5} maxLength={5000} value={draft.content} onChange={(e) => setDraft({ ...draft, content: e.target.value })} /></label>
+            <label>{t('Words')}<textarea rows={5} maxLength={5000} value={draft.content} onChange={(e) => { setDraft({ ...draft, content: e.target.value }); setShortened(''); }} /></label>
+            {/https?:\/\//.test(draft.content) && (
+              <p className="row">
+                <button type="button" onClick={() => void run(async () => {
+                  const result = await api<{ text: string; changed: unknown[]; saved: number }>('/api/links/shorten', 'POST', { text: draft.content });
+                  setDraft((d) => ({ ...d, content: result.text }));
+                  setShortened(result.changed.length ? t('{count} link(s) made shorter, saving {saved} characters.', { count: result.changed.length, saved: result.saved }) : t('Nothing to shorten: the links here are short already, or your public address is not set up.'));
+                })}>{t('Make the links short')}</button>
+                {shortened && <span className="muted" role="status">{shortened}</span>}
+              </p>
+            )}
             <p className="muted count-line">{t('Characters: {count}', { count: [...draft.content].length })}</p>
             {files.length > 0 && (
               <ul className="attached">

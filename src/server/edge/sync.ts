@@ -5,7 +5,8 @@
 //   - every minute it hands over the public pages, redrawn if anything changed;
 //   - before a picture goes out in a text, it hands over the picture too.
 import { createHash } from 'node:crypto';
-import { EDGE_OLDEST, EDGE_VERSION } from '../../shared/edge-version.ts';
+import { EDGE_LINKS, EDGE_OLDEST, EDGE_VERSION } from '../../shared/edge-version.ts';
+import { addClicks, listLinks } from '../links.ts';
 import type { Config } from '../config.ts';
 import { edgePages } from '../texting/public.ts';
 import type { TextingContext } from '../texting/sender.ts';
@@ -114,6 +115,7 @@ export class EdgeSync {
     this.#busy = true;
     try {
       if (now - this.#pagesAt >= PAGES_EVERY_MS) await this.publishPages();
+      await this.syncLinks();
       await this.pull();
       this.#error = null;
       this.#lastOk = this.#clock();
@@ -181,6 +183,23 @@ export class EdgeSync {
       this.#failures.delete(item.id);
       console.error('CLOUDFLARE WORKER: giving up on that one so the rest are not held back.');
       return true;
+    }
+  }
+
+  /** Gives the Worker the short links when they change, and takes back the clicks it has counted. Only a Worker that knows them. */
+  async syncLinks(): Promise<void> {
+    if ((this.#workerVersion ?? 0) < EDGE_LINKS) return;
+    const links = listLinks(this.#ctx.db).map((l) => ({ code: l.code, url: l.url }));
+    const body = JSON.stringify({ links });
+    const hash = createHash('sha256').update(body).digest('hex');
+    if (this.#sent.get('links') !== hash) {
+      await this.#call('/_edge/links', { method: 'PUT', headers: { 'content-type': 'application/json' }, body });
+      this.#sent.set('links', hash);
+    }
+    const counted = (await (await this.#call('/_edge/clicks')).json() as { clicks: Record<string, number> }).clicks;
+    if (Object.keys(counted).length) {
+      addClicks(this.#ctx.db, counted);
+      await this.#call('/_edge/clicks', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ clicks: counted }) });
     }
   }
 

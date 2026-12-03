@@ -67,6 +67,7 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS pages (key TEXT PRIMARY KEY, status INTEGER NOT NULL, html TEXT NOT NULL, csp TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS hits (ip TEXT NOT NULL, at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS links (code TEXT PRIMARY KEY, url TEXT NOT NULL, clicks INTEGER NOT NULL DEFAULT 0)',
   'CREATE INDEX IF NOT EXISTS hits_ip ON hits (ip, at)',
   ...SENDER_SCHEMA,
 ];
@@ -245,6 +246,13 @@ async function publicRequest(env: Env, request: Request, now: number): Promise<R
   if (post && ['/hooks/twilio/inbound', '/hooks/twilio/status', '/hooks/telnyx', '/hooks/ses', '/hooks/sendgrid'].includes(path)) return webhook(env, request, now, path);
 
   if (request.method === 'GET' || request.method === 'HEAD') {
+    const short = path.match(/^\/l\/([A-Za-z0-9]{4,12})$/);
+    if (short) {
+      const found = await env.DB.prepare('SELECT url FROM links WHERE code = ?').bind(short[1]!).first<{ url: string }>();
+      if (!found) return text('Not found', 404);
+      await env.DB.prepare('UPDATE links SET clicks = clicks + 1 WHERE code = ?').bind(short[1]!).run();
+      return new Response(null, { status: 302, headers: { location: found.url, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex' } });
+    }
     const lang = await language(env, request);
     if (path === '/join') return show(env, 'join', lang);
     if (path === '/terms') return show(env, 'terms', lang);
@@ -333,6 +341,33 @@ async function ownerRequest(env: Env, request: Request, now: number): Promise<Re
     const days = Number(request.headers.get('x-keep-days') ?? 0);
     const keep = Number.isInteger(days) && days > 3 ? Math.min(days, MAX_PICTURE_DAYS) * 24 * 3600 : PICTURE_SECONDS;
     await env.FILES.put(`m:${picture[1]}`, data.buffer as ArrayBuffer, { expirationTtl: keep, metadata: { type } });
+    return json({ ok: true });
+  }
+  // The short links, all at once: those listed are kept, and any not listed are removed. Clicks counted here are kept.
+  if (path === '/_edge/links' && request.method === 'PUT') {
+    const raw = await limitedBody(request, MAX_PAGE);
+    if (!raw) return text('Too large', 413);
+    const { links } = JSON.parse(new TextDecoder().decode(raw)) as { links?: Array<{ code?: unknown; url?: unknown }> };
+    if (!Array.isArray(links) || links.length > 5000) return text('Bad request', 400);
+    const good = links.filter((l): l is { code: string; url: string } =>
+      typeof l.code === 'string' && /^[A-Za-z0-9]{4,12}$/.test(l.code) && typeof l.url === 'string' && /^https?:\/\//.test(l.url) && l.url.length <= 2000);
+    if (good.length !== links.length) return text('Bad request', 400);
+    const keep = good.map((l) => l.code);
+    await env.DB.batch([
+      ...good.map((l) => env.DB.prepare('INSERT INTO links (code, url) VALUES (?, ?) ON CONFLICT (code) DO UPDATE SET url = excluded.url').bind(l.code, l.url)),
+      ...(keep.length ? [env.DB.prepare(`DELETE FROM links WHERE code NOT IN (${keep.map(() => '?').join(',')})`).bind(...keep)] : [env.DB.prepare('DELETE FROM links')]),
+    ]);
+    return json({ ok: true, links: good.length });
+  }
+  if (path === '/_edge/clicks' && request.method === 'GET') {
+    const rows = await env.DB.prepare('SELECT code, clicks FROM links WHERE clicks > 0 LIMIT 500').all<{ code: string; clicks: number }>();
+    return json({ clicks: Object.fromEntries(rows.results.map((r) => [r.code, r.clicks])) });
+  }
+  // The computer says which counts it has taken, and they are taken off, so a click arriving in between is never lost.
+  if (path === '/_edge/clicks' && request.method === 'POST') {
+    const { clicks } = await request.json() as { clicks?: Record<string, unknown> };
+    const entries = Object.entries(clicks ?? {}).filter(([code, n]) => /^[A-Za-z0-9]{4,12}$/.test(code) && Number.isInteger(n) && (n as number) > 0).slice(0, 500);
+    await env.DB.batch(entries.map(([code, n]) => env.DB.prepare('UPDATE links SET clicks = max(0, clicks - ?) WHERE code = ?').bind(n as number, code)));
     return json({ ok: true });
   }
   if (path === '/_edge/status' && request.method === 'GET') {

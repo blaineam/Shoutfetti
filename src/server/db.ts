@@ -327,6 +327,16 @@ const MIGRATIONS = [
     PRIMARY KEY (post_id, account_id)
   );
   `,
+  // 11: short links
+  `
+  -- Links on this business's own address that go to a long one, so texts and posts stay short. Counted when followed.
+  CREATE TABLE short_links (
+    code TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, label TEXT NOT NULL DEFAULT '',
+    clicks INTEGER NOT NULL DEFAULT 0, last_click TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+  );
+  -- A text message can have its links shortened as it is made, so the preview shows what will really be sent.
+  ALTER TABLE campaigns ADD COLUMN shorten_links INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export const DB_FILE = 'shoutfetti.db';

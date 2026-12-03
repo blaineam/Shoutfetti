@@ -17,10 +17,11 @@ interface Draft {
   audience: { tags: string[]; birthdayMonth: number | null };
   flyerId: number | null;
   directNumber: boolean;
+  shortenLinks: boolean;
   channel: 'sms' | 'email';
   subject: Part[];
 }
-const NEW: Draft = { id: null, name: '', parts: [], audience: { tags: [], birthdayMonth: null }, flyerId: null, directNumber: false, channel: 'sms', subject: [] };
+const NEW: Draft = { id: null, name: '', parts: [], audience: { tags: [], birthdayMonth: null }, flyerId: null, directNumber: false, shortenLinks: false, channel: 'sms', subject: [] };
 
 export function Messages({ action: route = '' }: { action?: string }) {
   // "text@1767225600000": a new text planned for that moment, from the calendar.
@@ -73,7 +74,7 @@ function Composer({ initial, plannedFor, customFields, tags, flyers, onBack }: {
   const { run, busy, error } = useAction();
   const dirty = JSON.stringify(draft) !== saved;
   const email = initial.channel === 'email';
-  const previewKey = JSON.stringify([draft.parts, draft.subject, draft.audience, draft.flyerId, draft.directNumber]);
+  const previewKey = JSON.stringify([draft.parts, draft.subject, draft.audience, draft.flyerId, draft.directNumber, draft.shortenLinks]);
   const channelStatus = useLoad<{ live: boolean; settings?: { cloudSending?: boolean }; cloud?: { ready: boolean } }>(email ? '/api/email' : '/api/texting');
   const live = channelStatus.data?.live ?? false;
   const cloud = Boolean(channelStatus.data?.settings?.cloudSending && channelStatus.data?.cloud?.ready);
@@ -166,6 +167,9 @@ function Composer({ initial, plannedFor, customFields, tags, flyers, onBack }: {
             <p className="muted">{t('Your business footer is added to the end. Tap a purple button in the message to change it.')}</p>
             <label className="check">
               <input type="checkbox" checked={draft.directNumber} onChange={(e) => setDraft({ ...draft, directNumber: e.target.checked })} />{t('Add “Text or call me directly” with my number')}</label>
+            <label className="check">
+              <input type="checkbox" checked={draft.shortenLinks} onChange={(e) => setDraft({ ...draft, shortenLinks: e.target.checked })} />{t('Make long links in this text short, on my own address')}</label>
+            {draft.shortenLinks && <p className="muted">{t('The preview shows the short links, and the length counted is the short one. Your public address must be set up.')}</p>}
           </>
         )}
       </div>

@@ -5,7 +5,7 @@ import { audit, type DB, transaction } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import type { SecretBox } from '../secrets.ts';
 import { footerProblem, getSettings } from '../settings.ts';
-import { EDGE_TELNYX } from '../../shared/edge-version.ts';
+import { EDGE_LINKS, EDGE_TELNYX } from '../../shared/edge-version.ts';
 import { phoneBlockers, phoneStatus } from './phone.ts';
 import { businessNumber, read, savedCredentials, savedTelnyx, textingSettings, write } from './settings.ts';
 import { isLive, type TextingContext, client } from './sender.ts';
@@ -45,6 +45,9 @@ export function textingStatus(db: DB, config: Config): TextingStatus {
   const worker = read<number | null>(db, 'workerVersion', null);
   if (settings.sendVia === 'telnyx' && config.edge && worker !== null && worker < EDGE_TELNYX) {
     warnings.push(msg('Your Cloudflare Worker is too old to pass on Telnyx messages. Run npm run setup to update it.'));
+  }
+  if (config.edge && worker !== null && worker < EDGE_LINKS && Number(db.prepare('SELECT count(*) AS n FROM short_links').get()!.n) > 0) {
+    warnings.push(msg('Your Cloudflare Worker is too old to serve short links while this computer is off. Run npm run setup to update it.'));
   }
   const unknown = Number(db.prepare("SELECT count(*) AS n FROM outbox WHERE status = 'unknown'").get()!.n);
   if (unknown) warnings.push(msg('{unknown} message(s) may or may not have been sent. Check them under History.', { unknown: unknown }));
