@@ -9,6 +9,7 @@ import { escape, page } from '../public-page.ts';
 import { languageFor } from '../settings.ts';
 import { applyReports, HANDOUT_MAX, hearReply, markSeen, validKey } from './phone.ts';
 import type { TextingContext } from './sender.ts';
+import { fetchPublic } from './public-media.ts';
 
 export function phoneRoutes(ctx: TextingContext): Hono {
   const app = new Hono();
@@ -39,8 +40,22 @@ export function phoneRoutes(ctx: TextingContext): Hono {
     markSeen(ctx.db, ctx.clock());
     const input = await json(c);
     const max = Math.min(HANDOUT_MAX, Math.max(1, Math.floor(Number(input.max)) || HANDOUT_MAX));
-    const found = await ctx.handOut?.(max) ?? { texts: [], waitSeconds: 5, reason: msg('Texting is not ready.') };
+    const found = await ctx.handOut?.(max, Number(input.v) >= 2) ?? { texts: [], pictures: [], waitSeconds: 5, reason: msg('Texting is not ready.') };
     return c.json(found);
+  });
+
+  // The picture for a text, fetched by the phone with its key and attached to the message. A wrong key learns nothing, and a
+  // name that does not exist or has expired is the same plain "not found".
+  app.get('/hooks/phone/picture/:name', (c) => {
+    if (limited()) return c.text('Slow down', 429);
+    if (!validKey(ctx.db, keyOf(c.req.header('authorization')))) return unauthorized(c);
+    markSeen(ctx.db, ctx.clock());
+    const name = c.req.param('name');
+    const found = /^[A-Za-z0-9_-]{8,40}\.(jpg|png|gif)$/.test(name) ? fetchPublic(ctx.db, name, ctx.clock()) : null;
+    if (!found) return c.text('Not found', 404);
+    c.header('Content-Type', found.type);
+    c.header('Cache-Control', 'no-store');
+    return c.body(found.data as Uint8Array<ArrayBuffer>);
   });
 
   app.post('/hooks/phone/done', small, async (c) => {

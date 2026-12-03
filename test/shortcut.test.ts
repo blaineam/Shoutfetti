@@ -12,6 +12,9 @@ import { createApp } from '../src/server/app.ts';
 import { planSend, saveCampaign } from '../src/server/campaigns.ts';
 import { loadConfig } from '../src/server/config.ts';
 import { createContact, getContact, seedOptIn } from '../src/server/contacts.ts';
+import { flyerTemplates } from '../src/server/flyer-templates.ts';
+import { saveFlyer } from '../src/server/flyers.ts';
+import { DEFAULT_STYLE_KIT } from '../src/shared/flyer.ts';
 import { openDb } from '../src/server/db.ts';
 import { SecretBox } from '../src/server/secrets.ts';
 import { saveSettings } from '../src/server/settings.ts';
@@ -25,7 +28,7 @@ import { makeContext, setLive } from '../src/server/texting/status.ts';
 const ORIGIN = 'https://shoutfetti.test';
 const NOON = Date.parse('2027-03-17T17:00:00Z');
 
-interface Ran { sent: Array<{ to: string; body: string }>; waits: number[]; requests: string[] }
+interface Ran { sent: Array<{ to: string; body: string; picture?: number }>; waits: number[]; requests: string[] }
 
 /** Runs the shortcut's actions in order, the way the Shortcuts app does. `input` is what an automation hands it. */
 async function runShortcut(request: (url: string, init: RequestInit) => Response | Promise<Response>, setup: string, input: { Sender: string; Content: string } | null): Promise<Ran> {
@@ -45,13 +48,19 @@ async function runShortcut(request: (url: string, init: RequestInit) => Response
     for (const g of a.Aggrandizements ?? []) value = (value as Record<string, unknown> | null)?.[g.PropertyName];
     return value;
   };
+  let attached = 0;
   const text = (token: any): string => {
     if (typeof token === 'string') return token;
     const v = token.Value;
     let out = '';
     let index = 0;
     for (const char of v.string as string) {
-      if (char === '￼') out += String(resolve(v.attachmentsByRange[`{${index}, 1}`]));
+      if (char === '￼') {
+        const value = resolve(v.attachmentsByRange[`{${index}, 1}`]);
+        // A picture in a message is sent with it, not written into it.
+        if (value && typeof value === 'object' && 'file' in value) attached = (value as { file: Uint8Array }).file.length;
+        else out += String(value);
+      }
       else out += char;
       index += char.length;
     }
@@ -91,11 +100,19 @@ async function runShortcut(request: (url: string, init: RequestInit) => Response
         const headers = Object.fromEntries(Object.entries(dictionary(p.WFHTTPHeaders)).map(([k, v]) => [k, String(v)]));
         const url = text(p.WFURL);
         ran.requests.push(url);
-        const response = await request(url, { method: p.WFHTTPMethod, headers, body: JSON.stringify(dictionary(p.WFJSONValues)) });
-        give(await response.json().catch(() => ({})));
+        if (p.WFHTTPMethod === 'GET') {
+          const response = await request(url, { method: 'GET', headers });
+          assert.equal(response.status, 200, `the picture could not be fetched: ${url}`);
+          give({ file: new Uint8Array(await response.arrayBuffer()) });
+        } else {
+          const response = await request(url, { method: p.WFHTTPMethod, headers, body: JSON.stringify(dictionary(p.WFJSONValues)) });
+          give(await response.json().catch(() => ({})));
+        }
       } else if (id === 'getvalueforkey') give((resolve(p.WFInput) as Record<string, unknown>)?.[p.WFDictionaryKey]);
       else if (id === 'sendmessage') {
-        ran.sent.push({ to: String(resolve(p.WFSendMessageActionRecipients)), body: text(p.WFSendMessageContent) });
+        attached = 0;
+        const body = text(p.WFSendMessageContent);
+        ran.sent.push({ to: String(resolve(p.WFSendMessageActionRecipients)), body: attached ? body.replace(/\n$/, '') : body, ...(attached ? { picture: attached } : {}) });
       } else if (id === 'delay') ran.waits.push(Number(resolve(p.WFDelayTime)));
       else if (id === 'count') give(((resolve(p.Input) as unknown[] | undefined) ?? []).length);
       else if (id === 'exit') stopped = true;
@@ -149,12 +166,13 @@ async function world(t: TestContext) {
     seedOptIn(db, c.id, 'sms');
     return c;
   };
-  const send = (text = 'Big news!') => {
-    const c = saveCampaign(db, { name: 'News', parts: [{ type: 'text', text }] }, 't');
+  const send = (text = 'Big news!', flyerId?: number) => {
+    const c = saveCampaign(db, { name: 'News', parts: [{ type: 'text', text }], flyerId }, 't');
     return startSend(db, c.id, planSend(db, c.id, 't').planId, {}, 't', Date.now());
   };
   const rows = () => db.prepare("SELECT to_phone, status FROM outbox WHERE kind = 'campaign' ORDER BY id").all();
-  return { db, request, setup, person, send, rows };
+  const flyer = () => saveFlyer(db, { name: 'Sale', doc: flyerTemplates(DEFAULT_STYLE_KIT)[0]!.doc }, 't');
+  return { db, request, setup, person, send, rows, flyer };
 }
 
 test('the shortcut is well formed: every result it uses is made before it is used, and every block closes', () => {
@@ -171,7 +189,7 @@ test('the shortcut is well formed: every result it uses is made before it is use
     }
   }
   assert.ok([...open.values()].every((n) => n === 0), 'every if and repeat has its end');
-  // One flat loop and nothing around it: the more it nests, the more a phone can misread.
+  // Loops one after the other and none inside another: the more it nests, the more a phone can misread.
   let depth = 0;
   let deepest = 0;
   for (const action of shortcutWorkflow.WFWorkflowActions) {
@@ -180,11 +198,12 @@ test('the shortcut is well formed: every result it uses is made before it is use
     depth += p.WFControlFlowMode === 0 ? 1 : p.WFControlFlowMode === 2 ? -1 : 0;
     deepest = Math.max(deepest, depth);
   }
-  assert.equal(deepest, 1, 'a single loop, nothing nested in it or around it');
-  const loopStart = shortcutWorkflow.WFWorkflowActions.find((a) => a.WFWorkflowActionIdentifier.endsWith('repeat.each') && a.WFWorkflowActionParameters.WFControlFlowMode === 0)!;
-  assert.equal(loopStart.WFWorkflowActionParameters.UUID, undefined, 'the start of a loop has no UUID of its own, as Apple writes it');
+  assert.equal(deepest, 1, 'loops one after the other, none nested in another');
+  const loopStarts = shortcutWorkflow.WFWorkflowActions.filter((a) => a.WFWorkflowActionIdentifier.endsWith('repeat.each') && a.WFWorkflowActionParameters.WFControlFlowMode === 0);
+  assert.equal(loopStarts.length, 2, 'one loop for words, one for words with a picture');
+  assert.ok(loopStarts.every((l) => l.WFWorkflowActionParameters.UUID === undefined), 'the start of a loop has no UUID of its own, as Apple writes it');
   const inside = JSON.stringify(shortcutWorkflow.WFWorkflowActions.filter((a) => /"Repeat Item"/.test(JSON.stringify(a))).length);
-  assert.equal(inside, '3', 'the three steps that read each text refer to the loop item');
+  assert.equal(inside, '7', 'the steps that read each text refer to the loop item');
   const question = shortcutWorkflow.WFWorkflowImportQuestions[0]!;
   assert.equal(shortcutWorkflow.WFWorkflowActions[question.ActionIndex]!.WFWorkflowActionIdentifier, 'is.workflow.actions.gettext', 'the setup code goes where it is read');
   const text = JSON.stringify(shortcutWorkflow);
@@ -201,7 +220,7 @@ test('run by hand, the shortcut sends everything it is given, reports each, wait
   assert.deepEqual(new Set(ran.sent.map((s) => s.to)).size, 12);
   assert.ok(ran.waits.length === 12 && ran.waits.every((n) => n >= 5), 'it waits at least five seconds between texts');
   assert.deepEqual(w.rows().map((r) => r.status), Array(12).fill('sent'), 'each one was reported as sent');
-  assert.equal(w.db.prepare('SELECT count(*) AS n FROM inbox').get()!.n, 1, 'run by hand it passes on nothing: only the proof reply from setup is in the inbox');
+  assert.equal(w.db.prepare('SELECT count(*) AS n FROM inbox').get()!.n, 0, 'run by hand it passes on nothing, and the stranger\'s setup message was not kept');
   const again = await runShortcut(w.request, w.setup, null);
   assert.equal(again.sent.length, 0, 'nothing more to send');
   assert.equal(again.requests.filter((u) => u.endsWith('/hooks/phone/next')).length, 1, 'it asked once and heard nothing');
@@ -254,4 +273,48 @@ test('the Mac runner is a plain timed run of one shortcut, never faster than the
   assert.match(plist, /<string>\/usr\/bin\/shortcuts<\/string><string>run<\/string><string>Shoutfetti &amp; Co<\/string>/);
   assert.ok(!plist.includes('KeepAlive'));
   assert.throws(() => runnerAgent('  ', 60, '/tmp/x.log'));
+});
+
+test('a flyer goes as a picture attached to the message, fetched with the key, and not as a link', async (t) => {
+  const w = await world(t);
+  w.person('Ana', '+12025550101');
+  w.person('Bo', '+12025550102');
+  w.send('Look at this!', w.flyer().id);
+  const ran = await runShortcut(w.request, w.setup, null);
+  assert.equal(ran.sent.length, 2);
+  for (const sent of ran.sent) {
+    assert.ok(sent.picture && sent.picture > 5000, 'a real picture is attached');
+    assert.ok(!/https?:\/\//.test(sent.body), 'there is no link in the words');
+    assert.ok(sent.body.startsWith('Look at this!'));
+  }
+  assert.equal(ran.requests.filter((u) => u.includes('/hooks/phone/picture/')).length, 2, 'the phone fetched each picture from Shoutfetti');
+  assert.deepEqual(new Set(w.rows().map((r) => r.status)), new Set(['sent']), 'and each was reported as sent');
+});
+
+test('the picture is only given to the phone with its key, and a name that is not one is not found', async (t) => {
+  const w = await world(t);
+  w.person('Ana', '+12025550101');
+  w.send('Look at this!', w.flyer().id);
+  const ran = await runShortcut(w.request, w.setup, null);
+  assert.equal(ran.sent.length, 1);
+  const url = ran.requests.find((u) => u.includes('/hooks/phone/picture/'))!;
+  const key = w.setup.split('|')[1]!;
+  assert.equal((await w.request(url, { method: 'GET', headers: {} })).status, 401, 'without the key');
+  assert.equal((await w.request(url, { method: 'GET', headers: { authorization: `Bearer sfp_${'x'.repeat(32)}` } })).status, 401, 'with a wrong key');
+  assert.equal((await w.request(url, { method: 'GET', headers: { authorization: `Bearer ${key}` } })).status, 200, 'with the key');
+  const none = `${ORIGIN}/hooks/phone/picture/${'a'.repeat(16)}.jpg`;
+  assert.equal((await w.request(none, { method: 'GET', headers: { authorization: `Bearer ${key}` } })).status, 404);
+  assert.equal((await w.request(`${ORIGIN}/hooks/phone/picture/..%2F..%2Fsecret`, { method: 'GET', headers: { authorization: `Bearer ${key}` } })).status, 404);
+});
+
+test('an older shortcut, which does not say it can attach a picture, is given the picture as a link and nothing it cannot send', async (t) => {
+  const w = await world(t);
+  w.person('Ana', '+12025550101');
+  w.send('Look at this!', w.flyer().id);
+  const key = w.setup.split('|')[1]!;
+  const response = await w.request(`${ORIGIN}/hooks/phone/next`, { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify({ max: 30 }) });
+  const given = await response.json() as { texts: Array<{ body: string; picture?: string }>; pictures: unknown[] };
+  assert.equal(given.pictures.length, 0, 'nothing it would ignore and leave stuck');
+  assert.equal(given.texts.length, 1);
+  assert.match(given.texts[0]!.body, /^Look at this!\n[\s\S]*\nhttps:\/\/shoutfetti\.test\/m\/[\w-]+\.jpg$/);
 });

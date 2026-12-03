@@ -74,7 +74,7 @@ test('switching on needs the phone to have visited and to have passed on a reply
 
 test('the phone key is checked, and a wrong one learns nothing', async (t) => {
   const w = await world(t);
-  for (const bad of ['', 'sfp_' + 'x'.repeat(32), w.key.slice(0, -1) + 'A']) {
+  for (const bad of ['', 'sfp_' + 'x'.repeat(32), w.key.slice(0, -1) + (w.key.endsWith('A') ? 'B' : 'A')]) {
     const response = await w.call('next', { max: 5 }, bad);
     assert.equal(response.status, 401);
     assert.equal(await response.text(), 'Not accepted');
@@ -181,7 +181,7 @@ test('a text the phone never reports on becomes unknown, pauses the send and is 
   assert.equal((await w.next()).texts.length, 0);
 });
 
-test('a picture goes as a link, and nothing is sent while texting is off or sent through Twilio', async (t) => {
+test('nothing is handed out while texting is off or sent through Twilio', async (t) => {
   const w = await world(t);
   w.person('Ana', ANA);
   assert.deepEqual((await w.next()).texts, [], 'switched off');
@@ -313,4 +313,41 @@ test('the wake-up address is checked, and the card says what is missing', async 
   await waker.wake(0);
   assert.equal(wakeStatus(w.db).ready, true);
   assert.ok(textingStatus(w.db, w.config).phone.wake.lastAt > 0);
+});
+
+test('a text sent to your own number comes back as an arrival, and is not taken for a reply', async (t) => {
+  const w = await world(t);
+  await w.prove();
+  const me = w.person('Me', BO);
+  w.send('Test Co. sale! Reply STOP to unsubscribe.');
+  const given = await w.next();
+  assert.equal(given.texts.length, 1);
+  const before = Number(w.db.prepare('SELECT count(*) AS n FROM inbox').get()!.n);
+  const echo = await (await w.call('incoming', { from: BO, body: given.texts[0]!.body })).json() as { ok: boolean };
+  assert.equal(echo.ok, false);
+  assert.equal(Number(w.db.prepare('SELECT count(*) AS n FROM inbox').get()!.n), before, 'nothing new in the inbox');
+  assert.equal(getContact(w.db, me.id).smsStatus, 'opted_in', 'and the footer is not a STOP');
+  // A real reply from the same number, with different words, still counts.
+  assert.equal(((await (await w.call('incoming', { from: BO, body: 'Thanks!' })).json()) as { ok: boolean }).ok, true);
+});
+
+test('a text from a friend that merely contains a keyword is not kept, while a customer’s reply and a bare keyword from anyone are', async (t) => {
+  const w = await world(t);
+  const inbox = () => Number(w.db.prepare('SELECT count(*) AS n FROM inbox').get()!.n);
+  w.person('Ana', ANA);
+  const FRIEND = '+12025550199';
+  // A friend, not a customer: "yes, see you at five" matched the automation's "contains YES", and is nobody's business here.
+  assert.equal(((await (await w.call('incoming', { from: FRIEND, body: 'Yes, see you at five!' })).json()) as { ok: boolean }).ok, true, 'it still proves the automation reaches Shoutfetti');
+  await w.call('incoming', { from: FRIEND, body: "Don't stop by before noon" });
+  assert.equal(inbox(), 0, 'nothing stored');
+  assert.equal(w.db.prepare("SELECT count(*) AS n FROM contacts WHERE phone = ?").get(FRIEND)!.n, 0, 'and no one is made of them');
+  assert.equal(w.db.prepare("SELECT count(*) AS n FROM outbox WHERE to_phone = ?").get(FRIEND)!.n, 0, 'and nothing is sent to them');
+  // A customer's own words are kept.
+  await w.call('incoming', { from: ANA, body: 'Thanks, loved it' });
+  assert.equal(inbox(), 1);
+  // A bare keyword from a stranger is exactly what the automation is for: JOIN starts a sign-up.
+  await w.call('incoming', { from: FRIEND, body: 'JOIN' });
+  assert.equal(inbox(), 2);
+  // And someone who was texted is known, even if they are not in the contacts any more.
+  await w.prove();
 });

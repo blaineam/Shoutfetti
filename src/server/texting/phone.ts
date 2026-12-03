@@ -12,6 +12,7 @@ import { msg } from '../../shared/i18n/core.ts';
 import type { PhoneStatus } from '../../shared/texting.ts';
 import { audit, type DB } from '../db.ts';
 import { normalizePhone } from '../normalize.ts';
+import { keywordOf } from './keywords.ts';
 import { wakeStatus } from './phone-wake.ts';
 import { checkRunHealth } from './sender.ts';
 import { read, write } from './settings.ts';
@@ -28,6 +29,8 @@ export interface Handout {
   id: number;
   to: string;
   body: string;
+  /** Where the phone fetches the picture to attach, with its key. Not a link in the message. */
+  picture?: string;
 }
 
 interface Saved {
@@ -83,7 +86,7 @@ export function phoneBlockers(db: DB, address: string): string[] {
   const out: string[] = [];
   if (!found) out.push(msg('Connect your iPhone.'));
   else if (!found.lastSeen) out.push(msg('Run the Shoutfetti shortcut on your iPhone once, so Shoutfetti knows it can reach it.'));
-  else if (!found.heardAt) out.push(msg('Have someone text your number, and check the message shows in the Inbox here. That proves replies and STOPs will reach Shoutfetti.'));
+  else if (!found.heardAt) out.push(msg('Have someone text your number the word HELP, and check it shows in the Inbox here. That proves replies and STOPs will reach Shoutfetti.'));
   if (!address.startsWith('https://')) out.push(msg('Set up the public https address (your tunnel) so your iPhone can reach Shoutfetti.'));
   return out;
 }
@@ -137,7 +140,22 @@ export async function hearReply(ctx: TextingContext, input: { from?: unknown; bo
   // iMessages from an Apple ID email address cannot be matched to a customer's number, and a reply
   // with no sender proves nothing: only a real number counts as the phone hearing a reply.
   if (!from || !body) return false;
+  // Sending to your own number (a test) makes Messages show the text as one that arrived, and the shortcut passes it on. It is
+  // our own words coming back, not a reply: it is not shown in the inbox, and it is not proof that replies are heard.
+  const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
+  const mine = squash(body);
+  const echoed = ctx.db.prepare("SELECT body FROM outbox WHERE to_phone = ? AND attempted_at > ? AND status IN ('sending','sent','unknown')")
+    .all(from, ctx.clock() - 15 * 60_000).some((row) => mine === squash(String(row.body)) || mine.startsWith(squash(String(row.body))));
+  if (echoed) return false;
   touch(ctx.db, 'heardAt', ctx.clock());
+  // The iPhone's message automations fire on any text that merely contains a word like YES or STOP, so a friend's "yes, see you at
+  // five" arrives here too. A message from someone who is not a customer, and is not a keyword on its own, is none of Shoutfetti's
+  // business: it is not stored, shown or forwarded. (It still proves the automation reaches Shoutfetti, which is counted above.)
+  const known = ctx.db.prepare(
+    `SELECT 1 FROM contacts WHERE phone = ? UNION SELECT 1 FROM suppressions WHERE channel = 'sms' AND address = ?
+     UNION SELECT 1 FROM outbox WHERE to_phone = ? LIMIT 1`,
+  ).get(from, from, from);
+  if (!known && !keywordOf(body)) return true;
   const at = ctx.clock();
   const message: IncomingText = {
     sid: `phone-${hash(`${from}|${body}|${Math.floor(at / 60_000)}`).slice(0, 24)}`, from, body, at, pictures: 0,

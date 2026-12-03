@@ -6,7 +6,8 @@
 //
 // It does three things: when run by hand it asks Shoutfetti for texts and sends them; when run by the
 // Messages automation it first passes the incoming message on; and after each text it reports how it went.
-// It is one flat list of steps with a single loop and no if-blocks, because the more it nests the more a phone can misread.
+// It is one flat list of steps: two plain loops one after the other (texts of words, then texts with a picture) and no if-blocks,
+// because the more it nests the more a phone can misread.
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -81,8 +82,10 @@ post('/hooks/phone/incoming', dictionary(
 ));
 
 // 3. Ask for texts, then send each one and say how it went. One plain loop, with nothing around it.
-const next = post('/hooks/phone/next', dictionary(field('max', textOf('30'), 3)));
+// "v": 2 tells Shoutfetti this shortcut can fetch a picture and attach it. An older one is given the picture as a link instead.
+const next = post('/hooks/phone/next', dictionary(field('max', textOf('30'), 3), field('v', textOf('2'), 3)));
 const texts = add('getvalueforkey', { WFDictionaryKey: 'texts', WFInput: token(out(next, 'Contents of URL')) });
+const pictures = add('getvalueforkey', { WFDictionaryKey: 'pictures', WFInput: token(out(next, 'Contents of URL')) });
 const wait = add('getvalueforkey', { WFDictionaryKey: 'waitSeconds', WFInput: token(out(next, 'Contents of URL')) });
 const each = randomUUID().toUpperCase();
 // The start of a loop carries no UUID of its own; only the end does.
@@ -98,6 +101,27 @@ add('sendmessage', {
 post('/hooks/phone/done', dictionary(field('id', textOf(out(id, 'Dictionary Value')), 3), field('ok', { Value: true, WFSerializationType: 'WFNumberSubstitutableState' }, 4)));
 add('delay', { WFDelayTime: token(out(wait, 'Dictionary Value')) });
 actions.push(action('repeat.each', { GroupingIdentifier: each, WFControlFlowMode: 2, UUID: randomUUID().toUpperCase() }));
+
+// 4. Texts that carry a picture: fetch the picture from Shoutfetti with the key, and send it attached to the words. It is a picture in
+//    the message, not a link, and it needs no public address. A second plain loop, not one inside the first.
+const eachPicture = randomUUID().toUpperCase();
+actions.push(action('repeat.each', { GroupingIdentifier: eachPicture, WFControlFlowMode: 0, WFInput: token(out(pictures, 'Dictionary Value')) }));
+const pTo = add('getvalueforkey', { WFDictionaryKey: 'to', WFInput: token(loopItem) });
+const pBody = add('getvalueforkey', { WFDictionaryKey: 'body', WFInput: token(loopItem) });
+const pId = add('getvalueforkey', { WFDictionaryKey: 'id', WFInput: token(loopItem) });
+const pPicture = add('getvalueforkey', { WFDictionaryKey: 'picture', WFInput: token(loopItem) });
+const file = add('downloadurl', {
+  WFURL: textOf(out(pPicture, 'Dictionary Value')), WFHTTPMethod: 'GET', ShowHeaders: true,
+  WFHTTPHeaders: dictionary(field('Authorization', textOf('Bearer ', K))),
+});
+add('sendmessage', {
+  WFSendMessageContent: textOf(out(pBody, 'Dictionary Value'), '\n', out(file, 'Contents of URL')),
+  WFSendMessageActionRecipients: { Value: { Type: 'ActionOutput', OutputUUID: pTo, OutputName: 'Dictionary Value' }, WFSerializationType: 'WFTextTokenAttachment' },
+  ShowWhenRun: false,
+});
+post('/hooks/phone/done', dictionary(field('id', textOf(out(pId, 'Dictionary Value')), 3), field('ok', { Value: true, WFSerializationType: 'WFNumberSubstitutableState' }, 4)));
+add('delay', { WFDelayTime: token(out(wait, 'Dictionary Value')) });
+actions.push(action('repeat.each', { GroupingIdentifier: eachPicture, WFControlFlowMode: 2, UUID: randomUUID().toUpperCase() }));
 
 const workflow: Value = {
   WFWorkflowActions: actions,

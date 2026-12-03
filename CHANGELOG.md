@@ -6,6 +6,12 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 (one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
 been run against the real Twilio or an email provider.
 
+### iPhone sending: pictures, false starts, echoes and the composer
+- **A flyer goes as a picture, not a link.** The shortcut fetches the picture from Shoutfetti with its key and attaches it to the message, so it needs no public address (the address in testing was on a private network, which is why the link did not load). A second plain loop in the shortcut, not nested. A shortcut that does not announce it can do this is still given a link. Reinstall the shortcut for pictures.
+- **Texts that merely contain a keyword are no longer kept.** A friend's "yes, see you at five" starts the Message automation; Shoutfetti now drops anything from someone who is not a customer unless it is a bare keyword.
+- **Texting your own number is not a reply.** The echo Messages shows is recognised as Shoutfetti's own words and ignored, so a test no longer lands in the inbox flagged as a request to stop.
+- **The message box takes typing after a chip.** With only a chip in it, a phone had nowhere to put the cursor, so typed words went nowhere. There is now always a place to type around a chip, and tapping empty space puts the cursor at the end. Reproduced and fixed in iPhone WebKit; checked in the browser test.
+
 ### Waking the iPhone by email
 - The Email screen has **Fill in for Gmail / iCloud Mail / Fastmail** buttons for the sending server and for the optional mailbox (IMAP), with the app-password help beside them. The user name starts as your From address. Checked in the browser test.
 - When texts are waiting and the iPhone has not been to get them, Shoutfetti emails a fixed-subject note (`Shoutfetti wake`) to the owner's own address, and an iPhone Email automation runs the shortcut at once. Never more than one in 10 minutes or six in an hour, held back outside sending hours, and the note says only how many texts wait. **Send a wake-up now** on the card tests it. Tested against a stand-in mail sender only; not tried on a real iPhone.

@@ -56,7 +56,7 @@ export function PhoneSetup({ status, onChange }: { status: TextingStatus; onChan
                   <button type="button" onClick={() => void copy()}>{copied ? t('Copied') : t('Copy')}</button>
                 </li>
                 <li>{t('Run the shortcut once, and allow it to send messages.')}</li>
-                <li>{t('Make it listen for replies: in Shortcuts, open Automation, tap New Automation, choose Message, leave the sender empty, choose Run Immediately, and pick the Shoutfetti shortcut. Then have someone text your number.')}</li>
+                <li>{t('Make it listen for replies: in Shortcuts, open Automation, tap New Automation, choose Message, set the message to contain STOP, choose Run Immediately, and pick the Shoutfetti shortcut. Make the same one for JOIN, YES, HELP and START. Then have someone text your number the word HELP.')}</li>
               </ol>
             </div>
           ) : (

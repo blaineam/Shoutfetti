@@ -52,11 +52,16 @@ Back in Shoutfetti, the card now says your iPhone has checked in.
 This is the step that keeps STOP working. Do not skip it.
 
 1. In **Shortcuts**, open **Automation** and tap **New Automation**.
-2. Choose **Message**. Leave the sender empty.
+2. Choose **Message**. Leave the sender empty and add a **Message** filter: **contains** `STOP`.
 3. Choose **Run Immediately**, then pick the **Shoutfetti** shortcut.
-4. Ask a friend to text your number. Check the message appears in Shoutfetti's **Inbox**.
+4. Make the same automation again for **JOIN**, **YES**, **HELP** and **START**.
+5. Ask a friend to text your number the word `HELP`. Check it appears in Shoutfetti's **Inbox**.
 
-Shoutfetti will not let you switch texting on until it has heard a reply this way.
+Why one word each? An automation that runs on every message would start the shortcut for every text you get. Filtering on the words keeps it to the few that matter.
+
+**A friend's text that happens to contain one of those words** (such as "yes, see you at five") still starts the shortcut, because Messages can only filter on "contains". Shoutfetti then **throws it away**: a message from someone who is not a customer, and is not just a keyword on its own, is not kept, shown or forwarded. A customer's own words are kept, and so is a bare JOIN, YES, STOP or HELP from anyone. A text you send to your own number comes back as an arrival, and Shoutfetti recognises it as its own words and ignores it too.
+
+Shoutfetti will not let you switch texting on until it has heard a message this way.
 
 ## Step 5 (optional): Run it by itself
 

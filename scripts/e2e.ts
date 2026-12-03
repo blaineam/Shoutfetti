@@ -149,16 +149,21 @@ try {
   await page.keyboard.type('!');
   await page.keyboard.press('Enter');
   await page.keyboard.type('See you soon.');
+  // A phone puts no cursor in a box holding only a chip, so tapping empty space must give typing somewhere to go, and the
+  // invisible characters that make room for it must never reach the message.
+  await page.getByRole('textbox', { name: 'Message' }).click({ position: { x: 20, y: 140 } });
+  await page.keyboard.type(' Bring a friend.');
   const bubble = page.getByTestId('bubble');
   const seen = new Set<string>();
   await page.getByText('Would be texted: 2').waitFor();
-  await bubble.filter({ hasText: 'See you soon.' }).waitFor();
+  await bubble.filter({ hasText: 'See you soon. Bring a friend.' }).waitFor();
+  assert.ok(!(await bubble.textContent())!.includes('\u200B'), 'no invisible characters in the message');
   await page.getByText('(1 of 4)').waitFor();
   for (let i = 1; i <= 4; i++) {
     seen.add((await bubble.textContent())!);
     if (i < 4) { await button('Next contact').click(); await page.getByText(`(${i + 1} of 4)`).waitFor(); }
   }
-  const footer = '\nSee you soon.\nSunny Side Studio. Reply STOP to unsubscribe.';
+  const footer = '\nSee you soon. Bring a friend.\nSunny Side Studio. Reply STOP to unsubscribe.';
   assert.ok(seen.has(`Hi Dana, Holiday glow is here, Dana!${footer}`), [...seen].join('\n---\n'));
   assert.ok(seen.has(`Hi there, Holiday glow is here, friend!${footer}`), [...seen].join('\n---\n'));
   assert.ok([...seen].every((s) => !/[{}]/.test(s)));

@@ -34,7 +34,15 @@ export interface TextingContext {
   /** With a Cloudflare Worker: puts a picture where Twilio can fetch it before the text is sent. */
   publishPicture?: (name: string, data: Uint8Array, type: string, keepDays?: number) => Promise<void>;
   /** Set by the sender: what an iPhone running the shortcut is given to send. */
-  handOut?: (max: number) => Promise<{ texts: Handout[]; waitSeconds: number; reason: string }>;
+  handOut?: (max: number, attachPictures?: boolean) => Promise<HandOut>;
+}
+
+/** What the shortcut is given: texts with words only, and texts that carry a picture to attach. */
+export interface HandOut {
+  texts: Handout[];
+  pictures: Handout[];
+  waitSeconds: number;
+  reason: string;
 }
 
 export interface IncomingText {
@@ -188,11 +196,12 @@ export class Sender {
   ctx: TextingContext;
   #busy = false;
   #lastSend = 0;
+  #attachPictures = false;
   #checkedAt = 0;
 
   constructor(ctx: TextingContext) {
     this.ctx = ctx;
-    ctx.handOut = (max) => this.handOut(max);
+    ctx.handOut = (max, attach) => this.handOut(max, attach);
     // Anything caught mid-send by a crash may already be with the carrier.
     ctx.db.exec(`UPDATE runs SET state = 'paused', note = 'Paused: Shoutfetti stopped in the middle of a send. Check it before continuing.'
       WHERE state IN ('scheduled','sending') AND id IN (SELECT run_id FROM outbox WHERE status = 'sending');
@@ -345,12 +354,14 @@ export class Sender {
    * under the same hours, daily limit and waves as any send. Each is checked again as it is handed over.
    * Texts that must wait for the next wave or sending hours simply are not given yet.
    */
-  async handOut(max: number): Promise<{ texts: Handout[]; waitSeconds: number; reason: string }> {
+  /** `attachPictures`: the shortcut says it can fetch and attach a picture. An older one is given the picture as a link in the words. */
+  async handOut(max: number, attachPictures = false): Promise<HandOut> {
+    this.#attachPictures = attachPictures;
     const { db, clock } = this.ctx;
     const settings = textingSettings(db);
     const waitSeconds = Math.max(settings.secondsBetween, MIN_SECONDS_BETWEEN);
-    if (settings.sendVia !== 'phone') return { texts: [], waitSeconds, reason: msg('Texts are not being sent from an iPhone.') };
-    if (!isLive(db)) return { texts: [], waitSeconds, reason: msg('Texting is switched off.') };
+    if (settings.sendVia !== 'phone') return { texts: [], pictures: [], waitSeconds, reason: msg('Texts are not being sent from an iPhone.') };
+    if (!isLive(db)) return { texts: [], pictures: [], waitSeconds, reason: msg('Texting is switched off.') };
     const out: Handout[] = [];
     write(db, 'heartbeat', clock());
     expireHandouts(db, clock());
@@ -367,7 +378,7 @@ export class Sender {
       if (await this.#campaignStep(null, now, out) === 'idle') break;
     }
     finishRuns(db);
-    return { texts: out, waitSeconds, reason: '' };
+    return { texts: out.filter((x) => !x.picture), pictures: out.filter((x) => x.picture), waitSeconds, reason: '' };
   }
 
   #picture(row: Row, run: Row | undefined): Promise<string[]> {
@@ -398,9 +409,17 @@ export class Sender {
     db.prepare("UPDATE outbox SET status = 'sending', attempted_at = ? WHERE id = ?").run(now, id);
     this.#lastSend = now;
     if (out) {
-      // An iPhone sends it: a picture goes as a link, which Messages shows as the picture.
-      const body = [row.body, ...mediaUrls].join('\n');
-      out.push({ id, to: row.to_phone, body });
+      // An iPhone sends it: the first picture is fetched by the phone, with its key, and attached, so nothing needs a public
+      // address and the person gets a picture, not a link. Any more go as links.
+      if (!this.#attachPictures) {
+        out.push({ id, to: row.to_phone, body: [row.body, ...mediaUrls].join('\n') });
+        return true;
+      }
+      const [first, ...more] = mediaUrls;
+      out.push({
+        id, to: row.to_phone, body: [row.body, ...more].join('\n'),
+        picture: first ? `${config.publicOrigin}/hooks/phone/picture/${first.slice(first.lastIndexOf('/') + 1)}` : undefined,
+      });
       return true;
     }
     try {

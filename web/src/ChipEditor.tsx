@@ -30,6 +30,33 @@ function chipElement(chip: Chip): HTMLSpanElement {
   return el;
 }
 
+/** An invisible character that gives the cursor somewhere to be next to a chip. It is never part of the message. */
+const GAP = '\u200B';
+
+/**
+ * A chip cannot be typed into, so with nothing around it a phone has nowhere to put the cursor and typing goes nowhere. Whenever a
+ * box has a chip, make sure there is a place to type before the first one, between two, and after the last.
+ */
+function pad(root: HTMLElement): void {
+  if (!root.querySelector('[data-part]')) return;
+  const isChip = (n: Node | null) => n instanceof HTMLElement && Boolean(n.dataset.part);
+  const gap = () => document.createTextNode(GAP);
+  if (isChip(root.firstChild)) root.insertBefore(gap(), root.firstChild);
+  if (isChip(root.lastChild)) root.append(gap());
+  for (const node of [...root.childNodes]) if (isChip(node) && isChip(node.nextSibling)) node.after(gap());
+}
+
+/** The cursor goes in the text that follows `node`, after its gap character. */
+function caretAfter(node: Node): Range {
+  const range = document.createRange();
+  const next = node.nextSibling;
+  if (next?.nodeType === Node.TEXT_NODE) {
+    range.setStart(next, (next.textContent ?? '').startsWith(GAP) ? 1 : 0);
+  } else range.setStartAfter(node);
+  range.collapse(true);
+  return range;
+}
+
 function read(root: Node): Part[] {
   const parts: Part[] = [];
   const addText = (text: string) => {
@@ -39,7 +66,7 @@ function read(root: Node): Part[] {
   };
   const walk = (node: Node) => {
     for (const child of node.childNodes) {
-      if (child.nodeType === Node.TEXT_NODE) addText(child.textContent!.replaceAll(' ', ' '));
+      if (child.nodeType === Node.TEXT_NODE) addText(child.textContent!.replaceAll(GAP, '').replaceAll(' ', ' '));
       else if (child instanceof HTMLElement && child.dataset.part) parts.push(JSON.parse(child.dataset.part));
       else if (child.nodeName === 'BR') addText('\n');
       else {
@@ -71,6 +98,7 @@ export function ChipEditor({ initial, customFields, onChange, label = 'Message',
     box.current!.replaceChildren(
       ...initial.map((p) => (p.type === 'text' ? document.createTextNode(p.text) : chipElement(p))),
     );
+    pad(box.current!);
     const remember = () => {
       const selection = getSelection();
       if (selection?.rangeCount && box.current?.contains(selection.anchorNode)) caret.current = selection.getRangeAt(0).cloneRange();
@@ -88,9 +116,8 @@ export function ChipEditor({ initial, customFields, onChange, label = 'Message',
     }
     range.deleteContents();
     range.insertNode(node);
-    range.setStartAfter(node);
-    range.collapse(true);
-    caret.current = range;
+    pad(box.current!);
+    caret.current = caretAfter(node);
     changed();
   };
 
@@ -98,6 +125,7 @@ export function ChipEditor({ initial, customFields, onChange, label = 'Message',
     const element = chipElement(chip);
     if (editing!.element) {
       editing!.element.replaceWith(element);
+      pad(box.current!);
       changed();
     } else insertNode(element);
     setEditing(null);
@@ -135,8 +163,19 @@ export function ChipEditor({ initial, customFields, onChange, label = 'Message',
       <div
         ref={box} className={`editor${singleLine ? ' one-line' : ''}`} contentEditable suppressContentEditableWarning role="textbox"
         aria-multiline={!singleLine} aria-label={label} data-placeholder={singleLine ? t('Type your subject here') : t('Type your message here')}
-        onInput={changed}
-        onClick={(e) => open(e.target)}
+        onInput={() => { pad(box.current!); changed(); }}
+        onClick={(e) => {
+          if (open(e.target)) return;
+          // Tapping empty space in the box (not on any text) puts the cursor at the end, so typing always works.
+          if (e.target === box.current) {
+            const range = document.createRange();
+            range.selectNodeContents(box.current!);
+            range.collapse(false);
+            getSelection()?.removeAllRanges();
+            getSelection()?.addRange(range);
+            box.current!.focus();
+          }
+        }}
         onKeyDown={(e) => {
           if ((e.key === 'Enter' || e.key === ' ') && open(e.target)) e.preventDefault();
           else if (e.key === 'Enter') {
