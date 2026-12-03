@@ -18,6 +18,7 @@ import { UserError } from '../normalize.ts';
 import { fetchPublic, publicName, publish } from '../texting/public-media.ts';
 import { directToken, markReconnect, metaClient } from './meta-accounts.ts';
 import { markXReconnect, xClient, xToken } from './x-accounts.ts';
+import { markTiktokReconnect, tiktokClient, tiktokToken } from './tiktok-accounts.ts';
 import { markYoutubeReconnect, youtubeClient, youtubeToken } from './youtube-accounts.ts';
 import type { Meta } from './meta.ts';
 import { getSocialMedia, mediaDir } from './media.ts';
@@ -44,6 +45,7 @@ type Row = Record<string, any>;
 type Dest = {
   accountId: number; caption?: string; isStory?: boolean;
   youTubeTitle?: string; youTubeCategory?: number | null; youTubeMadeForKids?: boolean | null; youTubeShort?: boolean;
+  tikTokMode?: 'draft' | 'direct'; tikTokVisibility?: string; tikTokComments?: boolean; tikTokDuet?: boolean; tikTokStitch?: boolean; tikTokOwnBrand?: boolean;
 };
 
 const wordsFor = (content: string, destination: Dest) => (destination.caption?.trim() ? destination.caption : content);
@@ -171,6 +173,10 @@ export class DirectPublisher {
         await this.#youtube(row, await youtubeToken(db, box, config, now));
         return;
       }
+      if (account.platform === 'tiktok') {
+        await this.#tiktok(row, await tiktokToken(db, box, config, now));
+        return;
+      }
       const found = directToken(db, box, accountId);
       if (!found) return this.#fail(post, accountId, msg('This account is no longer connected.'));
       if (found.account.platform === 'facebook') await this.#facebook(row, found.account.pageId, found.token);
@@ -191,6 +197,7 @@ export class DirectPublisher {
       const platform = accounts(db).find((a) => a.id === accountId)?.platform;
       if (platform === 'x') markXReconnect(db);
       else if (platform === 'youtube') markYoutubeReconnect(db);
+      else if (platform === 'tiktok') markTiktokReconnect(db);
       else markReconnect(db, accountId);
       return this.#fail(post, accountId, error.message);
     }
@@ -217,6 +224,59 @@ export class DirectPublisher {
       const m = getSocialMedia(this.ctx.db, id);
       return { ...m, path: join(mediaDir(this.ctx.config.dataDir), m.file) };
     });
+  }
+
+  // ---- TikTok -----------------------------------------------------------------------------------
+
+  async #tiktok(row: Row, token: string): Promise<void> {
+    const { clock } = this.ctx;
+    const tiktok = tiktokClient(this.ctx.config);
+    const post = Number(row.post_id);
+    const account = Number(row.account_id);
+    if (row.state === 'scheduled') {
+      const status = await tiktok.status(token, String(row.remote_id));
+      if (status.state === 'PUBLISH_COMPLETE') {
+        this.#set(row, { state: 'published' });
+      } else if (status.state === 'SEND_TO_USER_INBOX') {
+        this.#set(row, { state: 'published' });
+        this.#settle(post);
+        this.ctx.db.prepare("UPDATE social_posts SET note = ? WHERE id = ? AND state = 'published'").run(msg('Waiting in your TikTok drafts: open TikTok and tap the notification to post it.'), post);
+        return;
+      } else if (status.state === 'FAILED') {
+        this.#set(row, { state: 'failed', error: status.reason ? msg('TikTok refused the video: {reason}', { reason: status.reason }) : msg('TikTok refused the video.') });
+      } else if (clock() - Number(row.scheduled_at) > 40 * MINUTE) {
+        this.#set(row, { state: 'failed', error: msg('TikTok did not finish with the video. Check TikTok.') });
+      } else {
+        this.#set(row, { due_at: clock() + 30_000 });
+      }
+      this.#settle(post);
+      return;
+    }
+    const destination = (JSON.parse(row.destinations) as Dest[]).find((d) => d.accountId === account)!;
+    const file = this.#files(row)[0]!;
+    const mode = destination.tikTokMode === 'direct' ? 'direct' : 'draft';
+    const title = wordsFor(String(row.content), destination).slice(0, 2200);
+    const choice = String(destination.tikTokVisibility ?? '');
+    if (mode === 'direct') {
+      // TikTok says what this account may choose right now, and how long a video may be, so this never guesses.
+      const info = await tiktok.creatorInfo(token);
+      if (!info.visibilities.includes(choice)) return this.#fail(post, account, msg('TikTok does not offer that choice of who can watch for this account. Choose another.'));
+      if (file.duration && file.duration > info.maxSeconds) return this.#fail(post, account, msg('This video is longer than TikTok allows this account to post.'));
+    }
+    const init = await tiktok.init(token, mode, file, {
+      title, visibility: choice, comments: Boolean(destination.tikTokComments), duet: Boolean(destination.tikTokDuet),
+      stitch: Boolean(destination.tikTokStitch), ownBrand: Boolean(destination.tikTokOwnBrand),
+    });
+    // TikTok posts as soon as the whole file has arrived, so from here this is never repeated.
+    this.#set(row, { state: 'publishing', remote_id: init.publishId });
+    try {
+      await tiktok.upload(init, file);
+    } catch (error) {
+      // TikTok publishes only a whole file, so a broken upload posted nothing.
+      return this.#fail(post, account, msg('The upload to TikTok did not finish, so nothing was posted. {reason}', { reason: (error as Error).message }));
+    }
+    this.#set(row, { state: 'scheduled', remote_id: init.publishId, container: mode, due_at: clock() + 15_000, tries: 0 });
+    this.#settle(post);
   }
 
   // ---- YouTube ----------------------------------------------------------------------------------

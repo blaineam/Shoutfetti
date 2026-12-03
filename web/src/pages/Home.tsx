@@ -75,7 +75,7 @@ export function Home() {
     [Boolean(settings.data!.businessName), t('Name your business'), '#/settings'],
     [contacts.data!.length > 0, t('Add or import your contacts'), '#/bulk'],
     [flyers.data!.length > 0, t('Make your first flyer'), '#/flyers/new'],
-    [social.data!.connected || social.data!.meta.connected > 0 || social.data!.x.connected || social.data!.youtube.connected, t('Connect your social accounts'), '#/social/connection'],
+    [social.data!.connected || social.data!.meta.connected > 0 || social.data!.x.connected || social.data!.youtube.connected || social.data!.tiktok.connected, t('Connect your social accounts'), '#/social/connection'],
     [mail.data!.live, t('Set up email'), '#/texting/email'],
     [texting.data!.live, t('Set up texting'), '#/texting/setup'],
   ] : [];

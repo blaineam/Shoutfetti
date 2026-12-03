@@ -6,6 +6,14 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 (one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
 been run against the real Twilio or an email provider.
 
+### TikTok, directly
+- **TikTok can be posted to without SmartPost** ([guide](docs/guide/23-tiktok.md)), with a TikTok developer app of the owner's own. Two
+  ways: **send to my TikTok drafts** (the person taps Post in TikTok) or **post directly** (who can watch is chosen every time, comments,
+  Duet and Stitch are off unless ticked, and TikTok is asked what the account may do first). TikTok cannot hold a post, so it is sent at
+  its time. Until TikTok audits the app a direct post can only be private; this is said in the app and the guide. The whole file is sent
+  in the pieces TikTok asks for, a post is never started twice, and a broken upload says nothing was posted. Tested against a
+  stand-in (10 tests); **not tried with a real TikTok app**.
+
 ### YouTube and Shorts, directly
 - **YouTube can be posted to without SmartPost** ([guide](docs/guide/22-youtube.md)), with a Google Cloud app of the owner's own
   (OAuth 2.0 with PKCE, single-use state). The video is uploaded ahead as private with a publish time, so YouTube makes it public

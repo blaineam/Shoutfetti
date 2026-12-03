@@ -123,7 +123,17 @@ export function checkPost(draft: SocialDraft, accounts: SocialAccount[], media: 
         }
       }
     }
-    if (account.platform === 'tiktok' && (destination.tikTokPrivacy === undefined || destination.tikTokPrivacy === null)) {
+    if (account.platform === 'tiktok' && direct) {
+      const mode = destination.tikTokMode === 'direct' ? 'direct' : 'draft';
+      if (videos.length !== 1 || media.length !== 1) bad(msg('TikTok takes one video when posting directly.'));
+      if (mode === 'direct') {
+        if (!destination.tikTokVisibility) bad(msg('Choose who can watch this video.'));
+        warn(msg('Until TikTok audits your app, a post made directly can only be private, from a private TikTok account. See the TikTok guide.'), account.id);
+      } else {
+        warn(msg('This goes to your TikTok drafts at its time. Open TikTok and tap the notification to post it.'), account.id);
+      }
+      if ([...words].length > 2200) bad(msg('A TikTok caption can be 2,200 characters at most.'));
+    } else if (account.platform === 'tiktok' && (destination.tikTokPrivacy === undefined || destination.tikTokPrivacy === null)) {
       bad(msg('TikTok needs a privacy number.'));
     }
     for (const video of videos) {

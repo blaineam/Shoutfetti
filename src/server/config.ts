@@ -24,6 +24,7 @@ export interface Config {
   metaApi: string;
   xApi: string;
   googleApi: string;
+  tiktokApi: string;
   simulated: boolean;
   /** Where SmartPost's API is. Only ever changed to a pretend one on this computer. */
   smartpostApi: string;
@@ -114,6 +115,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (googleSimulated && !['127.0.0.1', 'localhost'].includes(googleApi.hostname)) {
     throw new Error('SHOUTFETTI_GOOGLE_API can only point to a simulator on this computer.');
   }
+  const tiktokApi = new URL(env.SHOUTFETTI_TIKTOK_API || 'https://open.tiktokapis.com');
+  const tiktokSimulated = tiktokApi.origin !== 'https://open.tiktokapis.com';
+  // The TikTok sign-in is sent to this address, so it may only be the real one or this computer.
+  if (tiktokSimulated && !['127.0.0.1', 'localhost'].includes(tiktokApi.hostname)) {
+    throw new Error('SHOUTFETTI_TIKTOK_API can only point to a simulator on this computer.');
+  }
   const smartpostApi = new URL(env.SHOUTFETTI_SMARTPOST_API || 'https://api.smartpostapp.com');
   const socialSimulated = smartpostApi.origin !== 'https://api.smartpostapp.com';
   // The SmartPost token is sent to this address, so it may only be the real one or this computer.
@@ -135,8 +142,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     metaApi: metaApi.origin,
     xApi: xApi.origin,
     googleApi: googleApi.origin,
+    tiktokApi: tiktokApi.origin,
     simulated: simulated || telnyxSimulated,
     smartpostApi: smartpostApi.origin,
-    socialSimulated: socialSimulated || metaSimulated || xSimulated || googleSimulated,
+    socialSimulated: socialSimulated || metaSimulated || xSimulated || googleSimulated || tiktokSimulated,
   };
 }

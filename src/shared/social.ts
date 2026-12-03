@@ -23,7 +23,7 @@ export const placeOf = (account: { source?: string }): 'smartpost' | 'direct' =>
 export interface SocialAccount {
   id: number;
   /** Where the account is connected: SmartPost, or straight to Meta (Facebook and Instagram). */
-  source?: 'smartpost' | 'meta' | 'x' | 'youtube';
+  source?: 'smartpost' | 'meta' | 'x' | 'youtube' | 'tiktok';
   name: string;
   accountType: string;
   platform: Platform;
@@ -56,6 +56,16 @@ export interface Destination {
   /** YouTube's made-for-kids answer. Left out when nobody has said. */
   youTubeMadeForKids?: boolean | null;
   tikTokPrivacy?: number | null;
+  /** Posting straight to TikTok: send it to the person's drafts (they tap Post in TikTok), or post it directly. */
+  tikTokMode?: 'draft' | 'direct';
+  /** Who can watch, as TikTok names it. Always chosen by the person; there is no default. */
+  tikTokVisibility?: string;
+  /** Whether people may comment, duet or stitch. All off unless ticked. */
+  tikTokComments?: boolean;
+  tikTokDuet?: boolean;
+  tikTokStitch?: boolean;
+  /** The video promotes the person's own business. */
+  tikTokOwnBrand?: boolean;
   pinterestUrl?: string;
 }
 
@@ -137,6 +147,8 @@ export interface SocialStatus {
   meta: { appSaved: boolean; appId: string; connected: number; redirectUri: string; problem: string };
   /** X (Twitter), connected straight to X. Each post costs money, billed by X. */
   x: { appSaved: boolean; clientId: string; connected: boolean; username: string; redirectUri: string; problem: string };
+  /** TikTok, connected straight to TikTok. Until TikTok audits the app, direct posts can only be private. */
+  tiktok: { appSaved: boolean; clientKey: string; direct: boolean; drafts: boolean; connected: boolean; name: string; redirectUri: string; problem: string; canDirect: boolean; canDraft: boolean };
   /** YouTube, connected straight to Google. Uploads stay private until Google has audited the app. */
   youtube: { appSaved: boolean; clientId: string; connected: boolean; channel: string; redirectUri: string; problem: string };
 }

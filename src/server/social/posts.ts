@@ -38,6 +38,8 @@ export function cleanDraft(input: Partial<SocialDraft>): SocialDraft {
       accountId, caption: text(d.caption, MAX_TEXT), isStory: Boolean(d.isStory), youTubeTitle: text(d.youTubeTitle, 100),
       youTubeCategory: whole(d.youTubeCategory), youTubePrivacy: whole(d.youTubePrivacy),
       youTubeShort: Boolean(d.youTubeShort), youTubeMadeForKids: typeof d.youTubeMadeForKids === 'boolean' ? d.youTubeMadeForKids : null, tikTokPrivacy: whole(d.tikTokPrivacy), pinterestUrl,
+      tikTokMode: d.tikTokMode === 'direct' ? 'direct' : d.tikTokMode === 'draft' ? 'draft' : undefined, tikTokVisibility: text(d.tikTokVisibility, 40).trim(),
+      tikTokComments: Boolean(d.tikTokComments), tikTokDuet: Boolean(d.tikTokDuet), tikTokStitch: Boolean(d.tikTokStitch), tikTokOwnBrand: Boolean(d.tikTokOwnBrand),
     }];
   });
   const scheduledAt = Number(input.scheduledAt) || 0;

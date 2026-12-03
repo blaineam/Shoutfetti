@@ -275,7 +275,8 @@ function AccountOptions({ account, value, onChange, check }: {
     <label>{label}<input type="number" min={0} inputMode="numeric" value={value[field] ?? ''} onChange={(e) => onChange({ [field]: e.target.value === '' ? null : Number(e.target.value) })} /></label>
   );
   const direct = account.source === 'youtube';
-  const needs = !direct && (account.platform === 'youtube' || account.platform === 'tiktok');
+  const directTikTok = account.source === 'tiktok';
+  const needs = !direct && !directTikTok && (account.platform === 'youtube' || account.platform === 'tiktok');
   return (
     <section className="account-options" aria-label={`${platformName(account.platform)}: ${account.name}`}>
       <p className="person"><PlatformBadge platform={account.platform} /><strong>{platformName(account.platform)}</strong><span className="muted">{account.name}</span></p>
@@ -315,10 +316,42 @@ function AccountOptions({ account, value, onChange, check }: {
             </label>
           </>
         )}
-        {account.platform === 'tiktok' && numberBox('tikTokPrivacy', t('Privacy number'))}
+        {directTikTok && (
+          <>
+            <label>{t('How to post it')}
+              <select value={value.tikTokMode ?? 'draft'} onChange={(e) => onChange({ tikTokMode: e.target.value === 'direct' ? 'direct' : 'draft' })}>
+                <option value="draft">{t('Send to my TikTok drafts, and I tap Post in TikTok')}</option>
+                <option value="direct">{t('Post it directly')}</option>
+              </select>
+            </label>
+            {value.tikTokMode === 'direct' && (
+              <label>{t('Who can watch this video?')}
+                <select value={value.tikTokVisibility ?? ''} onChange={(e) => onChange({ tikTokVisibility: e.target.value })}>
+                  <option value="">{t('Choose one')}</option>
+                  <option value="PUBLIC_TO_EVERYONE">{t('Everyone')}</option>
+                  <option value="MUTUAL_FOLLOW_FRIENDS">{t('Friends')}</option>
+                  <option value="FOLLOWER_OF_CREATOR">{t('Followers')}</option>
+                  <option value="SELF_ONLY">{t('Only me')}</option>
+                </select>
+              </label>
+            )}
+          </>
+        )}
+        {!directTikTok && account.platform === 'tiktok' && numberBox('tikTokPrivacy', t('Privacy number'))}
         {account.platform === 'pinterest' && <label>{t('Link for the Pin (optional)')}<input type="url" value={value.pinterestUrl ?? ''} onChange={(e) => onChange({ pinterestUrl: e.target.value })} /></label>}
       </div>
       {needs && <p className="muted">{t('SmartPost asks for these numbers but does not document what they mean. Ask SmartPost, and check your first post.')}</p>}
+      {directTikTok && value.tikTokMode === 'direct' && (
+        <>
+          <p className="row">
+            <label className="check"><input type="checkbox" checked={Boolean(value.tikTokComments)} onChange={(e) => onChange({ tikTokComments: e.target.checked })} />{t('Allow comments')}</label>
+            <label className="check"><input type="checkbox" checked={Boolean(value.tikTokDuet)} onChange={(e) => onChange({ tikTokDuet: e.target.checked })} />{t('Allow Duet')}</label>
+            <label className="check"><input type="checkbox" checked={Boolean(value.tikTokStitch)} onChange={(e) => onChange({ tikTokStitch: e.target.checked })} />{t('Allow Stitch')}</label>
+          </p>
+          <label className="check"><input type="checkbox" checked={Boolean(value.tikTokOwnBrand)} onChange={(e) => onChange({ tikTokOwnBrand: e.target.checked })} />{t('This video promotes my own business')}</label>
+          <p className="muted">{t('By posting, you agree to TikTok’s Music Usage Confirmation.')}</p>
+        </>
+      )}
       {direct && (
         <label className="check"><input type="checkbox" checked={Boolean(value.youTubeShort)} onChange={(e) => onChange({ youTubeShort: e.target.checked })} />{t('Make this a Short')}</label>
       )}
