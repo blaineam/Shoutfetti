@@ -358,3 +358,21 @@ test('opening hours decide when the owner takes chats, in the owner\'s time zone
   setHours(w.db, { enabled: false, days: [1], from: '09:00', to: '17:00', zone: 'UTC' }, 't');
   assert.equal((await (await w.call(`/chat/api/config?key=${w.site.key}`)).json() as { online: boolean }).online, true);
 });
+
+test('a website can have its own button color and first line, kept and sent to the widget', async (t) => {
+  const w = world(t);
+  assert.deepEqual(await (await w.call(`/chat/api/config?key=${w.site.key}`)).json(), { enabled: true, online: true, business: 'Test Co', color: '', greeting: '' });
+  editSite(w.db, w.site.id, { color: '#0a7d4b', greeting: '  Ask us   anything! ' }, 't');
+  const cfg = await (await w.call(`/chat/api/config?key=${w.site.key}`)).json() as { color: string; greeting: string };
+  assert.equal(cfg.color, '#0a7d4b');
+  assert.equal(cfg.greeting, 'Ask us anything!');
+  // Editing something else keeps the look.
+  editSite(w.db, w.site.id, { name: 'Renamed' }, 't');
+  assert.equal(((await (await w.call(`/chat/api/config?key=${w.site.key}`)).json()) as { color: string }).color, '#0a7d4b');
+  for (const bad of [{ color: 'red' }, { color: '#12345' }, { color: 'javascript:1' }, { greeting: 'x'.repeat(301) }]) {
+    assert.throws(() => editSite(w.db, w.site.id, bad, 't'), /./, JSON.stringify(bad));
+  }
+  editSite(w.db, w.site.id, { color: '' }, 't');
+  assert.equal(((await (await w.call(`/chat/api/config?key=${w.site.key}`)).json()) as { color: string }).color, '');
+  assert.match(widgetScript(), /data-color/, 'a color in the page\'s own tag still wins');
+});

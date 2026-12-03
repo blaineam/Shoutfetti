@@ -17,6 +17,8 @@ export const MAX_RETAIN_DAYS = 3650;
 
 export interface ChatSite {
   id: number; name: string; key: string; origins: string[]; enabled: boolean; retainDays: number; createdAt: string;
+  /** How the widget looks on this website: a #rrggbb color for the button, and what it says first while the owner is here. Either may be empty. */
+  color: string; greeting: string;
 }
 export interface ChatMessage { id: number; sender: 'visitor' | 'owner'; body: string; at: number }
 export interface ChatSummary {
@@ -142,14 +144,23 @@ export function cleanOrigin(input: unknown): string {
 
 export { originAllowed } from '../../shared/chat.ts';
 
-const siteFrom = (r: Record<string, any>): ChatSite => ({
+const lookOf = (db: DB, id: number): { color: string; greeting: string } => {
+  try {
+    const v = JSON.parse(setting(db, `look:${id}`) || '{}') as { color?: string; greeting?: string };
+    return { color: v.color ?? '', greeting: v.greeting ?? '' };
+  } catch {
+    return { color: '', greeting: '' };
+  }
+};
+const siteFrom = (db: DB, r: Record<string, any>): ChatSite => ({
+  ...lookOf(db, Number(r.id)),
   id: Number(r.id), name: String(r.name), key: String(r.key), origins: JSON.parse(String(r.origins)) as string[],
   enabled: Boolean(r.enabled), retainDays: Number(r.retain_days), createdAt: String(r.created_at),
 });
-export const listSites = (db: DB): ChatSite[] => db.prepare('SELECT * FROM chat_sites ORDER BY id').all().map(siteFrom);
+export const listSites = (db: DB): ChatSite[] => db.prepare('SELECT * FROM chat_sites ORDER BY id').all().map((r) => siteFrom(db, r));
 export const siteByKey = (db: DB, key: unknown): ChatSite | null => {
   const row = typeof key === 'string' && /^[A-Za-z0-9_-]{8,80}$/.test(key) ? db.prepare('SELECT * FROM chat_sites WHERE key = ?').get(key) : null;
-  return row ? siteFrom(row) : null;
+  return row ? siteFrom(db, row) : null;
 };
 
 function siteFields(input: Record<string, unknown>, previous?: ChatSite) {
@@ -161,7 +172,11 @@ function siteFields(input: Record<string, unknown>, previous?: ChatSite) {
   const origins = [...new Set(list.map(cleanOrigin))];
   const days = Number(input.retainDays ?? previous?.retainDays ?? 90);
   if (!Number.isInteger(days) || days < 0 || days > MAX_RETAIN_DAYS) throw new UserError(msg('Keep conversations for a whole number of days, or 0 to keep them until you delete them.'));
-  return { name, origins, days, enabled: input.enabled === undefined ? (previous?.enabled ?? true) : Boolean(input.enabled) };
+  const color = String(input.color ?? previous?.color ?? '').trim();
+  if (color && !/^#[0-9a-f]{6}$/i.test(color)) throw new UserError(msg('Give the color as # and six letters or digits, such as #6d28d9.'));
+  const greeting = String(input.greeting ?? previous?.greeting ?? '').replace(/\s+/g, ' ').trim();
+  if (greeting.length > 300) throw new UserError(msg('The greeting is too long.'));
+  return { color, greeting, name, origins, days, enabled: input.enabled === undefined ? (previous?.enabled ?? true) : Boolean(input.enabled) };
 }
 
 export function createSite(db: DB, input: Record<string, unknown>, actor: string): ChatSite {
@@ -169,6 +184,8 @@ export function createSite(db: DB, input: Record<string, unknown>, actor: string
   const key = `pk_${randomBytes(15).toString('base64url')}`;
   db.prepare('INSERT INTO chat_sites (name, key, origins, enabled, retain_days, created_at) VALUES (?, ?, ?, ?, ?, ?)')
     .run(f.name, key, JSON.stringify(f.origins), f.enabled ? 1 : 0, f.days, now());
+  const made = siteByKey(db, key)!;
+  putSetting(db, `look:${made.id}`, JSON.stringify({ color: f.color, greeting: f.greeting }));
   audit(db, actor, 'chat.site.create', f.name);
   announce(db);
   return siteByKey(db, key)!;
@@ -176,15 +193,17 @@ export function createSite(db: DB, input: Record<string, unknown>, actor: string
 export function editSite(db: DB, id: number, input: Record<string, unknown>, actor: string): ChatSite {
   const row = db.prepare('SELECT * FROM chat_sites WHERE id = ?').get(id);
   if (!row) throw new UserError(msg('That website no longer exists.'), 404);
-  const f = siteFields(input, siteFrom(row));
+  const f = siteFields(input, siteFrom(db, row));
   db.prepare('UPDATE chat_sites SET name = ?, origins = ?, enabled = ?, retain_days = ? WHERE id = ?')
     .run(f.name, JSON.stringify(f.origins), f.enabled ? 1 : 0, f.days, id);
+  putSetting(db, `look:${id}`, JSON.stringify({ color: f.color, greeting: f.greeting }));
   audit(db, actor, 'chat.site.edit', f.name);
   announce(db);
-  return siteFrom(db.prepare('SELECT * FROM chat_sites WHERE id = ?').get(id)!);
+  return siteFrom(db, db.prepare('SELECT * FROM chat_sites WHERE id = ?').get(id)!);
 }
 export function deleteSite(db: DB, id: number, actor: string): void {
   if (!db.prepare('DELETE FROM chat_sites WHERE id = ?').run(id).changes) throw new UserError(msg('That website no longer exists.'), 404);
+  db.prepare('DELETE FROM chat_settings WHERE key = ?').run(`look:${id}`);
   audit(db, actor, 'chat.site.delete', `id ${id}`);
   announce(db);
 }

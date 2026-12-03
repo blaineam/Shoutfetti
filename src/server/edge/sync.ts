@@ -213,7 +213,7 @@ export class EdgeSync {
     const chat = (this.#workerVersion ?? 0) >= EDGE_CHAT
       ? {
         chat_js: widgetScript(), chat_business: getSettings(this.#ctx.db).businessName,
-        chat_sites: JSON.stringify(listSites(this.#ctx.db).filter((s) => s.enabled).map((s) => ({ key: s.key, origins: s.origins }))),
+        chat_sites: JSON.stringify(listSites(this.#ctx.db).filter((s) => s.enabled).map((s) => ({ key: s.key, origins: s.origins, color: s.color, greeting: s.greeting }))),
       }
       : {};
     const meta = JSON.stringify({ open_text: snapshot.ready && snapshot.openText ? 1 : 0, open_email: snapshot.ready && snapshot.openEmail ? 1 : 0, language: snapshot.language, ...chat });

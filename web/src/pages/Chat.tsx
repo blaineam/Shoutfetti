@@ -5,7 +5,7 @@ import { Avatar, ErrorNote, PageHead, Tabs, download, useAction, when } from '..
 import { language, t } from '../i18n.ts';
 import { type ChatFilter, type Hours, chatTranscript, filterConversations } from '../../../src/shared/chat.ts';
 
-interface Site { id: number; name: string; key: string; origins: string[]; enabled: boolean; retainDays: number }
+interface Site { id: number; name: string; key: string; origins: string[]; enabled: boolean; retainDays: number; color: string; greeting: string }
 interface Summary {
   id: number; siteName: string; kind: 'chat' | 'message'; name: string; email: string; contactId: number | null; page: string;
   status: 'open' | 'closed'; unread: number; createdAt: number; lastAt: number; lastText: string;
@@ -274,7 +274,7 @@ function Sites({ data, reload }: { data: Overview; reload: () => Promise<void> }
 
 function SiteCard({ site, snippet, copied, copy, reload }: { site: Site; snippet: string; copied: boolean; copy: () => void; reload: () => Promise<void> }) {
   const { run, busy, error } = useAction();
-  const [form, setForm] = useState({ name: site.name, origins: site.origins.join(' '), retainDays: String(site.retainDays), enabled: site.enabled });
+  const [form, setForm] = useState({ name: site.name, origins: site.origins.join(' '), retainDays: String(site.retainDays), enabled: site.enabled, color: site.color, greeting: site.greeting });
   return (
     <div className="card">
       <h2>{site.name}</h2>
@@ -287,6 +287,13 @@ function SiteCard({ site, snippet, copied, copy, reload }: { site: Site; snippet
           <label>{t('Name')}<input required maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
           <label>{t('Website addresses that may show the chat')}<input required value={form.origins} onChange={(e) => setForm({ ...form, origins: e.target.value })} /></label>
           <label>{t('Delete conversations after this many days (0 keeps them)')}<input type="number" min={0} max={3650} value={form.retainDays} onChange={(e) => setForm({ ...form, retainDays: e.target.value })} /></label>
+        </div>
+        <div className="grid">
+          <label>{t('Button color (leave empty for purple)')}
+            <span className="row"><input type="color" aria-label={t('Pick a color')} value={form.color || '#6d28d9'} onChange={(e) => setForm({ ...form, color: e.target.value })} />
+              <input maxLength={7} placeholder="#6d28d9" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} /></span>
+          </label>
+          <label>{t('First line shown while you are here (optional)')}<input maxLength={300} value={form.greeting} onChange={(e) => setForm({ ...form, greeting: e.target.value })} /></label>
         </div>
         <label className="check"><input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} /> {t('Show the chat on this website')}</label>
         <p className="row">

@@ -31,7 +31,7 @@ Add these attributes to the script tag. All are optional.
 | `data-lang` | `en`, `de`, `es`, `fr`, `it`, `ja`, `ko`, `pt-BR`, `zh-Hans` | The language, if not the page's `lang` or the visitor's browser language |
 | `data-theme` | `auto` (default), `light`, `dark` | `auto` follows the visitor's device |
 | `data-position` | `right` (default), `left` | Which corner |
-| `data-color` | `#rrggbb` | The button and header color. The text on it is chosen to be readable |
+| `data-color` | `#rrggbb` | The button and header color. The text on it is chosen to be readable. Without it, the color set for the website in Shoutfetti is used |
 | `data-open` | present or absent | Opens the chat as the page loads |
 
 ### What it does

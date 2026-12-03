@@ -149,7 +149,7 @@
     var away = !config.online;
     log.textContent = '';
     messages = [];
-    log.appendChild(el('p', { class: 'intro', text: say(away ? 'introAway' : 'intro', business()) }));
+    log.appendChild(el('p', { class: 'intro', text: !away && config && config.greeting ? config.greeting : say(away ? 'introAway' : 'intro', business()) }));
     bottom.textContent = '';
     var name = field('name', 'text', say('name'));
     var email = field('email', 'email', say(away ? 'emailRequired' : 'email'), away ? { required: '' } : {});
@@ -294,6 +294,11 @@
   api('config?key=' + encodeURIComponent(key) + '&lang=' + encodeURIComponent(lang)).then(function (c) {
     if (!c || !c.enabled) return;
     config = c;
+    // The owner's own choices, unless the page's tag already says: a color for the button, and a first line.
+    if (!script.getAttribute('data-color') && /^#[0-9a-f]{6}$/i.test(c.color || '')) {
+      host.style.setProperty('--accent', c.color);
+      host.style.setProperty('--on', onColor(c.color));
+    }
     labels();
     var mount = function () { document.body.appendChild(host); };
     if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);

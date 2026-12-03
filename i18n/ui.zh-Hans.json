@@ -1979,5 +1979,10 @@
   "{width} × {height} pixels. “Print or large” is twice as big.": "{width} × {height} 像素。“打印或大图”是它的两倍大。",
   "· {when} · by {actor}": "· {when} · 操作者：{actor}",
   "← All flyers": "← 所有传单",
-  "← All messages": "← 所有消息"
+  "← All messages": "← 所有消息",
+  "Give the color as # and six letters or digits, such as #6d28d9.": "颜色请填写 # 加六位字母或数字，例如 #6d28d9。",
+  "The greeting is too long.": "问候语太长了。",
+  "Button color (leave empty for purple)": "按钮颜色（留空为紫色）",
+  "Pick a color": "选择颜色",
+  "First line shown while you are here (optional)": "您在线时显示的第一句话（可选）"
 }

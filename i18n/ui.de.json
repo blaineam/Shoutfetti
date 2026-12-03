@@ -1979,5 +1979,10 @@
   "{width} × {height} pixels. “Print or large” is twice as big.": "{width} × {height} Pixel. „Druck oder groß“ ist doppelt so groß.",
   "· {when} · by {actor}": "· {when} · von {actor}",
   "← All flyers": "← Alle Flyer",
-  "← All messages": "← Alle Nachrichten"
+  "← All messages": "← Alle Nachrichten",
+  "Give the color as # and six letters or digits, such as #6d28d9.": "Geben Sie die Farbe als # und sechs Buchstaben oder Ziffern an, zum Beispiel #6d28d9.",
+  "The greeting is too long.": "Die Begrüßung ist zu lang.",
+  "Button color (leave empty for purple)": "Farbe der Schaltfläche (leer lassen für Violett)",
+  "Pick a color": "Farbe wählen",
+  "First line shown while you are here (optional)": "Erste Zeile, solange Sie da sind (optional)"
 }

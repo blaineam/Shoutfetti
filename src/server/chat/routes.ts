@@ -104,7 +104,7 @@ export function chatRoutes(db: DB, emailCtx: EmailContext, clientOf: (c: Context
     quick(clientOf(c));
     const site = siteByKey(db, c.req.query('key'));
     if (!site?.enabled || !originAllowed(site.origins, visitorOrigin(c))) return c.json({ enabled: false });
-    return c.json({ enabled: true, online: isOnline(db), business: getSettings(db).businessName });
+    return c.json({ enabled: true, online: isOnline(db), business: getSettings(db).businessName, color: site.color, greeting: site.greeting });
   });
 
   app.post('/chat/api/start', small, async (c) => {

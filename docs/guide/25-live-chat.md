@@ -23,6 +23,8 @@ Open your website. A round button appears in the corner. Open it and send yourse
 
 The developer's reference, with every option, the limits and the sign-up API, is in [Live chat and sign-up API](../CHAT-API.md).
 
+Each website can also have its own **button color** and a **first line** shown to visitors while you are here, set on its card under **Websites and rules**. Leave them empty for the default purple and wording.
+
 ## Answering
 
 Open **Chat**. A new message shows at once, with a number on **Chat** in the menu. Choose a conversation, read it, and write your reply. Press **Tell me about new messages** to get a notice from your browser when one arrives while you are on another page or window.

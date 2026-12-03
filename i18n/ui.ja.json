@@ -1979,5 +1979,10 @@
   "{width} × {height} pixels. “Print or large” is twice as big.": "{width} × {height} ピクセル。「印刷用・大」は2倍の大きさです。",
   "· {when} · by {actor}": "・{when}・実行者：{actor}",
   "← All flyers": "← すべてのチラシ",
-  "← All messages": "← すべてのメッセージ"
+  "← All messages": "← すべてのメッセージ",
+  "Give the color as # and six letters or digits, such as #6d28d9.": "色は # と6桁の英数字で入力してください（例：#6d28d9）。",
+  "The greeting is too long.": "あいさつ文が長すぎます。",
+  "Button color (leave empty for purple)": "ボタンの色（空欄で紫）",
+  "Pick a color": "色を選ぶ",
+  "First line shown while you are here (optional)": "オンライン中に最初に表示する一文（任意）"
 }

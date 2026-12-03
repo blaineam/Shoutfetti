@@ -303,7 +303,7 @@ test('the Worker shows the app’s icon, so a visitor’s browser finds none mis
 test('the chat widget is served by the Worker, which says the owner is away and keeps a message until the computer is back', async (t) => {
   const { createSite, listConversations } = await import('../src/server/chat/chat.ts');
   const w = await world(t);
-  const site = createSite(w.db, { name: 'Main site', origins: ['https://www.example.org'] }, 't');
+  const site = createSite(w.db, { name: 'Main site', origins: ['https://www.example.org'], color: '#0a7d4b', greeting: 'Hello!' }, 't');
   await w.edge.pull();
   await w.edge.publishPages();
   const script = await w.visitor('/chat/widget.js');
@@ -311,7 +311,7 @@ test('the chat widget is served by the Worker, which says the owner is away and 
   assert.match(await script.text(), /Shoutfetti live chat/);
   const page = { origin: 'https://www.example.org', 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.9' };
   const config = await w.visitor(`/chat/api/config?key=${site.key}`, { headers: page });
-  assert.deepEqual(await config.json(), { enabled: true, online: false, business: 'Test Co' });
+  assert.deepEqual(await config.json(), { enabled: true, online: false, business: 'Test Co', color: '#0a7d4b', greeting: 'Hello!' });
   assert.equal(config.headers.get('access-control-allow-origin'), 'https://www.example.org');
   const stranger = await w.visitor(`/chat/api/config?key=${site.key}`, { headers: { ...page, origin: 'https://evil.example' } });
   assert.deepEqual(await stranger.json(), { enabled: false });

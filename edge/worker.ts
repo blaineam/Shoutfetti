@@ -249,7 +249,7 @@ async function webhook(env: Env, request: Request, now: number, path: string): P
 const MAX_CHAT = 16 * 1024;
 const CHATS_PER_HOUR = 5;
 
-interface ChatSite { key: string; origins: string[] }
+interface ChatSite { key: string; origins: string[]; color?: string; greeting?: string }
 async function chatSites(env: Env): Promise<ChatSite[]> {
   try {
     const list = JSON.parse((await meta(env, 'chat_sites')) ?? '[]') as ChatSite[];
@@ -283,9 +283,10 @@ async function chatRequest(env: Env, request: Request, now: number, path: string
   }
   const siteFor = (key: unknown) => sites.find((s) => s.key === key && originAllowed(s.origins, origin));
   if (path === '/chat/api/config' && request.method === 'GET') {
-    if (!siteFor(new URL(request.url).searchParams.get('key'))) return chatJson({ enabled: false }, 200, known);
+    const site = siteFor(new URL(request.url).searchParams.get('key'));
+    if (!site) return chatJson({ enabled: false }, 200, known);
     // Nobody can answer live from here: the owner's computer only ever calls out. A message is kept for when it does.
-    return chatJson({ enabled: true, online: false, business: (await meta(env, 'chat_business')) ?? '' }, 200, known);
+    return chatJson({ enabled: true, online: false, business: (await meta(env, 'chat_business')) ?? '', color: site.color ?? '', greeting: site.greeting ?? '' }, 200, known);
   }
   if (path === '/chat/api/start' && request.method === 'POST') {
     const raw = await limitedBody(request, MAX_CHAT);

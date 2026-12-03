@@ -1979,5 +1979,10 @@
   "{width} × {height} pixels. “Print or large” is twice as big.": "{width} × {height} 픽셀. “인쇄용 또는 대형”은 두 배 큽니다.",
   "· {when} · by {actor}": "· {when} · 작업자: {actor}",
   "← All flyers": "← 모든 전단지",
-  "← All messages": "← 모든 메시지"
+  "← All messages": "← 모든 메시지",
+  "Give the color as # and six letters or digits, such as #6d28d9.": "색상은 #과 6자리 문자·숫자로 입력하세요. 예: #6d28d9",
+  "The greeting is too long.": "인사말이 너무 깁니다.",
+  "Button color (leave empty for purple)": "버튼 색상 (비워 두면 보라색)",
+  "Pick a color": "색상 선택",
+  "First line shown while you are here (optional)": "접속 중일 때 먼저 보여줄 문구 (선택)"
 }
