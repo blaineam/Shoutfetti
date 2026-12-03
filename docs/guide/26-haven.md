@@ -9,7 +9,7 @@ Shoutfetti can publish to your **Haven circles** on a schedule: a family circle,
 
 Haven has no server that can be posted to. That is on purpose: every Haven post is sealed on one of **your own devices**, so nobody else, including Haven, can read it or send one as you. So Shoutfetti does not log in to Haven. It asks a small program, the **Haven agent**, which runs as one more device on your Haven account, to post at the scheduled time.
 
-> **The agent must exist and be running.** The agent is a separate program that belongs in the Haven project. Shoutfetti's side is written and tested against a stand-in that follows the written contract, [HAVEN-AGENT.md](../HAVEN-AGENT.md). It has **not** been tried with a real Haven agent.
+> **The agent must be running.** It is a separate program, in the Haven project (`core/haven-agent`), that follows the contract [HAVEN-AGENT.md](../HAVEN-AGENT.md). It has been tried against a throwaway Haven account and Shoutfetti's own connection code, including a lost answer and a crash. It has **not** been tried through a tunnel or `tailscale serve`, or on Linux.
 
 ## Connect
 

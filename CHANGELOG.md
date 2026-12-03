@@ -26,8 +26,8 @@ been run against the real Twilio or an email provider.
 - **Publish to Haven circles on a schedule** ([guide](docs/guide/26-haven.md), [agent contract](docs/HAVEN-AGENT.md)): each circle is an account. Words can
   go to several circles; a picture or video to one (Haven seals media to one circle's key). Shoutfetti calls a Haven agent at the time with an
   idempotency key per post and circle, so a lost answer is asked again without a second post. The address must be https or loopback, the token is
-  stored sealed, a rejected token asks to connect again, and disconnecting holds waiting posts. Tested against a stand-in agent only: **the real
-  Haven agent is not built**, and belongs in Haven's own repository.
+  stored sealed, a rejected token asks to connect again, and disconnecting holds waiting posts. The real agent is now built in Haven's own
+  repository (`core/haven-agent`) and the contract lists its extra error codes (400 and 422).
 
 ### Live chat
 - **Live chat for a website** ([guide](docs/guide/25-live-chat.md), [reference](docs/CHAT-API.md)): one script from the business's own
