@@ -150,7 +150,8 @@ export class TikTok {
           try {
             const response = await fetch(init.uploadUrl, {
               method: 'PUT', body: buffer, redirect: 'error', signal: AbortSignal.timeout(10 * 60_000),
-              headers: { 'content-type': file.mime, 'content-length': String(buffer.length), 'content-range': `bytes ${start}-${end}/${file.size}` },
+              // The length is added by the runtime. Setting it by hand as well can be refused as a duplicate on newer Node.
+              headers: { 'content-type': file.mime, 'content-range': `bytes ${start}-${end}/${file.size}` },
             });
             // 206: more to come. 201: that was the last piece.
             if (response.status === 206 || response.status === 201 || response.status === 200) {
