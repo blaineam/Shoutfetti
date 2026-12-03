@@ -24,13 +24,15 @@ export const MAX_PER_HOUR = 6;
 interface Saved {
   address: string;
   lastAt: number;
+  /** When the last automatic wake-up went, and the automatic ones in the last hour: a test press does not use these up. */
+  lastAutoAt: number;
   recent: number[];
   problem: string;
   /** When the phone last ran the shortcut within ten minutes after a wake-up: the proof that the email automation is set up. */
   answeredAt: number;
 }
 
-const saved = (db: DB): Saved => ({ address: '', lastAt: 0, recent: [], problem: '', answeredAt: 0, ...read<Partial<Saved>>(db, 'phoneWake', {}) });
+const saved = (db: DB): Saved => ({ address: '', lastAt: 0, lastAutoAt: 0, recent: [], problem: '', answeredAt: 0, ...read<Partial<Saved>>(db, 'phoneWake', {}) });
 
 export function saveWakeAddress(db: DB, address: unknown, actor: string): void {
   const text = String(address ?? '').trim();
@@ -91,7 +93,7 @@ export class PhoneWaker {
   }
 
   /** Sends one wake-up email. Throws with words for a person if it cannot. */
-  async wake(count: number): Promise<void> {
+  async wake(count: number, automatic = false): Promise<void> {
     const { db, box, clock } = this.ctx;
     const mine = saved(db);
     if (!mine.address) throw new UserError(msg('Enter the email address your iPhone should watch.'));
@@ -112,7 +114,11 @@ export class PhoneWaker {
       write(db, 'phoneWake', { ...mine, problem: (error as Error).message.slice(0, 200) });
       throw new UserError(msg('The wake-up email could not be sent. {detail}', { detail: (error as Error).message.slice(0, 200) }), 409);
     }
-    write(db, 'phoneWake', { ...mine, lastAt: now, recent: [...mine.recent.filter((t) => now - t < 3600_000), now], problem: '' });
+    // Only an automatic wake-up counts against the limits, so pressing the test button cannot hold back the real ones.
+    write(db, 'phoneWake', {
+      ...mine, lastAt: now, problem: '',
+      ...(automatic ? { lastAutoAt: now, recent: [...mine.recent.filter((t) => now - t < 3600_000), now] } : {}),
+    });
   }
 
   async tick(): Promise<void> {
@@ -127,12 +133,12 @@ export class PhoneWaker {
     const { count, oldest } = waiting(db, now);
     // Nothing waiting; or the phone has been since the oldest text was queued, so any text still here is waiting for another reason.
     if (!count || (phone.lastSeen ?? 0) > oldest || now - oldest < GRACE_MS) return;
-    if (now - mine.lastAt < MIN_GAP_MS || mine.recent.filter((t) => now - t < 3600_000).length >= MAX_PER_HOUR) return;
+    if (now - mine.lastAutoAt < MIN_GAP_MS || mine.recent.filter((t) => now - t < 3600_000).length >= MAX_PER_HOUR) return;
     try {
-      await this.wake(count);
+      await this.wake(count, true);
     } catch {
       // The reason is saved for the screen; the next try is after the gap.
-      write(db, 'phoneWake', { ...saved(db), lastAt: now });
+      write(db, 'phoneWake', { ...saved(db), lastAt: now, lastAutoAt: now });
     }
   }
 }

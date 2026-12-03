@@ -379,3 +379,16 @@ test('the wake-up email shows as working only when the phone ran the shortcut so
   await w.next();
   assert.equal(textingStatus(w.db, w.config).phone.wake.answeredAt, answered);
 });
+
+test('pressing the test button for the wake-up does not use up the automatic wake-ups', async (t) => {
+  const w = await world(t);
+  await w.prove();
+  const { sent, waker } = wakeWorld(t, w);
+  for (let i = 0; i < MAX_PER_HOUR + 2; i++) await waker.wake(0);
+  assert.equal(sent.length, MAX_PER_HOUR + 2);
+  w.person('Ana', ANA);
+  w.send('Big news!');
+  w.advance(GRACE_MS + 1000);
+  await waker.tick();
+  assert.equal(sent.length, MAX_PER_HOUR + 3, 'the real one still goes');
+});
