@@ -351,3 +351,31 @@ test('a text from a friend that merely contains a keyword is not kept, while a c
   // And someone who was texted is known, even if they are not in the contacts any more.
   await w.prove();
 });
+
+test('each automation is shown as working only once it has been seen to fire', async (t) => {
+  const w = await world(t);
+  assert.deepEqual(textingStatus(w.db, w.config).phone.heardWords, []);
+  await w.next();
+  await w.call('incoming', { from: BO, body: 'HELP' });
+  await w.call('incoming', { from: BO, body: 'Yes, see you at five' });
+  await w.call('incoming', { from: BO, body: 'stop' });
+  assert.deepEqual(textingStatus(w.db, w.config).phone.heardWords.sort(), ['help', 'stop']);
+  // Ordinary words are not a keyword, so they prove nothing about an automation.
+  assert.ok(!textingStatus(w.db, w.config).phone.heardWords.includes('yes'));
+});
+
+test('the wake-up email shows as working only when the phone ran the shortcut soon after one was sent', async (t) => {
+  const w = await world(t);
+  await w.prove();
+  const { waker } = wakeWorld(t, w);
+  assert.equal(textingStatus(w.db, w.config).phone.wake.answeredAt, 0);
+  await waker.wake(1);
+  w.advance(20_000);
+  await w.next();
+  const answered = textingStatus(w.db, w.config).phone.wake.answeredAt;
+  assert.ok(answered > 0, 'the run came right after the wake-up');
+  // A run long afterwards, with no new wake-up, does not move it.
+  w.advance(3600_000);
+  await w.next();
+  assert.equal(textingStatus(w.db, w.config).phone.wake.answeredAt, answered);
+});

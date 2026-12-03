@@ -44,10 +44,12 @@ export interface PhoneStatus {
   lastSeen: number;
   /** When the phone last passed on a reply, or 0. Replies and STOPs only count once this has happened. */
   heardAt: number;
+  /** The keywords (stop, join, yes, help, start) the phone's message automations have passed on, each proof that one is set up. */
+  heardWords: string[];
   /** Texts waiting for the phone to pick them up. */
   waiting: number;
   /** Waking the iPhone by email when texts are waiting. */
-  wake: { address: string; ready: boolean; from: string; lastAt: number; problem: string };
+  wake: { address: string; ready: boolean; from: string; lastAt: number; problem: string; answeredAt: number };
   /** Texts the phone has taken and not yet reported on. */
   withPhone: number;
   /** Where the phone sends its requests. */

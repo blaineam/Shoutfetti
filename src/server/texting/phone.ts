@@ -13,7 +13,7 @@ import type { PhoneStatus } from '../../shared/texting.ts';
 import { audit, type DB } from '../db.ts';
 import { normalizePhone } from '../normalize.ts';
 import { keywordOf } from './keywords.ts';
-import { wakeStatus } from './phone-wake.ts';
+import { noteRun, wakeStatus } from './phone-wake.ts';
 import { checkRunHealth } from './sender.ts';
 import { read, write } from './settings.ts';
 import type { IncomingText, TextingContext } from './sender.ts';
@@ -38,6 +38,8 @@ interface Saved {
   pairedAt: number;
   lastSeen: number;
   heardAt: number;
+  /** Which keywords the phone's message automations have passed on (lower case): the proof each one is set up. */
+  heardWords?: string[];
 }
 
 const hash = (key: string) => createHash('sha256').update(key).digest('hex');
@@ -75,7 +77,7 @@ export function phoneStatus(db: DB, address: string): PhoneStatus {
   const count = (status: string) =>
     Number(db.prepare("SELECT count(*) AS n FROM outbox WHERE status = ? AND (kind != 'campaign' OR run_id IN (SELECT id FROM runs WHERE state IN ('scheduled','sending')))").get(status)!.n);
   return {
-    paired: Boolean(found), lastSeen: found?.lastSeen ?? 0, heardAt: found?.heardAt ?? 0,
+    paired: Boolean(found), lastSeen: found?.lastSeen ?? 0, heardAt: found?.heardAt ?? 0, heardWords: found?.heardWords ?? [],
     waiting: count('queued'), withPhone: count('sending'), address, wake: wakeStatus(db),
   };
 }
@@ -148,6 +150,9 @@ export async function hearReply(ctx: TextingContext, input: { from?: unknown; bo
     .all(from, ctx.clock() - 15 * 60_000).some((row) => mine === squash(String(row.body)) || mine.startsWith(squash(String(row.body))));
   if (echoed) return false;
   touch(ctx.db, 'heardAt', ctx.clock());
+  const word = keywordOf(body);
+  const now = saved(ctx.db);
+  if (word && now && !(now.heardWords ?? []).includes(word)) write(ctx.db, 'phone', { ...now, heardWords: [...(now.heardWords ?? []), word] });
   // The iPhone's message automations fire on any text that merely contains a word like YES or STOP, so a friend's "yes, see you at
   // five" arrives here too. A message from someone who is not a customer, and is not a keyword on its own, is none of Shoutfetti's
   // business: it is not stored, shown or forwarded. (It still proves the automation reaches Shoutfetti, which is counted above.)
@@ -164,4 +169,7 @@ export async function hearReply(ctx: TextingContext, input: { from?: unknown; bo
   return true;
 }
 
-export const markSeen = (db: DB, at: number) => touch(db, 'lastSeen', at);
+export const markSeen = (db: DB, at: number) => {
+  touch(db, 'lastSeen', at);
+  noteRun(db, at);
+};

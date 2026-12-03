@@ -26,9 +26,11 @@ interface Saved {
   lastAt: number;
   recent: number[];
   problem: string;
+  /** When the phone last ran the shortcut within ten minutes after a wake-up: the proof that the email automation is set up. */
+  answeredAt: number;
 }
 
-const saved = (db: DB): Saved => ({ address: '', lastAt: 0, recent: [], problem: '', ...read<Partial<Saved>>(db, 'phoneWake', {}) });
+const saved = (db: DB): Saved => ({ address: '', lastAt: 0, recent: [], problem: '', answeredAt: 0, ...read<Partial<Saved>>(db, 'phoneWake', {}) });
 
 export function saveWakeAddress(db: DB, address: unknown, actor: string): void {
   const text = String(address ?? '').trim();
@@ -49,7 +51,15 @@ const fromAddress = (db: DB): string => {
 export function wakeStatus(db: DB) {
   const now = saved(db);
   const ready = Boolean(savedServer(db, 'smtp') && fromAddress(db));
-  return { address: now.address, ready, from: ready ? fromAddress(db) : '', lastAt: now.lastAt, problem: now.problem };
+  return { address: now.address, ready, from: ready ? fromAddress(db) : '', lastAt: now.lastAt, problem: now.problem, answeredAt: now.answeredAt };
+}
+
+/** The phone has run the shortcut. If that came soon after a wake-up, the email automation works. */
+export function noteRun(db: DB, now: number): void {
+  const mine = saved(db);
+  if (mine.lastAt && now >= mine.lastAt && now - mine.lastAt < 10 * 60 * 1000 && mine.answeredAt < mine.lastAt) {
+    write(db, 'phoneWake', { ...mine, answeredAt: now });
+  }
 }
 
 export interface WakeContext {

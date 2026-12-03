@@ -63,6 +63,8 @@ Why one word each? An automation that runs on every message would start the shor
 
 Shoutfetti will not let you switch texting on until it has heard a message this way.
 
+**Apple does not let a shortcut make its own automations.** Importing the shortcut gives you the steps, not the triggers that start it, so each automation here (and the email one below) is made by hand in Shortcuts. To save you guessing, the **Setup check** on the **Your iPhone** card shows a tick for each one **only after Shoutfetti has seen it fire**: one for each of STOP, JOIN, YES, HELP and START, and one for the wake-up email. A missing tick says what to do.
+
 ## Step 5 (optional): Run it by itself
 
 You can tap the shortcut whenever you send. To have it run at set times, make an automation in Shortcuts with **Time of Day**, for example 10:00 and 15:00, that runs the Shoutfetti shortcut. Texts and sign-up confirmations wait until the shortcut next runs, so a few set times keep waits short.

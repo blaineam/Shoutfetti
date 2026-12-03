@@ -7,6 +7,7 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 been run against the real Twilio or an email provider.
 
 ### iPhone sending: pictures, false starts, echoes and the composer
+- **Setup check** on the iPhone card: a tick for the shortcut, for each message automation (STOP, JOIN, YES, HELP, START) and for the wake-up email, each shown only once Shoutfetti has seen it fire. iOS cannot create automations from a shortcut file, so they are made by hand; this shows which are missing.
 - **A flyer goes as a picture, not a link.** The shortcut fetches the picture from Shoutfetti with its key and attaches it to the message, so it needs no public address (the address in testing was on a private network, which is why the link did not load). A second plain loop in the shortcut, not nested. A shortcut that does not announce it can do this is still given a link. Reinstall the shortcut for pictures.
 - **Texts that merely contain a keyword are no longer kept.** A friend's "yes, see you at five" starts the Message automation; Shoutfetti now drops anything from someone who is not a customer unless it is a bare keyword.
 - **Texting your own number is not a reply.** The echo Messages shows is recognised as Shoutfetti's own words and ignored, so a test no longer lands in the inbox flagged as a request to stop.

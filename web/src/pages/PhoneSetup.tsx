@@ -46,6 +46,25 @@ export function PhoneSetup({ status, onChange }: { status: TextingStatus; onChan
             <li>{phone.heardAt ? t('It last passed on a reply {when}.', { when: when(phone.heardAt) }) : t('It has not passed on a reply yet.')}</li>
             <li>{t('{waiting} text(s) waiting for it, {withPhone} taken and not yet reported.', { waiting: phone.waiting, withPhone: phone.withPhone })}</li>
           </ul>
+          <div className="notice">
+            <p><strong>{t('Setup check')}</strong></p>
+            <p className="muted">{t('Apple does not let a shortcut make its own automations, so each one is made by hand in Shortcuts. A tick appears only when Shoutfetti has seen it work.')}</p>
+            <ul className="list">
+              <li>{phone.lastSeen ? '✓ ' : '○ '}{phone.lastSeen ? t('The shortcut has run on your iPhone.') : t('The shortcut has not run yet. Run it once.')}</li>
+              {(['stop', 'join', 'yes', 'help', 'start'] as const).map((word) => (
+                <li key={word}>{phone.heardWords.includes(word) ? '✓ ' : '○ '}
+                  {phone.heardWords.includes(word)
+                    ? t('Message automation for {word}: working.', { word: word.toUpperCase() })
+                    : t('Message automation for {word}: not seen yet. Have someone text your number {word}.', { word: word.toUpperCase() })}
+                </li>
+              ))}
+              <li>{phone.wake.answeredAt ? '✓ ' : '○ '}
+                {phone.wake.answeredAt
+                  ? t('Wake-up email: your iPhone ran the shortcut {when}, after a wake-up.', { when: when(phone.wake.answeredAt) })
+                  : phone.wake.address ? t('Wake-up email: not seen working yet. Send a wake-up below, then make the Email automation.') : t('Wake-up email: not set up (optional).')}
+              </li>
+            </ul>
+          </div>
           {fresh ? (
             <div className="notice good">
               <p><strong>{t('Set up your iPhone')}</strong></p>
