@@ -106,5 +106,10 @@
   "Your email, so we can reply": "您的邮箱，方便我们回复",
   "Your message": "您的消息",
   "Your name (optional)": "您的姓名（可选）",
-  "{business} is away right now. Leave a message and you will get a reply by email.": "{business}目前不在。请留言，我们会通过邮件回复您。"
+  "{business} is away right now. Leave a message and you will get a reply by email.": "{business}目前不在。请留言，我们会通过邮件回复您。",
+  "You said": "你说",
+  "{business} said": "{business}说",
+  "New message from {business}": "来自{business}的新消息",
+  "Reply": "回复",
+  "New message": "新消息"
 }

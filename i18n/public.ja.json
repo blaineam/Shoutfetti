@@ -106,5 +106,10 @@
   "Your email, so we can reply": "返信先のメールアドレス",
   "Your message": "メッセージ",
   "Your name (optional)": "お名前（任意）",
-  "{business} is away right now. Leave a message and you will get a reply by email.": "{business}は現在不在です。メッセージを残していただければ、メールで返信します。"
+  "{business} is away right now. Leave a message and you will get a reply by email.": "{business}は現在不在です。メッセージを残していただければ、メールで返信します。",
+  "You said": "あなた",
+  "{business} said": "{business}",
+  "New message from {business}": "{business}から新しいメッセージ",
+  "Reply": "返信",
+  "New message": "新しいメッセージ"
 }

@@ -23,6 +23,11 @@ export function widgetWords(language: Language): Record<string, string> {
     hp: tr(language, 'Leave this empty'),
     thanksAway: tr(language, 'Thank you. Your message was sent, and you will get a reply by email.'),
     failed: tr(language, 'That could not be sent. Check your connection and try again.'),
+    youSaid: tr(language, 'You said'),
+    theySaid: tr(language, '{business} said', HOLD),
+    newMessage: tr(language, 'New message from {business}', HOLD),
+    reply: tr(language, 'Reply'),
+    newMessageNoName: tr(language, 'New message'),
     ended: tr(language, 'That conversation has ended. You can start a new one below.'),
   };
 }

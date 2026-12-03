@@ -84,8 +84,10 @@
     '.check{flex-direction:row;align-items:flex-start;gap:10px;font-weight:400}.check input{width:22px;height:22px;margin:1px 0 0;flex:none}' +
     '.row{display:flex;gap:8px;align-items:flex-end}.row textarea{flex:1;min-height:44px;max-height:120px}' +
     '.send{min-height:44px;padding:0 16px;border:0;border-radius:9px;background:var(--accent);color:var(--on);font-weight:700;cursor:pointer}.send:disabled{opacity:.55;cursor:default}' +
-    '.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}' +
-    '@media (max-width:480px){.panel{position:fixed;inset:0;width:auto;max-width:none;height:100vh;height:100dvh;max-height:none;border-radius:0;border:0}.w{bottom:12px;' + (left ? 'left' : 'right') + ':12px}}' +
+    '.hp,.sr{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}' +
+    '@media (max-width:480px),(max-height:480px){.panel{position:fixed;inset:0;width:auto;max-width:none;height:100vh;height:100dvh;max-height:none;border-radius:0;border:0;padding-top:env(safe-area-inset-top)}.panel form{padding-bottom:max(14px,env(safe-area-inset-bottom))}.head{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}}' +
+    '@media (max-width:480px){.w{bottom:max(12px,env(safe-area-inset-bottom));' + (left ? 'left' : 'right') + ':max(12px,env(safe-area-inset-' + (left ? 'left' : 'right') + '))}}' +
+    '@media (forced-colors:active){.launch,.send,.x,.m,.panel,input,textarea{border:1px solid CanvasText}.badge{border:1px solid CanvasText}}' +
     '@media (prefers-reduced-motion:no-preference){.m{animation:in .15s ease-out}@keyframes in{from{opacity:0;transform:translateY(4px)}}}';
   var styleEl = document.createElement('style');
   styleEl.textContent = css;
@@ -114,6 +116,8 @@
   panel.appendChild(el('div', { class: 'head' }, [title, closeBtn]));
   panel.appendChild(log);
   panel.appendChild(bottom);
+  var announce = el('div', { class: 'sr', role: 'status', 'aria-live': 'polite' });
+  wrap.appendChild(announce);
   wrap.appendChild(panel);
   wrap.appendChild(launcher);
   root.appendChild(wrap);
@@ -130,7 +134,8 @@
   function bubble(m) {
     messages.push(m);
     if (!rendered) return;
-    var n = el('div', { class: 'm ' + (m.sender === 'visitor' ? 'me' : 'them'), text: m.body });
+    var mine = m.sender === 'visitor';
+    var n = el('div', { class: 'm ' + (mine ? 'me' : 'them') }, [el('span', { class: 'sr', text: (mine ? say('youSaid') : business() ? say('theySaid', business()) : say('reply')) + ': ' }), document.createTextNode(m.body)]);
     log.appendChild(n);
     scroll();
   }
@@ -196,6 +201,8 @@
     if (first) bubble({ sender: 'visitor', body: first });
     if (leftMessage) log.appendChild(el('p', { class: 'note', text: say('thanksAway', business()) }));
     drawComposer();
+    var again = bottom.querySelector('textarea');
+    if (again) again.focus();
     poll();
   }
   function drawComposer(notice) {
@@ -241,7 +248,7 @@
           if (m.sender === 'visitor' && messages.some(function (x) { return x.id === m.id; })) return;
           if (m.sender === 'visitor' && messages.length && !messages[messages.length - 1].id && messages[messages.length - 1].body === m.body) { messages[messages.length - 1].id = m.id; return; }
           bubble(m);
-          if (m.sender === 'owner' && !open) unseen++;
+          if (m.sender === 'owner' && !open) { unseen++; announce.textContent = ''; announce.textContent = (business() ? say('newMessage', business()) : say('newMessageNoName')); }
         });
         if (fresh.length) save(state);
         setBadge();

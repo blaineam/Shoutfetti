@@ -106,5 +106,10 @@
   "Your email, so we can reply": "답장을 받을 이메일",
   "Your message": "메시지",
   "Your name (optional)": "이름 (선택)",
-  "{business} is away right now. Leave a message and you will get a reply by email.": "{business}은(는) 지금 자리에 없습니다. 메시지를 남기시면 이메일로 답변드립니다."
+  "{business} is away right now. Leave a message and you will get a reply by email.": "{business}은(는) 지금 자리에 없습니다. 메시지를 남기시면 이메일로 답변드립니다.",
+  "You said": "내 메시지",
+  "{business} said": "{business}의 메시지",
+  "New message from {business}": "{business}의 새 메시지",
+  "Reply": "답변",
+  "New message": "새 메시지"
 }

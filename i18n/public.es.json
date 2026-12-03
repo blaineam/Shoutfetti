@@ -106,5 +106,10 @@
   "Your email, so we can reply": "Tu correo, para poder responderte",
   "Your message": "Tu mensaje",
   "Your name (optional)": "Tu nombre (opcional)",
-  "{business} is away right now. Leave a message and you will get a reply by email.": "{business} no está ahora mismo. Deja un mensaje y recibirás una respuesta por correo."
+  "{business} is away right now. Leave a message and you will get a reply by email.": "{business} no está ahora mismo. Deja un mensaje y recibirás una respuesta por correo.",
+  "You said": "Usted dijo",
+  "{business} said": "{business} dijo",
+  "New message from {business}": "Mensaje nuevo de {business}",
+  "Reply": "Respuesta",
+  "New message": "Mensaje nuevo"
 }

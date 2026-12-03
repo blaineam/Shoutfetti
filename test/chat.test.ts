@@ -18,9 +18,9 @@ import { confirmEmail } from '../src/server/email/signup.ts';
 import { makeToken } from '../src/server/email/tokens.ts';
 import { SecretBox } from '../src/server/secrets.ts';
 import { saveSettings } from '../src/server/settings.ts';
-import { widgetScript } from '../src/server/chat/widget.ts';
+import { widgetScript, widgetWords } from '../src/server/chat/widget.ts';
 import { type Hours, withinHours, chatTranscript, filterConversations } from '../src/shared/chat.ts';
-import { LANGUAGES } from '../src/shared/i18n/core.ts';
+import { type Language, LANGUAGES } from '../src/shared/i18n/core.ts';
 
 const ORIGIN = 'https://shop.example.com';
 const SITE = 'https://www.example.org';
@@ -462,4 +462,16 @@ test('sign-ups from the API are capped for one address, and an oversized one is 
   // Wording far longer than anyone saw next to a box is refused.
   const huge = await post({ ...GOOD, consentText: 'a'.repeat(5000) });
   assert.equal(huge.status, 400);
+});
+
+test('the widget names who said what, announces a reply while closed, and fits a phone with a notch and a short landscape screen', () => {
+  const script = widgetScript();
+  for (const language of Object.keys(LANGUAGES)) {
+    const words = widgetWords(language as Language);
+    for (const k of ['youSaid', 'theySaid', 'newMessage', 'reply', 'newMessageNoName']) assert.ok(words[k] && words[k] !== k, `${language} ${k}`);
+  }
+  assert.ok(script.includes("role: 'status'"), 'a reply is announced even while the chat is shut');
+  assert.match(script, /safe-area-inset-bottom/);
+  assert.match(script, /max-height:480px/, 'a phone on its side gets the full screen');
+  assert.match(script, /forced-colors:active/);
 });

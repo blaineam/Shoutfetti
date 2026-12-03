@@ -37,8 +37,8 @@ Add these attributes to the script tag. All are optional.
 ### What it does
 
 - **One script, one address.** The widget talks only to the address it was loaded from. It makes no request to any other site, loads no font or image from anywhere, and sets no cookies. It remembers an open conversation in the page's own browser storage.
-- **Accessible.** The button and the chat window have names for screen readers, new messages are announced, everything works with the keyboard (Escape closes the chat, Tab stays inside it), targets are at least 44 pixels, and it follows the device's light or dark setting and its reduced-motion setting.
-- **Mobile.** On a narrow screen the chat fills it.
+- **Accessible.** The button and the chat window have names for screen readers, each message says who wrote it, a reply is announced even while the chat is shut, focus moves to the message box after the first message, everything works with the keyboard (Escape closes the chat, Tab stays inside it), targets are at least 44 pixels, and it follows the device's light or dark setting, its reduced-motion setting and high-contrast mode.
+- **Mobile.** On a narrow screen, or a phone turned on its side, the chat fills the screen, and keeps clear of the notch, the rounded corners and the home bar.
 - **Nine languages.** The wording is inside the script.
 - **While you are there**, the visitor can write at once, and your reply appears as you send it.
 - **While you are away**, the visitor is asked for a message and an email address, and the message is kept for you to read later. You are *away* when you press **Mark me away**, when it is outside your opening hours, or when no signed-in Shoutfetti window is open.
