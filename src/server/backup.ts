@@ -20,9 +20,11 @@ export const keyPath = (dataDir: string) => join(dataDir, 'backup.key');
 
 export function backupKey(dataDir: string): Buffer {
   const path = keyPath(dataDir);
-  if (!existsSync(path)) {
-    mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+  mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+  try {
     writeFileSync(path, randomBytes(32).toString('hex') + '\n', { mode: 0o600, flag: 'wx' });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error; // another process made it first: use that one
   }
   return readKey(path);
 }

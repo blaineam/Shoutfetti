@@ -251,7 +251,7 @@ test('setup: clear stops for an old Node, a missing tunnel program, a failed bui
   old.system.nodeVersion = 'v22.9.0';
   await assert.rejects(runSetup(old.system), /Node\.js 24/);
   const without = computer({ answers: ['3', 'desk.example.com'], programs: [], platform: 'linux' });
-  await assert.rejects(runSetup(without.system), /developers\.cloudflare\.com/);
+  await assert.rejects(runSetup(without.system), (error: Error) => error.message.includes('developers.cloudflare.com'));
   const broken = computer({ answers: ['1'], platform: 'linux', fail: 'npm run build' });
   await assert.rejects(runSetup(broken.system), SetupStopped);
   const dead = computer({ answers: ['1'], platform: 'linux', up: () => false });

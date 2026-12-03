@@ -48,7 +48,8 @@ export function App() {
   const [more, setMore] = useState(false);
   const refresh = () => api<NonNullable<typeof status>>('/api/auth/status').then(setStatus, (e) => setError(message(e)));
   // "social/new" opens the Social page with its "new" action.
-  const [page = '', action = ''] = route.split('/');
+  const [page = '', rawAction = ''] = route.split('/');
+  const action = /^[a-z-]{0,32}$/.test(rawAction) ? rawAction : ''; // only a plain word reaches a page
 
   useEffect(() => {
     void refresh();

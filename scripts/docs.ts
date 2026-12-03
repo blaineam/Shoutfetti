@@ -14,6 +14,23 @@ import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { DOCS_CSS, DOCS_JS, THEME_JS } from './docs-assets.ts';
 import { anchorsOf, escapeHtml, plain, render, type Heading } from './docs-markdown.ts';
 
+/** What a path is, or nothing when it is missing (one call, so the file cannot change between a check and a use). */
+function statOrUndefined(path: string): ReturnType<typeof statSync> | undefined {
+  try {
+    return statSync(path);
+  } catch {
+    return undefined;
+  }
+}
+
+function readTextOrUndefined(path: string): string | undefined {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch {
+    return undefined;
+  }
+}
+
 const root = resolve(import.meta.dirname, '..');
 const guideDir = join(root, 'docs', 'guide');
 const REPO = 'https://github.com/blaineam/Shoutfetti';
@@ -102,12 +119,16 @@ function build(out: string): { problems: string[]; pages: Page[]; files: number 
       return `${pageUrl(guide)}${tail}`;
     }
     const rel = relative(root, resolved);
-    if (rel.startsWith('..') || !existsSync(resolved)) {
+    const info = rel.startsWith('..') ? undefined : statOrUndefined(resolved);
+    if (!info) {
       problems.push(`${page.slug}: broken link ${target}`);
       return target;
     }
-    const isDir = statSync(resolved).isDirectory();
-    if (!isDir && resolved.endsWith('.md') && frag && !anchorsOf(readFileSync(resolved, 'utf8')).has(frag)) problems.push(`${page.slug}: ${target} has no heading #${frag}`);
+    const isDir = info.isDirectory();
+    if (!isDir && resolved.endsWith('.md') && frag) {
+      const text = readTextOrUndefined(resolved);
+      if (text === undefined || !anchorsOf(text).has(frag)) problems.push(`${page.slug}: ${target} has no heading #${frag}`);
+    }
     return `${REPO}/${isDir ? 'tree' : 'blob'}/main/${rel.split(sep).join('/')}${tail}`;
   }
 

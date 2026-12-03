@@ -43,7 +43,7 @@ type Row = Record<string, any>;
 /** The business's own time zone: the first one chosen for sending hours. */
 export const zoneOf = (db: DB): string => textingSettings(db).timeZones[0] ?? 'America/New_York';
 
-function toSchedule(db: DB, r: Row, at: number): Schedule {
+function toSchedule(db: DB, r: Row): Schedule {
   const rule = JSON.parse(String(r.rule)) as Rule;
   const campaign = db.prepare('SELECT name, channel FROM campaigns WHERE id = ?').get(r.campaign_id);
   const history = db.prepare('SELECT due_at, at, state, note, queued FROM schedule_runs WHERE schedule_id = ? ORDER BY due_at DESC LIMIT 5').all(r.id)
@@ -56,17 +56,16 @@ function toSchedule(db: DB, r: Row, at: number): Schedule {
     upcoming: enabled ? [Number(r.next_at), ...upcoming(rule, Number(r.next_at), zoneOf(db), UPCOMING_SHOWN - 1, ends)].filter((t) => t <= ends).slice(0, UPCOMING_SHOWN) : [],
     history,
   };
-  void at;
 }
 
-export function listSchedules(db: DB, at: number): Schedule[] {
-  return db.prepare('SELECT * FROM schedules WHERE workspace_id = 1 ORDER BY enabled DESC, next_at, id').all().map((r) => toSchedule(db, r, at));
+export function listSchedules(db: DB, _at: number): Schedule[] {
+  return db.prepare('SELECT * FROM schedules WHERE workspace_id = 1 ORDER BY enabled DESC, next_at, id').all().map((r) => toSchedule(db, r));
 }
 
-export function getSchedule(db: DB, id: number, at: number): Schedule {
+export function getSchedule(db: DB, id: number, _at: number): Schedule {
   const row = db.prepare('SELECT * FROM schedules WHERE id = ? AND workspace_id = 1').get(id);
   if (!row) throw new UserError(msg('That repeating send no longer exists.'), 404);
-  return toSchedule(db, row, at);
+  return toSchedule(db, row);
 }
 
 export interface ScheduleInput {

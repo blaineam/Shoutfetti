@@ -17,6 +17,9 @@ been run against the real Twilio or an email provider.
 - **Newsletter sign-up API**: `POST /api/public/newsletter` with a token that has only the new **Newsletter sign-ups only** permission.
   It records the consent text, time, source and tags, sends the usual confirmation, and never opts anyone in itself. Tested.
 
+### Code-scanning fixes
+- Key files are created in one step that fails if they already exist (no check-then-write gap), the docs checker and `service` read files without a separate existence check, web links and picture addresses are encoded, only a plain word reaches a page as its action, the tests match web addresses exactly, and a dead statement is gone. No behaviour change; all tests pass.
+
 ### Short links
 - **Short links on the business's own address** ([guide](docs/guide/24-short-links.md)): `https://your-address/l/abc123` goes to a long
   link, and clicks are counted. A **Short links** page makes, lists and deletes them. A text can have its long links made short as the

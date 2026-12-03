@@ -86,7 +86,7 @@ export function Bulk({ embedded = false }: { embedded?: boolean }) {
         </div>
         <p className="row">
           <button className="primary" disabled={!file || busy} onClick={() => show([])}>{t('Preview')}</button>
-          <a className="button" href={`/api/bulk/${kind}/template.csv`} download>{t('Download a template')}</a>
+          <a className="button" href={`/api/bulk/${encodeURIComponent(kind)}/template.csv`} download>{t('Download a template')}</a>
           {!embedded && <a className="button" href="/api/export/contacts.csv" download>{t('Export all contacts')}</a>}
         </p>
         <p className="muted">{t('Nothing changes until you check the preview and apply it. A file can never opt anyone in.')}</p>

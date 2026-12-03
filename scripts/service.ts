@@ -1,7 +1,7 @@
 // "npm start", "npm run stop" and "npm run status": Shoutfetti in the background. It starts when
 // you sign in and restarts if it stops, and no Terminal window has to stay open.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { newSetupCode } from '../src/server/auth.ts';
 import { loadConfig } from '../src/server/config.ts';
@@ -20,7 +20,12 @@ const prefix = process.env.SHOUTFETTI_DATA ? `SHOUTFETTI_DATA="${config.dataDir}
 /** Remembers the address and port, so they need not be typed again. */
 function remember(): void {
   const file = join(config.dataDir, 'config.json');
-  const before = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+  let before = {};
+  try {
+    before = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
   mkdirSync(config.dataDir, { recursive: true, mode: 0o700 });
   writeFileSync(file, `${JSON.stringify({ ...before, origin: config.origin, port: config.port }, null, 2)}\n`, { mode: 0o600 });
 }

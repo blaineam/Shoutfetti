@@ -1,6 +1,6 @@
 // Provider credentials are encrypted with a key kept in a file beside the database, not inside it.
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { UserError } from './normalize.ts';
 import { msg } from '../shared/i18n/core.ts';
@@ -14,9 +14,11 @@ export class SecretBox {
 
   static fromDataDir(dataDir: string): SecretBox {
     const path = join(dataDir, 'secrets.key');
-    if (!existsSync(path)) {
-      mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+    mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+    try {
       writeFileSync(path, randomBytes(32).toString('hex') + '\n', { mode: 0o600, flag: 'wx' });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error; // another process made it first: use that one
     }
     return new SecretBox(Buffer.from(readFileSync(path, 'utf8').trim(), 'hex'));
   }

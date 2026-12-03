@@ -133,7 +133,7 @@ function Templates({ onPick, onClose }: { onPick: (d: FlyerDraft) => void; onClo
       <div className="thumbs" style={{ ['--shape' as string]: `${FORMATS[format].width} / ${FORMATS[format].height}` }}>
         {shown?.map((design) => (
           <button key={design.key} onClick={() => onPick({ id: null, name: design.name, doc: design.doc })}>
-            <img className={clear ? 'clear' : ''} style={{ objectFit: 'contain' }} src={`/api/flyer-templates/${design.key}/image.jpg?${query}`} alt="" loading="lazy" />
+            <img className={clear ? 'clear' : ''} style={{ objectFit: 'contain' }} src={`/api/flyer-templates/${encodeURIComponent(design.key)}/image.jpg?${query}`} alt="" loading="lazy" />
             <span>{design.name}</span>
           </button>
         ))}

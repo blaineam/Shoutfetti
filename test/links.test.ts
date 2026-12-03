@@ -17,6 +17,8 @@ import { saveSettings } from '../src/server/settings.ts';
 import { saveTextingSettings } from '../src/server/texting/settings.ts';
 
 const ORIGIN = 'https://shop.example.com';
+/** The text with every character that means something in a pattern turned into a plain one. */
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const LONG = 'https://www.example.com/products/spring-collection/very-long-name-for-a-wreath?utm_source=text&utm_campaign=spring-2027';
 
 function world(t: TestContext) {
@@ -70,7 +72,7 @@ test('words have their long links made short, and short ones, punctuation and ot
   const w = world(t);
   const result = shortenText(w.db, `Spring is here! See ${LONG}. Or www.short.com and https://a.co/x too.`);
   assert.equal(result.changed.length, 1);
-  assert.match(result.text, new RegExp(`See ${ORIGIN.replace(/\./g, '\\.')}/l/[A-Za-z0-9]{6}\\. Or www\\.short\\.com and https://a\\.co/x too\\.`), 'the full stop after the link stays');
+  assert.match(result.text, new RegExp(`^Spring is here! See ${escapeRegExp(ORIGIN)}/l/[A-Za-z0-9]{6}\\. Or www\\.short\\.com and https://a\\.co/x too\\.$`), 'the full stop after the link stays');
   assert.ok(result.saved > 50);
   const again = shortenText(w.db, result.text);
   assert.equal(again.text, result.text, 'already short');

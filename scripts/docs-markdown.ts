@@ -51,7 +51,7 @@ export interface RenderOptions {
 
 const MARKER = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
 const FENCE = /^(\s*)(`{3,}|~{3,})\s*([\w-]*)\s*$/;
-const COMMENT = /^\s*<!--.*-->\s*$/;
+const COMMENT = /^\s*<!--[\s\S]*-->\s*$/;
 const indentOf = (line: string): number => line.length - line.trimStart().length;
 const cells = (row: string): string[] => row.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
 const isTableRule = (line: string | undefined): boolean => line !== undefined && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(line) && line.includes('-');

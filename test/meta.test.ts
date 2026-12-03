@@ -187,7 +187,7 @@ test('Instagram is made ready ahead of time and published at the time, once', as
   assert.equal(w.meta.state.published.length, 1, 'never published twice');
   const post = getPost(w.db, 1);
   assert.equal(post.state, 'published');
-  assert.match(post.results[0]!.url, /instagram\.com/);
+  assert.equal(new URL(post.results[0]!.url).hostname.endsWith('instagram.com'), true);
 });
 
 test('an Instagram carousel and a Reel are made the way Instagram asks', async (t) => {
