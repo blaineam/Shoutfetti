@@ -15,6 +15,7 @@ been run against the real Twilio or an email provider.
   rate and size limits, a honeypot, blocked emails, domains and words, retention (90 days unless changed) and deleting a conversation.
   A visitor's email is never a contact, and never a text opt-in, unless they ask for news and press the confirm link.
 - **Find a conversation**: the Chat screen can show open, unread, left-message or closed conversations, and search by name, email, words, website or page. A closed conversation returns to Open when something new arrives.
+- **Keep a conversation**: a button on each conversation saves it as a plain text file, oldest message first, for records or to send on.
 - **Newsletter sign-up API**: `POST /api/public/newsletter` with a token that has only the new **Newsletter sign-ups only** permission.
   It records the consent text, time, source and tags, sends the usual confirmation, and never opts anyone in itself. Tested.
 

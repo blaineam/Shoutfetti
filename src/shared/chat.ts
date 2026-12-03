@@ -26,3 +26,14 @@ export function filterConversations<T extends Findable>(list: readonly T[], filt
     return words.every((w) => hay.includes(w));
   });
 }
+
+/** A conversation as plain text to keep or send, oldest first. `who` and `you` are how each side is named; times are formatted by the caller. */
+export function chatTranscript(
+  head: { who: string; email: string; site: string; page: string },
+  lines: ReadonlyArray<{ sender: 'visitor' | 'owner'; body: string; at: number }>,
+  names: { visitor: string; owner: string }, time: (at: number) => string,
+): string {
+  const top = [head.who, head.email, head.site, head.page].filter(Boolean).join(' · ');
+  const body = lines.map((l) => `[${time(l.at)}] ${l.sender === 'owner' ? names.owner : names.visitor}: ${l.body.replace(/\r?\n/g, '\n    ')}`);
+  return `${top}\n\n${body.join('\n')}\n`;
+}

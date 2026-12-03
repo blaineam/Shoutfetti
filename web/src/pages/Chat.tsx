@@ -1,9 +1,9 @@
-import { ArrowLeft, Bell, Check, Copy, Trash2 } from 'lucide-react';
+import { ArrowLeft, Bell, Check, Copy, Download, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, message, useLoad } from '../api.ts';
-import { Avatar, ErrorNote, PageHead, Tabs, useAction, when } from '../ui.tsx';
+import { Avatar, ErrorNote, PageHead, Tabs, download, useAction, when } from '../ui.tsx';
 import { t } from '../i18n.ts';
-import { type ChatFilter, filterConversations } from '../../../src/shared/chat.ts';
+import { type ChatFilter, chatTranscript, filterConversations } from '../../../src/shared/chat.ts';
 
 interface Site { id: number; name: string; key: string; origins: string[]; enabled: boolean; retainDays: number }
 interface Summary {
@@ -149,6 +149,11 @@ function Thread({ summary, onBack, reload, onGone, version }: { summary: Summary
           <button type="button" className="danger" disabled={busy} onClick={() => {
             if (confirm(t('Block this visitor? Their messages will be refused from now on.'))) void run(async () => { await api(`/api/chat/conversations/${summary.id}/block`, 'POST', {}); await reload(); });
           }}>{t('Block')}</button>
+          <button type="button" aria-label={t('Save as a text file')} title={t('Save as a text file')} onClick={() => download(
+            `chat-${summary.id}.txt`,
+            chatTranscript({ who, email: summary.email, site: summary.siteName, page: summary.page }, lines, { visitor: who, owner: t('You') }, when),
+            'text/plain',
+          )}><Download aria-hidden="true" /></button>
           <button type="button" className="danger" aria-label={t('Delete')} disabled={busy} onClick={() => {
             if (confirm(t('Delete this conversation and everything in it? This cannot be undone.'))) void run(async () => { await api(`/api/chat/conversations/${summary.id}`, 'DELETE'); onGone(); });
           }}><Trash2 aria-hidden="true" /></button>

@@ -19,7 +19,7 @@ import { makeToken } from '../src/server/email/tokens.ts';
 import { SecretBox } from '../src/server/secrets.ts';
 import { saveSettings } from '../src/server/settings.ts';
 import { widgetScript } from '../src/server/chat/widget.ts';
-import { filterConversations } from '../src/shared/chat.ts';
+import { chatTranscript, filterConversations } from '../src/shared/chat.ts';
 import { LANGUAGES } from '../src/shared/i18n/core.ts';
 
 const ORIGIN = 'https://shop.example.com';
@@ -298,4 +298,13 @@ test('the conversation list can be narrowed by kind and by words', () => {
   assert.deepEqual(ids('all', 'canada ANA'), [1], 'every word must match, in any case');
   assert.deepEqual(ids('all', 'example.com'), [2]);
   assert.deepEqual(ids('all', 'nobody'), []);
+});
+
+test('a conversation can be kept as plain text', () => {
+  const text = chatTranscript(
+    { who: 'Ana', email: 'ana@example.com', site: 'Main', page: '' },
+    [{ sender: 'visitor', body: 'Hi\nthere', at: 1 }, { sender: 'owner', body: 'Hello', at: 2 }],
+    { visitor: 'Ana', owner: 'You' }, (at) => `t${at}`,
+  );
+  assert.equal(text, 'Ana · ana@example.com · Main\n\n[t1] Ana: Hi\n    there\n[t2] You: Hello\n');
 });

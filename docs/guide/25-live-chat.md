@@ -31,6 +31,7 @@ Above the list, choose **Open**, **Unread**, **Left messages** or **Closed**, or
 
 - **Close it** puts a conversation away. It opens again if you answer it.
 - **Block** refuses further messages from that visitor.
+- The **download** button saves the conversation as a text file, to keep or send on.
 - The trash can **deletes the conversation** and everything in it for good.
 
 ## When you are away
