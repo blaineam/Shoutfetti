@@ -41,7 +41,7 @@ Add these attributes to the script tag. All are optional.
 - **Mobile.** On a narrow screen the chat fills it.
 - **Nine languages.** The wording is inside the script.
 - **While you are there**, the visitor can write at once, and your reply appears as you send it.
-- **While you are away**, the visitor is asked for a message and an email address, and the message is kept for you to read later. You are *away* when you press **Mark me away**, or when no signed-in Shoutfetti window is open.
+- **While you are away**, the visitor is asked for a message and an email address, and the message is kept for you to read later. You are *away* when you press **Mark me away**, when it is outside your opening hours, or when no signed-in Shoutfetti window is open.
 - **If your computer is off** and your public address is on a Cloudflare Worker (see [Public pages on Cloudflare](guide/03-public-pages-cloudflare.md)), the Worker still serves the widget and keeps left messages until the computer is back. With only a tunnel and the computer off, the widget cannot reach Shoutfetti and **shows nothing** instead of something broken.
 - **Email.** A visitor may give an email address so you can reply. It does **not** make them a contact. If they also tick *Also email me news and offers*, they get the usual email with a confirm button, and only when they press it do they become a contact, with the words they saw recorded in their consent history. It never opts anyone in to texts.
 
