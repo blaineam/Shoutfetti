@@ -62,6 +62,16 @@ Shoutfetti will not let you switch texting on until it has heard a reply this wa
 
 You can tap the shortcut whenever you send. To have it run at set times, make an automation in Shortcuts with **Time of Day**, for example 10:00 and 15:00, that runs the Shoutfetti shortcut. Texts and sign-up confirmations wait until the shortcut next runs, so a few set times keep waits short.
 
+### Better: let a Mac run it every minute
+
+An iPhone can start a shortcut only when a message arrives or at a time of day. It cannot do "every few minutes". A **Mac** can, and it sends from the same number:
+
+1. On the Mac, sign in to **Messages** with the same Apple ID, and add the Shoutfetti shortcut to the Mac's **Shortcuts** app (it syncs, or open the same `.shortcut` file there).
+2. On your iPhone, turn on **Settings, Apps, Messages, Text Message Forwarding** for that Mac. Without it, texts to people who do not use iMessage cannot go from the Mac.
+3. On the Mac, in the Shoutfetti folder, run `npm run phone-runner -- --shortcut "Shoutfetti"` to see what it would set up, then add `--install`. It runs the shortcut every 60 seconds, and again when you sign in. `npm run phone-runner -- --remove` undoes it.
+
+The Mac must be on, awake and signed in. The iPhone's message automations from Step 4 still hear replies, JOIN, YES and STOP. If both run the shortcut, no text is sent twice: each text is handed to one of them only.
+
 ## Step 6: Switch texting on
 
 Back under **Texting setup**, tick the box that says you understand the texts come from your own number, and press **Switch real texting on**.

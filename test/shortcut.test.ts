@@ -246,3 +246,12 @@ test('a wrong setup code reaches nothing and sends nothing', async (t) => {
   assert.equal(ran.sent.length, 0);
   assert.deepEqual(w.rows().map((r) => r.status), ['queued']);
 });
+
+test('the Mac runner is a plain timed run of one shortcut, never faster than the floor, and refuses a blank name', async () => {
+  const { runnerAgent, RUNNER_MIN_SECONDS } = await import('../src/setup/service.ts');
+  const plist = runnerAgent('Shoutfetti & Co', 5, '/tmp/x.log');
+  assert.match(plist, new RegExp(`<key>StartInterval</key><integer>${RUNNER_MIN_SECONDS}</integer>`));
+  assert.match(plist, /<string>\/usr\/bin\/shortcuts<\/string><string>run<\/string><string>Shoutfetti &amp; Co<\/string>/);
+  assert.ok(!plist.includes('KeepAlive'));
+  assert.throws(() => runnerAgent('  ', 60, '/tmp/x.log'));
+});

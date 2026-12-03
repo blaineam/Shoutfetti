@@ -61,7 +61,9 @@ test('anyone may follow one, it is counted, and what it is not is a 404', async 
   assert.equal(listLinks(w.db)[0]!.clicks, 2);
   for (const missing of ['/l/zzzzzz', '/l/a', '/l/..%2Fsecret', `/l/${link.code}x`]) assert.equal((await w.get(missing)).status, 404, missing);
   assert.equal(follow(w.db, 'nope12'), null);
-  addClicks(w.db, { [link.code]: 3, nope: 5, [link.code.toUpperCase()]: -1 });
+  // The same code in the other case is a different code, which a random code may not have (all digits has none).
+  const swapped = [...link.code].map((c) => (c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase())).join('');
+  addClicks(w.db, { nope: 5, ...(swapped === link.code ? {} : { [swapped]: -1 }), [link.code]: 3 });
   assert.equal(listLinks(w.db)[0]!.clicks, 5);
   deleteLink(w.db, link.code, 't');
   assert.equal((await w.get(`/l/${link.code}`)).status, 404);

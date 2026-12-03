@@ -6,6 +6,9 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 (one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
 been run against the real Twilio or an email provider.
 
+### Mac runner for iPhone sending
+- `npm run phone-runner` makes a Mac run the Shoutfetti shortcut every minute (a launch agent, installed only with `--install`, removed with `--remove`), because an iPhone cannot run a shortcut on a short interval. Documented in the iPhone guide. The plist generator is tested; the first real send from a Mac is not yet tried.
+
 ### Haven circles
 - **Publish to Haven circles on a schedule** ([guide](docs/guide/26-haven.md), [agent contract](docs/HAVEN-AGENT.md)): each circle is an account. Words can
   go to several circles; a picture or video to one (Haven seals media to one circle's key). Shoutfetti calls a Haven agent at the time with an

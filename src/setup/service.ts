@@ -39,6 +39,28 @@ export function launchAgent(label: string, command: string[], folder: string, lo
 `;
 }
 
+export const RUNNER_LABEL = 'com.shoutfetti.phone-runner';
+export const RUNNER_MIN_SECONDS = 30;
+
+/** Runs a Shortcuts shortcut on a timer, so texts from a campaign go out without anyone tapping anything. */
+export function runnerAgent(shortcut: string, seconds: number, log: string): string {
+  if (!shortcut.trim() || /[\u0000-\u001f]/.test(shortcut)) throw new Error('A shortcut name is needed.');
+  const every = Math.max(RUNNER_MIN_SECONDS, Math.floor(seconds));
+  const string = (value: string) => `<string>${xml(value)}</string>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key>${string(RUNNER_LABEL)}
+  <key>ProgramArguments</key><array>${['/usr/bin/shortcuts', 'run', shortcut].map(string).join('')}</array>
+  <key>StartInterval</key><integer>${every}</integer>
+  <key>RunAtLoad</key><true/>
+  <key>ProcessType</key>${string('Background')}
+  <key>StandardOutPath</key>${string(log)}
+  <key>StandardErrorPath</key>${string(log)}
+</dict></plist>
+`;
+}
+
 /** "caffeinate -s" holds off sleep while plugged in. On battery the Mac sleeps as usual. */
 export const serverAgent = (label: string, env: Record<string, string>, node: string, folder: string, log: string) =>
   launchAgent(label, ['/usr/bin/caffeinate', '-s', node, '--disable-warning=ExperimentalWarning', join(folder, 'src/server/index.ts')],
