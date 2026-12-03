@@ -296,6 +296,7 @@ export function createApp(
     chat.setConversationStatus(db, id(c), (await body<{ status: string }>(c)).status === 'closed' ? 'closed' : 'open', who.actor);
     return c.json({ ok: true });
   });
+  app.post('/api/chat/conversations/:id/contact', (c) => c.json({ contactId: chat.saveAsContact(db, id(c), need(c, 'edit').actor) }, 201));
   app.post('/api/chat/conversations/:id/block', (c) => {
     chat.blockVisitor(db, id(c), need(c, 'edit').actor);
     return c.json({ ok: true });

@@ -164,7 +164,9 @@ function Thread({ summary, onBack, reload, onGone, version, canned }: { canned: 
         {summary.siteName}{summary.page ? ` · ${summary.page}` : ''}
         {summary.email && <> · <a href={`mailto:${summary.email}`}>{summary.email}</a> <button type="button" className="link" aria-label={t('Copy')} onClick={() => void navigator.clipboard.writeText(summary.email).then(() => setCopied(true), () => setCopied(false))}>{copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}</button></>}
         {summary.contactId && <> · <a href="#/contacts">{t('In your contacts')}</a></>}
+        {summary.email && !summary.contactId && <> · <button type="button" className="link" disabled={busy} onClick={() => void run(async () => { await api(`/api/chat/conversations/${summary.id}/contact`, 'POST', {}); await reload(); })}>{t('Save as a contact')}</button></>}
       </p>
+      {summary.email && !summary.contactId && <p className="muted">{t('Saving them as a contact only keeps their details. It does not let you email or text them: that needs their own opt-in.')}</p>}
       {summary.kind === 'message' && <p className="notice">{t('They left this message while you were away. Your reply here is shown if they come back to the chat. To be sure they see it, also write to their email address.')}</p>}
       <ErrorNote>{error || loadError}</ErrorNote>
       <div className="chat-log" role="log" aria-label={t('Conversation')}>

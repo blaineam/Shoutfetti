@@ -1984,5 +1984,8 @@
   "The greeting is too long.": "问候语太长了。",
   "Button color (leave empty for purple)": "按钮颜色（留空为紫色）",
   "Pick a color": "选择颜色",
-  "First line shown while you are here (optional)": "您在线时显示的第一句话（可选）"
+  "First line shown while you are here (optional)": "您在线时显示的第一句话（可选）",
+  "This visitor gave no email address, so there is nothing to save.": "该访客没有提供邮箱地址，因此没有可保存的内容。",
+  "Save as a contact": "保存为联系人",
+  "Saving them as a contact only keeps their details. It does not let you email or text them: that needs their own opt-in.": "保存为联系人只会保留对方的资料，并不表示您可以给对方发邮件或短信：那需要对方自己同意。"
 }

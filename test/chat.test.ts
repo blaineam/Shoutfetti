@@ -8,7 +8,7 @@ import { type TestContext, test } from 'node:test';
 import { createApp } from '../src/server/app.ts';
 import { createToken } from '../src/server/auth.ts';
 import {
-  addBlock, setHours, addCanned, listCanned, removeCanned, cleanOrigin, createSite, deleteConversation, listConversations, openConversation, originAllowed, ownerReplies, ownerSeen, purgeOldChat, setAway,
+  addBlock, saveAsContact, setHours, addCanned, listCanned, removeCanned, cleanOrigin, createSite, deleteConversation, listConversations, openConversation, originAllowed, ownerReplies, ownerSeen, purgeOldChat, setAway,
   editSite,
 } from '../src/server/chat/chat.ts';
 import { loadConfig } from '../src/server/config.ts';
@@ -375,4 +375,28 @@ test('a website can have its own button color and first line, kept and sent to t
   editSite(w.db, w.site.id, { color: '' }, 't');
   assert.equal(((await (await w.call(`/chat/api/config?key=${w.site.key}`)).json()) as { color: string }).color, '');
   assert.match(widgetScript(), /data-color/, 'a color in the page\'s own tag still wins');
+});
+
+test('saving a chat visitor as a contact keeps their details and consents to nothing', async (t) => {
+  const w = world(t);
+  await w.start({ email: 'gus@example.com', name: 'Gus Van Dyke' });
+  const [first] = listConversations(w.db).filter((c) => c.email);
+  const id = saveAsContact(w.db, first!.id, 't');
+  const contact = getContact(w.db, id);
+  assert.equal(contact.email, 'gus@example.com');
+  assert.equal(contact.firstName, 'Gus');
+  assert.equal(contact.lastName, 'Van Dyke');
+  assert.deepEqual(contact.tags, ['Chat']);
+  assert.equal(contact.emailStatus, 'unknown');
+  assert.equal(contact.smsStatus, 'unknown');
+  assert.equal(consentHistory(w.db, id).length, 0);
+  assert.equal(saveAsContact(w.db, first!.id, 't'), id, 'again does nothing new');
+  assert.equal(listContacts(w.db).length, 1);
+  // A later conversation by the same address joins the same contact.
+  await w.start({ email: 'gus@example.com' }, { ip: '198.51.100.21' });
+  const second = listConversations(w.db).find((c) => c.id !== first!.id && c.email)!;
+  assert.equal(second.contactId, id);
+  assert.throws(() => saveAsContact(w.db, 9999, 't'), /no longer exists/);
+  const noMail = Number(w.db.prepare("INSERT INTO chat_conversations (site_id, secret_hash, kind, created_at, last_at) VALUES (?, 'aa', 'chat', 1, 1)").run(w.site.id).lastInsertRowid);
+  assert.throws(() => saveAsContact(w.db, noMail, 't'), /no email address/);
 });

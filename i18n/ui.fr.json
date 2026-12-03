@@ -1984,5 +1984,8 @@
   "The greeting is too long.": "Le message d’accueil est trop long.",
   "Button color (leave empty for purple)": "Couleur du bouton (vide pour violet)",
   "Pick a color": "Choisir une couleur",
-  "First line shown while you are here (optional)": "Première ligne affichée quand vous êtes là (facultatif)"
+  "First line shown while you are here (optional)": "Première ligne affichée quand vous êtes là (facultatif)",
+  "This visitor gave no email address, so there is nothing to save.": "Ce visiteur n’a donné aucune adresse e-mail, il n’y a donc rien à enregistrer.",
+  "Save as a contact": "Enregistrer comme contact",
+  "Saving them as a contact only keeps their details. It does not let you email or text them: that needs their own opt-in.": "L’enregistrer comme contact ne conserve que ses coordonnées. Cela ne vous autorise pas à lui envoyer d’e-mails ni de SMS : il faut pour cela son propre consentement."
 }

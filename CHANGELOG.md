@@ -42,6 +42,7 @@ been run against the real Twilio or an email provider.
 - **Quick replies**: save answers you send often (up to 20) under Websites and rules, and drop one into a reply with a menu, to edit before sending.
 - **Opening hours**: choose the days, times and time zone when you take chats. Outside them visitors are asked to leave a message, even with Shoutfetti open. Hours may run past midnight.
 - **Chat look per website**: a button color and an optional first line, set in Shoutfetti and sent to the widget (also by the Worker while the computer is off). A `data-color` in the page's own tag still wins.
+- **Save a chat visitor as a contact**: one button keeps their name and email with your other contacts, tagged Chat. Their email and text status stay unknown, so it never lets anyone be emailed or texted without their own opt-in. Chats from an address that is already a contact link to it automatically.
 - **Newsletter sign-up API**: `POST /api/public/newsletter` with a token that has only the new **Newsletter sign-ups only** permission.
   It records the consent text, time, source and tags, sends the usual confirmation, and never opts anyone in itself. Tested.
 

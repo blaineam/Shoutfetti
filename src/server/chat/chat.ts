@@ -4,6 +4,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { type Hours, NO_HOURS, withinHours } from '../../shared/chat.ts';
 import { msg } from '../../shared/i18n/core.ts';
+import { createContact } from '../contacts.ts';
 import { audit, type DB, now } from '../db.ts';
 import { UserError } from '../normalize.ts';
 
@@ -404,6 +405,30 @@ export function ownerReplies(db: DB, id: number, body: unknown): ChatMessage {
   db.prepare("UPDATE chat_conversations SET unread = 0, last_at = ?, status = 'open' WHERE id = ?").run(at, id);
   announce(db);
   return { id: Number(made.lastInsertRowid), sender: 'owner', body: text, at };
+}
+
+/**
+ * Keeps the person in the contact list, so the owner has their name and address with the rest. This is only a record:
+ * their email and text status stay "unknown", so nothing can be sent to them until they opt in the usual way.
+ */
+export function saveAsContact(db: DB, id: number, actor: string): number {
+  const row = db.prepare('SELECT id, name, email, contact_id FROM chat_conversations WHERE id = ?').get(id);
+  if (!row) throw new UserError(msg('That conversation no longer exists.'), 404);
+  if (row.contact_id !== null) return Number(row.contact_id);
+  const email = String(row.email);
+  if (!email) throw new UserError(msg('This visitor gave no email address, so there is nothing to save.'));
+  const known = db.prepare('SELECT id FROM contacts WHERE email = ?').get(email);
+  let contactId: number;
+  if (known) {
+    contactId = Number(known.id);
+  } else {
+    const [first = '', ...rest] = String(row.name).split(/\s+/).filter(Boolean);
+    contactId = createContact(db, { email, firstName: first, lastName: rest.join(' '), tags: ['Chat'] }, actor).id;
+  }
+  db.prepare('UPDATE chat_conversations SET contact_id = ? WHERE id = ?').run(contactId, id);
+  audit(db, actor, 'chat.contact', `conversation ${id}`);
+  announce(db);
+  return contactId;
 }
 
 export function setConversationStatus(db: DB, id: number, status: 'open' | 'closed', actor: string): void {

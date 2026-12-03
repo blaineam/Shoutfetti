@@ -1984,5 +1984,8 @@
   "The greeting is too long.": "인사말이 너무 깁니다.",
   "Button color (leave empty for purple)": "버튼 색상 (비워 두면 보라색)",
   "Pick a color": "색상 선택",
-  "First line shown while you are here (optional)": "접속 중일 때 먼저 보여줄 문구 (선택)"
+  "First line shown while you are here (optional)": "접속 중일 때 먼저 보여줄 문구 (선택)",
+  "This visitor gave no email address, so there is nothing to save.": "이 방문자는 이메일 주소를 남기지 않아 저장할 내용이 없습니다.",
+  "Save as a contact": "연락처로 저장",
+  "Saving them as a contact only keeps their details. It does not let you email or text them: that needs their own opt-in.": "연락처로 저장하면 정보만 보관됩니다. 이메일이나 문자를 보낼 수 있게 되는 것은 아니며, 본인의 동의가 필요합니다."
 }
