@@ -62,9 +62,32 @@ Shoutfetti will not let you switch texting on until it has heard a reply this wa
 
 You can tap the shortcut whenever you send. To have it run at set times, make an automation in Shortcuts with **Time of Day**, for example 10:00 and 15:00, that runs the Shoutfetti shortcut. Texts and sign-up confirmations wait until the shortcut next runs, so a few set times keep waits short.
 
-### Better: let a Mac run it every minute
+### Better: have Shoutfetti wake your iPhone by email
 
-An iPhone can start a shortcut only when a message arrives or at a time of day. It cannot do "every few minutes". A **Mac** can, and it sends from the same number:
+Nothing outside your iPhone can start a shortcut, and an iPhone offers no "every few minutes". But it can start one **when an email arrives**. So Shoutfetti can send you a short email when texts are waiting, and your iPhone can run the shortcut the moment it lands. This needs no Mac and nothing at home.
+
+1. Set up your mail server under **Email**, the same one Shoutfetti uses for email. The wake-up goes through it.
+2. In **Texting**, under **Your iPhone**, enter an email address your iPhone checks (your own, not a customer's) and press **Save**. Press **Send a wake-up now** to send one, so you have a real email to build the automation from.
+3. On your iPhone, open **Shortcuts, Automation, New Automation, Email**. Choose the **sender** (the address Shoutfetti shows on the card) and put **Shoutfetti wake** in the subject. Choose **Run Immediately**, then pick the Shoutfetti shortcut.
+
+Shoutfetti sends a wake-up only when a text is waiting, your sending hours are open, and your iPhone has not been to get it for 45 seconds. It never sends more than one every 10 minutes or six in an hour. The email says only how many texts wait: never who, or what.
+
+**Not tried on a real iPhone yet.** Shoutfetti's side is tested against a stand-in mail server. How quickly your phone gets the email, and whether it runs the shortcut with the screen locked, depends on your mail account and iOS. Test it with **Send a wake-up now** before you rely on it.
+
+### More ways to start it
+
+Add any of these as an automation that runs the Shoutfetti shortcut. They start it on their own, more often than a daily time:
+
+- **Arrive** or **Leave** a place, such as home or the shop.
+- **Wi-Fi** (joining a network), **Bluetooth**, **Charger connected**, or **CarPlay**.
+- **Open an app** you use every day.
+- **Time of Day**, repeated at several times.
+
+Each wakes the phone only when something happens. They help when the phone is moving about, but only the email wake-up runs when you are sitting still, so use it with them.
+
+### A Mac that stays on
+
+If you have a Mac that is always on, it can run the shortcut every minute and send from the same number, but your phone does not need one:
 
 1. On the Mac, sign in to **Messages** with the same Apple ID, and add the Shoutfetti shortcut to the Mac's **Shortcuts** app (it syncs, or open the same `.shortcut` file there).
 2. On your iPhone, turn on **Settings, Apps, Messages, Text Message Forwarding** for that Mac. Without it, texts to people who do not use iMessage cannot go from the Mac.

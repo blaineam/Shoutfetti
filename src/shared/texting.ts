@@ -46,6 +46,8 @@ export interface PhoneStatus {
   heardAt: number;
   /** Texts waiting for the phone to pick them up. */
   waiting: number;
+  /** Waking the iPhone by email when texts are waiting. */
+  wake: { address: string; ready: boolean; from: string; lastAt: number; problem: string };
   /** Texts the phone has taken and not yet reported on. */
   withPhone: number;
   /** Where the phone sends its requests. */

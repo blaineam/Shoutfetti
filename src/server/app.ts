@@ -42,6 +42,7 @@ import * as chat from './chat/chat.ts';
 import { chatRoutes, limiter } from './chat/routes.ts';
 import { newsletterSignup } from './newsletter.ts';
 import { pairPhone, unpairPhone } from './texting/phone.ts';
+import { PhoneWaker, saveWakeAddress } from './texting/phone-wake.ts';
 import { phoneRoutes } from './texting/phone-routes.ts';
 import { publicRoutes } from './texting/public.ts';
 import { isLive, type TextingContext } from './texting/sender.ts';
@@ -80,6 +81,7 @@ export function createApp(
   const cookie = secure ? '__Host-shoutfetti' : 'shoutfetti';
   const allowedHosts = new Set([new URL(config.origin).host, new URL(config.publicOrigin).host, `localhost:${config.port}`, `127.0.0.1:${config.port}`]);
   const limit = rateLimiter(30, 60_000);
+  const waker = new PhoneWaker({ db, box, clock: texting.clock });
 
   app.onError((error, c) => {
     if (error instanceof UserError) return c.json({ error: error.message }, error.status as ContentfulStatusCode);
@@ -665,6 +667,17 @@ export function createApp(
     if (isLive(db)) setLive(db, config, false, false, who.actor);
     const key = pairPhone(db, who.actor);
     return c.json({ key, address: config.publicOrigin, setup: `${config.publicOrigin}|${key}`, status: textingStatus(db, config) });
+  });
+  // The email that wakes the iPhone when texts are waiting. Only ever sent to this address.
+  app.put('/api/texting/phone/wake', async (c) => {
+    const who = needSession(c);
+    saveWakeAddress(db, (await c.req.json().catch(() => ({})) as { address?: unknown }).address, who.actor);
+    return c.json(textingStatus(db, config));
+  });
+  app.post('/api/texting/phone/wake/test', async (c) => {
+    needSession(c);
+    await waker.wake(0);
+    return c.json(textingStatus(db, config));
   });
   app.delete('/api/texting/phone', (c) => {
     const who = needSession(c);

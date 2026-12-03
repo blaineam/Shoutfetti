@@ -231,3 +231,86 @@ test('public pages name the icon, and the browser’s own request for it is answ
   assert.equal(asked.status, 301);
   assert.equal(asked.headers.get('location'), '/icon.svg');
 });
+
+// ---- Waking the iPhone by email ----------------------------------------------------------------
+
+import { PhoneWaker, GRACE_MS, MAX_PER_HOUR, MIN_GAP_MS, WAKE_SUBJECT, saveWakeAddress, wakeStatus } from '../src/server/texting/phone-wake.ts';
+import { saveServer } from '../src/server/email/settings.ts';
+import type { Outgoing } from '../src/server/email/transport.ts';
+
+function wakeWorld(_t: TestContext, w: Awaited<ReturnType<typeof world>>) {
+  const sent: Outgoing[] = [];
+  const times: number[] = [];
+  saveServer(w.db, w.ctx.box, 'smtp', { host: 'smtp.example.com', port: 587, security: 'starttls', username: 'me@example.com', password: 'pw' }, 't');
+  saveWakeAddress(w.db, 'owner@example.com', 't');
+  const waker = new PhoneWaker({ db: w.db, box: w.ctx.box, clock: () => Date.now(), send: async (_server, message) => { sent.push(message); times.push(Date.now()); } });
+  return { sent, times, waker };
+}
+
+test('the iPhone is woken when a text is waiting and it has not been to get it, and only then', async (t) => {
+  const w = await world(t);
+  await w.prove();
+  const { sent, waker } = wakeWorld(t, w);
+  await waker.tick();
+  assert.equal(sent.length, 0, 'nothing is waiting');
+
+  w.person('Ana', ANA);
+  w.send('Big news!');
+  w.advance(1000);
+  await waker.tick();
+  assert.equal(sent.length, 0, 'a shortcut that is running gets a moment first');
+  w.advance(GRACE_MS);
+  await waker.tick();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0]!.subject, WAKE_SUBJECT);
+  assert.equal(sent[0]!.to, 'owner@example.com');
+  assert.ok(!JSON.stringify(sent[0]).includes(ANA) && !sent[0]!.text.includes('Big news'), 'it says how many, never who or what');
+  assert.equal(sent[0]!.from.address, 'me@example.com');
+
+  w.advance(20_000);
+  await waker.tick();
+  assert.equal(sent.length, 1, 'not again within the gap');
+
+  await w.next();
+  w.advance(MIN_GAP_MS + 20_000);
+  await waker.tick();
+  assert.equal(sent.length, 1, 'the phone came and took it, so nothing waits');
+});
+
+test('the wake-up is limited, held back at night, and never sent to anyone else', async (t) => {
+  const w = await world(t);
+  await w.prove();
+  const { sent, times, waker } = wakeWorld(t, w);
+  w.person('Ana', ANA);
+  w.send('Big news!');
+  // The phone never comes back and a text keeps waiting: never closer than the gap, never more than the limit in an hour.
+  for (let i = 0; i < 10; i++) { w.advance(MIN_GAP_MS + 20_000); await waker.tick(); }
+  assert.ok(sent.length >= 2);
+  assert.ok(times.every((at, i) => i === 0 || at - times[i - 1]! >= MIN_GAP_MS));
+  assert.ok(times.every((at) => times.filter((x) => x <= at && at - x < 3600_000).length <= MAX_PER_HOUR));
+  assert.ok(sent.every((m) => m.to === 'owner@example.com'));
+
+  // Not in the quiet hours: a campaign text waits for morning without waking anyone.
+  const night = await world(t);
+  await night.prove();
+  const quiet = wakeWorld(t, night);
+  night.person('Ana', ANA);
+  night.send('Big news!');
+  night.advance(12 * 3600 * 1000); // midnight in Chicago
+  await quiet.waker.tick();
+  assert.equal(quiet.sent.length, 0);
+});
+
+test('the wake-up address is checked, and the card says what is missing', async (t) => {
+  const w = await world(t);
+  assert.throws(() => saveWakeAddress(w.db, 'not an email', 't'), /email address/);
+  assert.deepEqual([wakeStatus(w.db).ready, wakeStatus(w.db).address], [false, '']);
+  const waker = new PhoneWaker({ db: w.db, box: w.ctx.box, clock: () => Date.now(), send: async () => {} });
+  await assert.rejects(waker.wake(0), /Enter the email address/);
+  saveWakeAddress(w.db, 'owner@example.com', 't');
+  await assert.rejects(waker.wake(0), /mail server/);
+  saveServer(w.db, w.ctx.box, 'smtp', { host: 'smtp.example.com', port: 587, security: 'starttls', username: 'me@example.com', password: 'pw' }, 't');
+  await waker.wake(0);
+  assert.equal(wakeStatus(w.db).ready, true);
+  assert.ok(textingStatus(w.db, w.config).phone.wake.lastAt > 0);
+});

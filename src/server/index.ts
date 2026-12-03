@@ -1,5 +1,6 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
+import { PhoneWaker } from './texting/phone-wake.ts';
 import { newSetupCode } from './auth.ts';
 import { backupIfDue, keyPath } from './backup.ts';
 import { loadConfig } from './config.ts';
@@ -49,6 +50,7 @@ const timer = setInterval(housekeeping, 3600 * 1000);
 // Repeating sends are looked at every half minute, and only once the Worker's mailbox has been read,
 // so a STOP that arrived while this computer was off is applied before anything new is planned.
 setInterval(() => { if (edge.fresh()) runDue(db, Date.now()); }, 30_000);
+const waker = new PhoneWaker({ db, box, clock: () => Date.now() });
 let held = false;
 const sending = setInterval(() => {
   edge.tick().catch((error: Error) => console.error(`CLOUDFLARE WORKER: ${error.stack}`));
@@ -63,6 +65,7 @@ const sending = setInterval(() => {
   }
   held = false;
   sender.tick().catch((error: Error) => console.error(`SENDING PROBLEM: ${error.stack}`));
+  waker.tick().catch((error: Error) => console.error(`PHONE WAKE: ${error.stack}`));
   mailer.tick().catch((error: Error) => console.error(`EMAIL PROBLEM: ${error.stack}`));
   publisher.tick().catch((error: Error) => console.error(`SOCIAL PROBLEM: ${error.stack}`));
 }, 1000);

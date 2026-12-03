@@ -6,6 +6,9 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 (one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
 been run against the real Twilio or an email provider.
 
+### Waking the iPhone by email
+- When texts are waiting and the iPhone has not been to get them, Shoutfetti emails a fixed-subject note (`Shoutfetti wake`) to the owner's own address, and an iPhone Email automation runs the shortcut at once. Never more than one in 10 minutes or six in an hour, held back outside sending hours, and the note says only how many texts wait. **Send a wake-up now** on the card tests it. Tested against a stand-in mail sender only; not tried on a real iPhone.
+
 ### Mac runner for iPhone sending
 - `npm run phone-runner` makes a Mac run the Shoutfetti shortcut every minute (a launch agent, installed only with `--install`, removed with `--remove`), because an iPhone cannot run a shortcut on a short interval. Documented in the iPhone guide. The plist generator is tested; the first real send from a Mac is not yet tried.
 

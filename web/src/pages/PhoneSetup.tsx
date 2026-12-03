@@ -16,6 +16,7 @@ export function PhoneSetup({ status, onChange }: { status: TextingStatus; onChan
   const [fresh, setFresh] = useState<Paired | null>(null);
   const [copied, setCopied] = useState(false);
   const { phone } = status;
+  const [address, setAddress] = useState(phone.wake.address);
   const pair = () => run(async () => {
     setFresh(await api<Paired>('/api/texting/phone/pair', 'POST', {}));
     setCopied(false);
@@ -61,6 +62,21 @@ export function PhoneSetup({ status, onChange }: { status: TextingStatus; onChan
           ) : (
             <p className="muted">{t('Lost the setup code? Make a new one. The old one stops working.')}</p>
           )}
+          <div className="notice">
+            <p><strong>{t('Wake my iPhone by email')}</strong></p>
+            <p className="muted">{t('An iPhone cannot run a shortcut every few minutes, so Shoutfetti can email you a short note when texts are waiting. An automation on your iPhone, "When I get an email from {from}", runs the shortcut at once. The email only says how many texts wait, and goes only to the address you give.', { from: phone.wake.from || t('the address Shoutfetti sends from') })}</p>
+            {!phone.wake.ready && <p className="muted">{t('Set up your mail server under Email first. Shoutfetti sends the wake-up through it.')}</p>}
+            {phone.wake.problem && <div className="notice bad">{phone.wake.problem}</div>}
+            <form className="row" onSubmit={(e) => {
+              e.preventDefault();
+              void run(async () => { await api('/api/texting/phone/wake', 'PUT', { address }); await onChange(); });
+            }}>
+              <label>{t('Email address my iPhone watches')}<input type="email" autoComplete="off" value={address} onChange={(e) => setAddress(e.target.value)} /></label>
+              <button disabled={busy}>{t('Save')}</button>
+              <button type="button" disabled={busy || !phone.wake.ready || !phone.wake.address} onClick={() => void run(async () => { await api('/api/texting/phone/wake/test', 'POST', {}); await onChange(); })}>{t('Send a wake-up now')}</button>
+            </form>
+            {phone.wake.lastAt > 0 && <p className="muted">{t('A wake-up was last sent {when}.', { when: when(phone.wake.lastAt) })}</p>}
+          </div>
           <p className="row">
             <button disabled={busy} onClick={() => { if (confirm(t('Make a new setup code? The shortcut on your iPhone stops working until you paste it in.'))) void pair(); }}>{t('Make a new setup code')}</button>
             <button className="danger" disabled={busy} onClick={() => { if (confirm(t('Disconnect your iPhone? Texting is switched off.'))) void unpair(); }}>{t('Disconnect')}</button>

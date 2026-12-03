@@ -12,6 +12,7 @@ import { msg } from '../../shared/i18n/core.ts';
 import type { PhoneStatus } from '../../shared/texting.ts';
 import { audit, type DB } from '../db.ts';
 import { normalizePhone } from '../normalize.ts';
+import { wakeStatus } from './phone-wake.ts';
 import { checkRunHealth } from './sender.ts';
 import { read, write } from './settings.ts';
 import type { IncomingText, TextingContext } from './sender.ts';
@@ -72,7 +73,7 @@ export function phoneStatus(db: DB, address: string): PhoneStatus {
     Number(db.prepare("SELECT count(*) AS n FROM outbox WHERE status = ? AND (kind != 'campaign' OR run_id IN (SELECT id FROM runs WHERE state IN ('scheduled','sending')))").get(status)!.n);
   return {
     paired: Boolean(found), lastSeen: found?.lastSeen ?? 0, heardAt: found?.heardAt ?? 0,
-    waiting: count('queued'), withPhone: count('sending'), address,
+    waiting: count('queued'), withPhone: count('sending'), address, wake: wakeStatus(db),
   };
 }
 
