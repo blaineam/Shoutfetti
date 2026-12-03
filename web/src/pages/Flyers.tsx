@@ -103,7 +103,7 @@ function Templates({ onPick, onClose }: { onPick: (d: FlyerDraft) => void; onClo
   const [category, setCategory] = useState<TemplateCategory | ''>('');
   const [search, setSearch] = useState('');
   const isProfile = FORMATS[format].group === 'profile';
-  const query = `format=${format}${isProfile && frame ? '&frame=1' : ''}`;
+  const query = `format=${encodeURIComponent(format)}${isProfile && frame ? '&frame=1' : ''}`;
   const templates = useLoad<FlyerTemplate[]>(`/api/flyer-templates?${query}`);
   const shown = templates.data?.filter((d) => (!category || d.category === category) && d.name.toLowerCase().includes(search.trim().toLowerCase()));
   const clear = isProfile && frame;

@@ -6,7 +6,7 @@ export function originAllowed(origins: readonly string[], origin: string | null 
   const given = origin.toLowerCase();
   return origins.some((allowed) => {
     if (!allowed.includes('*')) return allowed === given;
-    const pattern = allowed.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace('*', '[a-z0-9-]+(?:\\.[a-z0-9-]+)*');
+    const pattern = allowed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('\\*', '[a-z0-9-]+(?:\\.[a-z0-9-]+)*');  // only the first * is a wildcard; any other is a plain character
     return new RegExp(`^${pattern}$`).test(given);
   });
 }

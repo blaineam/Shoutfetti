@@ -54,6 +54,7 @@ test('a website lists its addresses, and only those may use the chat', () => {
   const list = ['https://www.example.org', 'https://*.example.net'];
   assert.ok(originAllowed(list, 'https://www.example.org'));
   assert.ok(originAllowed(list, 'https://a.b.example.net'));
+  assert.equal(originAllowed(['https://*.example.org/a*'], 'https://x.example.org/aaa'), false, 'a second * is not a wildcard');
   for (const no of ['https://example.net', 'https://evilexample.net', 'https://www.example.org.evil.com', 'http://www.example.org', 'https://x.example.net.evil.com', '', null]) {
     assert.ok(!originAllowed(list, no as string), String(no));
   }
