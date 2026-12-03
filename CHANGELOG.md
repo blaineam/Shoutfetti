@@ -35,6 +35,7 @@ been run against the real Twilio or an email provider.
   repository (`core/haven-agent`) and the contract lists its extra error codes (400 and 422).
 
 ### Live chat
+- **Limits are now tested, and the sign-up API has examples.** Tests cover a flood of sends and polls from one address (the next address is not slowed), a conversation of 300 messages taking no more, a website's 200 new chats a day (yesterday's do not count), and the sign-up API asking one address once however often it is sent, with the same answer each time. [The reference](docs/CHAT-API.md#from-a-websites-server) gains a server example and a table of answers. No behavior changed.
 - **Live chat for a website** ([guide](docs/guide/25-live-chat.md), [reference](docs/CHAT-API.md)): one script from the business's own
   address, no outside requests, accessible, light and dark, full screen on a phone, in all nine languages. Visitors chat in real time
   (long polling, which works through a tunnel); a new **Chat** screen shows conversations with unread counts, a browser notice, away mode, and

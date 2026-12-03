@@ -135,3 +135,28 @@ Rules Shoutfetti applies:
 - When they press the confirm link, their consent history shows the source `website sign-up + confirmation link`, your `consentText` as the wording, and as evidence the time they pressed the button, the page, the time they agreed, and the address and browser if you sent them. The tags are added to the contact.
 
 Calls are limited to 120 a minute for each token.
+
+### From a website's server
+
+A sign-up form's server code, with the token kept as a secret there:
+
+```js
+const res = await fetch('https://your-address/api/public/newsletter', {
+  method: 'POST',
+  headers: { Authorization: `Bearer ${process.env.SHOUTFETTI_TOKEN}`, 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    email, consent: true, consentText: 'Yes, email me news from Example Shop.',
+    source: 'https://www.example.com/newsletter', list: 'Spring list',
+  }),
+});
+// Always show the same thank-you when res.ok, and log anything else for yourself.
+if (!res.ok) console.error('Sign-up refused', res.status, await res.json());
+```
+
+| Answer | Meaning |
+|---|---|
+| 200 `{"ok":true}` | Taken. Whether a link was sent, or nothing was needed, is not said |
+| 400 | Something is missing or wrong, and the message says what (`email`, `consent`, `consentText`, `consentedAt`, too many tags) |
+| 401 | The token is wrong, or was deleted |
+| 403 | The token is not a sign-up token, or the call came from a web page instead of a server |
+| 429 | More than 120 calls a minute with this token |

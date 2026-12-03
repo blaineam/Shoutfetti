@@ -400,3 +400,66 @@ test('saving a chat visitor as a contact keeps their details and consents to not
   const noMail = Number(w.db.prepare("INSERT INTO chat_conversations (site_id, secret_hash, kind, created_at, last_at) VALUES (?, 'aa', 'chat', 1, 1)").run(w.site.id).lastInsertRowid);
   assert.throws(() => saveAsContact(w.db, noMail, 't'), /no email address/);
 });
+
+test('a flood of messages, polls, new chats or sign-ups runs into a limit, and the limit does not spill onto others', async (t) => {
+  const w = world(t);
+  const flooder = '198.51.100.20';
+  const { id, secret } = await (await w.start({}, { ip: flooder })).json() as { id: number; secret: string };
+
+  // Sending: 60 a minute from one address, then 429; another address is not slowed.
+  const send = (ip: string) => w.call('/chat/api/send', { ip, body: { key: w.site.key, id, secret, message: 'again' } });
+  const sent: number[] = [];
+  for (let i = 0; i < 62; i++) sent.push((await send(flooder)).status);
+  assert.equal(sent.filter((s) => s === 200).length, 60);
+  assert.deepEqual([...new Set(sent.slice(-2))], [429]);
+  assert.equal((await send('198.51.100.21')).status, 200, 'a different address is fine');
+
+  // Polling: 120 a minute.
+  const poll = (ip: string) => w.call(`/chat/api/poll?key=${w.site.key}&id=${id}&secret=${secret}&wait=0`, { ip });
+  let refused = 0;
+  for (let i = 0; i < 123; i++) if ((await poll('198.51.100.22')).status === 429) refused++;
+  assert.equal(refused, 3);
+  assert.equal((await poll('198.51.100.23')).status, 200);
+
+  // A conversation can only grow so long, and a closed one takes nothing more.
+  const count = () => Number(w.db.prepare('SELECT count(*) AS n FROM chat_messages WHERE conversation_id = ?').get(id)!.n);
+  const at = Date.now();
+  while (count() < 300) w.db.prepare("INSERT INTO chat_messages (conversation_id, sender, body, at) VALUES (?, 'visitor', 'x', ?)").run(id, at);
+  const tooLong = await send('198.51.100.24');
+  assert.equal(tooLong.status, 409);
+  assert.equal(count(), 300, 'nothing was added');
+
+  // One website takes only 200 new conversations a day, then says it is busy, and says nothing about why.
+  const w2 = world(t);
+  const when = Date.now();
+  for (let i = 0; i < 200; i++) {
+    w2.db.prepare("INSERT INTO chat_conversations (site_id, secret_hash, kind, name, email, language, ip_hash, unread, created_at, last_at) VALUES (?, 'ab', 'chat', '', '', 'en', ?, 0, ?, ?)").run(w2.site.id, `h${i}`, when, when);
+  }
+  const busy = await w2.start({}, { ip: '198.51.100.30' });
+  assert.equal(busy.status, 429);
+  assert.equal(Number(w2.db.prepare('SELECT count(*) AS n FROM chat_conversations').get()!.n), 200);
+  // Yesterday's do not count.
+  w2.db.prepare('UPDATE chat_conversations SET created_at = ?').run(when - 2 * 86_400_000);
+  assert.equal((await w2.start({}, { ip: '198.51.100.31' })).status, 200);
+});
+
+test('sign-ups from the API are capped for one address, and an oversized one is refused', async (t) => {
+  const w = world(t);
+  const token = createToken(w.db, { name: 'lightpost', scopes: ['signup'] }).token;
+  const post = (body: unknown) => w.app.request(`${ORIGIN}/api/public/newsletter`, {
+    method: 'POST', body: JSON.stringify(body), headers: { host: 'shop.example.com', 'content-type': 'application/json', authorization: `Bearer ${token}` },
+  });
+  const asked = () => Number(w.db.prepare('SELECT count(*) AS n FROM email_signups').get()!.n);
+
+  // The same address asking over and over starts one request, however many times it is sent, and the answer never changes.
+  for (let i = 0; i < 6; i++) assert.deepEqual(await (await post(GOOD)).json(), { ok: true });
+  assert.equal(asked(), 1);
+
+  // Different addresses are each asked once, and answered the same.
+  for (let i = 0; i < 5; i++) assert.deepEqual(await (await post({ ...GOOD, email: `p${i}@example.com` })).json(), { ok: true });
+  assert.equal(asked(), 6);
+
+  // Wording far longer than anyone saw next to a box is refused.
+  const huge = await post({ ...GOOD, consentText: 'a'.repeat(5000) });
+  assert.equal(huge.status, 400);
+});
