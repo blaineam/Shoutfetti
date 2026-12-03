@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, message, useLoad } from '../api.ts';
 import { Avatar, ErrorNote, PageHead, Tabs, useAction, when } from '../ui.tsx';
 import { t } from '../i18n.ts';
+import { type ChatFilter, filterConversations } from '../../../src/shared/chat.ts';
 
 interface Site { id: number; name: string; key: string; origins: string[]; enabled: boolean; retainDays: number }
 interface Summary {
@@ -80,14 +81,21 @@ function Conversations({ data, open, setOpen, reload, version }: {
   data: Overview; open: number | null; setOpen: (id: number | null) => void; reload: () => Promise<void>; version: { current: number };
 }) {
   const current = data.conversations.find((c) => c.id === open) ?? null;
+  const [filter, setFilter] = useState<ChatFilter>('all');
+  const [search, setSearch] = useState('');
+  const shown = filterConversations(data.conversations, filter, search);
   return (
     <div className={`chat-grid${current ? ' has-open' : ''}`}>
       <div className="card chat-list">
         <h2>{t('Conversations')}</h2>
+        <Tabs label={t('Show')} value={filter} onChange={setFilter} options={[
+          ['all', t('Open')], ['unread', t('Unread')], ['messages', t('Left messages')], ['closed', t('Closed')],
+        ]} />
+        <label>{t('Search')}<input type="search" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
         {data.sites.length === 0 && <p>{t('Add your website first, under Websites and rules.')}</p>}
-        {data.sites.length > 0 && data.conversations.length === 0 && <p>{t('No conversations yet.')}</p>}
+        {data.sites.length > 0 && shown.length === 0 && <p>{data.conversations.length === 0 ? t('No conversations yet.') : t('Nothing matches.')}</p>}
         <ul className="list">
-          {data.conversations.map((c) => (
+          {shown.map((c) => (
             <li key={c.id}>
               <button type="button" className="chat-row" aria-current={c.id === open ? 'true' : undefined} onClick={() => setOpen(c.id)}>
                 <Avatar name={c.name || c.email || '?'} />

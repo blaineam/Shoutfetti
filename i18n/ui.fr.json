@@ -1904,5 +1904,8 @@
   "Your message could not be sent.": "Votre message n’a pas pu être envoyé.",
   "Your public address is on a Cloudflare Worker, which cannot pass live chat to this computer. Visitors can leave messages, which arrive here.": "Votre adresse publique est sur un Worker Cloudflare, qui ne peut pas transmettre le chat en direct à cet ordinateur. Les visiteurs peuvent laisser des messages, qui arrivent ici.",
   "Your reply": "Votre réponse",
-  "website sign-up + confirmation link": "inscription sur un site web + lien de confirmation"
+  "website sign-up + confirmation link": "inscription sur un site web + lien de confirmation",
+  "Unread": "Non lues",
+  "Left messages": "Messages laissés",
+  "Nothing matches.": "Aucun résultat."
 }

@@ -1904,5 +1904,8 @@
   "Your message could not be sent.": "无法发送您的消息。",
   "Your public address is on a Cloudflare Worker, which cannot pass live chat to this computer. Visitors can leave messages, which arrive here.": "您的公开地址位于 Cloudflare Worker，无法把实时聊天转给这台电脑。访客可以留言，留言会送到这里。",
   "Your reply": "您的回复",
-  "website sign-up + confirmation link": "网站订阅 + 确认链接"
+  "website sign-up + confirmation link": "网站订阅 + 确认链接",
+  "Unread": "未读",
+  "Left messages": "留言",
+  "Nothing matches.": "没有匹配项。"
 }

@@ -27,6 +27,8 @@ The developer's reference, with every option, the limits and the sign-up API, is
 
 Open **Chat**. A new message shows at once, with a number on **Chat** in the menu. Choose a conversation, read it, and write your reply. Press **Tell me about new messages** to get a notice from your browser when one arrives while you are on another page or window.
 
+Above the list, choose **Open**, **Unread**, **Left messages** or **Closed**, or type a few words in **Search** to find a name, an email address, something said, or a page.
+
 - **Close it** puts a conversation away. It opens again if you answer it.
 - **Block** refuses further messages from that visitor.
 - The trash can **deletes the conversation** and everything in it for good.

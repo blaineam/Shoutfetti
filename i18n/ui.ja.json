@@ -1904,5 +1904,8 @@
   "Your message could not be sent.": "メッセージを送信できませんでした。",
   "Your public address is on a Cloudflare Worker, which cannot pass live chat to this computer. Visitors can leave messages, which arrive here.": "公開アドレスがCloudflare Workerにあるため、ライブチャットをこのコンピューターに渡せません。訪問者はメッセージを残すことができ、ここに届きます。",
   "Your reply": "返信",
-  "website sign-up + confirmation link": "ウェブサイトでの登録 + 確認リンク"
+  "website sign-up + confirmation link": "ウェブサイトでの登録 + 確認リンク",
+  "Unread": "未読",
+  "Left messages": "残されたメッセージ",
+  "Nothing matches.": "一致するものはありません。"
 }

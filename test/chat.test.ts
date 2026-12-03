@@ -19,6 +19,7 @@ import { makeToken } from '../src/server/email/tokens.ts';
 import { SecretBox } from '../src/server/secrets.ts';
 import { saveSettings } from '../src/server/settings.ts';
 import { widgetScript } from '../src/server/chat/widget.ts';
+import { filterConversations } from '../src/shared/chat.ts';
 import { LANGUAGES } from '../src/shared/i18n/core.ts';
 
 const ORIGIN = 'https://shop.example.com';
@@ -279,4 +280,22 @@ test('a sign-up never brings back someone who unsubscribed, and a plain one is t
   await post({ email: 'fay@example.com', consent: true, consentText: 'Yes, email me.' });
   confirmEmail(w.db, makeToken(w.db, { purpose: 'confirm', address: 'fay@example.com', at: Date.now() }), Date.now());
   assert.deepEqual(listContacts(w.db).find((c) => c.email === 'fay@example.com')!.tags, ['Newsletter']);
+});
+
+test('the conversation list can be narrowed by kind and by words', () => {
+  const base = { name: '', email: '', lastText: '', siteName: 'Main', page: '', status: 'open' as const, unread: 0, kind: 'chat' as const };
+  const list = [
+    { ...base, id: 1, name: 'Ana Ruiz', lastText: 'Do you ship to Canada?', unread: 2 },
+    { ...base, id: 2, email: 'bo@example.com', kind: 'message' as const, lastText: 'Prices please' },
+    { ...base, id: 3, name: 'Cy', status: 'closed' as const, lastText: 'Thanks' },
+    { ...base, id: 4, name: 'Di', status: 'closed' as const, unread: 1 },
+  ];
+  const ids = (f: Parameters<typeof filterConversations>[1], q = '') => filterConversations(list, f, q).map((c) => c.id);
+  assert.deepEqual(ids('all'), [1, 2, 4], 'closed ones are hidden, unless something new arrived');
+  assert.deepEqual(ids('unread'), [1, 4]);
+  assert.deepEqual(ids('messages'), [2]);
+  assert.deepEqual(ids('closed'), [3, 4]);
+  assert.deepEqual(ids('all', 'canada ANA'), [1], 'every word must match, in any case');
+  assert.deepEqual(ids('all', 'example.com'), [2]);
+  assert.deepEqual(ids('all', 'nobody'), []);
 });

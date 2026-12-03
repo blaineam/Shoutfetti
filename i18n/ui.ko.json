@@ -1904,5 +1904,8 @@
   "Your message could not be sent.": "메시지를 보내지 못했습니다.",
   "Your public address is on a Cloudflare Worker, which cannot pass live chat to this computer. Visitors can leave messages, which arrive here.": "공개 주소가 Cloudflare Worker에 있어 실시간 채팅을 이 컴퓨터로 전달할 수 없습니다. 방문자는 메시지를 남길 수 있으며, 메시지는 여기로 도착합니다.",
   "Your reply": "답장",
-  "website sign-up + confirmation link": "웹사이트 가입 + 확인 링크"
+  "website sign-up + confirmation link": "웹사이트 가입 + 확인 링크",
+  "Unread": "읽지 않음",
+  "Left messages": "남긴 메시지",
+  "Nothing matches.": "일치하는 항목이 없습니다."
 }
