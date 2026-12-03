@@ -383,6 +383,8 @@ const MIGRATIONS = [
 ];
 
 export const DB_FILE = 'shoutfetti.db';
+/** How many schema versions this app knows. A database from a newer one cannot be read. */
+export const MIGRATIONS_COUNT = MIGRATIONS.length;
 
 export function openDb(dataDir: string | ':memory:', upTo = MIGRATIONS.length): DB {
   let path = ':memory:';

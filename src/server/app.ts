@@ -25,6 +25,7 @@ import { normalizePhone, UserError } from './normalize.ts';
 import { isFormat, type SizeName } from '../shared/flyer.ts';
 import { getSettings, languageFor, saveSettings } from './settings.ts';
 import type { SecretBox } from './secrets.ts';
+import { migrationRoutes } from './migration-routes.ts';
 import { socialRoutes } from './social/routes.ts';
 import { emailRunMessages, resolveUnknownEmail, testEmail } from './email/campaign.ts';
 import type { EmailContext } from './email/context.ts';
@@ -108,7 +109,7 @@ export function createApp(
   const ordinaryLimit = limitBody(5);
   // Only uploads may be bigger. Social videos are not held in memory: they are limited as they are saved.
   app.use('/api/*', (c, next) => {
-    if (c.req.path === '/api/social/media' && c.req.method === 'POST') return next();
+    if ((c.req.path === '/api/social/media' || c.req.path === '/api/migration/upload') && c.req.method === 'POST') return next();
     return (c.req.path === '/api/media' ? limitBody(MAX_PHOTO_BYTES / 1024 / 1024) : ordinaryLimit)(c, next);
   });
 
@@ -823,6 +824,16 @@ export function createApp(
   });
 
   socialRoutes(app, db, config, box, { need, needSession, body, clock: socialClock });
+  migrationRoutes(app, db, config, box, {
+    needSession, body, clock: socialClock,
+    // A fresh instance has nobody signed in yet; its first-time setup code is what lets a move start there.
+    needSessionOrSetupCode: (c) => {
+      const who = c.get('who');
+      if (who?.kind === 'session') return who.actor;
+      if (auth.isSetupCode(db, c.req.header('x-setup-code') ?? '')) return 'setup code';
+      throw new UserError(msg('Sign in with your passkey to do that.'), 401);
+    },
+  });
 
   app.all('/api/*', (c) => c.json({ error: msg('Not found.') }, 404));
 

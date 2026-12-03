@@ -26,6 +26,12 @@ const hashCode = (code: string) => hash(code.toUpperCase().replace(/[^A-Z0-9]/g,
 
 export const hasPasskey = (db: DB): boolean => Boolean(db.prepare('SELECT 1 FROM passkeys LIMIT 1').get());
 
+/** True for the first-time setup code, while nobody has registered. It is not used up: registering is what uses it. */
+export function isSetupCode(db: DB, code: string): boolean {
+  if (hasPasskey(db) || !code) return false;
+  return db.prepare("SELECT 1 FROM one_time_codes WHERE hash = ? AND kind = 'setup'").get(hashCode(code)) !== undefined;
+}
+
 /** A fresh setup code, only while nobody has registered. */
 export function newSetupCode(db: DB): string | null {
   if (hasPasskey(db)) return null;

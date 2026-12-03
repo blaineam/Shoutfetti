@@ -106,21 +106,16 @@ export function verifyBackup(file: string, keyFile: string, workDir: string): { 
   }
 }
 
+
+export type Carried = ReturnType<typeof readCarriedFrom>;
+
 /**
- * Replaces the database with a backup. The server must be stopped. Opt-outs made after the
- * backup are carried forward, and old sign-ins and tokens are not brought back to life.
+ * Makes a database that came from somewhere else safe to run: nothing waiting is sent again, every way of sending is off, old sign-ins
+ * and tokens are gone, and the opt-outs this one already had are kept. `carrySignIn` keeps this one's passkeys and codes too (a restore
+ * onto the same computer); a move copies rows into a running database and never touches those tables, so it passes false.
+ * Returns how many opt-outs were carried forward.
  */
-export function restoreBackup(file: string, dataDir: string, keyFile = keyPath(dataDir)) {
-  verifyBackup(file, keyFile, dataDir);
-  const staging = join(dataDir, 'restoring');
-  rmSync(staging, { recursive: true, force: true });
-  mkdirSync(staging, { mode: 0o700 });
-  const stagedPath = join(staging, DB_FILE);
-  writeFileSync(stagedPath, decryptBackup(file, keyFile), { mode: 0o600 });
-  const restored = openDb(staging);
-  const livePath = join(dataDir, DB_FILE);
-  // A damaged current database must not stop a restore, but the person has to be told.
-  const current = existsSync(livePath) ? readCarried(dataDir) : null;
+export function prepareRestored(restored: DB, current: Carried | 'unreadable' | null, carrySignIn: boolean): number {
   let keptOptOuts = 0;
   transaction(restored, () => {
     restored.exec('DELETE FROM sessions; DELETE FROM api_tokens; DELETE FROM plans; DELETE FROM challenges;');
@@ -152,6 +147,7 @@ export function restoreBackup(file: string, dataDir: string, keyFile = keyPath(d
       }
     }
     // Sign-in stays as it is now, so a removed passkey or used code does not return.
+    if (!carrySignIn) return;
     for (const table of ['passkeys', 'one_time_codes'] as const) {
       restored.exec(`DELETE FROM ${table}`);
       for (const row of current[table]!) {
@@ -161,6 +157,25 @@ export function restoreBackup(file: string, dataDir: string, keyFile = keyPath(d
       }
     }
   });
+  return keptOptOuts;
+}
+
+/**
+ * Replaces the database with a backup. The server must be stopped. Opt-outs made after the
+ * backup are carried forward, and old sign-ins and tokens are not brought back to life.
+ */
+export function restoreBackup(file: string, dataDir: string, keyFile = keyPath(dataDir)) {
+  verifyBackup(file, keyFile, dataDir);
+  const staging = join(dataDir, 'restoring');
+  rmSync(staging, { recursive: true, force: true });
+  mkdirSync(staging, { mode: 0o700 });
+  const stagedPath = join(staging, DB_FILE);
+  writeFileSync(stagedPath, decryptBackup(file, keyFile), { mode: 0o600 });
+  const restored = openDb(staging);
+  const livePath = join(dataDir, DB_FILE);
+  // A damaged current database must not stop a restore, but the person has to be told.
+  const current = existsSync(livePath) ? readCarried(dataDir) : null;
+  const keptOptOuts = prepareRestored(restored, current, true);
   restored.exec('PRAGMA wal_checkpoint(TRUNCATE)');
   restored.close();
   let previous: string | null = null;
@@ -177,12 +192,17 @@ export function restoreBackup(file: string, dataDir: string, keyFile = keyPath(d
   return { keptOptOuts, previous, currentUnreadable: current === 'unreadable' };
 }
 
+/** What a running or freshly opened database has that a replacement must not lose. */
+export function readCarriedFrom(db: DB) {
+  const all = (table: string) => db.prepare(`SELECT * FROM ${table}`).all();
+  return { suppressions: all('suppressions'), email_bounces: all('email_bounces'), passkeys: all('passkeys'), one_time_codes: all('one_time_codes') };
+}
+
 function readCarried(dataDir: string) {
   try {
     const db = openDb(dataDir);
     try {
-      const all = (table: string) => db.prepare(`SELECT * FROM ${table}`).all();
-      const carried = { suppressions: all('suppressions'), email_bounces: all('email_bounces'), passkeys: all('passkeys'), one_time_codes: all('one_time_codes') };
+      const carried = readCarriedFrom(db);
       db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
       return carried;
     } finally {

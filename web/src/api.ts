@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 
-export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+export async function api<T>(path: string, method = 'GET', body?: unknown, headers: Record<string, string> = {}): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, {
       method,
-      headers: body === undefined ? {} : { 'content-type': 'application/json' },
+      headers: body === undefined ? headers : { 'content-type': 'application/json', ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
@@ -14,17 +14,18 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     if (response.status === 401 && !path.startsWith('/api/auth/')) dispatchEvent(new Event('signed-out'));
-    throw new Error(data?.error ?? `The server answered ${response.status}.`);
+    throw Object.assign(new Error(data?.error ?? `The server answered ${response.status}.`), { status: response.status });
   }
   return data as T;
 }
 
 /** Sends a file as the whole request, reporting progress: videos can take a while. */
-export function upload<T>(path: string, file: Blob, onProgress: (fraction: number) => void): Promise<T> {
+export function upload<T>(path: string, file: Blob, onProgress: (fraction: number) => void, headers: Record<string, string> = {}): Promise<T> {
   return new Promise((done, fail) => {
     const request = new XMLHttpRequest();
     request.open('POST', path);
     request.setRequestHeader('content-type', 'application/octet-stream');
+    for (const [name, value] of Object.entries(headers)) request.setRequestHeader(name, value);
     request.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
     request.onerror = () => fail(new Error('Could not reach Shoutfetti. Check that the computer running it is on.'));
     request.onload = () => {

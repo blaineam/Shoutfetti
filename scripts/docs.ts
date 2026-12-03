@@ -55,7 +55,7 @@ const GROUPS: Array<[string, string[]]> = [
   ['Use it', ['contacts-and-consent', 'first-text', 'email', 'social-and-calendar', 'facebook-instagram', 'x', 'youtube', 'tiktok', 'haven', 'iphone-automations', 'short-links', 'live-chat', 'repeating-sends', 'flyers-and-labels']],
   ['Stay safe', ['keeping-it-safe', 'rules', 'troubleshooting']],
   ['Look things up', ['faq', 'glossary']],
-  ['Moving on', ['move-to-worker', 'hosted-mode']],
+  ['Moving on', ['move-to-worker', 'move-to-another-instance', 'hosted-mode']],
 ];
 
 function frontMatter(text: string, file: string, problems: string[]): { meta: Record<string, string>; body: string } {

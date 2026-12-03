@@ -9,6 +9,7 @@ import { takeLock } from './lock.ts';
 import { purgePlans } from './plans.ts';
 import { EmailSender, emailIsLive } from './email/sender.ts';
 import { makeEmailContext, purgeOldEmail } from './email/status.ts';
+import { finishKey, purgeMigrationLeftovers } from './migration.ts';
 import { SecretBox } from './secrets.ts';
 import { Publisher } from './social/publisher.ts';
 import { socialIsLive } from './social/settings.ts';
@@ -24,6 +25,8 @@ import { EdgeSync } from './edge/sync.ts';
 const config = loadConfig();
 const release = takeLock(config.dataDir);
 const db = openDb(config.dataDir);
+// A move that was stopped between putting its data in and putting its key in is finished (or undone) before the key is read.
+finishKey(config.dataDir, db);
 const box = SecretBox.fromDataDir(config.dataDir);
 const sender = new Sender(makeContext(db, config, box, receive));
 const mailer = new EmailSender(makeEmailContext(db, config, box));
@@ -36,6 +39,7 @@ const publisher = new Publisher({ db, config, box, clock: () => Date.now(), publ
 function housekeeping() {
   try {
     purgePlans(db);
+    purgeMigrationLeftovers(config.dataDir, Date.now());
     purgeOld(db, Date.now());
     purgeOldEmail(db, Date.now());
     purgeOldChat(db);

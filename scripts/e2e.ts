@@ -2,7 +2,7 @@
 // Uses a throwaway data folder and made-up contacts.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -64,7 +64,7 @@ try {
   const context = await browser.newContext({ viewport: { width: 1100, height: 850 }, acceptDownloads: true });
   page = await context.newPage();
   page.setDefaultTimeout(10000);
-  page.on('console', (m) => { if (m.type() === 'error' && !/status of 40[139]/.test(m.text())) problems.push(`${m.text()} (${m.location().url})`); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/status of 40[139]/.test(m.text()) && !(/status of 400/.test(m.text()) && /\/api\/migration\/(open|export)$/.test(m.location().url))) problems.push(`${m.text()} (${m.location().url})`); });
   page.on('pageerror', (e) => problems.push(e.message));
   // Which address a "404" console error was for, so it can be named instead of guessed at.
   const notFound: string[] = [];
@@ -980,6 +980,45 @@ try {
   await page.getByRole('radio', { name: /Through Twilio/ }).check();
   await page.getByRole('heading', { name: 'Twilio account', exact: true }).waitFor();
   step('texting: choose your own iPhone or Telnyx, and the shortcut is served without a key');
+
+  // ---- Moving to another instance: download a file, and put it back through the screens ----
+  await go('Settings');
+  await page.getByRole('heading', { name: 'Move to another Shoutfetti' }).waitFor();
+  const contactsBefore = Number((await (await page.request.get(`${url}/api/migration/summary`)).json() as { counts: { contacts: number } }).counts.contacts);
+  assert.ok(contactsBefore > 0, 'there is something to move');
+  await page.getByLabel('Choose a passphrase (12 characters or more)').fill('an e2e passphrase here');
+  await page.getByLabel('Type it again').fill('a different passphrase');
+  await button('Download my data').click();
+  await page.getByRole('alert').getByText('not the same', { exact: false }).waitFor();
+  await page.getByLabel('Choose a passphrase (12 characters or more)').fill('an e2e passphrase here');
+  await page.getByLabel('Type it again').fill('an e2e passphrase here');
+  const downloaded = page.waitForEvent('download');
+  await button('Download my data').click();
+  const moveFile = join(dir, 'e2e-move.sfmove');
+  const download = await downloaded;
+  assert.match(download.suggestedFilename(), /^shoutfetti-move-\d{4}-\d{2}-\d{2}\.sfmove$/);
+  await download.saveAs(moveFile);
+  await page.getByText('Your download has started.', { exact: false }).waitFor();
+  assert.ok(readFileSync(moveFile).length > 1000);
+  assert.ok(!readFileSync(moveFile).includes(Buffer.from('mia@example.com')), 'sealed');
+  // Put it back through the screens: a wrong passphrase is explained, the right one shows what is inside, and nothing changes until confirmed.
+  await page.getByLabel('Move file').setInputFiles(moveFile);
+  await page.getByLabel('Passphrase of the file').fill('the wrong passphrase');
+  await button('Open the file').click();
+  await page.getByRole('alert').getByText('wrong passphrase', { exact: false }).waitFor();
+  // The file is not sent again for a second try.
+  await page.getByLabel('Passphrase of the file').fill('an e2e passphrase here');
+  await button('Open the file').click();
+  await page.getByText(`It has ${contactsBefore} contacts`, { exact: false }).waitFor();
+  assert.ok(await button('Replace everything here').isDisabled(), 'not until it is confirmed');
+  await page.getByLabel('I understand this replaces everything here.').check();
+  await button('Replace everything here').click();
+  await page.getByText(`Done: ${contactsBefore} contacts restored.`, { exact: false }).waitFor();
+  await page.getByText('Everything is switched off.', { exact: false }).waitFor();
+  assert.equal(Number((await (await page.request.get(`${url}/api/migration/summary`)).json() as { counts: { contacts: number } }).counts.contacts), contactsBefore);
+  // Nothing unencrypted or half unpacked is left in the data folder.
+  assert.deepEqual(readdirSync(dir).filter((n) => n.startsWith('migration-')), []);
+  step('move to another instance: download a sealed file, open it, and put it back');
 
   // ---- Every language, phone sized: translated, nothing left in English, nothing sideways ----
   await page.setViewportSize({ width: 375, height: 812 });

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.ts';
 import { ErrorNote, useAction } from '../ui.tsx';
 import { LANGUAGES, chooseLanguage, savedLanguage, t, type Language } from '../i18n.ts';
+import { RestoreMove } from './MoveInstance.tsx';
 
 export async function addPasskey(code: string, label: string) {
   const { options, challengeId } = await api<{ options: Parameters<typeof startRegistration>[0]['optionsJSON']; challengeId: string }>(
@@ -66,6 +67,7 @@ export function SignIn({ setupNeeded, onDone }: { setupNeeded: boolean; onDone: 
         {codes ? (
           <><h2>{t('Recovery codes')}</h2><RecoveryCodes codes={codes} onDone={finishFirstTime} /></>
         ) : withCode ? (
+          <>
           <form onSubmit={(e) => { e.preventDefault(); void register(); }}>
             <h2>{setupNeeded ? t('Set up your sign-in') : t('Use a recovery code')}</h2>
             <p className="muted">
@@ -79,6 +81,14 @@ export function SignIn({ setupNeeded, onDone }: { setupNeeded: boolean; onDone: 
             <p><button className="primary" disabled={busy}>{t('Create passkey')}</button></p>
             {!setupNeeded && <button type="button" className="link" onClick={() => setUseCode(false)}>{t('Back to sign in')}</button>}
           </form>
+          {setupNeeded && (
+            <details>
+              <summary>{t('Moving from another Shoutfetti?')}</summary>
+              <p className="muted">{t('Restore your data first, then create your sign-in. It uses the setup code above.')}</p>
+              <RestoreMove code={code} />
+            </details>
+          )}
+          </>
         ) : (
           <>
             <p><button className="primary" disabled={busy} onClick={signIn}>{t('Sign in with a passkey')}</button></p>

@@ -23,6 +23,11 @@ export class SecretBox {
     return new SecretBox(Buffer.from(readFileSync(path, 'utf8').trim(), 'hex'));
   }
 
+  /** Uses another key from now on, after a move brings in logins sealed with it. */
+  replaceKey(key: Buffer): void {
+    this.#key = key;
+  }
+
   seal(text: string): string {
     const iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', this.#key, iv);

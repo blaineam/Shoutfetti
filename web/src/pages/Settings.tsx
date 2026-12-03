@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Settings as Values } from '../../../src/shared/types.ts';
 import { api, useLoad } from '../api.ts';
 import { Dialog, ErrorNote, useAction, when } from '../ui.tsx';
+import { MoveInstance } from './MoveInstance.tsx';
 import { addPasskey, RecoveryCodes } from './SignIn.tsx';
 import { mayLeave } from '../unsaved.ts';
 import { chooseTheme, savedTheme, type Theme } from '../theme.ts';
@@ -35,6 +36,7 @@ export function Settings() {
           <SignInSettings data={security.data} reload={security.reload} />
           <Tokens data={security.data} reload={security.reload} />
           <Backups data={security.data} reload={security.reload} />
+          <MoveInstance />
         </>
       )}
     </>

@@ -36,6 +36,8 @@ person, from your own computer.
   when you are away. A public API sends newsletter sign-ups here with proof of consent. [Guide](docs/guide/25-live-chat.md).
 - **TikTok, directly.** Send videos to your TikTok drafts, or post directly, with a TikTok developer app of your own.
   [Guide](docs/guide/23-tiktok.md).
+- **Move to another computer, in the app.** Download everything as one passphrase-sealed file and restore it on another Shoutfetti: a new computer, a NAS, a server.
+  [Guide](docs/guide/28-move-to-another-instance.md).
 - **Haven circles, on a schedule.** Post words to several circles, or a picture or video to one, through a Haven agent that runs as one of your own devices.
   [Guide](docs/guide/26-haven.md). It needs the Haven agent, which runs as one of your own Haven devices ([contract](docs/HAVEN-AGENT.md)).
 - **YouTube and Shorts, directly.** Upload to your channel without SmartPost, with a Google Cloud app of your own.
