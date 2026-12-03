@@ -66,6 +66,22 @@ a keyword on its own, is **not stored, shown or forwarded**. It still counts as 
 that is the same as one just sent to that number (sending to your own number makes Messages show it as an arrival) is ignored
 the same way.
 
+## Through a Cloudflare Worker
+
+With a Worker (`edge/phone.ts`), the phone's address is the Worker's, and the same four requests are served there, with the same
+shapes, so the shortcut does not change. The computer hands the Worker the **approved** texts (the same batch hand-over as sending
+through Twilio, with `channel: "phone"`), each reply or test as a batch of its own (numbered from `PHONE_LOOSE_BASE`, the outbox id added),
+and the **fingerprint** (sha256) of the phone's key, never the key. The Worker then:
+
+- gives texts to the phone inside the sending hours and under the daily limit, in waves; replies and tests do not wait for hours;
+- marks a text the phone took and never reported **unknown** after 30 minutes, and pauses its batch;
+- on a STOP: puts the number on the stop list, cancels what is queued for it, and queues one confirmation for the phone;
+- on HELP: answers once a day; on anything else: keeps the message for the computer, which reads the queue like any other;
+- wakes the phone by email (`Shoutfetti wake`) when texts are due and it has not come for 45 seconds, at most one in 10 minutes and six an hour.
+
+The computer, when it connects, replays what the phone passed on (the Worker says whether it already answered a STOP or HELP, so it is
+not answered twice), collects each text's result, and learns when the phone last came.
+
 ## What changes in this mode
 
 - Shoutfetti answers STOP, START and HELP itself, because nothing else does.

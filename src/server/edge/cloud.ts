@@ -18,9 +18,13 @@ import { checkRun } from '../email/events.ts';
 import { emailSettings, isLocalHost, read as mailRead, serverLogin, write as mailWrite } from '../email/settings.ts';
 import { emailSimulated } from '../email/status.ts';
 import { UserError } from '../normalize.ts';
-import { credentials, read, textingSettings, write } from '../texting/settings.ts';
+import { tr } from '../i18n.ts';
+import { getSettings, languageFor } from '../settings.ts';
+import { markSeen, phoneKeyHash } from '../texting/phone.ts';
+import { noteWake, setWorkerWakes, wakeConfig } from '../texting/phone-wake.ts';
+import { credentials, read, saveTextingSettings, textingSettings, write } from '../texting/settings.ts';
 import { applyDelivery, blocker, pictureUrls, recordCarrierBlock, type TextingContext } from '../texting/sender.ts';
-import { EDGE_SENDS } from '../../shared/edge-version.ts';
+import { EDGE_PHONE, EDGE_SENDS, PHONE_LOOSE_BASE } from '../../shared/edge-version.ts';
 import { MAILBOX } from '../../shared/email.ts';
 import { msg } from '../../shared/i18n/core.ts';
 import type { EdgeSync } from './sync.ts';
@@ -69,7 +73,12 @@ export class CloudSender {
 
   /** The Worker is there and is new enough to send. */
   #available(): boolean {
-    return this.#edge.enabled && (this.#edge.workerVersion() ?? 0) >= EDGE_SENDS;
+    return this.#edge.enabled && (this.#edge.workerVersion() ?? 0) >= (this.#phone() ? EDGE_PHONE : EDGE_SENDS);
+  }
+
+  /** Texts go out from the owner's own iPhone, so the Worker's job is to give them to it. */
+  #phone(): boolean {
+    return textingSettings(this.#db).sendVia === 'phone';
   }
 
   /** Kept in the database, so the status page needs nothing but the database to show it. */
@@ -106,6 +115,11 @@ export class CloudSender {
     const now = this.#clock();
     // The Worker says its version each time the queue is read.
     if (this.#edge.workerVersion() === null) return;
+    // From the iPhone, the shortcut talks to the Worker, so it is on whenever there is a Worker that can do it.
+    if (this.#phone() && this.#edge.enabled && !textingSettings(this.#db).cloudSending && (this.#edge.workerVersion() ?? 0) >= EDGE_PHONE) {
+      saveTextingSettings(this.#db, { cloudSending: true }, 'cloud');
+      audit(this.#db, 'cloud', 'cloud.phone.auto');
+    }
     if (!this.#available()) {
       write(this.#db, 'cloudReady', false);
       if (this.#mail) mailWrite(this.#db, 'cloudReady', false);
@@ -123,7 +137,10 @@ export class CloudSender {
     const active = Number(this.#db.prepare(
       "SELECT count(*) AS n FROM runs WHERE cloud != '' AND (state IN ('scheduled','sending','paused','held') OR (state != cloud_pushed AND cloud_cursor > 0))",
     ).get()!.n);
-    if (!active) return;
+    const phone = this.#phone() && read(this.#db, 'cloudReady', false);
+    if (phone) await this.#phoneSteps(now);
+    // From the phone there may be replies and results to take even with no campaign running.
+    if (!active && !phone) return;
     await this.#handOver();
     await this.#pushControls();
     if (now - this.#screenAt >= SCREEN_EVERY_MS) {
@@ -149,23 +166,55 @@ export class CloudSender {
     };
   }
 
+  /** What the Worker needs to give texts to the iPhone: the fingerprint of its key, the rules, and the two answers it gives by itself. */
+  #phoneSetupBody(): Record<string, unknown> | null {
+    const keyHash = phoneKeyHash(this.#db);
+    if (!keyHash) return null;
+    const s = textingSettings(this.#db);
+    const language = languageFor(this.#db);
+    const business = getSettings(this.#db).businessName;
+    const contact = s.directNumber || s.contactEmail;
+    const wake = wakeConfig(this.#db);
+    return {
+      keyHash, origin: this.#ctx.config.publicOrigin, ...(wake ? { wake } : {}),
+      rules: { timeZones: s.timeZones, startHour: s.startHour, endHour: s.endHour, dailyCap: s.dailyCap, secondsBetween: s.secondsBetween },
+      stopReply: tr(language, '{business}: You are unsubscribed and will get no more messages. Text JOIN to rejoin.', { business }),
+      helpReply: tr(language, '{business}: For help, contact {contact}. Msg & data rates may apply. Reply STOP to cancel.', { business, contact }),
+    };
+  }
+
   async #syncSetup(): Promise<void> {
     const db = this.#db;
+    const phone = this.#phone();
     const want = textingSettings(db).cloudSending;
     const sent = read<string>(db, 'cloudSetupHash', '');
+    const before = read<string>(db, 'cloudSetupMode', 'twilio');
+    // Changing between Twilio and the phone: what the Worker holds for the other way is taken away first.
+    if (sent && before !== (phone ? 'phone' : 'twilio')) {
+      await this.#edge.api(before === 'phone' ? '/_edge/phone' : '/_edge/sender', { method: 'DELETE' });
+      write(db, 'cloudSetupHash', '');
+      write(db, 'cloudReady', false);
+      this.#takeBackUnstarted('live');
+      return;
+    }
     if (!want) {
       if (!sent) return;
-      await this.#edge.api('/_edge/sender', { method: 'DELETE' });
+      await this.#edge.api(phone ? '/_edge/phone' : '/_edge/sender', { method: 'DELETE' });
       write(db, 'cloudSetupHash', '');
       write(db, 'cloudReady', false);
       this.#takeBackUnstarted('live');
       audit(db, 'cloud', 'cloud.off');
       return;
     }
-    const body = this.#setupBody();
+    const body = phone ? this.#phoneSetupBody() : this.#setupBody();
     if (!body) {
+      // An iPhone that was disconnected is forgotten by the Worker too, so its old key stops working there.
+      if (sent) {
+        await this.#edge.api(phone ? '/_edge/phone' : '/_edge/sender', { method: 'DELETE' });
+        write(db, 'cloudSetupHash', '');
+      }
       write(db, 'cloudReady', false);
-      this.#soft = msg('Enter your Twilio account details first.');
+      this.#soft = phone ? msg('Connect your iPhone first.') : msg('Enter your Twilio account details first.');
       return;
     }
     const hash = JSON.stringify(body);
@@ -173,8 +222,9 @@ export class CloudSender {
       write(db, 'cloudReady', true);
       return;
     }
-    await this.#edge.api('/_edge/sender/setup', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: hash });
+    await this.#edge.api(phone ? '/_edge/phone/setup' : '/_edge/sender/setup', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: hash });
     write(db, 'cloudSetupHash', hash);
+    write(db, 'cloudSetupMode', phone ? 'phone' : 'twilio');
     write(db, 'cloudReady', true);
     audit(db, 'cloud', 'cloud.setup');
   }
@@ -287,12 +337,77 @@ export class CloudSender {
       await this.#edge.api('/_edge/sender/batch', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
+          ...(this.#phone() ? { channel: 'phone' } : {}),
           ref: Number(run.id), nextAt: Number(run.next_at), waveSize: Number(run.wave_size), waveGapMinutes: Number(run.wave_gap_minutes),
           knownThrough: this.#edge.drainedAt() - CLOCK_MARGIN_MS, sends,
         }),
       });
     }
     db.prepare('UPDATE runs SET cloud_cursor = ? WHERE id = ?').run(cursor, run.id as number);
+  }
+
+  // ---- The iPhone: replies and tests, and when it last came ---------------------------------
+
+  #phoneAt = 0;
+  #looseAt = 0;
+
+  /** Everything the Worker needs from here for the phone that is not part of a campaign run. */
+  async #phoneSteps(now: number): Promise<void> {
+    if (now - this.#phoneAt >= 10_000) {
+      this.#phoneAt = now;
+      // When the phone last came, so "your iPhone last checked in" is true even though it talks to the Worker.
+      const status = await (await this.#edge.api('/_edge/phone/status')).json() as { seen?: number; wakeReady?: boolean; wakeAt?: number };
+      // The Worker wakes the phone itself when it can; what it did is noted here so the setup check can tell the phone answered.
+      setWorkerWakes(this.#db, Boolean(status.wakeReady));
+      if (Number(status.wakeAt) > 0) noteWake(this.#db, Number(status.wakeAt));
+      if (Number(status.seen) > 0) markSeen(this.#db, Number(status.seen));
+    }
+    if (now - this.#looseAt >= 3_000) {
+      this.#looseAt = now;
+      await this.#handOverLoose();
+    }
+  }
+
+  /**
+   * A reply (STOP, HELP, a sign-up confirmation) or a test: one text, handed over as a batch of its own. Only once this computer has
+   * read the Worker's queue, so every STOP is already applied. Safe to repeat: the Worker answers "already handed over" the second time.
+   */
+  async #handOverLoose(): Promise<void> {
+    const db = this.#db;
+    const now = this.#clock();
+    if (!this.#edge.fresh()) return;
+    const rows = db.prepare("SELECT * FROM outbox WHERE kind != 'campaign' AND run_id IS NULL AND status = 'queued' AND not_before <= ? ORDER BY id LIMIT 10").all(now);
+    for (const row of rows) {
+      const id = Number(row.id);
+      const blocked = blocker(db, row, now);
+      if (blocked) {
+        db.prepare("UPDATE outbox SET status = 'cancelled', reason = ? WHERE id = ? AND status = 'queued'").run(blocked, id);
+        continue;
+      }
+      let media: string[] = [];
+      if ((JSON.parse(row.attachments as string) as unknown[]).length > 0) {
+        try {
+          media = await pictureUrls(this.#ctx, row, undefined, 4);
+        } catch (error) {
+          db.prepare("UPDATE outbox SET status = 'failed', reason = ? WHERE id = ?").run((error as Error).message, id);
+          continue;
+        }
+      }
+      try {
+        await this.#edge.api('/_edge/sender/batch', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            channel: 'phone', ref: PHONE_LOOSE_BASE + id, nextAt: now, waveSize: 0, waveGapMinutes: 0,
+            knownThrough: this.#edge.drainedAt() - CLOCK_MARGIN_MS, sends: [{ ref: id, to: row.to_phone as string, body: row.body as string, media }],
+          }),
+        });
+      } catch (error) {
+        // 409: handed over already, and this computer stopped before it noted that.
+        if (!/answered 409/.test((error as Error).message)) throw error;
+      }
+      await this.#edge.api(`/_edge/sender/batch/${PHONE_LOOSE_BASE + id}/commit`, { method: 'POST' });
+      db.prepare("UPDATE outbox SET status = 'sending', attempted_at = ? WHERE id = ? AND status = 'queued'").run(now, id);
+    }
   }
 
   async #handOverEmail(run: Row): Promise<void> {
@@ -464,7 +579,10 @@ export class CloudSender {
 
   #applySend(send: { batch: number; ref: number; status: string; sid: string | null; errorCode: number | null; reason: string; attemptedAt: number | null }): void {
     const db = this.#db;
-    const row = db.prepare('SELECT id, status, to_phone FROM outbox WHERE id = ? AND run_id = ?').get(send.ref, send.batch);
+    // A reply or a test went as a batch of its own, numbered from PHONE_LOOSE_BASE, and has no run.
+    const row = send.batch >= PHONE_LOOSE_BASE
+      ? db.prepare('SELECT id, status, to_phone FROM outbox WHERE id = ? AND run_id IS NULL').get(send.ref)
+      : db.prepare('SELECT id, status, to_phone FROM outbox WHERE id = ? AND run_id = ?').get(send.ref, send.batch);
     if (!row) return;
     const open = ['queued', 'sending', 'unknown'].includes(row.status as string);
     if (send.sid && open) {
@@ -477,7 +595,7 @@ export class CloudSender {
         db.prepare("UPDATE outbox SET status = 'failed', reason = ?, attempted_at = ? WHERE id = ?").run(send.reason, send.attemptedAt, row.id as number);
         if (send.errorCode === 21610) recordCarrierBlock(db, row.to_phone as string);
       } else if (send.status === 'skipped' || send.status === 'cancelled') {
-        db.prepare('UPDATE outbox SET status = ?, reason = ? WHERE id = ? AND status = ?').run(send.status, send.reason, row.id as number, 'queued');
+        db.prepare("UPDATE outbox SET status = ?, reason = ? WHERE id = ? AND status IN ('queued','sending')").run(send.status, send.reason, row.id as number);
       } else if (send.status === 'unknown') {
         db.prepare("UPDATE outbox SET status = 'unknown', reason = ?, attempted_at = ? WHERE id = ?").run(send.reason, send.attemptedAt, row.id as number);
       } else if (send.status === 'queued' && send.reason) {

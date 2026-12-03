@@ -16,9 +16,10 @@
 // nothing, and the Worker holds no Twilio secret.
 import { keywordOf } from '../src/shared/keywords.ts';
 import { msg } from '../src/shared/i18n/core.ts';
-import { finalDelivery, type Hours, isOpen, nextOpen, outcomeFor, type Outcome } from '../src/shared/sending.ts';
+import { finalDelivery, isOpen, nextOpen, outcomeFor, type Outcome } from '../src/shared/sending.ts';
 import type { Env, Statement } from './worker.ts';
-import { addressOf, bad, checkHealth, decoder, encoder, first, isRef, json, type Keys, keysFor, metaGet, metaSet, open, readJson, type Row, run, seal, toBase64, waveUpdate, wipe } from './common.ts';
+import { addressOf, bad, checkHealth, decoder, encoder, first, isRef, json, type Keys, keysFor, metaGet, metaSet, open, readJson, type Row, run, seal, type SenderRules, toBase64, validRules, waveUpdate, wipe } from './common.ts';
+import { expirePhone, phoneOwnerRequest, wakeIfDue } from './phone.ts';
 import { emailBatch, emailStep, type MailerSetup, mailerOf, mailerRequest, MAIL_SCHEMA, workersConnect } from './mailer.ts';
 import type { Connect, SmtpSession } from './smtp.ts';
 
@@ -42,10 +43,7 @@ export const SENDER_UPGRADES = [
   'ALTER TABLE sends ADD COLUMN tries INTEGER NOT NULL DEFAULT 0',
 ];
 
-export interface SenderRules extends Hours {
-  dailyCap: number;
-  secondsBetween: number;
-}
+export type { SenderRules };
 export interface SenderSetup {
   accountSid: string;
   authToken: string;
@@ -162,10 +160,14 @@ export interface RunState {
 export async function runSender(env: Env, options: SenderOptions = {}): Promise<{ attempted: number }> {
   if (!env.EDGE_KEY) return { attempted: 0 };
   const clock = options.now ?? Date.now;
+  // Texts handed to an iPhone that it never reported on, and replies nobody collected in a day, are dealt with here.
+  await expirePhone(env, clock());
   const fetchImpl = options.fetch ?? fetch;
   const keys = await keysFor(env);
   const setup = await setupOf(env, keys);
   const mail = await mailerOf(env, keys);
+  // The phone is woken by email when texts are due and it has not come for them.
+  if (mail) await wakeIfDue(env, keys, mail, async () => options.connect ?? await workersConnect(), clock());
   if (!setup && !mail) return { attempted: 0 };
   const base = env.TWILIO_API ?? 'https://api.twilio.com';
   const c: RunState = {
@@ -173,7 +175,7 @@ export async function runSender(env: Env, options: SenderOptions = {}): Promise<
     sleep: options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))),
     connect: async () => options.connect ?? await workersConnect(),
     // Cloudflare's free plan allows about fifty database calls and fetches per run, so stop short of it.
-    used: 3, budget: Number(env.SENDER_BUDGET) || DEFAULT_BUDGET, deadline: clock() + TICK_MS,
+    used: 3 + 2 + (mail ? 6 : 0), budget: Number(env.SENDER_BUDGET) || DEFAULT_BUDGET, deadline: clock() + TICK_MS,
   };
   let attempted = 0;
   c.used++;
@@ -187,7 +189,7 @@ export async function runSender(env: Env, options: SenderOptions = {}): Promise<
     while (c.used + 5 <= c.budget && clock() < c.deadline) {
       const now = clock();
       c.used++;
-      const batch = await first(env.DB, "SELECT * FROM batches WHERE state IN ('scheduled','sending') AND next_at <= ? ORDER BY next_at, ref LIMIT 1", now);
+      const batch = await first(env.DB, "SELECT * FROM batches WHERE state IN ('scheduled','sending') AND channel != 'phone' AND next_at <= ? ORDER BY next_at, ref LIMIT 1", now);
       if (!batch) break;
       if (batch.channel === 'email') {
         attempted += await emailStep(c, batch);
@@ -335,23 +337,12 @@ export async function actOnTwilio(env: Env, request: Request, body: Uint8Array, 
 
 // ---- What the computer may do ---------------------------------------------------------------
 
-const validRules = (value: unknown): value is SenderRules => {
-  const r = value as SenderRules | null;
-  if (!r || !Array.isArray(r.timeZones) || r.timeZones.length === 0 || r.timeZones.length > 8) return false;
-  try {
-    for (const zone of r.timeZones) new Intl.DateTimeFormat('en-US', { timeZone: String(zone) });
-  } catch {
-    return false;
-  }
-  const whole = (n: unknown, low: number, high: number) => Number.isInteger(n) && (n as number) >= low && (n as number) <= high;
-  return whole(r.startHour, 0, 23) && whole(r.endHour, 1, 24) && r.startHour < r.endHour && whole(r.dailyCap, 1, 100_000) && whole(r.secondsBetween, 0, 3600);
-};
-
 const isPhone = (s: unknown): s is string => typeof s === 'string' && /^\+[1-9]\d{6,14}$/.test(s);
 
 export async function senderRequest(env: Env, request: Request, path: string, now: number): Promise<Response | null> {
-  if (!path.startsWith('/_edge/sender') && !path.startsWith('/_edge/mailer')) return null;
+  if (!path.startsWith('/_edge/sender') && !path.startsWith('/_edge/mailer') && !path.startsWith('/_edge/phone')) return null;
   const keys = await keysFor(env);
+  if (path.startsWith('/_edge/phone')) return phoneOwnerRequest(env, request, path, keys, now);
   const mailer = await mailerRequest(env, request, path, keys);
   if (mailer) return mailer;
 
@@ -394,8 +385,9 @@ export async function senderRequest(env: Env, request: Request, path: string, no
     const existing = await first(env.DB, 'SELECT state FROM batches WHERE ref = ?', body.ref);
     if (existing && existing.state !== 'staging') return json({ error: 'That batch was already handed over.' }, 409);
     const statements = [
-      env.DB.prepare("INSERT OR IGNORE INTO batches (ref, state, next_at, wave_size, wave_gap_minutes, created_at) VALUES (?, 'staging', ?, ?, ?, ?)")
-        .bind(body.ref, body.nextAt, body.waveSize, body.waveGapMinutes, now),
+      // "phone": the texts are given to the owner's iPhone when it asks (edge/phone.ts), not sent from here.
+      env.DB.prepare("INSERT OR IGNORE INTO batches (ref, state, next_at, wave_size, wave_gap_minutes, created_at, channel) VALUES (?, 'staging', ?, ?, ?, ?, ?)")
+        .bind(body.ref, body.nextAt, body.waveSize, body.waveGapMinutes, now, body.channel === 'phone' ? 'phone' : 'sms'),
     ];
     for (const item of items) {
       const addr = await addressOf(keys, item.to);

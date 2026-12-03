@@ -49,8 +49,8 @@ export function saveTextingSettings(db: DB, input: Partial<TextingSettings>, act
     next.keywordReplies = 'app';
     next.autoReply = false;
   }
-  // The Worker's sender speaks only to Twilio.
-  if (next.sendVia !== 'twilio') next.cloudSending = false;
+  // The Worker sends through Twilio, or gives texts to the owner's iPhone. It has no way to send through Telnyx.
+  if (next.sendVia === 'telnyx') next.cloudSending = false;
   if (input.keywordReplies !== undefined && next.sendVia !== 'phone') next.keywordReplies = input.keywordReplies === 'app' ? 'app' : 'twilio';
   if (input.messagesPerMonth !== undefined) next.messagesPerMonth = whole(input.messagesPerMonth, 1, 30, msg('Messages per month'));
   if (input.dailyCap !== undefined) next.dailyCap = whole(input.dailyCap, 1, 2000, msg('The daily limit'));

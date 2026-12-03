@@ -6,6 +6,11 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 (one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
 been run against the real Twilio or an email provider.
 
+### Sending from the iPhone through the Cloudflare Worker
+- **It keeps working while the computer is off.** With a Worker, the iPhone's shortcut talks to the Worker (`edge/phone.ts`, Worker version 6: run `npm run setup` to update). The computer hands over approved texts, replies and tests; the Worker gives them to the phone inside sending hours and under the daily limit, takes its reports, honors a STOP at once with one confirmation, answers HELP once a day, and keeps everything else for the computer. Only a fingerprint of the phone's key is on the Worker; a disconnected phone is forgotten there. Unreported texts become *unknown* after 30 minutes and are never repeated.
+- **The Worker wakes the iPhone itself** by email when texts are due and the phone has not come (at most one in 10 minutes, six an hour), using the mail server the owner lets the Worker use; the computer then stays quiet so there is never a second one. The Setup check still sees the phone answer.
+- Tested against the real Worker code on a stand-in database and mail server, and end to end with the app: a campaign handed over, the computer away, the phone draining it from the Worker alone, then the computer collecting. **Not tried on a real Cloudflare account.**
+
 ### iPhone sending: pictures, false starts, echoes and the composer
 - **Fixed: a test text went nowhere when sending from an iPhone.** "Send this one to my phone as a test" went to the forwarding cell, which is blank in phone mode, so the text was queued with no number and the shortcut failed at Send Message with "couldn't convert Text to Contact" (found by running the shortcut on a Mac, which shows the error the iPhone hides). It now goes to your own number, says so if none is set, and a text with no number is never handed to the phone.
 - **Guide: [Set up the iPhone automations](docs/guide/27-iphone-automations.md)**: the five message automations, the email wake-up, how to read the Setup check, what to do when one does not run, and the optional extra triggers.

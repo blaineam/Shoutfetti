@@ -93,6 +93,8 @@ Optional, for texts and for email. Once you approve a send, the Worker can send 
 2. In Shoutfetti, open **Inbox**, then **Texting setup** (for texts) or **Email setup** (for email), then find **Send while this computer is off**.
 3. Tick **Let the Cloudflare Worker send my approved texts** (or **email**) and press **Save settings**. The page says **Ready** when it is set. You can switch texts and email on separately.
 
+If you send from your own iPhone instead of Twilio, the Worker gives the texts to your iPhone, and this is on by itself: see [Send texts from your iPhone](18-send-from-iphone.md#works-while-your-computer-is-off).
+
 From then on, **Check and send** says *It will be sent from Cloudflare, so this computer may go to sleep*. History shows **From Cloudflare** next to those sends.
 
 **What the Worker keeps.** Your Twilio sign-in (or your mail server's) and only the people in each approved batch, both sealed, and it clears each message as soon as it is sent. It does not get your contact list. **STOP still works at once**, even with the computer off. For email, the unsubscribe link in a waiting message works at once too.

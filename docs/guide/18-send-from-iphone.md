@@ -104,6 +104,31 @@ If you have a Mac that is always on, it can run the shortcut every minute and se
 
 The Mac must be on, awake and signed in. The iPhone's message automations from Step 4 still hear replies, JOIN, YES and STOP. If both run the shortcut, no text is sent twice: each text is handed to one of them only.
 
+## Works while your computer is off
+
+If your public pages are on a **Cloudflare Worker** ([Public pages on Cloudflare](03-public-pages-cloudflare.md)), your iPhone talks to the Worker instead of to your computer, so sending keeps going when the computer is asleep or off. This turns on by itself when you choose **Send from my iPhone** and your Worker is up to date. Run `npm run setup` again after updating Shoutfetti, so the Worker has it.
+
+**What the Worker does without your computer**
+
+- Gives your iPhone the texts you already approved, inside your sending hours and under your daily limit, in waves if you asked for them, and takes its report of how each went.
+- Honors a **STOP** at once and sends the one confirmation, and answers **HELP** once a day.
+- Takes in every message your iPhone passes on, and keeps it until your computer next connects.
+- **Wakes your iPhone by email** when texts are due and it has not come for them (see below), so nothing needs you to open anything.
+
+**What still needs your computer**, at least now and then
+
+- **Writing and approving** a send, and your contacts, consent records and inbox. The Worker only holds what you have approved.
+- **Sign-ups by text**: when someone texts JOIN, their confirmation ("reply YES") is made when your computer next connects, so it can be hours late.
+- **Replies and holds**: a message that sounds like "please stop texting me" is held for you when the computer reads it.
+
+**Letting the Worker send the wake-up email.** Under **Your iPhone**, enter the address your iPhone watches, as in [the automations guide](27-iphone-automations.md). Then, under **Email**, switch on **Let the Cloudflare Worker send my approved email**. The Worker is given your mail login, sealed, and sends only that short note, at most one every 10 minutes and six an hour. Until you do, the wake-up is sent by your computer, which only works while it is on. The **Setup check** says which is doing it.
+
+> **Not tried on a real Cloudflare account yet.** This is tested against stand-ins for the Worker's database and mail server, and against the real Worker code. If something differs on Cloudflare, tell us.
+
+### With no computer at home at all
+
+Shoutfetti itself can run on any small always-on computer instead of a Mac that sleeps: a Raspberry Pi, a NAS, or a small rented server, with the Worker in front of it. See [Install](../INSTALL.md) (the Docker steps). Then the "computer" that is sometimes off is one that is always on, and your iPhone and the Worker do the rest.
+
 ## Step 6: Switch texting on
 
 Back under **Texting setup**, tick the box that says you understand the texts come from your own number, and press **Switch real texting on**.

@@ -170,11 +170,11 @@ function handle(ctx: TextingContext, message: IncomingText, pictures: Array<{ ty
   if (keyword === 'stop') {
     const already = stoppedAt(db, phone) > 0;
     applyStop(ctx, phone, message, `texted ${oneLine(message.body, 20) || 'STOP'}`);
-    if (appAnswers && !already) reply('stop_reply', tr(language, '{business}: You are unsubscribed and will get no more messages. Text JOIN to rejoin.', { business }), 'stopped');
+    if (appAnswers && !already && message.workerReplied !== 'stop') reply('stop_reply', tr(language, '{business}: You are unsubscribed and will get no more messages. Text JOIN to rejoin.', { business }), 'stopped');
     if (fromOwner) write(db, 'ownerStopped', true);
   } else if (keyword === 'help') {
     const contact = settings.directNumber || settings.contactEmail;
-    if (appAnswers && queuedSince(db, phone, 'reply', now - DAY, 'help') === 0) {
+    if (appAnswers && message.workerReplied !== 'help' && queuedSince(db, phone, 'reply', now - DAY, 'help') === 0) {
       reply('reply', tr(language, '{business}: For help, contact {contact}. Msg & data rates may apply. Reply STOP to cancel.', { business, contact }), 'help');
     }
   } else if (keyword === 'join' || keyword === 'start') {

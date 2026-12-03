@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { TextingStatus } from '../../../src/shared/texting.ts';
 import { api } from '../api.ts';
 import { ErrorNote, useAction, when } from '../ui.tsx';
-import { t } from '../i18n.ts';
+import { t, tm } from '../i18n.ts';
 
 interface Paired {
   setup: string;
@@ -46,6 +46,10 @@ export function PhoneSetup({ status, onChange }: { status: TextingStatus; onChan
             <li>{phone.heardAt ? t('It last passed on a reply {when}.', { when: when(phone.heardAt) }) : t('It has not passed on a reply yet.')}</li>
             <li>{t('{waiting} text(s) waiting for it, {withPhone} taken and not yet reported.', { waiting: phone.waiting, withPhone: phone.withPhone })}</li>
           </ul>
+          {status.settings.cloudSending && status.cloud.ready && !status.cloud.problem && (
+            <p className="notice good">{t('Your Cloudflare Worker is giving texts to your iPhone, so sending keeps working while this computer is off.')}</p>
+          )}
+          {status.cloud.problem && <p className="notice bad">{tm(status.cloud.problem)}</p>}
           <div className="notice">
             <p><strong>{t('Setup check')}</strong></p>
             <p className="muted">{t('Apple does not let a shortcut make its own automations, so each one is made by hand in Shortcuts. A tick appears only when Shoutfetti has seen it work.')}</p>
@@ -94,6 +98,10 @@ export function PhoneSetup({ status, onChange }: { status: TextingStatus; onChan
               <button disabled={busy}>{t('Save')}</button>
               <button type="button" disabled={busy || !phone.wake.ready || !phone.wake.address} onClick={() => void run(async () => { await api('/api/texting/phone/wake/test', 'POST', {}); await onChange(); })}>{t('Send a wake-up now')}</button>
             </form>
+            {phone.wake.byWorker && <p className="notice good">{t('The Cloudflare Worker sends the wake-up, so it works while this computer is off.')}</p>}
+            {!phone.wake.byWorker && status.settings.cloudSending && status.cloud.ready && phone.wake.address && (
+              <p className="muted">{t('To send the wake-up while this computer is off, switch on “Let the Cloudflare Worker send my approved email” under Email. The Worker is then given your mail login, sealed.')}</p>
+            )}
             {phone.wake.lastAt > 0 && <p className="muted">{t('A wake-up was last sent {when}.', { when: when(phone.wake.lastAt) })}</p>}
           </div>
           <p className="row">

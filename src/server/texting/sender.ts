@@ -53,6 +53,8 @@ export interface IncomingText {
   pictures: number;
   mediaUrls?: string[];
   optOutType?: string;
+  /** The Cloudflare Worker already answered this STOP or HELP while the computer was off, so it is not answered twice. */
+  workerReplied?: 'stop' | 'help';
 }
 
 export const isLive = (db: DB) => read(db, 'live', false);
@@ -363,6 +365,8 @@ export class Sender {
     const waitSeconds = Math.max(settings.secondsBetween, MIN_SECONDS_BETWEEN);
     if (settings.sendVia !== 'phone') return { texts: [], pictures: [], waitSeconds, reason: msg('Texts are not being sent from an iPhone.') };
     if (!isLive(db)) return { texts: [], pictures: [], waitSeconds, reason: msg('Texting is switched off.') };
+    // With the Cloudflare Worker giving texts to the phone, nothing is given from here: the phone talks to the Worker.
+    if (settings.cloudSending && read(db, 'cloudReady', false)) return { texts: [], pictures: [], waitSeconds, reason: msg('Your Cloudflare Worker gives texts to your iPhone.') };
     const out: Handout[] = [];
     write(db, 'heartbeat', clock());
     expireHandouts(db, clock());

@@ -59,6 +59,8 @@ At step 3 of "How to make any automation", choose **Email**, and set:
 
 Then follow steps 4 and 5. The filters keep it from running for any other email.
 
+With a Cloudflare Worker, the Worker can send this email itself, even while your computer is off: see [Works while your computer is off](18-send-from-iphone.md#works-while-your-computer-is-off).
+
 Shoutfetti sends a wake-up only when a text is waiting, your sending hours are open, and your iPhone has not already been to get it. It never sends more than one every 10 minutes, or six in an hour. The email only says how many texts wait.
 
 > Your iPhone must check that mail account promptly. An account set to fetch only now and then is slow to start the shortcut. Turn on **Push** for it in **Settings, Mail, Accounts, Fetch New Data**, or use an account that supports it, such as iCloud.

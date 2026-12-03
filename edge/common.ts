@@ -1,6 +1,7 @@
 // What the Worker's two senders (texts in sender.ts, email in mailer.ts) have in common: sealing
 // what must not be readable in the database, a few database helpers, and small answers.
 import { msg } from '../src/shared/i18n/core.ts';
+import { type Hours } from '../src/shared/sending.ts';
 import type { Database, Env, Statement } from './worker.ts';
 
 export const json = (value: unknown, status = 200) =>
@@ -108,3 +109,20 @@ export function waveUpdate(env: Env, batch: Row, done: number): Statement {
   return env.DB.prepare("UPDATE batches SET state = 'sending', wave_sent = ?, next_at = ?, note = ?, dirty = 1 WHERE ref = ? AND state IN ('scheduled','sending')")
     .bind(waveDone ? 0 : inWave, waveDone ? done + Number(batch.wave_gap_minutes) * 60_000 : done, waveDone ? msg('Waiting for the next wave.') : '', batch.ref);
 }
+
+export interface SenderRules extends Hours {
+  dailyCap: number;
+  secondsBetween: number;
+}
+
+export const validRules = (value: unknown): value is SenderRules => {
+  const r = value as SenderRules | null;
+  if (!r || !Array.isArray(r.timeZones) || r.timeZones.length === 0 || r.timeZones.length > 8) return false;
+  try {
+    for (const zone of r.timeZones) new Intl.DateTimeFormat('en-US', { timeZone: String(zone) });
+  } catch {
+    return false;
+  }
+  const whole = (n: unknown, low: number, high: number) => Number.isInteger(n) && (n as number) >= low && (n as number) <= high;
+  return whole(r.startHour, 0, 23) && whole(r.endHour, 1, 24) && r.startHour < r.endHour && whole(r.dailyCap, 1, 100_000) && whole(r.secondsBetween, 0, 3600);
+};

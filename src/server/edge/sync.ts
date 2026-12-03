@@ -11,6 +11,7 @@ import { getSettings } from '../settings.ts';
 import { EDGE_CHAT, EDGE_LINKS, EDGE_OLDEST, EDGE_VERSION } from '../../shared/edge-version.ts';
 import { addClicks, listLinks } from '../links.ts';
 import type { Config } from '../config.ts';
+import { hearReply } from '../texting/phone.ts';
 import { edgePages } from '../texting/public.ts';
 import type { TextingContext } from '../texting/sender.ts';
 
@@ -168,6 +169,21 @@ export class EdgeSync {
 
   /** True when the item is dealt with and may leave the queue. */
   async #replay(item: QueuedItem): Promise<boolean> {
+    // What the owner's iPhone passed on to the Worker. The Worker checked the phone's key, and only this computer may read the queue.
+    if (item.path === '/hooks/phone/incoming' && item.method === 'POST') {
+      try {
+        const input = JSON.parse(Buffer.from(item.body, 'base64').toString('utf8')) as { from?: unknown; body?: unknown; replied?: unknown };
+        await hearReply(this.#ctx, input);
+        return true;
+      } catch (error) {
+        const tries = (this.#failures.get(item.id) ?? 0) + 1;
+        this.#failures.set(item.id, tries);
+        console.error(`CLOUDFLARE WORKER: could not apply a message from your iPhone (try ${tries}): ${(error as Error).message}`);
+        if (tries < GIVE_UP_AFTER) return false;
+        this.#failures.delete(item.id);
+        return true;
+      }
+    }
     const headers: Record<string, string> = { ...item.headers, 'cf-connecting-ip': item.ip };
     // A form is only accepted from its own site, and the Worker has already checked that.
     if (item.method === 'POST') headers.origin = this.#config.publicOrigin;

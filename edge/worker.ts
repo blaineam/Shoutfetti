@@ -24,6 +24,7 @@ import { EDGE_VERSION } from '../src/shared/edge-version.ts';
 import { ICON_SVG } from './icon.ts';
 import { fromAcceptHeader, isLanguage, type Language } from '../src/shared/i18n/core.ts';
 import { actOnUnsubscribe } from './mailer.ts';
+import { phoneRequest } from './phone.ts';
 import { actOnTwilio, runSender, SENDER_SCHEMA, SENDER_UPGRADES, senderRequest } from './sender.ts';
 
 
@@ -323,6 +324,10 @@ async function publicRequest(env: Env, request: Request, now: number): Promise<R
   const post = request.method === 'POST';
   if (path === '/healthz' && request.method === 'GET') return text('ok');
   if (path === '/chat/widget.js' || path.startsWith('/chat/api/')) return chatRequest(env, request, now, path);
+  if (path.startsWith('/hooks/phone/')) {
+    const answered = await phoneRequest(env, request, now, path, { enqueue });
+    if (answered) return answered;
+  }
   if (post && ['/hooks/twilio/inbound', '/hooks/twilio/status', '/hooks/telnyx', '/hooks/ses', '/hooks/sendgrid'].includes(path)) return webhook(env, request, now, path);
 
   if (request.method === 'GET' || request.method === 'HEAD') {

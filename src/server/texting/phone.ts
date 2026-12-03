@@ -53,6 +53,9 @@ export function pairPhone(db: DB, actor: string): string {
   return key;
 }
 
+/** The fingerprint of the phone's key, which the Cloudflare Worker uses to know the phone. The key itself is never kept. */
+export const phoneKeyHash = (db: DB): string | null => saved(db)?.keyHash ?? null;
+
 export function unpairPhone(db: DB, actor: string): void {
   db.prepare("DELETE FROM texting WHERE key = 'phone'").run();
   audit(db, actor, 'phone.unpair');
@@ -136,7 +139,7 @@ export function applyReports(db: DB, reports: unknown): number {
 }
 
 /** A reply or STOP the phone heard. Handled exactly like one from Twilio. */
-export async function hearReply(ctx: TextingContext, input: { from?: unknown; body?: unknown }): Promise<boolean> {
+export async function hearReply(ctx: TextingContext, input: { from?: unknown; body?: unknown; replied?: unknown }): Promise<boolean> {
   const from = normalizePhone(String(input.from ?? ''));
   const body = String(input.body ?? '').slice(0, 2000);
   // iMessages from an Apple ID email address cannot be matched to a customer's number, and a reply
@@ -164,6 +167,7 @@ export async function hearReply(ctx: TextingContext, input: { from?: unknown; bo
   const at = ctx.clock();
   const message: IncomingText = {
     sid: `phone-${hash(`${from}|${body}|${Math.floor(at / 60_000)}`).slice(0, 24)}`, from, body, at, pictures: 0,
+    ...(input.replied === 'stop' || input.replied === 'help' ? { workerReplied: input.replied } : {}),
   };
   await ctx.receive(ctx, message);
   return true;

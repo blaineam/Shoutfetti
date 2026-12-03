@@ -50,10 +50,29 @@ const fromAddress = (db: DB): string => {
   return normalizeEmail(login) ?? '';
 };
 
+/** Where to send the wake-up, and from which address, or null while either is missing. */
+export function wakeConfig(db: DB): { address: string; from: string } | null {
+  const address = saved(db).address;
+  const from = fromAddress(db);
+  return address && from ? { address, from } : null;
+}
+
+/** The Cloudflare Worker sends the wake-up itself while it can, so this computer need not (and must not send a second one). */
+export const workerWakes = (db: DB): boolean => read(db, 'workerWake', false);
+export const setWorkerWakes = (db: DB, on: boolean): void => {
+  if (workerWakes(db) !== on) write(db, 'workerWake', on);
+};
+
+/** A wake-up the Worker sent, so "answered" can be told from when the phone came next. */
+export function noteWake(db: DB, at: number): void {
+  const mine = saved(db);
+  if (at > mine.lastAt) write(db, 'phoneWake', { ...mine, lastAt: at });
+}
+
 export function wakeStatus(db: DB) {
   const now = saved(db);
   const ready = Boolean(savedServer(db, 'smtp') && fromAddress(db));
-  return { address: now.address, ready, from: ready ? fromAddress(db) : '', lastAt: now.lastAt, problem: now.problem, answeredAt: now.answeredAt };
+  return { address: now.address, ready, from: ready ? fromAddress(db) : '', lastAt: now.lastAt, problem: now.problem, answeredAt: now.answeredAt, byWorker: workerWakes(db) };
 }
 
 /** The phone has run the shortcut. If that came soon after a wake-up, the email automation works. */
@@ -127,7 +146,7 @@ export class PhoneWaker {
     if (now - this.#checked < 15_000) return;
     this.#checked = now;
     const mine = saved(db);
-    if (!mine.address || textingSettings(db).sendVia !== 'phone' || !isLive(db)) return;
+    if (!mine.address || textingSettings(db).sendVia !== 'phone' || !isLive(db) || workerWakes(db)) return;
     const phone = read<{ lastSeen?: number } | null>(db, 'phone', null);
     if (!phone) return;
     const { count, oldest } = waiting(db, now);
