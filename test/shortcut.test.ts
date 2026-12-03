@@ -171,26 +171,40 @@ test('the shortcut is well formed: every result it uses is made before it is use
     }
   }
   assert.ok([...open.values()].every((n) => n === 0), 'every if and repeat has its end');
+  // One flat loop and nothing around it: the more it nests, the more a phone can misread.
+  let depth = 0;
+  let deepest = 0;
+  for (const action of shortcutWorkflow.WFWorkflowActions) {
+    const p = action.WFWorkflowActionParameters;
+    if (!p.GroupingIdentifier) continue;
+    depth += p.WFControlFlowMode === 0 ? 1 : p.WFControlFlowMode === 2 ? -1 : 0;
+    deepest = Math.max(deepest, depth);
+  }
+  assert.equal(deepest, 1, 'a single loop, nothing nested in it or around it');
+  const loopStart = shortcutWorkflow.WFWorkflowActions.find((a) => a.WFWorkflowActionIdentifier.endsWith('repeat.each') && a.WFWorkflowActionParameters.WFControlFlowMode === 0)!;
+  assert.equal(loopStart.WFWorkflowActionParameters.UUID, undefined, 'the start of a loop has no UUID of its own, as Apple writes it');
+  const inside = JSON.stringify(shortcutWorkflow.WFWorkflowActions.filter((a) => /"Repeat Item"/.test(JSON.stringify(a))).length);
+  assert.equal(inside, '3', 'the three steps that read each text refer to the loop item');
   const question = shortcutWorkflow.WFWorkflowImportQuestions[0]!;
   assert.equal(shortcutWorkflow.WFWorkflowActions[question.ActionIndex]!.WFWorkflowActionIdentifier, 'is.workflow.actions.gettext', 'the setup code goes where it is read');
   const text = JSON.stringify(shortcutWorkflow);
   assert.ok(!/sfp_|shoutfetti\.test|https?:\/\//.test(text.replace(/"WFURL"/g, '')), 'no address or key is built in');
 });
 
-test('run by hand, the shortcut sends everything it is given, reports each, waits between, and stops when there is nothing', async (t) => {
+test('run by hand, the shortcut sends everything it is given, reports each, waits between, and has nothing more the next time', async (t) => {
   const w = await world(t);
   for (let i = 0; i < 12; i++) w.person(`P${i}`, `+1202555${2000 + i}`);
   w.send('Big news!');
   const ran = await runShortcut(w.request, w.setup, null);
-  assert.equal(ran.sent.length, 12, 'twelve texts, in two rounds of ten');
+  assert.equal(ran.sent.length, 12, 'twelve texts, in one go');
   assert.ok(ran.sent.every((s) => s.body.startsWith('Big news!')));
   assert.deepEqual(new Set(ran.sent.map((s) => s.to)).size, 12);
   assert.ok(ran.waits.length === 12 && ran.waits.every((n) => n >= 5), 'it waits at least five seconds between texts');
   assert.deepEqual(w.rows().map((r) => r.status), Array(12).fill('sent'), 'each one was reported as sent');
-  assert.equal(ran.requests.filter((u) => u.endsWith('/hooks/phone/incoming')).length, 0, 'nothing to pass on when run by hand');
+  assert.equal(w.db.prepare('SELECT count(*) AS n FROM inbox').get()!.n, 1, 'run by hand it passes on nothing: only the proof reply from setup is in the inbox');
   const again = await runShortcut(w.request, w.setup, null);
   assert.equal(again.sent.length, 0, 'nothing more to send');
-  assert.equal(again.requests.filter((u) => u.endsWith('/hooks/phone/next')).length, 1, 'it asked once, heard nothing, and stopped');
+  assert.equal(again.requests.filter((u) => u.endsWith('/hooks/phone/next')).length, 1, 'it asked once and heard nothing');
 });
 
 test('run by a message arriving, it passes the reply on first: a STOP ends texts to that person and is answered', async (t) => {
@@ -213,6 +227,15 @@ test('a reply that is not a STOP is passed on and is not answered with a campaig
   const ran = await runShortcut(w.request, w.setup, { Sender: '+12025550101', Content: 'Thanks, see you Friday' });
   assert.equal(ran.sent.length, 0);
   assert.equal(w.db.prepare('SELECT count(*) AS n FROM inbox WHERE from_phone = ?').get('+12025550101')!.n, 1);
+});
+
+test('more than thirty waiting: one run sends thirty, and running it again sends the rest', async (t) => {
+  const w = await world(t);
+  for (let i = 0; i < 35; i++) w.person(`P${i}`, `+1202555${3000 + i}`);
+  w.send('Big news!');
+  assert.equal((await runShortcut(w.request, w.setup, null)).sent.length, 30);
+  assert.equal((await runShortcut(w.request, w.setup, null)).sent.length, 5);
+  assert.deepEqual(new Set(w.rows().map((r) => r.status)), new Set(['sent']));
 });
 
 test('a wrong setup code reaches nothing and sends nothing', async (t) => {

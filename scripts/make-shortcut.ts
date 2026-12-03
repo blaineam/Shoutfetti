@@ -6,6 +6,7 @@
 //
 // It does three things: when run by hand it asks Shoutfetti for texts and sends them; when run by the
 // Messages automation it first passes the incoming message on; and after each text it reports how it went.
+// It is one flat list of steps with a single loop and no if-blocks, because the more it nests the more a phone can misread.
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -27,7 +28,6 @@ function plist(v: Value, pad = ''): string {
 type Ref = { uuid: string; name: string } | { variable: string; property?: string };
 const out = (uuid: string, name: string): Ref => ({ uuid, name });
 const loopItem: Ref = { variable: 'Repeat Item' };
-const inputVar: Ref = { variable: 'ExtensionInput' };
 
 const attachment = (r: Ref): Value => {
   if ('uuid' in r) return { Type: 'ActionOutput', OutputUUID: r.uuid, OutputName: r.name };
@@ -73,23 +73,20 @@ const post = (path: string, body: Value, uuid?: string) => add('downloadurl', {
   WFURL: textOf(A, path), WFHTTPMethod: 'POST', WFHTTPBodyType: 'JSON', ShowHeaders: true, WFHTTPHeaders: headers, WFJSONValues: body,
 }, uuid);
 
-// 2. When a message started this, pass it on first. (By hand there is no input, and this is skipped.)
-const ifGroup = randomUUID().toUpperCase();
-actions.push(action('conditional', { GroupingIdentifier: ifGroup, WFControlFlowMode: 0, WFCondition: 'Has Any Value', WFInput: { Type: 'Variable', Variable: token(inputVar) } }));
+// 2. Pass on the message that started this, if there was one. Run by hand there is none, and these come out empty, which Shoutfetti
+//    ignores (it only counts a reply that names a real sender). No if-block, so nothing is nested.
 post('/hooks/phone/incoming', dictionary(
   field('from', textOf({ variable: 'ExtensionInput', property: 'Sender' })),
   field('body', textOf({ variable: 'ExtensionInput', property: 'Content' })),
 ));
-actions.push(action('conditional', { GroupingIdentifier: ifGroup, WFControlFlowMode: 2, UUID: randomUUID().toUpperCase() }));
 
-// 3. Ask for texts, up to five rounds of ten, sending each and saying how it went.
-const rounds = randomUUID().toUpperCase();
-add('repeat.count', { GroupingIdentifier: rounds, WFControlFlowMode: 0, WFRepeatCount: 5 });
-const next = post('/hooks/phone/next', dictionary(field('max', textOf('10'), 3)));
+// 3. Ask for texts, then send each one and say how it went. One plain loop, with nothing around it.
+const next = post('/hooks/phone/next', dictionary(field('max', textOf('30'), 3)));
 const texts = add('getvalueforkey', { WFDictionaryKey: 'texts', WFInput: token(out(next, 'Contents of URL')) });
 const wait = add('getvalueforkey', { WFDictionaryKey: 'waitSeconds', WFInput: token(out(next, 'Contents of URL')) });
 const each = randomUUID().toUpperCase();
-add('repeat.each', { GroupingIdentifier: each, WFControlFlowMode: 0, WFInput: token(out(texts, 'Dictionary Value')) });
+// The start of a loop carries no UUID of its own; only the end does.
+actions.push(action('repeat.each', { GroupingIdentifier: each, WFControlFlowMode: 0, WFInput: token(out(texts, 'Dictionary Value')) }));
 const to = add('getvalueforkey', { WFDictionaryKey: 'to', WFInput: token(loopItem) });
 const body = add('getvalueforkey', { WFDictionaryKey: 'body', WFInput: token(loopItem) });
 const id = add('getvalueforkey', { WFDictionaryKey: 'id', WFInput: token(loopItem) });
@@ -101,13 +98,6 @@ add('sendmessage', {
 post('/hooks/phone/done', dictionary(field('id', textOf(out(id, 'Dictionary Value')), 3), field('ok', { Value: true, WFSerializationType: 'WFNumberSubstitutableState' }, 4)));
 add('delay', { WFDelayTime: token(out(wait, 'Dictionary Value')) });
 actions.push(action('repeat.each', { GroupingIdentifier: each, WFControlFlowMode: 2, UUID: randomUUID().toUpperCase() }));
-// Nothing more to send: stop asking.
-const countUuid = add('count', { Input: token(out(texts, 'Dictionary Value')) });
-const none = randomUUID().toUpperCase();
-actions.push(action('conditional', { GroupingIdentifier: none, WFControlFlowMode: 0, WFCondition: 'Equals', WFNumberValue: '0', WFInput: { Type: 'Variable', Variable: token(out(countUuid, 'Count')) } }));
-add('exit', {});
-actions.push(action('conditional', { GroupingIdentifier: none, WFControlFlowMode: 2, UUID: randomUUID().toUpperCase() }));
-actions.push(action('repeat.count', { GroupingIdentifier: rounds, WFControlFlowMode: 2, UUID: randomUUID().toUpperCase() }));
 
 const workflow: Value = {
   WFWorkflowActions: actions,

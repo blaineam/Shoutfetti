@@ -16,8 +16,8 @@ import { checkRunHealth } from './sender.ts';
 import { read, write } from './settings.ts';
 import type { IncomingText, TextingContext } from './sender.ts';
 
-/** Texts the phone takes in one go. A shortcut that is stopped part way loses only these. */
-export const HANDOUT_MAX = 10;
+/** Texts the phone takes in one go. A shortcut that is stopped part way loses only these. Run it again for more. */
+export const HANDOUT_MAX = 30;
 /** A text the phone took and never reported on is treated as maybe sent. */
 export const REPORT_WITHIN_MS = 30 * 60 * 1000;
 /** The phone is slower and more careful than Twilio: never closer than this. */

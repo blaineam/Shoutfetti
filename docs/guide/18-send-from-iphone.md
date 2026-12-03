@@ -13,7 +13,7 @@ It is a good fit if you have a **few hundred customers**, you would rather not d
 
 It is **not** a good fit for thousands of people. Phone companies may slow or block a personal line that sends many marketing texts, and no service stands behind it to sort that out. If that worries you, use [Twilio](04-register-twilio.md) or [Telnyx](19-telnyx.md).
 
-> **Not tried on a real iPhone.** The part on the computer is tested. The shortcut that runs on the phone was written from Apple's documentation, and has not yet been run on a real iPhone. Treat your first send as a test, to your own number.
+> **Only briefly tried on a real iPhone.** The part on the computer is tested. A first try on a real iPhone showed that the shortcut imports, but that an earlier version's loop was not understood by iOS, so it is now one plain loop with nothing nested. If a step still shows "Variable not available", use the [hand-built version](../PHONE.md#building-the-shortcut-by-hand) and tell us which step. Treat your first send as a test, to your own number.
 
 ## How it works, in plain words
 
@@ -75,7 +75,7 @@ Send your first message to **only yourself and one friend**.
 | Cost | None beyond your phone plan | A little per text, plus registration fees |
 | Registration | None | Required, takes days |
 | Number customers see | Your own | A new number |
-| Speed | A text every few seconds, while the shortcut runs | Fast |
+| Speed | A text every few seconds, up to thirty each time it runs | Fast |
 | Delivery reports | Only whether the shortcut sent it | Per text |
 | Pictures | Sent as a link, shown as the picture | Real picture messages |
 | Replies | In your Messages, also in Inbox | Forwarded to your cell |

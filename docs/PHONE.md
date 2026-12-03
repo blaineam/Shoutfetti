@@ -24,7 +24,7 @@ All are `POST` with a JSON body, at most 64 KB, and at most 120 a minute. A wron
 
 ### `/hooks/phone/next`
 
-`{"max": 10}` asks for up to ten texts (the most it will ever give). The answer:
+`{"max": 30}` asks for up to thirty texts (the most it will ever give; run the shortcut again for more). The answer:
 
 ```json
 { "texts": [{ "id": 12, "to": "+12025550101", "body": "Big news!" }], "waitSeconds": 5, "reason": "" }
@@ -63,7 +63,6 @@ If the signed file will not install, make a shortcut with these steps. The **Mes
 passes the incoming message as the shortcut's input.
 
 1. **Text**: your setup code. **Split Text** at `|`. Take the **First Item** (address) and **Last Item** (key).
-2. **If** Shortcut Input has any value: **Get Contents of URL**, `POST` to `address/hooks/phone/incoming`, header `Authorization: Bearer key`, JSON body `from` = the message's sender, `body` = its content. **End If**.
-3. **Repeat 5 times**: **Get Contents of URL**, `POST` to `address/hooks/phone/next`, JSON `max` = 10. Read `texts` and `waitSeconds` from the answer.
+2. **Get Contents of URL**, `POST` to `address/hooks/phone/incoming`, header `Authorization: Bearer key`, JSON body `from` = the message's sender, `body` = its content. Run by hand these are empty, which Shoutfetti ignores.
+3. **Get Contents of URL**, `POST` to `address/hooks/phone/next`, JSON `max` = 30. Read `texts` and `waitSeconds` from the answer.
    **Repeat with each** text: **Send Message** (`body`, to `to`, **Show When Run** off); **Get Contents of URL**, `POST` to `address/hooks/phone/done` with `id` and `ok` = true; **Wait** `waitSeconds`.
-   **If** there were no texts: **Stop this shortcut**.
