@@ -144,5 +144,9 @@
   "your-own-provider.fc17c3": "你自己的服务商",
   "your-sign-up-terms.5662f4": "你的订阅页面、条款和隐私页面可以运行在免费的 Cloudflare Worker 上,所以你的电脑不需要对互联网开放。",
   "yours.755844": "属于你",
-  "youtube-and-shorts.68d04b": "YouTube 和 Shorts"
+  "youtube-and-shorts.68d04b": "YouTube 和 Shorts",
+  "live-chat-on-your.07f35c": "网站上的在线聊天",
+  "add-a-small-chat.c4846f": "只需一行代码，就能从您自己的地址为网站添加一个小小的聊天按钮。可实时回复访客，您不在时则收下留言和邮箱地址。支持九种语言，不会向任何外部服务发送数据。",
+  "newsletter-sign-ups-from.158c45": "来自网站的通讯订阅",
+  "your-website-s-own.734377": "您网站自己的服务器可以把订阅连同同意记录和对应列表的标签发送给 Shoutfetti。在任何人联系之前，每个人仍需通过邮件确认。"
 }

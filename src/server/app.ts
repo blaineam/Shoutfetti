@@ -38,6 +38,9 @@ import { inboxPicture, listInbox, markRead, reviewHold } from './texting/inbox.t
 import { receive } from './texting/inbound.ts';
 import { createLink, deleteLink, listLinks, rememberOrigin, shortenText } from './links.ts';
 import { linkRoutes } from './links-routes.ts';
+import * as chat from './chat/chat.ts';
+import { chatRoutes, limiter } from './chat/routes.ts';
+import { newsletterSignup } from './newsletter.ts';
 import { pairPhone, unpairPhone } from './texting/phone.ts';
 import { phoneRoutes } from './texting/phone-routes.ts';
 import { publicRoutes } from './texting/public.ts';
@@ -111,6 +114,7 @@ export function createApp(
   rememberOrigin(db, config.publicOrigin);
   app.route('/', linkRoutes(db));
   app.route('/', phoneRoutes(texting));
+  app.route('/', chatRoutes(db, email, (c) => c.req.header('cf-connecting-ip') ?? 'direct'));
   app.route('/', publicRoutes(texting, email, config, (c) => c.req.header('cf-connecting-ip') ?? 'direct'));
 
   app.use('/api/*', async (c, next) => {
@@ -222,6 +226,87 @@ export function createApp(
   app.post('/api/backups', (c) => {
     needSession(c);
     return c.json({ name: basename(createBackup(db, config.dataDir, config.backupDir)) });
+  });
+
+  // Live chat, for the owner. Visitors reach it through chat/routes.ts.
+  const chatNumbers = () => ({ unread: chat.unreadCount(db), away: chat.isAway(db), online: chat.isOnline(db), version: chat.changeVersion(db) });
+  const present = (c: Context<Env>) => {
+    // Only a signed-in window counts as the owner being there, never a script holding a token.
+    if (c.get('who')?.kind === 'session') chat.ownerSeen(db);
+  };
+  app.get('/api/chat/status', (c) => {
+    need(c, 'read');
+    present(c);
+    return c.json(chatNumbers());
+  });
+  app.get('/api/chat', (c) => {
+    need(c, 'read');
+    present(c);
+    return c.json({
+      ...chatNumbers(), sites: chat.listSites(db), conversations: chat.listConversations(db), blocks: chat.listBlocks(db),
+      address: config.publicOrigin, liveReplies: !config.edge, limits: chat.LIMITS,
+    });
+  });
+  // Waits until something changes, so the screen shows a visitor's message at once without asking every second.
+  app.get('/api/chat/wait', async (c) => {
+    need(c, 'read');
+    present(c);
+    const seconds = Math.min(25, Math.max(0, Number(c.req.query('wait')) || 0));
+    await chat.waitForChange(db, Number(c.req.query('since')) || 0, seconds * 1000);
+    present(c);
+    return c.json(chatNumbers());
+  });
+  app.put('/api/chat/away', async (c) => {
+    const who = need(c, 'edit');
+    chat.setAway(db, (await body<{ away: boolean }>(c)).away === true, who.actor);
+    return c.json(chatNumbers());
+  });
+  app.post('/api/chat/sites', async (c) => c.json(chat.createSite(db, await body(c), need(c, 'edit').actor), 201));
+  app.put('/api/chat/sites/:id', async (c) => c.json(chat.editSite(db, id(c), await body(c), need(c, 'edit').actor)));
+  app.delete('/api/chat/sites/:id', (c) => {
+    chat.deleteSite(db, id(c), need(c, 'edit').actor);
+    return c.json({ ok: true });
+  });
+  app.post('/api/chat/blocks', async (c) => {
+    const who = need(c, 'edit');
+    const input = await body<{ kind: string; value: string }>(c);
+    chat.addBlock(db, input.kind, input.value, who.actor);
+    return c.json({ ok: true }, 201);
+  });
+  app.delete('/api/chat/blocks', (c) => {
+    chat.removeBlock(db, c.req.query('kind') ?? '', c.req.query('value') ?? '', need(c, 'edit').actor);
+    return c.json({ ok: true });
+  });
+  app.get('/api/chat/conversations/:id', (c) => {
+    need(c, 'read');
+    present(c);
+    return c.json(chat.openConversation(db, id(c), Number(c.req.query('after')) || 0));
+  });
+  app.post('/api/chat/conversations/:id/reply', async (c) => {
+    need(c, 'edit');
+    return c.json(chat.ownerReplies(db, id(c), (await body<{ body: string }>(c)).body), 201);
+  });
+  app.post('/api/chat/conversations/:id/status', async (c) => {
+    const who = need(c, 'edit');
+    chat.setConversationStatus(db, id(c), (await body<{ status: string }>(c)).status === 'closed' ? 'closed' : 'open', who.actor);
+    return c.json({ ok: true });
+  });
+  app.post('/api/chat/conversations/:id/block', (c) => {
+    chat.blockVisitor(db, id(c), need(c, 'edit').actor);
+    return c.json({ ok: true });
+  });
+  app.delete('/api/chat/conversations/:id', (c) => {
+    chat.deleteConversation(db, id(c), need(c, 'edit').actor);
+    return c.json({ ok: true });
+  });
+
+  // The public sign-up API for a website's own program (Lightpost's edge Worker). A token with the "signup" permission is enough.
+  const signupLimit = limiter(120, 60_000);
+  app.post('/api/public/newsletter', async (c) => {
+    const who = need(c, 'signup');
+    signupLimit(who.actor);
+    newsletterSignup(email, await body(c), who.actor);
+    return c.json({ ok: true });
   });
 
   // Settings

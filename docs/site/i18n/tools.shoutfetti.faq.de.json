@@ -80,5 +80,7 @@
   "yes-a-demo-makes.722d39": "Ja. Eine Demo erzeugt einen eigenen Ordner mit ausgedachten Personen, und Simulatoren ersetzen Twilio, Telnyx, E-Mail, SmartPost und die sozialen Netzwerke. Die obere Leiste zeigt SIMULATED, wann immer du einen nutzt.",
   "yes-open-it-and.497941": "Ja. Öffne ihn und drücke auf Beitrag bearbeiten. Gib die Einstellungen noch einmal ein, weil manche leer zurückkommen.",
   "you-can-open-shoutfetti.02b348": "Du kannst Shoutfetti im Browser eines Handys öffnen, unter derselben Adresse wie am Computer, und das Layout ist für Handys gemacht. Es wurde in Chrome mit Handybreiten geprüft, aber nicht auf einem echten iPhone oder iPad, und dein Computer muss es trotzdem ausführen.",
-  "your-backups-become-useless.cd2153": "Deine Backups werden nutzlos. Bewahre eine Kopie des Schlüssels an einem Ort auf, der nicht dein Mac ist."
+  "your-backups-become-useless.cd2153": "Deine Backups werden nutzlos. Bewahre eine Kopie des Schlüssels an einem Ort auf, der nicht dein Mac ist.",
+  "can-i-put-a.e1f16a": "Kann ich einen Chat auf meiner Website einbauen?",
+  "yes-shoutfetti-gives-you.e309dc": "Ja. Shoutfetti gibt Ihnen eine Codezeile für Ihre Website. Besucher chatten in Echtzeit mit Ihnen, und wenn Sie nicht da sind, hinterlassen sie eine Nachricht. Es ist nur Ihre eigene Adresse beteiligt, und die E-Mail-Adresse eines Besuchers wird nur dann zum Verteilerkontakt, wenn er Neuigkeiten wünscht und bestätigt."
 }

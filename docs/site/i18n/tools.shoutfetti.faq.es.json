@@ -80,5 +80,7 @@
   "yes-a-demo-makes.722d39": "Sí. Una demostración crea una carpeta aparte con personas inventadas, y simuladores sustituyen a Twilio, Telnyx, el correo, SmartPost y las redes sociales. La barra superior dice SIMULATED siempre que uses uno.",
   "yes-open-it-and.497941": "Sí. Ábrela y pulsa Editar publicación. Vuelve a rellenar sus ajustes, porque algunos aparecen vacíos.",
   "you-can-open-shoutfetti.02b348": "Puedes abrir Shoutfetti en el navegador de un teléfono, en la misma dirección que usas en la computadora, y el diseño está hecho para teléfonos. Se ha comprobado en Chrome con anchos de teléfono, pero no en un iPhone o iPad real, y tu computadora tiene que seguir ejecutándolo.",
-  "your-backups-become-useless.cd2153": "Tus copias de respaldo quedan inservibles. Guarda una copia de la clave en un lugar que no sea tu Mac."
+  "your-backups-become-useless.cd2153": "Tus copias de respaldo quedan inservibles. Guarda una copia de la clave en un lugar que no sea tu Mac.",
+  "can-i-put-a.e1f16a": "¿Puedo poner un chat en mi sitio web?",
+  "yes-shoutfetti-gives-you.e309dc": "Sí. Shoutfetti te da una línea de código para tu sitio web. Los visitantes chatean contigo en tiempo real y, cuando estás ausente, dejan un mensaje. Solo interviene tu propia dirección, y el correo de un visitante nunca pasa a tu lista de contactos salvo que pida novedades y confirme."
 }

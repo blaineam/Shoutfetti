@@ -80,5 +80,7 @@
   "yes-a-demo-makes.722d39": "可以。演示会创建一个独立的虚构人物文件夹，并用模拟器代替 Twilio、Telnyx、邮件、SmartPost 和各社交网络。使用时顶部栏会显示 SIMULATED。",
   "yes-open-it-and.497941": "可以。打开它,点击 Edit post。请把它的设置重新填一遍,因为有些设置会变成空白。",
   "you-can-open-shoutfetti.02b348": "你可以在手机浏览器里打开 Shoutfetti,地址和你在电脑上用的一样,页面布局也是为手机设计的。它在手机宽度的 Chrome 里检查过,但还没有在真正的 iPhone 或 iPad 上试过,而且你的电脑仍然需要开着运行它。",
-  "your-backups-become-useless.cd2153": "你的备份就没用了。请把密钥另存一份,放在你的 Mac 之外的地方。"
+  "your-backups-become-useless.cd2153": "你的备份就没用了。请把密钥另存一份,放在你的 Mac 之外的地方。",
+  "can-i-put-a.e1f16a": "我可以在网站上放一个聊天窗口吗？",
+  "yes-shoutfetti-gives-you.e309dc": "可以。Shoutfetti 会给您一行用于网站的代码。访客可实时与您聊天，您不在时他们可以留言。全程只涉及您自己的地址，访客的邮箱地址除非主动要求接收资讯并确认，否则不会成为邮件列表联系人。"
 }

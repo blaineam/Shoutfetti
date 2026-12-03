@@ -1,12 +1,13 @@
 import {
-  CalendarDays, Ellipsis, FileUp, History as HistoryIcon, House, Inbox, Link2, MessageSquareText, Palette, PenLine, Repeat, Settings as SettingsIcon, Tag, Users,
+  CalendarDays, Ellipsis, FileUp, History as HistoryIcon, House, Inbox, Link2, MessageSquareText, MessagesSquare, Palette, PenLine, Repeat, Settings as SettingsIcon, Tag, Users,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { EmailStatus } from '../../src/shared/email.ts';
 import type { SocialStatus } from '../../src/shared/social.ts';
 import type { TextingStatus } from '../../src/shared/texting.ts';
 import { api, message } from './api.ts';
 import { Bulk } from './pages/Bulk.tsx';
+import { Chat } from './pages/Chat.tsx';
 import { Contacts } from './pages/Contacts.tsx';
 import { Flyers } from './pages/Flyers.tsx';
 import { History } from './pages/History.tsx';
@@ -33,6 +34,7 @@ const PAGES = [
   { key: 'flyers', label: msg('Flyers'), icon: Palette, Page: Flyers, main: false },
   { key: 'labels', label: msg('Labels'), icon: Tag, Page: Labels, main: false },
   { key: 'contacts', label: msg('Contacts'), icon: Users, Page: Contacts, main: true },
+  { key: 'chat', label: msg('Chat'), icon: MessagesSquare, Page: Chat, main: false },
   { key: 'texting', label: msg('Inbox'), icon: Inbox, Page: Texting, main: false },
   { key: 'bulk', label: msg('Import'), icon: FileUp, Page: Bulk, main: false },
   { key: 'history', label: msg('History'), icon: HistoryIcon, Page: History, main: false },
@@ -66,6 +68,8 @@ export function App() {
   const [texting, setTexting] = useState<TextingStatus | null>(null);
   const [mail, setMail] = useState<EmailStatus | null>(null);
   const [social, setSocial] = useState<SocialStatus | null>(null);
+  const [chatUnread, setChatUnread] = useState(0);
+  const chatSeen = useRef(0);
   const signedIn = status?.signedIn;
   useEffect(() => {
     if (!signedIn) return;
@@ -73,13 +77,24 @@ export function App() {
       api<TextingStatus>('/api/texting').then(setTexting, () => {});
       api<EmailStatus>('/api/email').then(setMail, () => {});
       api<SocialStatus>('/api/social').then(setSocial, () => {});
+      // Also tells the server a window is open, which is what makes visitors see "here" instead of "away".
+      api<{ unread: number }>('/api/chat/status').then(({ unread }) => {
+        // Newer than the last look: tell the owner, if they allowed it and are not looking at the screen already.
+        if (unread > chatSeen.current && typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.hidden) {
+          try { new Notification(t('New chat message'), { body: t('{unread} unread', { unread }), tag: 'shoutfetti-chat' }); } catch { /* not allowed here */ }
+        }
+        chatSeen.current = unread;
+        setChatUnread(unread);
+      }, () => {});
     };
     void load();
     const timer = setInterval(load, 10_000);
     addEventListener('texting-changed', load);
+    addEventListener('chat-changed', load);
     return () => {
       clearInterval(timer);
       removeEventListener('texting-changed', load);
+      removeEventListener('chat-changed', load);
     };
   }, [signedIn, page]);
 
@@ -98,6 +113,7 @@ export function App() {
       <Icon aria-hidden="true" />
       <span className="label">{t(label)}</span>
       {key === 'texting' && unread > 0 && <span className="count" aria-label={t('{unread} unread', { unread })}>{unread}</span>}
+      {key === 'chat' && chatUnread > 0 && <span className="count" aria-label={t('{unread} unread', { unread: chatUnread })}>{chatUnread}</span>}
     </a>
   );
 

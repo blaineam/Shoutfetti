@@ -12,7 +12,7 @@ import { msg } from '../shared/i18n/core.ts';
 const SESSION_MS = 30 * 24 * 3600 * 1000;
 const CHALLENGE_MS = 5 * 60 * 1000;
 const ALPHABET = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
-export const SCOPES = ['read', 'edit', 'send'] as const;
+export const SCOPES = ['read', 'edit', 'send', 'signup'] as const;
 export type Scope = (typeof SCOPES)[number];
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');

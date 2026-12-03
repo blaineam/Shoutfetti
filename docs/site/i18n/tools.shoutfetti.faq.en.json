@@ -80,5 +80,7 @@
   "yes-a-demo-makes.722d39": "Yes. A demo makes a separate folder of made-up people, and simulators stand in for Twilio, Telnyx, email, SmartPost and the social networks. The top bar says SIMULATED whenever you use one.",
   "yes-open-it-and.497941": "Yes. Open it and press Edit post. Fill in its settings again, because some come back empty.",
   "you-can-open-shoutfetti.02b348": "You can open Shoutfetti in a phone's browser, on the same address you use on the computer, and the layout is made for phones. It has been checked in Chrome at phone widths but not on a real iPhone or iPad, and your computer still has to be running it.",
-  "your-backups-become-useless.cd2153": "Your backups become useless. Keep a copy of the key somewhere that is not your Mac."
+  "your-backups-become-useless.cd2153": "Your backups become useless. Keep a copy of the key somewhere that is not your Mac.",
+  "can-i-put-a.e1f16a": "Can I put a chat on my website?",
+  "yes-shoutfetti-gives-you.e309dc": "Yes. Shoutfetti gives you one line of code for your website. Visitors chat with you in real time, and when you are away they leave a message. Only your own address is involved, and a visitor’s email address never becomes a mailing-list contact unless they ask for news and confirm."
 }

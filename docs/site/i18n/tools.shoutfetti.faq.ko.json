@@ -80,5 +80,7 @@
   "yes-a-demo-makes.722d39": "네. 데모는 가상의 사람들로 구성된 별도 폴더를 만들고, 시뮬레이터가 Twilio, Telnyx, 이메일, SmartPost, SNS를 대신합니다. 쓰는 동안에는 상단 바에 SIMULATED가 표시됩니다.",
   "yes-open-it-and.497941": "네. 게시물을 열고 Edit post를 누르세요. 일부 설정은 비어 있을 수 있으니 다시 채워 주세요.",
   "you-can-open-shoutfetti.02b348": "휴대폰 브라우저에서 컴퓨터와 같은 주소로 Shoutfetti를 열 수 있고, 화면은 휴대폰에 맞게 만들어져 있어요. Chrome의 휴대폰 화면 너비에서는 확인했지만 실제 iPhone이나 iPad에서는 확인하지 못했고, 컴퓨터는 계속 켜져 있어야 해요.",
-  "your-backups-become-useless.cd2153": "백업을 쓸 수 없게 돼요. 백업 키는 Mac이 아닌 다른 곳에 사본을 보관하세요."
+  "your-backups-become-useless.cd2153": "백업을 쓸 수 없게 돼요. 백업 키는 Mac이 아닌 다른 곳에 사본을 보관하세요.",
+  "can-i-put-a.e1f16a": "내 웹사이트에 채팅을 넣을 수 있나요?",
+  "yes-shoutfetti-gives-you.e309dc": "네. Shoutfetti가 웹사이트에 넣을 한 줄의 코드를 제공합니다. 방문자는 실시간으로 대화하고, 자리를 비웠을 때는 메시지를 남깁니다. 내 주소만 사용되며, 방문자의 이메일 주소는 소식을 받겠다고 요청하고 확인하지 않는 한 메일링 목록의 연락처가 되지 않습니다."
 }

@@ -93,5 +93,18 @@
   "Up to {count} messages per month. Msg & data rates may apply. Reply STOP to cancel, HELP for help.": "月に最大 {count} 通。メッセージ料金およびデータ通信料がかかる場合があります。解除は STOP、ヘルプは HELP と返信してください。",
   "Get Shortcut": "ショートカットを入手",
   "Get the Shoutfetti shortcut": "Shoutfettiのショートカットを入手",
-  "Open this page on your iPhone, tap the button, then Add Shortcut. It asks for the setup code Shoutfetti showed you.": "iPhoneでこのページを開き、ボタンをタップして「ショートカットを追加」を選びます。Shoutfettiが表示した設定コードの入力を求められます。"
+  "Open this page on your iPhone, tap the button, then Add Shortcut. It asks for the setup code Shoutfetti showed you.": "iPhoneでこのページを開き、ボタンをタップして「ショートカットを追加」を選びます。Shoutfettiが表示した設定コードの入力を求められます。",
+  "Chat with {business}": "{business}とチャット",
+  "Close chat": "チャットを閉じる",
+  "Hi! Send {business} a message and the answer will appear here.": "こんにちは！{business}にメッセージを送ると、ここに返信が表示されます。",
+  "Open chat": "チャットを開く",
+  "Send": "送信",
+  "Thank you. Your message was sent, and you will get a reply by email.": "ありがとうございます。メッセージを送信しました。返信はメールで届きます。",
+  "That conversation has ended. You can start a new one below.": "その会話は終了しました。下から新しい会話を始められます。",
+  "That could not be sent. Check your connection and try again.": "送信できませんでした。接続を確認してもう一度お試しください。",
+  "Your email (optional)": "メールアドレス（任意）",
+  "Your email, so we can reply": "返信先のメールアドレス",
+  "Your message": "メッセージ",
+  "Your name (optional)": "お名前（任意）",
+  "{business} is away right now. Leave a message and you will get a reply by email.": "{business}は現在不在です。メッセージを残していただければ、メールで返信します。"
 }

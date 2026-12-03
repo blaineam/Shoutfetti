@@ -93,5 +93,18 @@
   "Up to {count} messages per month. Msg & data rates may apply. Reply STOP to cancel, HELP for help.": "Jusqu’à {count} messages par mois. Des frais de messages et de données peuvent s’appliquer. Répondez STOP pour annuler, HELP pour de l’aide.",
   "Get Shortcut": "Obtenir le raccourci",
   "Get the Shoutfetti shortcut": "Obtenir le raccourci Shoutfetti",
-  "Open this page on your iPhone, tap the button, then Add Shortcut. It asks for the setup code Shoutfetti showed you.": "Ouvrez cette page sur votre iPhone, touchez le bouton, puis Ajouter le raccourci. Il demande le code de configuration que Shoutfetti vous a montré."
+  "Open this page on your iPhone, tap the button, then Add Shortcut. It asks for the setup code Shoutfetti showed you.": "Ouvrez cette page sur votre iPhone, touchez le bouton, puis Ajouter le raccourci. Il demande le code de configuration que Shoutfetti vous a montré.",
+  "Chat with {business}": "Discuter avec {business}",
+  "Close chat": "Fermer le chat",
+  "Hi! Send {business} a message and the answer will appear here.": "Bonjour ! Envoyez un message à {business} et la réponse s’affichera ici.",
+  "Open chat": "Ouvrir le chat",
+  "Send": "Envoyer",
+  "Thank you. Your message was sent, and you will get a reply by email.": "Merci. Votre message a été envoyé, et vous recevrez une réponse par e-mail.",
+  "That conversation has ended. You can start a new one below.": "Cette conversation est terminée. Vous pouvez en commencer une nouvelle ci-dessous.",
+  "That could not be sent. Check your connection and try again.": "L’envoi a échoué. Vérifiez votre connexion et réessayez.",
+  "Your email (optional)": "Votre e-mail (facultatif)",
+  "Your email, so we can reply": "Votre e-mail, pour que nous puissions répondre",
+  "Your message": "Votre message",
+  "Your name (optional)": "Votre nom (facultatif)",
+  "{business} is away right now. Leave a message and you will get a reply by email.": "{business} est absent pour le moment. Laissez un message et vous recevrez une réponse par e-mail."
 }

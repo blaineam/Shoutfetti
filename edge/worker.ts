@@ -19,6 +19,7 @@
 // approved. See those files for what it holds and for how long.
 //
 // No dependencies beyond the shared rules in src/shared, so it can be read in one sitting.
+import { originAllowed } from '../src/shared/chat.ts';
 import { EDGE_VERSION } from '../src/shared/edge-version.ts';
 import { ICON_SVG } from './icon.ts';
 import { fromAcceptHeader, isLanguage, type Language } from '../src/shared/i18n/core.ts';
@@ -155,6 +156,9 @@ async function enqueue(env: Env, request: Request, body: Uint8Array, now: number
     if (value) headers[name] = value;
   }
   const url = new URL(request.url);
+  // The chat checks which website a message came from, and by the time the computer reads it the browser's header is gone.
+  const visitorOrigin = request.headers.get('origin');
+  if (url.pathname.startsWith('/chat/') && visitorOrigin) headers['x-visitor-origin'] = visitorOrigin;
   await env.DB.prepare('INSERT INTO queue (at, method, path, headers, body, ip) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(now, request.method, url.pathname + url.search, JSON.stringify(headers), toBase64(body), request.headers.get('cf-connecting-ip') ?? 'unknown')
     .run();
@@ -239,11 +243,85 @@ async function webhook(env: Env, request: Request, now: number, path: string): P
   return path === '/hooks/ses' || path === '/hooks/telnyx' ? text('ok') : new Response(null, { status: 204 });
 }
 
+// ---- The chat widget: only what can work while the computer is off -------------------------------
+// The Worker serves the script, says the owner is away, and keeps a left message. The computer reads it later like a sign-up.
+
+const MAX_CHAT = 16 * 1024;
+const CHATS_PER_HOUR = 5;
+
+interface ChatSite { key: string; origins: string[] }
+async function chatSites(env: Env): Promise<ChatSite[]> {
+  try {
+    const list = JSON.parse((await meta(env, 'chat_sites')) ?? '[]') as ChatSite[];
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+const chatJson = (value: unknown, status: number, origin: string | null) =>
+  new Response(JSON.stringify(value), {
+    status, headers: {
+      'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
+      ...(origin ? { 'access-control-allow-origin': origin, vary: 'Origin' } : {}),
+    },
+  });
+
+async function chatRequest(env: Env, request: Request, now: number, path: string): Promise<Response> {
+  const origin = request.headers.get('origin');
+  const sites = await chatSites(env);
+  if (path === '/chat/widget.js' && request.method === 'GET') {
+    const script = await meta(env, 'chat_js');
+    if (!script) return text('Not found', 404);
+    return new Response(script, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=300', 'cross-origin-resource-policy': 'cross-origin', 'x-content-type-options': 'nosniff' } });
+  }
+  const known = origin && sites.some((s) => originAllowed(s.origins, origin)) ? origin : null;
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: {
+      'cache-control': 'no-store', ...(known ? { 'access-control-allow-origin': known, vary: 'Origin' } : {}),
+      'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600',
+    } });
+  }
+  const siteFor = (key: unknown) => sites.find((s) => s.key === key && originAllowed(s.origins, origin));
+  if (path === '/chat/api/config' && request.method === 'GET') {
+    if (!siteFor(new URL(request.url).searchParams.get('key'))) return chatJson({ enabled: false }, 200, known);
+    // Nobody can answer live from here: the owner's computer only ever calls out. A message is kept for when it does.
+    return chatJson({ enabled: true, online: false, business: (await meta(env, 'chat_business')) ?? '' }, 200, known);
+  }
+  if (path === '/chat/api/start' && request.method === 'POST') {
+    const raw = await limitedBody(request, MAX_CHAT);
+    if (!raw) return chatJson({ error: 'Too large' }, 413, known);
+    let input: Record<string, unknown>;
+    try {
+      input = JSON.parse(new TextDecoder().decode(raw)) as Record<string, unknown>;
+    } catch {
+      return chatJson({ error: 'Bad request' }, 400, known);
+    }
+    if (!input || typeof input !== 'object' || !siteFor(input.key)) return chatJson({ error: 'Chat is not available on this website.' }, 403, known);
+    // A robot filled in the hidden box. It is told it worked, and nothing is kept.
+    if (typeof input.website === 'string' && input.website.trim()) return chatJson({ ok: true }, 200, known);
+    const message = typeof input.message === 'string' ? input.message.trim() : '';
+    const email = typeof input.email === 'string' ? input.email.trim() : '';
+    if (!message || message.length > 2000) return chatJson({ error: 'Write a message first.' }, 400, known);
+    if (!/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>".]+$/.test(email)) return chatJson({ error: 'Give your email address so we can reply.' }, 400, known);
+    const ip = `chat:${request.headers.get('cf-connecting-ip') ?? 'unknown'}`;
+    await env.DB.prepare('DELETE FROM hits WHERE at < ?').bind(now - 3600_000).run();
+    const recent = await env.DB.prepare('SELECT count(*) AS n FROM hits WHERE ip = ?').bind(ip).first<{ n: number }>();
+    if ((recent?.n ?? 0) >= CHATS_PER_HOUR) return chatJson({ error: 'Too many tries. Wait a minute.' }, 429, known);
+    await env.DB.prepare('INSERT INTO hits (ip, at) VALUES (?, ?)').bind(ip, now).run();
+    // Always a left message here, whatever the page thought.
+    const kept = new TextEncoder().encode(JSON.stringify({ ...input, offline: true }));
+    if (!await enqueue(env, request, kept, now)) return chatJson({ error: 'Chat is busy right now. Please try again later.' }, 503, known);
+    return chatJson({ ok: true }, 200, known);
+  }
+  return chatJson({ error: 'This conversation is no longer open.' }, 404, known);
+}
+
 async function publicRequest(env: Env, request: Request, now: number): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
   const post = request.method === 'POST';
   if (path === '/healthz' && request.method === 'GET') return text('ok');
+  if (path === '/chat/widget.js' || path.startsWith('/chat/api/')) return chatRequest(env, request, now, path);
   if (post && ['/hooks/twilio/inbound', '/hooks/twilio/status', '/hooks/telnyx', '/hooks/ses', '/hooks/sendgrid'].includes(path)) return webhook(env, request, now, path);
 
   if (request.method === 'GET' || request.method === 'HEAD') {
@@ -331,7 +409,7 @@ async function ownerRequest(env: Env, request: Request, now: number): Promise<Re
   }
   if (path === '/_edge/meta' && request.method === 'PUT') {
     const values = await request.json() as Record<string, unknown>;
-    const allowed = ['open_text', 'open_email', 'language'];
+    const allowed = ['open_text', 'open_email', 'language', 'chat_js', 'chat_sites', 'chat_business'];
     await env.DB.batch(Object.entries(values).filter(([key]) => allowed.includes(key)).map(([key, value]) =>
       env.DB.prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').bind(key, String(value))));
     return json({ ok: true });

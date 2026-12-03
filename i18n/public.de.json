@@ -93,5 +93,18 @@
   "Up to {count} messages per month. Msg & data rates may apply. Reply STOP to cancel, HELP for help.": "Bis zu {count} Nachrichten pro Monat. Es können Gebühren für Nachrichten und Daten anfallen. Antworte STOP zum Abbestellen, HELP für Hilfe.",
   "Get Shortcut": "Kurzbefehl laden",
   "Get the Shoutfetti shortcut": "Den Shoutfetti-Kurzbefehl laden",
-  "Open this page on your iPhone, tap the button, then Add Shortcut. It asks for the setup code Shoutfetti showed you.": "Öffne diese Seite auf deinem iPhone, tippe auf die Schaltfläche und dann auf „Kurzbefehl hinzufügen“. Er fragt nach dem Einrichtungscode, den Shoutfetti dir gezeigt hat."
+  "Open this page on your iPhone, tap the button, then Add Shortcut. It asks for the setup code Shoutfetti showed you.": "Öffne diese Seite auf deinem iPhone, tippe auf die Schaltfläche und dann auf „Kurzbefehl hinzufügen“. Er fragt nach dem Einrichtungscode, den Shoutfetti dir gezeigt hat.",
+  "Chat with {business}": "Chat mit {business}",
+  "Close chat": "Chat schließen",
+  "Hi! Send {business} a message and the answer will appear here.": "Hallo! Schreiben Sie {business} eine Nachricht, die Antwort erscheint hier.",
+  "Open chat": "Chat öffnen",
+  "Send": "Senden",
+  "Thank you. Your message was sent, and you will get a reply by email.": "Vielen Dank. Ihre Nachricht wurde gesendet, die Antwort kommt per E-Mail.",
+  "That conversation has ended. You can start a new one below.": "Diese Unterhaltung ist beendet. Unten können Sie eine neue beginnen.",
+  "That could not be sent. Check your connection and try again.": "Das konnte nicht gesendet werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+  "Your email (optional)": "Ihre E-Mail (optional)",
+  "Your email, so we can reply": "Ihre E-Mail, damit wir antworten können",
+  "Your message": "Ihre Nachricht",
+  "Your name (optional)": "Ihr Name (optional)",
+  "{business} is away right now. Leave a message and you will get a reply by email.": "{business} ist gerade nicht da. Hinterlassen Sie eine Nachricht, die Antwort kommt per E-Mail."
 }

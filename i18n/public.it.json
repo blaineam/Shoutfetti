@@ -93,5 +93,18 @@
   "Up to {count} messages per month. Msg & data rates may apply. Reply STOP to cancel, HELP for help.": "Fino a {count} messaggi al mese. Possono applicarsi costi per messaggi e dati. Rispondi STOP per annullare, HELP per assistenza.",
   "Get Shortcut": "Ottieni comando rapido",
   "Get the Shoutfetti shortcut": "Ottieni il comando rapido Shoutfetti",
-  "Open this page on your iPhone, tap the button, then Add Shortcut. It asks for the setup code Shoutfetti showed you.": "Apri questa pagina sul tuo iPhone, tocca il pulsante e poi Aggiungi comando rapido. Ti chiederà il codice di configurazione mostrato da Shoutfetti."
+  "Open this page on your iPhone, tap the button, then Add Shortcut. It asks for the setup code Shoutfetti showed you.": "Apri questa pagina sul tuo iPhone, tocca il pulsante e poi Aggiungi comando rapido. Ti chiederà il codice di configurazione mostrato da Shoutfetti.",
+  "Chat with {business}": "Chatta con {business}",
+  "Close chat": "Chiudi la chat",
+  "Hi! Send {business} a message and the answer will appear here.": "Ciao! Scrivi a {business} e la risposta comparirà qui.",
+  "Open chat": "Apri la chat",
+  "Send": "Invia",
+  "Thank you. Your message was sent, and you will get a reply by email.": "Grazie. Il tuo messaggio è stato inviato e riceverai una risposta via email.",
+  "That conversation has ended. You can start a new one below.": "Quella conversazione è terminata. Puoi iniziarne una nuova qui sotto.",
+  "That could not be sent. Check your connection and try again.": "Impossibile inviare. Controlla la connessione e riprova.",
+  "Your email (optional)": "La tua email (facoltativa)",
+  "Your email, so we can reply": "La tua email, così possiamo risponderti",
+  "Your message": "Il tuo messaggio",
+  "Your name (optional)": "Il tuo nome (facoltativo)",
+  "{business} is away right now. Leave a message and you will get a reply by email.": "{business} non c’è al momento. Lascia un messaggio e riceverai una risposta via email."
 }

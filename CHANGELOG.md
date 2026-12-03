@@ -6,6 +6,17 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 (one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
 been run against the real Twilio or an email provider.
 
+### Live chat
+- **Live chat for a website** ([guide](docs/guide/25-live-chat.md), [reference](docs/CHAT-API.md)): one script from the business's own
+  address, no outside requests, accessible, light and dark, full screen on a phone, in all nine languages. Visitors chat in real time
+  (long polling, which works through a tunnel); a new **Chat** screen shows conversations with unread counts, a browser notice, away mode, and
+  blocking. When the owner is away, or no window is open, the widget takes a message and an email address instead. The Cloudflare
+  Worker (version 5) serves the script and keeps left messages while the computer is off. Per-website allowed addresses (CORS) and a public key,
+  rate and size limits, a honeypot, blocked emails, domains and words, retention (90 days unless changed) and deleting a conversation.
+  A visitor's email is never a contact, and never a text opt-in, unless they ask for news and press the confirm link.
+- **Newsletter sign-up API**: `POST /api/public/newsletter` with a token that has only the new **Newsletter sign-ups only** permission.
+  It records the consent text, time, source and tags, sends the usual confirmation, and never opts anyone in itself. Tested.
+
 ### Short links
 - **Short links on the business's own address** ([guide](docs/guide/24-short-links.md)): `https://your-address/l/abc123` goes to a long
   link, and clicks are counted. A **Short links** page makes, lists and deletes them. A text can have its long links made short as the

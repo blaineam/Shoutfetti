@@ -32,6 +32,8 @@ person, from your own computer.
   does not have it. A final check blocks anything that still looks like a placeholder.
 - **Short links.** Make long links short on your own address, with click counts. They work while your computer is off.
   [Guide](docs/guide/24-short-links.md).
+- **Live chat on your website.** One script from your own address, in nine languages. Answer in real time, or take a message
+  when you are away. A public API sends newsletter sign-ups here with proof of consent. [Guide](docs/guide/25-live-chat.md).
 - **TikTok, directly.** Send videos to your TikTok drafts, or post directly, with a TikTok developer app of your own.
   [Guide](docs/guide/23-tiktok.md).
 - **YouTube and Shorts, directly.** Upload to your channel without SmartPost, with a Google Cloud app of your own.
@@ -145,6 +147,7 @@ The reference pages, for when you want every detail:
 | turn on real texting | [Going live with texting](docs/TEXTING.md) |
 | turn on real email | [Going live with email](docs/EMAIL.md) |
 | know the rules before you text anyone | [Compliance](docs/COMPLIANCE.md) |
+| add live chat or a sign-up form to a website | [Live chat and sign-up API](docs/CHAT-API.md) |
 | import in bulk or write scripts | [Command line and CSV](docs/CLI.md) |
 | back up, restore, update or fix a problem | [Care and troubleshooting](docs/OPERATIONS.md) |
 | understand how your data is protected | [Security](SECURITY.md) |

@@ -144,5 +144,9 @@
   "your-own-provider.fc17c3": "Tu propio proveedor",
   "your-sign-up-terms.5662f4": "Tus páginas de suscripción, términos y privacidad pueden funcionar en un Cloudflare Worker gratuito, así que tu computadora no tiene que ser accesible desde internet.",
   "yours.755844": "Tuyo",
-  "youtube-and-shorts.68d04b": "YouTube y Shorts"
+  "youtube-and-shorts.68d04b": "YouTube y Shorts",
+  "live-chat-on-your.07f35c": "Chat en vivo en tu sitio web",
+  "add-a-small-chat.c4846f": "Añade un pequeño botón de chat a tu sitio web con una sola línea de código, desde tu propia dirección. Responde a los visitantes en tiempo real o recibe un mensaje y un correo cuando estés ausente. Habla nueve idiomas y no envía nada a ningún servicio externo.",
+  "newsletter-sign-ups-from.158c45": "Suscripciones al boletín desde tu sitio web",
+  "your-website-s-own.734377": "El propio servidor de tu sitio web puede enviar suscripciones a Shoutfetti con prueba de consentimiento y una etiqueta para la lista correcta. Cada persona sigue confirmando por correo antes de que nadie le escriba."
 }

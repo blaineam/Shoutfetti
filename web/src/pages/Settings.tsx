@@ -143,7 +143,7 @@ function SignInSettings({ data, reload }: { data: Security; reload: () => void }
   );
 }
 
-const SCOPE_NAMES: Record<string, string> = { read: msg('Read'), edit: msg('Edit'), send: msg('Send') };
+const SCOPE_NAMES: Record<string, string> = { read: msg('Read'), edit: msg('Edit'), send: msg('Send'), signup: msg('Newsletter sign-ups only') };
 
 function Tokens({ data, reload }: { data: Security; reload: () => void }) {
   const [name, setName] = useState('');
@@ -177,7 +177,7 @@ function Tokens({ data, reload }: { data: Security; reload: () => void }) {
           <label>{t('Lasts (days)')}<input type="number" min={1} max={365} value={days} onChange={(e) => setDays(e.target.value)} /></label>
         </div>
         <p className="row">
-          {[['read', msg('Read')], ['edit', msg('Edit contacts and messages')], ['send', msg('Send')]].map(([key, label]) => (
+          {[['read', msg('Read')], ['edit', msg('Edit contacts and messages')], ['send', msg('Send')], ['signup', msg('Newsletter sign-ups only')]].map(([key, label]) => (
             <label key={key} className="check">
               <input type="checkbox" checked={scopes.includes(key!)} onChange={(e) => setScopes(e.target.checked ? [...scopes, key!] : scopes.filter((s) => s !== key))} /> {t(label)}
             </label>

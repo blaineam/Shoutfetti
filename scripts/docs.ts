@@ -35,7 +35,7 @@ interface Page {
 /** How the menu groups the pages. A page that is in no group goes under "More". */
 const GROUPS: Array<[string, string[]]> = [
   ['Get set up', ['start-here', 'install', 'public-pages-cloudflare', 'register-twilio', 'telnyx', 'send-from-iphone']],
-  ['Use it', ['contacts-and-consent', 'first-text', 'email', 'social-and-calendar', 'facebook-instagram', 'x', 'youtube', 'tiktok', 'short-links', 'repeating-sends', 'flyers-and-labels']],
+  ['Use it', ['contacts-and-consent', 'first-text', 'email', 'social-and-calendar', 'facebook-instagram', 'x', 'youtube', 'tiktok', 'short-links', 'live-chat', 'repeating-sends', 'flyers-and-labels']],
   ['Stay safe', ['keeping-it-safe', 'rules', 'troubleshooting']],
   ['Look things up', ['faq', 'glossary']],
   ['Moving on', ['move-to-worker', 'hosted-mode']],

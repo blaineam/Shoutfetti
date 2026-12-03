@@ -5,7 +5,10 @@
 //   - every minute it hands over the public pages, redrawn if anything changed;
 //   - before a picture goes out in a text, it hands over the picture too.
 import { createHash } from 'node:crypto';
-import { EDGE_LINKS, EDGE_OLDEST, EDGE_VERSION } from '../../shared/edge-version.ts';
+import { listSites } from '../chat/chat.ts';
+import { widgetScript } from '../chat/widget.ts';
+import { getSettings } from '../settings.ts';
+import { EDGE_CHAT, EDGE_LINKS, EDGE_OLDEST, EDGE_VERSION } from '../../shared/edge-version.ts';
 import { addClicks, listLinks } from '../links.ts';
 import type { Config } from '../config.ts';
 import { edgePages } from '../texting/public.ts';
@@ -206,7 +209,14 @@ export class EdgeSync {
   async publishPages(): Promise<number> {
     const snapshot = await edgePages(this.#ctx);
     let changed = 0;
-    const meta = JSON.stringify({ open_text: snapshot.ready && snapshot.openText ? 1 : 0, open_email: snapshot.ready && snapshot.openEmail ? 1 : 0, language: snapshot.language });
+    // The chat widget, the websites that may use it, and the business's name, so the Worker can offer to take a message while this computer is off.
+    const chat = (this.#workerVersion ?? 0) >= EDGE_CHAT
+      ? {
+        chat_js: widgetScript(), chat_business: getSettings(this.#ctx.db).businessName,
+        chat_sites: JSON.stringify(listSites(this.#ctx.db).filter((s) => s.enabled).map((s) => ({ key: s.key, origins: s.origins }))),
+      }
+      : {};
+    const meta = JSON.stringify({ open_text: snapshot.ready && snapshot.openText ? 1 : 0, open_email: snapshot.ready && snapshot.openEmail ? 1 : 0, language: snapshot.language, ...chat });
     if (this.#sent.get('meta') !== meta) {
       await this.#call('/_edge/meta', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: meta });
       this.#sent.set('meta', meta);

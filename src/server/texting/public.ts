@@ -39,7 +39,7 @@ const offered = (db: DB) => ({
   email: Boolean(emailSettings(db).fromAddress && emailSettings(db).postalAddress),
 });
 
-const emailWording = (db: DB, language: Language) =>
+export const emailWording = (db: DB, language: Language) =>
   tr(language, 'Also email me news and offers from {business}. I can unsubscribe at any time.', { business: getSettings(db).businessName });
 
 function joinForm(db: DB, language: Language): string {

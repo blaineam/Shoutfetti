@@ -144,5 +144,9 @@
   "your-own-provider.fc17c3": "O seu próprio provedor",
   "your-sign-up-terms.5662f4": "As suas páginas de cadastro, de termos e de privacidade podem rodar num Cloudflare Worker gratuito, então o seu computador não precisa estar acessível pela internet.",
   "yours.755844": "Seu",
-  "youtube-and-shorts.68d04b": "YouTube e Shorts"
+  "youtube-and-shorts.68d04b": "YouTube e Shorts",
+  "live-chat-on-your.07f35c": "Chat ao vivo no seu site",
+  "add-a-small-chat.c4846f": "Adicione um pequeno botão de chat ao seu site com uma única linha de código, a partir do seu próprio endereço. Responda aos visitantes em tempo real ou receba uma mensagem e um e-mail quando estiver ausente. Fala nove idiomas e não envia nada a serviços externos.",
+  "newsletter-sign-ups-from.158c45": "Inscrições na newsletter a partir do seu site",
+  "your-website-s-own.734377": "O próprio servidor do seu site pode enviar inscrições ao Shoutfetti com prova de consentimento e uma tag para a lista certa. Cada pessoa ainda confirma por e-mail antes de alguém escrever para ela."
 }

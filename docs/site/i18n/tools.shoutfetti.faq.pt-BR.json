@@ -80,5 +80,7 @@
   "yes-a-demo-makes.722d39": "Sim. Uma demonstração cria uma pasta separada de pessoas inventadas, e simuladores fazem o papel do Twilio, Telnyx, e-mail, SmartPost e das redes sociais. A barra superior mostra SIMULATED sempre que você usar um.",
   "yes-open-it-and.497941": "Sim. Abra o post e aperte Editar post. Preencha as configurações de novo, porque algumas voltam vazias.",
   "you-can-open-shoutfetti.02b348": "Você pode abrir o Shoutfetti no navegador do celular, no mesmo endereço que usa no computador, e o layout é feito para telas de celular. Ele foi conferido no Chrome em larguras de celular, mas não num iPhone ou iPad de verdade, e o seu computador ainda precisa estar rodando.",
-  "your-backups-become-useless.cd2153": "Os seus backups ficam inúteis. Guarde uma cópia da chave num lugar que não seja o seu Mac."
+  "your-backups-become-useless.cd2153": "Os seus backups ficam inúteis. Guarde uma cópia da chave num lugar que não seja o seu Mac.",
+  "can-i-put-a.e1f16a": "Posso colocar um chat no meu site?",
+  "yes-shoutfetti-gives-you.e309dc": "Sim. O Shoutfetti dá a você uma linha de código para o seu site. Os visitantes conversam com você em tempo real e, quando você está ausente, deixam uma mensagem. Só o seu próprio endereço é usado, e o e-mail de um visitante nunca vira contato da lista, a menos que ele peça novidades e confirme."
 }

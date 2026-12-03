@@ -299,3 +299,38 @@ test('the Worker shows the app’s icon, so a visitor’s browser finds none mis
     assert.equal(await answer.text(), icon, 'the same picture as the app’s');
   }
 });
+
+test('the chat widget is served by the Worker, which says the owner is away and keeps a message until the computer is back', async (t) => {
+  const { createSite, listConversations } = await import('../src/server/chat/chat.ts');
+  const w = await world(t);
+  const site = createSite(w.db, { name: 'Main site', origins: ['https://www.example.org'] }, 't');
+  await w.edge.pull();
+  await w.edge.publishPages();
+  const script = await w.visitor('/chat/widget.js');
+  assert.equal(script.status, 200);
+  assert.match(await script.text(), /Shoutfetti live chat/);
+  const page = { origin: 'https://www.example.org', 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.9' };
+  const config = await w.visitor(`/chat/api/config?key=${site.key}`, { headers: page });
+  assert.deepEqual(await config.json(), { enabled: true, online: false, business: 'Test Co' });
+  assert.equal(config.headers.get('access-control-allow-origin'), 'https://www.example.org');
+  const stranger = await w.visitor(`/chat/api/config?key=${site.key}`, { headers: { ...page, origin: 'https://evil.example' } });
+  assert.deepEqual(await stranger.json(), { enabled: false });
+
+  const send = (body: unknown, headers = page) => w.visitor('/chat/api/start', { method: 'POST', headers, body: JSON.stringify(body) });
+  assert.equal((await send({ key: site.key, message: 'Hi', email: 'nope' })).status, 400);
+  assert.equal((await send({ key: site.key, message: 'Hi', email: 'a@example.com' }, { ...page, origin: 'https://evil.example' })).status, 403);
+  assert.equal((await send({ key: site.key, message: 'Hi', email: 'a@example.com', website: 'spam' })).status, 200, 'a robot is thanked');
+  assert.equal((await send({ key: site.key, message: 'Do you ship to Canada?', email: 'a@example.com', name: 'Ana', offline: false })).status, 200);
+  assert.equal(listConversations(w.db).length, 0, 'the computer has not read it yet');
+
+  await w.edge.pull();
+  const [left] = listConversations(w.db);
+  assert.equal(left!.kind, 'message', 'a left message, whatever the page said');
+  assert.equal(left!.email, 'a@example.com');
+  assert.equal(left!.lastText, 'Do you ship to Canada?');
+  assert.equal((await w.visitor(`/chat/api/poll?key=${site.key}&id=1&secret=x`, { headers: page })).status, 404, 'no live conversation from here');
+  // Only a few an hour from one address.
+  const results = [];
+  for (let i = 0; i < 6; i++) results.push((await send({ key: site.key, message: 'again', email: 'a@example.com' })).status);
+  assert.deepEqual(results.slice(-2), [429, 429]);
+});

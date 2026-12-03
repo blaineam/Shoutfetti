@@ -93,5 +93,18 @@
   "Up to {count} messages per month. Msg & data rates may apply. Reply STOP to cancel, HELP for help.": "每月最多 {count} 条。可能产生短信和数据费用。回复 STOP 取消，回复 HELP 获取帮助。",
   "Get Shortcut": "获取快捷指令",
   "Get the Shoutfetti shortcut": "获取 Shoutfetti 快捷指令",
-  "Open this page on your iPhone, tap the button, then Add Shortcut. It asks for the setup code Shoutfetti showed you.": "在 iPhone 上打开此页面，点按按钮，然后选择“添加快捷指令”。它会要求输入 Shoutfetti 显示给你的设置码。"
+  "Open this page on your iPhone, tap the button, then Add Shortcut. It asks for the setup code Shoutfetti showed you.": "在 iPhone 上打开此页面，点按按钮，然后选择“添加快捷指令”。它会要求输入 Shoutfetti 显示给你的设置码。",
+  "Chat with {business}": "与{business}聊天",
+  "Close chat": "关闭聊天",
+  "Hi! Send {business} a message and the answer will appear here.": "您好！给{business}发条消息，回复会显示在这里。",
+  "Open chat": "打开聊天",
+  "Send": "发送",
+  "Thank you. Your message was sent, and you will get a reply by email.": "谢谢。您的消息已发送，回复会通过邮件发给您。",
+  "That conversation has ended. You can start a new one below.": "该对话已结束。您可以在下方开始新的对话。",
+  "That could not be sent. Check your connection and try again.": "发送失败。请检查网络连接后重试。",
+  "Your email (optional)": "您的邮箱（可选）",
+  "Your email, so we can reply": "您的邮箱，方便我们回复",
+  "Your message": "您的消息",
+  "Your name (optional)": "您的姓名（可选）",
+  "{business} is away right now. Leave a message and you will get a reply by email.": "{business}目前不在。请留言，我们会通过邮件回复您。"
 }

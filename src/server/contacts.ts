@@ -109,6 +109,15 @@ export function normalizeFields(db: DB, input: Partial<ContactFields>): ContactF
   return out;
 }
 
+/** Adds tags to a contact, keeping the ones it has. Call inside a transaction. */
+export function addTags(db: DB, id: number, tags: string[]): void {
+  const c = getContact(db, id);
+  const merged = cleanTags([...c.tags, ...tags]);
+  if (merged.length !== c.tags.length) {
+    db.prepare('UPDATE contacts SET tags = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(merged), now(), id);
+  }
+}
+
 export function isSuppressed(db: DB, channel: Channel, address: string): boolean {
   return Boolean(
     db.prepare('SELECT 1 FROM suppressions WHERE workspace_id = ? AND channel = ? AND address = ?')

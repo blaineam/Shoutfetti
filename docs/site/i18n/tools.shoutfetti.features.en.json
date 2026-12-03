@@ -144,5 +144,9 @@
   "your-own-provider.fc17c3": "Your own provider",
   "your-sign-up-terms.5662f4": "Your sign-up, terms and privacy pages can run on a free Cloudflare Worker, so your computer does not need to be reachable from the internet.",
   "yours.755844": "Yours",
-  "youtube-and-shorts.68d04b": "YouTube and Shorts"
+  "youtube-and-shorts.68d04b": "YouTube and Shorts",
+  "live-chat-on-your.07f35c": "Live chat on your website",
+  "add-a-small-chat.c4846f": "Add a small chat button to your website with one line of code, from your own address. Answer visitors in real time, or take a message and an email address when you are away. It speaks nine languages and sends nothing to any outside service.",
+  "newsletter-sign-ups-from.158c45": "Newsletter sign-ups from your website",
+  "your-website-s-own.734377": "Your website’s own server can send sign-ups to Shoutfetti with proof of consent and a tag for the right list. Each person still confirms by email before anyone writes to them."
 }

@@ -11,6 +11,7 @@ import { makeEmailContext, purgeOldEmail } from './email/status.ts';
 import { SecretBox } from './secrets.ts';
 import { Publisher } from './social/publisher.ts';
 import { socialIsLive } from './social/settings.ts';
+import { purgeOldChat } from './chat/chat.ts';
 import { purgeOld } from './texting/inbox.ts';
 import { receive } from './texting/inbound.ts';
 import { isLive, Sender } from './texting/sender.ts';
@@ -36,6 +37,7 @@ function housekeeping() {
     purgePlans(db);
     purgeOld(db, Date.now());
     purgeOldEmail(db, Date.now());
+    purgeOldChat(db);
     const made = backupIfDue(db, config.dataDir, config.backupDir);
     if (made) console.log(`Backup saved: ${made}`);
   } catch (error) {

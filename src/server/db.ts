@@ -337,6 +337,49 @@ const MIGRATIONS = [
   -- A text message can have its links shortened as it is made, so the preview shows what will really be sent.
   ALTER TABLE campaigns ADD COLUMN shorten_links INTEGER NOT NULL DEFAULT 0;
   `,
+  // 12: live chat
+  `
+  -- One row for each website that shows the chat. The public key is not secret: it is in the page. What it allows is limited
+  -- to the listed addresses (origins) and to starting and continuing a conversation.
+  CREATE TABLE chat_sites (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL, key TEXT NOT NULL UNIQUE, origins TEXT NOT NULL DEFAULT '[]',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    -- Conversations with no message for this many days are deleted. 0 keeps them until the owner deletes them.
+    retain_days INTEGER NOT NULL DEFAULT 90,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE chat_conversations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    site_id INTEGER NOT NULL REFERENCES chat_sites(id) ON DELETE CASCADE,
+    -- Only a hash: the visitor's browser keeps the secret that lets it carry on the conversation.
+    secret_hash TEXT NOT NULL,
+    -- 'chat': started while the owner was there. 'message': left while they were away.
+    kind TEXT NOT NULL CHECK (kind IN ('chat','message')),
+    name TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '',
+    contact_id INTEGER REFERENCES contacts(id) ON DELETE SET NULL,
+    page TEXT NOT NULL DEFAULT '', language TEXT NOT NULL DEFAULT 'en',
+    ip_hash TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed')),
+    unread INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL, last_at INTEGER NOT NULL
+  );
+  CREATE INDEX chat_conversations_last ON chat_conversations(last_at);
+  CREATE TABLE chat_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversation_id INTEGER NOT NULL REFERENCES chat_conversations(id) ON DELETE CASCADE,
+    sender TEXT NOT NULL CHECK (sender IN ('visitor','owner')),
+    body TEXT NOT NULL, at INTEGER NOT NULL
+  );
+  CREATE INDEX chat_messages_conversation ON chat_messages(conversation_id, id);
+  -- Things to refuse: a visitor (hash of their address), an email address or its domain, or a word in a message.
+  CREATE TABLE chat_blocks (
+    kind TEXT NOT NULL CHECK (kind IN ('visitor','email','word')),
+    value TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', at TEXT NOT NULL,
+    PRIMARY KEY (kind, value)
+  );
+  CREATE TABLE chat_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  `,
 ];
 
 export const DB_FILE = 'shoutfetti.db';

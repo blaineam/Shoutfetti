@@ -93,5 +93,18 @@
   "Up to {count} messages per month. Msg & data rates may apply. Reply STOP to cancel, HELP for help.": "월 최대 {count}건. 메시지 및 데이터 요금이 부과될 수 있습니다. 취소하려면 STOP, 도움말은 HELP로 답장하세요.",
   "Get Shortcut": "단축어 받기",
   "Get the Shoutfetti shortcut": "Shoutfetti 단축어 받기",
-  "Open this page on your iPhone, tap the button, then Add Shortcut. It asks for the setup code Shoutfetti showed you.": "iPhone에서 이 페이지를 열고 버튼을 탭한 다음 단축어 추가를 탭하세요. Shoutfetti가 보여 준 설정 코드를 물어봅니다."
+  "Open this page on your iPhone, tap the button, then Add Shortcut. It asks for the setup code Shoutfetti showed you.": "iPhone에서 이 페이지를 열고 버튼을 탭한 다음 단축어 추가를 탭하세요. Shoutfetti가 보여 준 설정 코드를 물어봅니다.",
+  "Chat with {business}": "{business}와 채팅",
+  "Close chat": "채팅 닫기",
+  "Hi! Send {business} a message and the answer will appear here.": "안녕하세요! {business}에 메시지를 보내면 답변이 여기에 표시됩니다.",
+  "Open chat": "채팅 열기",
+  "Send": "보내기",
+  "Thank you. Your message was sent, and you will get a reply by email.": "감사합니다. 메시지를 보냈으며 답변은 이메일로 받으실 수 있습니다.",
+  "That conversation has ended. You can start a new one below.": "이 대화는 끝났습니다. 아래에서 새 대화를 시작할 수 있습니다.",
+  "That could not be sent. Check your connection and try again.": "보내지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+  "Your email (optional)": "이메일 (선택)",
+  "Your email, so we can reply": "답장을 받을 이메일",
+  "Your message": "메시지",
+  "Your name (optional)": "이름 (선택)",
+  "{business} is away right now. Leave a message and you will get a reply by email.": "{business}은(는) 지금 자리에 없습니다. 메시지를 남기시면 이메일로 답변드립니다."
 }

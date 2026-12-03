@@ -1,0 +1,281 @@
+// Live chat and the public sign-up API: who may start a conversation, what a visitor's email address may become, and what is refused.
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { type TestContext, test } from 'node:test';
+import { createApp } from '../src/server/app.ts';
+import { createToken } from '../src/server/auth.ts';
+import {
+  addBlock, cleanOrigin, createSite, deleteConversation, listConversations, openConversation, originAllowed, ownerReplies, ownerSeen, purgeOldChat, setAway,
+  editSite,
+} from '../src/server/chat/chat.ts';
+import { loadConfig } from '../src/server/config.ts';
+import { consentHistory, getContact, listContacts } from '../src/server/contacts.ts';
+import { openDb } from '../src/server/db.ts';
+import { confirmEmail } from '../src/server/email/signup.ts';
+import { makeToken } from '../src/server/email/tokens.ts';
+import { SecretBox } from '../src/server/secrets.ts';
+import { saveSettings } from '../src/server/settings.ts';
+import { widgetScript } from '../src/server/chat/widget.ts';
+import { LANGUAGES } from '../src/shared/i18n/core.ts';
+
+const ORIGIN = 'https://shop.example.com';
+const SITE = 'https://www.example.org';
+
+function world(t: TestContext) {
+  const dir = mkdtempSync(join(tmpdir(), 'sf-chat-'));
+  const config = loadConfig({ SHOUTFETTI_DATA: dir, SHOUTFETTI_ORIGIN: ORIGIN });
+  const db = openDb(':memory:');
+  const app = createApp(db, config, new SecretBox(randomBytes(32)));
+  saveSettings(db, { businessName: 'Test Co' }, 't');
+  const site = createSite(db, { name: 'Main site', origins: [SITE, 'https://*.example.net'] }, 't');
+  ownerSeen(db);
+  t.after(() => { db.close(); rmSync(dir, { recursive: true, force: true }); });
+  let n = 0;
+  const call = (path: string, init: { method?: string; body?: unknown; origin?: string | null; ip?: string; headers?: Record<string, string> } = {}) => {
+    const headers: Record<string, string> = { host: 'shop.example.com', 'cf-connecting-ip': init.ip ?? `203.0.113.${(n++ % 200) + 1}`, ...init.headers };
+    if (init.origin !== null) headers.origin = init.origin ?? SITE;
+    if (init.body !== undefined) headers['content-type'] = 'application/json';
+    return app.request(`${ORIGIN}${path}`, { method: init.method ?? (init.body === undefined ? 'GET' : 'POST'), headers, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
+  };
+  const start = (extra: Record<string, unknown> = {}, init: Parameters<typeof call>[1] = {}) =>
+    call('/chat/api/start', { body: { key: site.key, message: 'Hello, do you ship to Canada?', ...extra }, ...init });
+  return { db, config, app, site, call, start };
+}
+
+test('a website lists its addresses, and only those may use the chat', () => {
+  assert.equal(cleanOrigin('HTTPS://Example.com/'), 'https://example.com');
+  assert.equal(cleanOrigin('http://localhost:3000'), 'http://localhost:3000');
+  for (const bad of ['example.com', 'http://example.com', 'https://example.com/path', 'https://*.com', 'https://a.*.example.com', 'javascript:alert(1)', 'https://u:p@example.com']) {
+    assert.throws(() => cleanOrigin(bad), /./, bad);
+  }
+  const list = ['https://www.example.org', 'https://*.example.net'];
+  assert.ok(originAllowed(list, 'https://www.example.org'));
+  assert.ok(originAllowed(list, 'https://a.b.example.net'));
+  for (const no of ['https://example.net', 'https://evilexample.net', 'https://www.example.org.evil.com', 'http://www.example.org', 'https://x.example.net.evil.com', '', null]) {
+    assert.ok(!originAllowed(list, no as string), String(no));
+  }
+});
+
+test('the script is one file with all nine languages, and nothing in it reaches another site', () => {
+  const script = widgetScript();
+  for (const language of Object.keys(LANGUAGES)) assert.ok(script.includes(`"${language}":{`), language);
+  assert.ok(!script.includes('/*WORDS*/'));
+  const addresses = script.match(/https?:\/\/[^\s'"]+/g) ?? [];
+  assert.ok(addresses.every((a) => a.startsWith('https://github.com/blaineam/Shoutfetti') || a.startsWith('https://your-address/')), `only the help link: ${addresses}`);
+});
+
+test('the widget is served to anyone, and config answers only a listed website', async (t) => {
+  const w = world(t);
+  const script = await w.call('/chat/widget.js', { origin: null });
+  assert.equal(script.status, 200);
+  assert.match(script.headers.get('content-type')!, /javascript/);
+  const ok = await w.call(`/chat/api/config?key=${w.site.key}`);
+  assert.deepEqual(await ok.json(), { enabled: true, online: true, business: 'Test Co' });
+  assert.equal(ok.headers.get('access-control-allow-origin'), SITE);
+  const other = await w.call(`/chat/api/config?key=${w.site.key}`, { origin: 'https://evil.example' });
+  assert.deepEqual(await other.json(), { enabled: false });
+  assert.equal(other.headers.get('access-control-allow-origin'), null);
+  assert.deepEqual(await (await w.call('/chat/api/config?key=pk_nothing_here', {})).json(), { enabled: false });
+  assert.deepEqual(await (await w.call(`/chat/api/config?key=${w.site.key}`, { origin: null })).json(), { enabled: false }, 'not a browser');
+  const preflight = await w.call('/chat/api/start', { method: 'OPTIONS' });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), SITE);
+  editSite(w.db, w.site.id, { enabled: false }, 't');
+  assert.deepEqual(await (await w.call(`/chat/api/config?key=${w.site.key}`)).json(), { enabled: false });
+});
+
+test('a visitor chats, the owner replies, and the visitor hears it without asking twice', async (t) => {
+  const w = world(t);
+  const started = await w.start({ name: 'Ana', email: 'ana@example.com' });
+  assert.equal(started.status, 200);
+  const { id, secret, kind } = await started.json() as { id: number; secret: string; kind: string };
+  assert.equal(kind, 'chat');
+  assert.equal(listConversations(w.db)[0]!.unread, 1);
+
+  // Waiting for an answer is woken the moment the owner writes.
+  const waiting = w.call(`/chat/api/poll?key=${w.site.key}&id=${id}&secret=${secret}&after=1&wait=5`);
+  setTimeout(() => ownerReplies(w.db, id, 'Yes we do!'), 30);
+  const heard = await (await waiting).json() as { messages: Array<{ sender: string; body: string }> };
+  assert.deepEqual(heard.messages.map((m) => [m.sender, m.body]), [['owner', 'Yes we do!']]);
+
+  const sent = await w.call('/chat/api/send', { body: { key: w.site.key, id, secret, message: 'Great, thanks' } });
+  assert.equal(sent.status, 200);
+  const opened = openConversation(w.db, id);
+  assert.deepEqual(opened.messages.map((m) => m.sender), ['visitor', 'owner', 'visitor']);
+  assert.equal(opened.conversation.unread, 0, 'opening it reads it');
+
+  // Someone else's conversation, a wrong secret, and the wrong website all look the same.
+  for (const bad of [{ id, secret: 'x'.repeat(32) }, { id: id + 5, secret }, { id, secret: undefined }]) {
+    const r = await w.call('/chat/api/send', { body: { key: w.site.key, message: 'hi', ...bad } });
+    assert.equal(r.status, 404);
+  }
+  const wrongSite = await w.call(`/chat/api/poll?key=${w.site.key}&id=${id}&secret=${secret}`, { origin: 'https://evil.example' });
+  assert.equal(wrongSite.status, 403);
+  assert.equal((await w.call(`/chat/api/poll?key=${w.site.key}&id=${id}&secret=${secret}&wait=0`)).status, 200);
+});
+
+test('when the owner is away, a message is left, with an email address to answer', async (t) => {
+  const w = world(t);
+  setAway(w.db, true, 't');
+  assert.equal((await (await w.call(`/chat/api/config?key=${w.site.key}`)).json() as { online: boolean }).online, false);
+  const noEmail = await w.start();
+  assert.equal(noEmail.status, 400);
+  const left = await w.start({ email: 'Bo@Example.com', name: 'Bo' });
+  assert.equal((await left.json() as { kind: string }).kind, 'message');
+  const found = listConversations(w.db)[0]!;
+  assert.equal(found.kind, 'message');
+  assert.equal(found.email, 'bo@example.com');
+  setAway(w.db, false, 't');
+  // Said to be left on purpose (the Worker kept it while the computer was off): a message even though the owner is here.
+  const offline = await w.start({ email: 'cy@example.com', offline: true });
+  assert.equal((await offline.json() as { kind: string }).kind, 'message');
+  // Nobody has a window open: away too.
+  const w2 = world(t);
+  (await import('../src/server/chat/chat.ts')).ownerSeen(w2.db, 0);
+  assert.equal((await (await w2.call(`/chat/api/config?key=${w2.site.key}`)).json() as { online: boolean }).online, false);
+});
+
+test('a visitor\'s email is not a contact, and never a text opt-in, unless they ask for news and then confirm', async (t) => {
+  const w = world(t);
+  await w.start({ email: 'dee@example.com', name: 'Dee Lee' });
+  assert.equal(listContacts(w.db).length, 0, 'giving an address to be answered is not signing up');
+  assert.equal(Number(w.db.prepare('SELECT count(*) AS n FROM email_signups').get()!.n), 0);
+
+  const ask = await w.start({ email: 'dee@example.com', name: 'Dee Lee', news: true, lang: 'fr' });
+  assert.equal(ask.status, 200);
+  assert.equal(listContacts(w.db).length, 0, 'still nobody until the link is pressed');
+  const row = w.db.prepare('SELECT * FROM email_signups WHERE email = ?').get('dee@example.com')!;
+  assert.match(String(row.wording), /Test Co/);
+  assert.match(String(row.wording), /désinscrire|me désabonner|désabonner/i, 'the words they were shown, in their language');
+  assert.match(String(row.details), /chat: Main site/);
+
+  assert.ok(confirmEmail(w.db, makeToken(w.db, { purpose: 'confirm', address: 'dee@example.com', at: Date.now() }), Date.now()));
+  const [contact] = listContacts(w.db);
+  assert.equal(contact!.emailStatus, 'opted_in');
+  assert.equal(contact!.smsStatus, 'unknown', 'never texts');
+  assert.ok(consentHistory(w.db, contact!.id).every((e) => e.channel === 'email'));
+  assert.match(consentHistory(w.db, contact!.id)[0]!.evidence, /chat: Main site/);
+  // A conversation by someone who is already a contact is shown with them.
+  await w.start({ email: 'dee@example.com' });
+  assert.equal(listConversations(w.db)[0]!.contactId, contact!.id);
+});
+
+test('robots, floods, big messages, links and blocked people are refused, and a robot is not told', async (t) => {
+  const w = world(t);
+  const robot = await w.start({ website: 'http://spam.example' });
+  assert.equal(robot.status, 200);
+  assert.deepEqual(await robot.json(), { ok: true }, 'looks like it worked');
+  assert.equal(listConversations(w.db).length, 0, 'but nothing is kept');
+
+  assert.equal((await w.start({ message: 'x'.repeat(2001) })).status, 400);
+  assert.equal((await w.start({ message: '   ' })).status, 400);
+  assert.equal((await w.call('/chat/api/start', { body: { key: w.site.key, message: 'a'.repeat(20_000) } })).status, 413);
+  assert.equal((await w.start({ message: 'buy http://a.example http://b.example http://c.example' })).status, 403);
+  assert.equal((await w.start({ email: 'not an email' })).status, 400);
+
+  addBlock(w.db, 'word', 'crypto', 't');
+  addBlock(w.db, 'email', 'spam.example', 't');
+  assert.equal((await w.start({ message: 'Invest in CRYPTO now' })).status, 403);
+  assert.equal((await w.start({ email: 'x@spam.example' })).status, 403);
+  assert.equal(listConversations(w.db).length, 0);
+
+  // One address may start only a few an hour.
+  const ip = '198.51.100.9';
+  const results = [];
+  for (let i = 0; i < 7; i++) results.push((await w.start({}, { ip })).status);
+  assert.deepEqual(results, [200, 200, 200, 200, 200, 429, 429]);
+
+  // Blocking the visitor from a conversation stops them for good.
+  const first = listConversations(w.db)[0]!;
+  const blocked = await w.app.request(`${ORIGIN}/api/chat/conversations/${first.id}/block`, { method: 'POST', headers: { host: 'shop.example.com', origin: ORIGIN } });
+  assert.equal(blocked.status, 401, 'only the owner may');
+});
+
+test('deleting a conversation removes every message, and old ones go when the website says', (t) => {
+  const w = world(t);
+  const insert = (at: number) => {
+    const id = Number(w.db.prepare("INSERT INTO chat_conversations (site_id, secret_hash, kind, created_at, last_at) VALUES (?, 'aa', 'chat', ?, ?)").run(w.site.id, at, at).lastInsertRowid);
+    w.db.prepare("INSERT INTO chat_messages (conversation_id, sender, body, at) VALUES (?, 'visitor', 'hi', ?)").run(id, at);
+    return id;
+  };
+  const day = 86_400_000;
+  const old = insert(Date.now() - 100 * day);
+  const recent = insert(Date.now() - 10 * day);
+  assert.equal(purgeOldChat(w.db), 1, 'the default is 90 days');
+  assert.deepEqual(listConversations(w.db).map((c) => c.id), [recent]);
+  editSite(w.db, w.site.id, { retainDays: 0 }, 't');
+  assert.equal(purgeOldChat(w.db, Date.now() + 5000 * day), 0, '0 keeps them');
+  deleteConversation(w.db, recent, 't');
+  assert.equal(Number(w.db.prepare('SELECT count(*) AS n FROM chat_messages').get()!.n), 0);
+  assert.throws(() => deleteConversation(w.db, old, 't'), /no longer exists/);
+});
+
+test('the owner\'s chat screens need a sign-in, and a token for sign-ups can do nothing else', async (t) => {
+  const w = world(t);
+  const get = (path: string, token?: string) => w.app.request(`${ORIGIN}${path}`, { headers: { host: 'shop.example.com', ...(token ? { authorization: `Bearer ${token}` } : {}) } });
+  assert.equal((await get('/api/chat')).status, 401);
+  const reader = createToken(w.db, { name: 'r', scopes: ['read'] }).token;
+  assert.equal((await get('/api/chat', reader)).status, 200);
+  assert.equal(Number(w.db.prepare('SELECT count(*) AS n FROM chat_sites').get()!.n), 1);
+  const signup = createToken(w.db, { name: 'lightpost', scopes: ['signup'] }).token;
+  assert.equal((await get('/api/chat', signup)).status, 403);
+  assert.equal((await get('/api/contacts', signup)).status, 403);
+});
+
+const GOOD = {
+  email: 'Eve@Example.com', consent: true, consentText: 'Send me news from Test Co.', source: 'https://www.example.org/news', list: 'Spring list',
+  tags: ['VIP'], firstName: 'Eve', ip: '203.0.113.5', language: 'es',
+};
+
+test('a newsletter sign-up is only a request until the person presses the link, and then it carries its proof and tag', async (t) => {
+  const w = world(t);
+  const token = createToken(w.db, { name: 'lightpost', scopes: ['signup'] }).token;
+  const post = (body: unknown, auth: string | null = token) => w.app.request(`${ORIGIN}/api/public/newsletter`, {
+    method: 'POST', body: JSON.stringify(body),
+    headers: { host: 'shop.example.com', 'content-type': 'application/json', ...(auth ? { authorization: `Bearer ${auth}` } : {}) },
+  });
+  assert.equal((await post(GOOD, null)).status, 403, 'a browser page cannot call it');
+  assert.equal((await post(GOOD, 'sf_wrong')).status, 401);
+  assert.equal((await post(GOOD, createToken(w.db, { name: 'r', scopes: ['read'] }).token)).status, 403);
+  for (const bad of [{ ...GOOD, consent: false }, { ...GOOD, consent: 'yes' }, { ...GOOD, consentText: '' }, { ...GOOD, email: 'nope' }, { ...GOOD, consentedAt: '2001-01-01' }, { ...GOOD, tags: ['1', '2', '3', '4', '5', '6'] }]) {
+    assert.equal((await post(bad)).status, 400, JSON.stringify(bad).slice(0, 60));
+  }
+  assert.equal(listContacts(w.db).length, 0);
+
+  const done = await post(GOOD);
+  assert.equal(done.status, 200);
+  assert.deepEqual(await done.json(), { ok: true });
+  assert.equal(listContacts(w.db).length, 0, 'nobody is on the list yet');
+  assert.deepEqual(await (await post(GOOD)).json(), { ok: true }, 'asking again says the same');
+
+  assert.ok(confirmEmail(w.db, makeToken(w.db, { purpose: 'confirm', address: 'eve@example.com', at: Date.now() }), Date.now()));
+  const [contact] = listContacts(w.db);
+  assert.equal(contact!.email, 'eve@example.com');
+  assert.equal(contact!.emailStatus, 'opted_in');
+  assert.equal(contact!.smsStatus, 'unknown');
+  assert.deepEqual(contact!.tags, ['Spring list', 'VIP']);
+  assert.equal(contact!.firstName, 'Eve');
+  assert.equal(getContact(w.db, contact!.id).language, 'es');
+  const [event] = consentHistory(w.db, contact!.id);
+  assert.equal(event!.source, 'website sign-up + confirmation link');
+  assert.equal(event!.wording, 'Send me news from Test Co.');
+  assert.match(event!.evidence, /https:\/\/www\.example\.org\/news/);
+  assert.match(event!.evidence, /203\.0\.113\.5/);
+});
+
+test('a sign-up never brings back someone who unsubscribed, and a plain one is tagged Newsletter', async (t) => {
+  const w = world(t);
+  const token = createToken(w.db, { name: 'lightpost', scopes: ['signup'] }).token;
+  const post = (body: unknown) => w.app.request(`${ORIGIN}/api/public/newsletter`, {
+    method: 'POST', body: JSON.stringify(body), headers: { host: 'shop.example.com', 'content-type': 'application/json', authorization: `Bearer ${token}` },
+  });
+  w.db.prepare("INSERT INTO suppressions (workspace_id, channel, address, at) VALUES (1, 'email', 'gone@example.com', ?)").run(new Date().toISOString());
+  await post({ ...GOOD, email: 'gone@example.com' });
+  assert.equal(Number(w.db.prepare("SELECT count(*) AS n FROM email_signups WHERE email = 'gone@example.com'").get()!.n), 0, 'nothing is even asked');
+  await post({ email: 'fay@example.com', consent: true, consentText: 'Yes, email me.' });
+  confirmEmail(w.db, makeToken(w.db, { purpose: 'confirm', address: 'fay@example.com', at: Date.now() }), Date.now());
+  assert.deepEqual(listContacts(w.db).find((c) => c.email === 'fay@example.com')!.tags, ['Newsletter']);
+});
