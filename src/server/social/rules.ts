@@ -23,6 +23,8 @@ const RULES: Record<Exclude<Platform, 'other'>, Rule> = {
   bluesky: { images: 4, gif: true, video: true, textOnly: true },
   x: { images: 4, gif: true, video: true, textOnly: true },
   google: { images: 1, gif: false, video: false, textOnly: true },
+  // One picture or one video, and a post with either can go to only one circle.
+  haven: { images: 1, gif: false, video: true, textOnly: true },
 };
 
 export const SOONEST_MS = 5 * 60 * 1000;
@@ -99,6 +101,12 @@ export function checkPost(draft: SocialDraft, accounts: SocialAccount[], media: 
       if (rule.images === 0) bad(msg('{account} takes a video only.', { account: where }));
       else if (rule.images === 1) bad(msg('{account} takes only one picture.', { account: where }));
       else bad(msg('{account} takes at most {count} pictures.', { account: where, count: rule.images }));
+    }
+    if (account.platform === 'haven') {
+      // Haven seals a picture or video to one circle's key, so a post with either cannot go to several circles.
+      const circles = draft.destinations.filter((d) => accounts.find((a) => a.id === d.accountId)?.platform === 'haven').length;
+      if (media.length && circles > 1) bad(msg('A post with a picture or video can go to only one Haven circle. Words alone can go to several.'));
+      warn(msg('A Haven post is sent by your Haven agent at its time, so the agent must be running then.'), account.id);
     }
     if (account.platform === 'youtube') {
       if (videos.length !== 1) bad(msg('YouTube needs one video.'));

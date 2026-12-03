@@ -148,7 +148,7 @@ try {
 
   await title('Social accounts');
   await page.getByLabel('SmartPost API token').fill(FAKE_SMARTPOST_TOKEN);
-  await button('Connect').click();
+  await button(/^Connect$/).click();
   await button('Switch posting on').click();
   await page.getByRole('heading', { name: 'Social posting is ON' }).waitFor();
   await look('4-social');

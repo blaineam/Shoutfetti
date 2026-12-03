@@ -241,7 +241,7 @@ button.icon-button { min-width: 42px; padding: .45rem; }
 
 /* ---- Social ---- */
 .platform { display: inline-grid; place-items: center; min-width: 1.7rem; height: 1.7rem; padding: 0 .2rem; flex: none; border-radius: 8px; font-size: .68rem; font-weight: 800; color: #fff; background: #4b5563; }
-.p-instagram { background: #a3195b; } .p-facebook { background: #1e4fa8; } .p-youtube { background: #a81d1d; } .p-tiktok { background: #14161c; box-shadow: inset 0 0 0 1px #5b6170; }
+.p-instagram { background: #a3195b; } .p-facebook { background: #1e4fa8; } .p-youtube { background: #a81d1d; } .p-haven { background: #2f5d50; } .p-tiktok { background: #14161c; box-shadow: inset 0 0 0 1px #5b6170; }
 .p-x { background: #222; box-shadow: inset 0 0 0 1px #5b6170; } .p-threads { background: #3b3b3b; } .p-linkedin { background: #0a5a8f; } .p-pinterest { background: #9b1030; } .p-bluesky { background: #0b5fc4; } .p-google { background: #1d6b39; }
 .platforms { display: inline-flex; gap: .2rem; flex-wrap: wrap; }
 .banner { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }

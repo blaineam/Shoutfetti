@@ -15,6 +15,7 @@ import { addSocialMedia, deleteSocialMedia, getSocialMedia, listSocialMedia, med
 import { cancelOutside, outsideFile, outsidePosts, prepareEdit } from './outside.ts';
 import * as posts from './posts.ts';
 import { disconnectMeta, finishLogin, metaClient, saveMetaApp, startLogin, directAccounts, directToken, markReconnect } from './meta-accounts.ts';
+import { connectHaven, disconnectHaven, refreshHaven } from './haven-accounts.ts';
 import { disconnectTiktok, finishTiktokLogin, saveTiktokApp, startTiktokLogin } from './tiktok-accounts.ts';
 import { disconnectYoutube, finishYoutubeLogin, saveYoutubeApp, startYoutubeLogin } from './youtube-accounts.ts';
 import { disconnectX, finishXLogin, saveXApp, startXLogin } from './x-accounts.ts';
@@ -211,6 +212,22 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
   });
   app.delete('/api/social/tiktok', (c) => {
     disconnectTiktok(db, needSession(c).actor);
+    return c.json(status());
+  });
+
+  // Haven circles, reached through the owner's own Haven agent (docs/HAVEN-AGENT.md).
+  app.put('/api/social/haven/agent', async (c) => {
+    const who = needSession(c);
+    await connectHaven(db, box, await body(c), who.actor);
+    return c.json(status());
+  });
+  app.post('/api/social/haven/refresh', async (c) => {
+    needSession(c);
+    await refreshHaven(db, box);
+    return c.json(status());
+  });
+  app.delete('/api/social/haven', (c) => {
+    disconnectHaven(db, needSession(c).actor);
     return c.json(status());
   });
 

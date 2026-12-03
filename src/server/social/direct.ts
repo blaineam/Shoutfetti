@@ -18,6 +18,7 @@ import { UserError } from '../normalize.ts';
 import { fetchPublic, publicName, publish } from '../texting/public-media.ts';
 import { directToken, markReconnect, metaClient } from './meta-accounts.ts';
 import { markXReconnect, xClient, xToken } from './x-accounts.ts';
+import { havenFor, markHavenReconnect } from './haven-accounts.ts';
 import { markTiktokReconnect, tiktokClient, tiktokToken } from './tiktok-accounts.ts';
 import { markYoutubeReconnect, youtubeClient, youtubeToken } from './youtube-accounts.ts';
 import type { Meta } from './meta.ts';
@@ -173,6 +174,10 @@ export class DirectPublisher {
         await this.#youtube(row, await youtubeToken(db, box, config, now));
         return;
       }
+      if (account.platform === 'haven') {
+        await this.#haven(row);
+        return;
+      }
       if (account.platform === 'tiktok') {
         await this.#tiktok(row, await tiktokToken(db, box, config, now));
         return;
@@ -198,6 +203,7 @@ export class DirectPublisher {
       if (platform === 'x') markXReconnect(db);
       else if (platform === 'youtube') markYoutubeReconnect(db);
       else if (platform === 'tiktok') markTiktokReconnect(db);
+      else if (platform === 'haven') markHavenReconnect(db);
       else markReconnect(db, accountId);
       return this.#fail(post, accountId, error.message);
     }
@@ -316,6 +322,26 @@ export class DirectPublisher {
     }
     const id = await youtube.upload(session, token, file);
     this.#set(row, { state: 'scheduled', remote_id: id, container: '', due_at: when + 3 * MINUTE, tries: 0 });
+    this.#settle(Number(row.post_id));
+  }
+
+  // ---- Haven ------------------------------------------------------------------------------------
+
+  /**
+   * The agent is given a key for this exact post and circle and returns the first result for it every time, so unlike the
+   * others this is safe to ask again after an unclear answer. That is why the row is not marked "publishing".
+   */
+  async #haven(row: Row): Promise<void> {
+    const { db, box } = this.ctx;
+    const found = havenFor(db, box, Number(row.account_id));
+    if (!found) return this.#fail(Number(row.post_id), Number(row.account_id), msg('This account is no longer connected.'));
+    const destination = (JSON.parse(row.destinations) as Dest[]).find((d) => d.accountId === Number(row.account_id))!;
+    const file = this.#files(row)[0];
+    const id = await found.agent.post(found.circle.id, `shoutfetti-${row.post_id}-${row.account_id}`, {
+      text: wordsFor(String(row.content), destination),
+      file: file ? { path: file.path, name: file.name, mime: file.mime } : undefined,
+    });
+    this.#set(row, { state: 'published', remote_id: id });
     this.#settle(Number(row.post_id));
   }
 

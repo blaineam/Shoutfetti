@@ -5,7 +5,7 @@ import { formatDate, language, t } from '../i18n.ts';
 
 /** Initials in the network's own corner of the color wheel. No network logos are used. */
 const SHORT: Record<Platform, string> = {
-  instagram: 'IG', facebook: 'FB', youtube: 'YT', tiktok: 'TT', x: 'X', threads: 'TH', linkedin: 'IN', pinterest: 'PI', bluesky: 'BS', google: 'GB', other: '?',
+  instagram: 'IG', facebook: 'FB', youtube: 'YT', tiktok: 'TT', x: 'X', threads: 'TH', linkedin: 'IN', pinterest: 'PI', bluesky: 'BS', google: 'GB', haven: 'HV', other: '?',
 };
 
 export const platformName = (platform: Platform) => (platform === 'other' ? t('Other') : PLATFORMS[platform]);

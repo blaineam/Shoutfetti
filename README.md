@@ -36,6 +36,8 @@ person, from your own computer.
   when you are away. A public API sends newsletter sign-ups here with proof of consent. [Guide](docs/guide/25-live-chat.md).
 - **TikTok, directly.** Send videos to your TikTok drafts, or post directly, with a TikTok developer app of your own.
   [Guide](docs/guide/23-tiktok.md).
+- **Haven circles, on a schedule.** Post words to several circles, or a picture or video to one, through a Haven agent that runs as one of your own devices.
+  [Guide](docs/guide/26-haven.md). The agent itself is not built yet ([contract](docs/HAVEN-AGENT.md)).
 - **YouTube and Shorts, directly.** Upload to your channel without SmartPost, with a Google Cloud app of your own.
   Google keeps videos private until it audits the app. [Guide](docs/guide/22-youtube.md).
 - **X, directly.** Post to X without SmartPost, with an X developer app of your own. X bills each post.

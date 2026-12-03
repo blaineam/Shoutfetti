@@ -6,6 +6,13 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 (one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
 been run against the real Twilio or an email provider.
 
+### Haven circles
+- **Publish to Haven circles on a schedule** ([guide](docs/guide/26-haven.md), [agent contract](docs/HAVEN-AGENT.md)): each circle is an account. Words can
+  go to several circles; a picture or video to one (Haven seals media to one circle's key). Shoutfetti calls a Haven agent at the time with an
+  idempotency key per post and circle, so a lost answer is asked again without a second post. The address must be https or loopback, the token is
+  stored sealed, a rejected token asks to connect again, and disconnecting holds waiting posts. Tested against a stand-in agent only: **the real
+  Haven agent is not built**, and belongs in Haven's own repository.
+
 ### Live chat
 - **Live chat for a website** ([guide](docs/guide/25-live-chat.md), [reference](docs/CHAT-API.md)): one script from the business's own
   address, no outside requests, accessible, light and dark, full screen on a phone, in all nine languages. Visitors chat in real time

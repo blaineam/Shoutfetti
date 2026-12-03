@@ -618,10 +618,10 @@ try {
   await page.getByText('Connect your social accounts').waitFor();
   await button('Connect SmartPost').click();
   await page.getByLabel('SmartPost API token').fill('not-the-right-token');
-  await button('Connect').click();
+  await button(/^Connect$/).click();
   await page.getByRole('alert').getByText('SmartPost refused the token.', { exact: false }).waitFor();
   await page.getByLabel('SmartPost API token').fill(FAKE_SMARTPOST_TOKEN);
-  await button('Connect').click();
+  await button(/^Connect$/).click();
   await page.getByRole('heading', { name: 'Social posting is off' }).waitFor();
   await page.getByRole('main').getByRole('button', { name: 'New post' }).click();
   await page.getByText('Social posting is off, so this can only be saved as a draft.').waitFor();

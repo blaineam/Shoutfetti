@@ -2,7 +2,7 @@ import { msg } from './i18n/core.ts';
 
 export const PLATFORMS = {
   instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', tiktok: 'TikTok', x: 'X', threads: 'Threads',
-  linkedin: 'LinkedIn', pinterest: 'Pinterest', bluesky: 'Bluesky', google: 'Google Business', other: 'Other',
+  linkedin: 'LinkedIn', pinterest: 'Pinterest', bluesky: 'Bluesky', google: 'Google Business', haven: 'Haven', other: 'Other',
 } as const;
 export type Platform = keyof typeof PLATFORMS;
 
@@ -23,7 +23,7 @@ export const placeOf = (account: { source?: string }): 'smartpost' | 'direct' =>
 export interface SocialAccount {
   id: number;
   /** Where the account is connected: SmartPost, or straight to Meta (Facebook and Instagram). */
-  source?: 'smartpost' | 'meta' | 'x' | 'youtube' | 'tiktok';
+  source?: 'smartpost' | 'meta' | 'x' | 'youtube' | 'tiktok' | 'haven';
   name: string;
   accountType: string;
   platform: Platform;
@@ -147,6 +147,8 @@ export interface SocialStatus {
   meta: { appSaved: boolean; appId: string; connected: number; redirectUri: string; problem: string };
   /** X (Twitter), connected straight to X. Each post costs money, billed by X. */
   x: { appSaved: boolean; clientId: string; connected: boolean; username: string; redirectUri: string; problem: string };
+  /** Haven, through an agent running as one of the owner's own Haven devices. Each circle is an account. */
+  haven: { connected: boolean; url: string; device: string; circles: number; problem: string };
   /** TikTok, connected straight to TikTok. Until TikTok audits the app, direct posts can only be private. */
   tiktok: { appSaved: boolean; clientKey: string; direct: boolean; drafts: boolean; connected: boolean; name: string; redirectUri: string; problem: string; canDirect: boolean; canDraft: boolean };
   /** YouTube, connected straight to Google. Uploads stay private until Google has audited the app. */
