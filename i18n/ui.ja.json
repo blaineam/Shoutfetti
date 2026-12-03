@@ -1951,5 +1951,12 @@
   "{width} × {height} pixels. “Print or large” is twice as big.": "{width} × {height} ピクセル。「印刷用・大」は2倍の大きさです。",
   "· {when} · by {actor}": "・{when}・実行者：{actor}",
   "← All flyers": "← すべてのチラシ",
-  "← All messages": "← すべてのメッセージ"
+  "← All messages": "← すべてのメッセージ",
+  "Give the quick reply a short name and the words to send.": "クイック返信に短い名前と、送信する文面を入力してください。",
+  "There are too many quick replies. Remove some first.": "クイック返信が多すぎます。先にいくつか削除してください。",
+  "Quick reply": "クイック返信",
+  "Choose one…": "選択…",
+  "Quick replies": "クイック返信",
+  "Answers you send often. Choose one while replying, then change it if you like before sending.": "よく送る返信です。返信中に選び、必要なら送信前に編集できます。",
+  "Words to send": "送信する文面"
 }

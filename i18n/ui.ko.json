@@ -1951,5 +1951,12 @@
   "{width} × {height} pixels. “Print or large” is twice as big.": "{width} × {height} 픽셀. “인쇄용 또는 대형”은 두 배 큽니다.",
   "· {when} · by {actor}": "· {when} · 작업자: {actor}",
   "← All flyers": "← 모든 전단지",
-  "← All messages": "← 모든 메시지"
+  "← All messages": "← 모든 메시지",
+  "Give the quick reply a short name and the words to send.": "빠른 답장에 짧은 이름과 보낼 문구를 입력하세요.",
+  "There are too many quick replies. Remove some first.": "빠른 답장이 너무 많습니다. 먼저 일부를 삭제하세요.",
+  "Quick reply": "빠른 답장",
+  "Choose one…": "선택…",
+  "Quick replies": "빠른 답장",
+  "Answers you send often. Choose one while replying, then change it if you like before sending.": "자주 보내는 답변입니다. 답장할 때 하나를 고르고, 보내기 전에 원하면 수정하세요.",
+  "Words to send": "보낼 문구"
 }

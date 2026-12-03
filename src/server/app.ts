@@ -246,7 +246,7 @@ export function createApp(
     present(c);
     return c.json({
       ...chatNumbers(), sites: chat.listSites(db), conversations: chat.listConversations(db), blocks: chat.listBlocks(db),
-      address: config.publicOrigin, liveReplies: !config.edge, limits: chat.LIMITS,
+      canned: chat.listCanned(db), address: config.publicOrigin, liveReplies: !config.edge, limits: chat.LIMITS,
     });
   });
   // Waits until something changes, so the screen shows a visitor's message at once without asking every second.
@@ -269,6 +269,8 @@ export function createApp(
     chat.deleteSite(db, id(c), need(c, 'edit').actor);
     return c.json({ ok: true });
   });
+  app.post('/api/chat/canned', async (c) => c.json(chat.addCanned(db, await body(c), need(c, 'edit').actor), 201));
+  app.delete('/api/chat/canned', (c) => c.json(chat.removeCanned(db, c.req.query('title') ?? '', need(c, 'edit').actor)));
   app.post('/api/chat/blocks', async (c) => {
     const who = need(c, 'edit');
     const input = await body<{ kind: string; value: string }>(c);

@@ -1951,5 +1951,12 @@
   "{width} × {height} pixels. “Print or large” is twice as big.": "{width} × {height} pixels. “Impressão ou grande” é duas vezes maior.",
   "· {when} · by {actor}": "· {when} · por {actor}",
   "← All flyers": "← Todos os folhetos",
-  "← All messages": "← Todas as mensagens"
+  "← All messages": "← Todas as mensagens",
+  "Give the quick reply a short name and the words to send.": "Dê à resposta rápida um nome curto e as palavras a enviar.",
+  "There are too many quick replies. Remove some first.": "Há respostas rápidas demais. Remova algumas primeiro.",
+  "Quick reply": "Resposta rápida",
+  "Choose one…": "Escolha uma…",
+  "Quick replies": "Respostas rápidas",
+  "Answers you send often. Choose one while replying, then change it if you like before sending.": "Respostas que você envia com frequência. Escolha uma ao responder e altere-a, se quiser, antes de enviar.",
+  "Words to send": "Palavras a enviar"
 }

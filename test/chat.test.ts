@@ -8,7 +8,7 @@ import { type TestContext, test } from 'node:test';
 import { createApp } from '../src/server/app.ts';
 import { createToken } from '../src/server/auth.ts';
 import {
-  addBlock, cleanOrigin, createSite, deleteConversation, listConversations, openConversation, originAllowed, ownerReplies, ownerSeen, purgeOldChat, setAway,
+  addBlock, addCanned, listCanned, removeCanned, cleanOrigin, createSite, deleteConversation, listConversations, openConversation, originAllowed, ownerReplies, ownerSeen, purgeOldChat, setAway,
   editSite,
 } from '../src/server/chat/chat.ts';
 import { loadConfig } from '../src/server/config.ts';
@@ -307,4 +307,26 @@ test('a conversation can be kept as plain text', () => {
     { visitor: 'Ana', owner: 'You' }, (at) => `t${at}`,
   );
   assert.equal(text, 'Ana · ana@example.com · Main\n\n[t1] Ana: Hi\n    there\n[t2] You: Hello\n');
+});
+
+test('quick replies are saved, replaced by name, limited, and only the owner can change them', async (t) => {
+  const w = world(t);
+  addCanned(w.db, { title: 'Hours', text: 'We are open 9 to 5.' }, 't');
+  addCanned(w.db, { title: 'Hours', text: 'We are open 10 to 6.' }, 't');
+  assert.deepEqual(listCanned(w.db), [{ title: 'Hours', text: 'We are open 10 to 6.' }]);
+  assert.throws(() => addCanned(w.db, { title: '', text: 'x' }, 't'), /short name/);
+  assert.throws(() => addCanned(w.db, { title: 'Long', text: 'x'.repeat(2001) }, 't'), /too long/);
+  for (let i = 0; i < 19; i++) addCanned(w.db, { title: `q${i}`, text: 'x' }, 't');
+  assert.throws(() => addCanned(w.db, { title: 'one more', text: 'x' }, 't'), /too many/);
+  removeCanned(w.db, 'Hours', 't');
+  assert.equal(listCanned(w.db).length, 19);
+  const get = (m: string, path: string, token?: string, body?: unknown) => w.app.request(`${ORIGIN}${path}`, {
+    method: m, body: body ? JSON.stringify(body) : undefined,
+    headers: { host: 'shop.example.com', 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+  });
+  const reader = createToken(w.db, { name: 'r', scopes: ['read'] }).token;
+  assert.equal((await get('POST', '/api/chat/canned', reader, { title: 'a', text: 'b' })).status, 403);
+  const editor = createToken(w.db, { name: 'e', scopes: ['read', 'edit'] }).token;
+  assert.equal((await get('DELETE', '/api/chat/canned?title=q1', editor)).status, 200);
+  assert.ok(!(await (await get('GET', '/api/chat', reader)).json() as { canned: Array<{ title: string }> }).canned.some((c) => c.title === 'q1'));
 });

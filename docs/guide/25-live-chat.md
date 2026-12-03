@@ -29,6 +29,7 @@ Open **Chat**. A new message shows at once, with a number on **Chat** in the men
 
 Above the list, choose **Open**, **Unread**, **Left messages** or **Closed**, or type a few words in **Search** to find a name, an email address, something said, or a page.
 
+- **Quick replies**: under **Websites and rules**, save answers you send often. While replying, choose one from the **Quick reply** menu, change it if you like, and send.
 - **Close it** puts a conversation away. It opens again if you answer it.
 - **Block** refuses further messages from that visitor.
 - The **download** button saves the conversation as a text file, to keep or send on.

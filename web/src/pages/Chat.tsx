@@ -13,7 +13,7 @@ interface Summary {
 interface Line { id: number; sender: 'visitor' | 'owner'; body: string; at: number }
 interface Overview {
   unread: number; away: boolean; online: boolean; version: number; sites: Site[]; conversations: Summary[]; blocks: Array<{ kind: string; value: string }>;
-  address: string; liveReplies: boolean;
+  address: string; liveReplies: boolean; canned: Array<{ title: string; text: string }>;
 }
 
 export function Chat() {
@@ -110,13 +110,13 @@ function Conversations({ data, open, setOpen, reload, version }: {
           ))}
         </ul>
       </div>
-      {current && <Thread key={current.id} summary={current} onBack={() => setOpen(null)} reload={reload} version={version} onGone={() => { setOpen(null); void reload(); }} />}
+      {current && <Thread key={current.id} summary={current} onBack={() => setOpen(null)} canned={data.canned} reload={reload} version={version} onGone={() => { setOpen(null); void reload(); }} />}
       {!current && <div className="card chat-empty"><p className="muted">{t('Choose a conversation to read it and reply.')}</p></div>}
     </div>
   );
 }
 
-function Thread({ summary, onBack, reload, onGone, version }: { summary: Summary; onBack: () => void; reload: () => Promise<void>; onGone: () => void; version: { current: number } }) {
+function Thread({ summary, onBack, reload, onGone, version, canned }: { canned: Overview['canned']; summary: Summary; onBack: () => void; reload: () => Promise<void>; onGone: () => void; version: { current: number } }) {
   const [lines, setLines] = useState<Line[]>([]);
   const [text, setText] = useState('');
   const [copied, setCopied] = useState(false);
@@ -186,6 +186,14 @@ function Thread({ summary, onBack, reload, onGone, version }: { summary: Summary
           await reload();
         });
       }}>
+        {canned.length > 0 && (
+          <label>{t('Quick reply')}
+            <select value="" onChange={(e) => { const q = canned.find((c) => c.title === e.target.value); if (q) setText((now) => (now ? `${now}\n${q.text}` : q.text).slice(0, 2000)); }}>
+              <option value="">{t('Choose one…')}</option>
+              {canned.map((c) => <option key={c.title} value={c.title}>{c.title}</option>)}
+            </select>
+          </label>
+        )}
         <label className="grow">{t('Your reply')}
           <textarea required rows={2} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); }
@@ -204,6 +212,7 @@ function Sites({ data, reload }: { data: Overview; reload: () => Promise<void> }
   const snippet = (s: Site) => `<script src="${data.address}/chat/widget.js" data-key="${s.key}" async></script>`;
   const copy = (text: string) => navigator.clipboard.writeText(text).then(() => setCopied(text), () => setCopied(''));
   const [block, setBlock] = useState({ kind: 'word', value: '' });
+  const [quick, setQuick] = useState({ title: '', text: '' });
   return (
     <>
       <ErrorNote>{error}</ErrorNote>
@@ -219,6 +228,23 @@ function Sites({ data, reload }: { data: Overview; reload: () => Promise<void> }
         </form>
       </div>
       {data.sites.map((s) => <SiteCard key={s.id} site={s} snippet={snippet(s)} copied={copied === snippet(s)} copy={() => void copy(snippet(s))} reload={reload} />)}
+      <div className="card">
+        <h2>{t('Quick replies')}</h2>
+        <p className="muted">{t('Answers you send often. Choose one while replying, then change it if you like before sending.')}</p>
+        <ul className="list">
+          {data.canned.map((c) => (
+            <li key={c.title} className="row between">
+              <span><strong>{c.title}</strong><br /><span className="muted">{c.text}</span></span>
+              <button type="button" disabled={busy} onClick={() => void run(async () => { await api(`/api/chat/canned?title=${encodeURIComponent(c.title)}`, 'DELETE'); await reload(); })}>{t('Remove')}</button>
+            </li>
+          ))}
+        </ul>
+        <form onSubmit={(e) => { e.preventDefault(); void run(async () => { await api('/api/chat/canned', 'POST', quick); setQuick({ title: '', text: '' }); await reload(); }); }}>
+          <label>{t('Name')}<input required maxLength={40} value={quick.title} onChange={(e) => setQuick({ ...quick, title: e.target.value })} /></label>
+          <label>{t('Words to send')}<textarea required rows={3} maxLength={2000} value={quick.text} onChange={(e) => setQuick({ ...quick, text: e.target.value })} /></label>
+          <button disabled={busy}>{t('Add')}</button>
+        </form>
+      </div>
       <div className="card">
         <h2>{t('Refuse messages')}</h2>
         <p className="muted">{t('Block an email address, a whole email domain, or a word. Messages that match are refused, and the visitor is told only that it could not be sent. You can also block a visitor from their conversation.')}</p>

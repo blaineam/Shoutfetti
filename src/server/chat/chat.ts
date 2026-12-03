@@ -160,6 +160,37 @@ export function deleteSite(db: DB, id: number, actor: string): void {
   announce(db);
 }
 
+// ---- Quick replies ----------------------------------------------------------------------------
+
+export interface Canned { title: string; text: string }
+const MAX_CANNED = 20;
+export function listCanned(db: DB): Canned[] {
+  try {
+    const list = JSON.parse(setting(db, 'canned') ?? '[]') as Canned[];
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+export function addCanned(db: DB, input: Record<string, unknown>, actor: string): Canned[] {
+  const title = cleanLine(input.title, 40);
+  const text = String(input.text ?? '').replace(/\r\n?/g, '\n').trim();
+  if (!title || !text) throw new UserError(msg('Give the quick reply a short name and the words to send.'));
+  if (text.length > LIMITS.message) throw new UserError(msg('That message is too long.'));
+  const list = listCanned(db).filter((c) => c.title !== title);
+  if (list.length >= MAX_CANNED) throw new UserError(msg('There are too many quick replies. Remove some first.'));
+  list.push({ title, text });
+  putSetting(db, 'canned', JSON.stringify(list));
+  audit(db, actor, 'chat.canned.add', title);
+  return list;
+}
+export function removeCanned(db: DB, title: string, actor: string): Canned[] {
+  const list = listCanned(db).filter((c) => c.title !== title);
+  putSetting(db, 'canned', JSON.stringify(list));
+  audit(db, actor, 'chat.canned.remove', title);
+  return list;
+}
+
 // ---- What is refused --------------------------------------------------------------------------
 
 export interface Block { kind: 'visitor' | 'email' | 'word'; value: string; note: string; at: string }
