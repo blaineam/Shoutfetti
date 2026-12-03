@@ -60,6 +60,11 @@ export async function startFakeYoutube() {
       return fail(fault.status, fault.reason, fault.message);
     }
 
+    if (url.pathname === '/o/oauth2/v2/auth') {
+      state.codes.set('good-code', fields.code_challenge ?? '');
+      response.writeHead(302, { location: `${fields.redirect_uri}?code=good-code&state=${fields.state}` });
+      return response.end();
+    }
     if (url.pathname === '/token') {
       if (fields.client_id !== FAKE_YT.clientId || fields.client_secret !== FAKE_YT.clientSecret) return send(401, { error: 'invalid_client' });
       const access = `access-${randomUUID()}`;

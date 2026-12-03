@@ -287,3 +287,15 @@ test('short links work at the Worker while the computer is off, and the clicks c
   const bad = await w.visitor('/_edge/links', { method: 'PUT', headers: { authorization: `Bearer ${'k'.repeat(40)}` }, body: JSON.stringify({ links: [{ code: 'abcdef', url: 'javascript:alert(1)' }] }) });
   assert.equal(bad.status, 400, 'only web addresses');
 });
+
+test('the Worker shows the app’s icon, so a visitor’s browser finds none missing', async (t) => {
+  const { readFileSync } = await import('node:fs');
+  const w = await world(t);
+  const icon = readFileSync(new URL('../web/public/icon.svg', import.meta.url), 'utf8');
+  for (const path of ['/icon.svg', '/favicon.ico']) {
+    const answer = await w.visitor(path);
+    assert.equal(answer.status, 200);
+    assert.equal(answer.headers.get('content-type'), 'image/svg+xml');
+    assert.equal(await answer.text(), icon, 'the same picture as the app’s');
+  }
+});

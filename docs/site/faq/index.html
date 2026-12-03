@@ -72,7 +72,7 @@
           <div class="faq-item" id="ready">
             <button class="faq-question"><span data-i18n="is-shoutfetti-ready-to.7fbd86">Is Shoutfetti ready to use?</span><span class="faq-icon">▼</span></button>
             <div class="faq-answer">
-              <p data-i18n="it-is-an-early.af094e">It is an early release, version 0.1.0. Texting, email and social posting are built and tested against practice versions of Twilio, SmartPost and a mail server, but have not yet been run against real accounts or a phone carrier. Everything stays off until you switch it on, and your first real messages should go to your own phone.</p>
+              <p data-i18n="it-is-an-early.1bcb99">It is an early release, version 0.1.0. Texting, email and social posting are built and tested against practice versions of Twilio, Telnyx, SmartPost, the social networks and a mail server, but have not yet been run against real accounts or a phone carrier, and the iPhone shortcut has not run on a real iPhone. Everything stays off until you switch it on, and your first real messages should go to your own phone.</p>
             </div>
           </div>
           <div class="faq-item">
@@ -84,19 +84,19 @@
           <div class="faq-item">
             <button class="faq-question"><span data-i18n="does-it-cost-anything.16cb13">Does it cost anything?</span><span class="faq-icon">▼</span></button>
             <div class="faq-answer">
-              <p data-i18n-html="shoutfetti-is-free-and.0068f9">Shoutfetti is free and open source. The services you connect charge their own rates: Twilio for texts, your email service, SmartPost for social posts. Cloudflare's free plan is enough for the public pages. <a href="../pricing/">See what it costs</a>.</p>
+              <p data-i18n-html="shoutfetti-is-free-and.d41a36">Shoutfetti is free and open source. The services you connect charge their own rates: Twilio or Telnyx for texts (or nothing, from your own iPhone), your email service, and SmartPost for social posts, or X, which bills each post, when you post to it directly. Cloudflare's free plan is enough for the public pages. <a href="../pricing/">See what it costs</a>.</p>
             </div>
           </div>
           <div class="faq-item">
             <button class="faq-question"><span data-i18n="what-do-i-need.715c78">What do I need to start?</span><span class="faq-icon">▼</span></button>
             <div class="faq-answer">
-              <p  data-i18n="a-mac-it-can.80c644">A Mac (it can sleep once a Cloudflare Worker sends your texts and email), a free Cloudflare account for your public pages, and a Twilio account if you want to text. Email needs an email service and social posting needs a SmartPost account. You do not need all of them on day one.</p>
+              <p data-i18n="a-mac-it-can.2dcb1a">A Mac (it can sleep once a Cloudflare Worker sends your texts and email), a free Cloudflare account for your public pages, and a Twilio or Telnyx account if you want to text, or just your own iPhone. Email needs an email service, and social posting needs a SmartPost account or an app of your own for each network. You do not need all of them on day one.</p>
             </div>
           </div>
           <div class="faq-item">
             <button class="faq-question"><span data-i18n="how-long-does-setup.87eb21">How long does setup take?</span><span class="faq-icon">▼</span></button>
             <div class="faq-answer">
-              <p data-i18n="rough-guesses-not-timed.bb8331">Rough guesses, not timed with real accounts: under an hour to install and set up your public pages, an evening for the Twilio registration form, and about five business days for Twilio's review. You can do everything else while you wait.</p>
+              <p data-i18n="rough-guesses-not-timed.5b52a7">Rough guesses, not timed with real accounts: under an hour to install and set up your public pages, an evening for the texting registration form, and about five business days for the review. You can do everything else while you wait.</p>
             </div>
           </div>
           <div class="faq-item">
@@ -126,7 +126,7 @@
           <div class="faq-item">
             <button class="faq-question"><span data-i18n="can-i-try-it.202d19">Can I try it without risk?</span><span class="faq-icon">▼</span></button>
             <div class="faq-answer">
-              <p data-i18n="yes-a-demo-makes.7e56cd">Yes. A demo makes a separate folder of made-up people, and simulators stand in for Twilio, email and SmartPost. The top bar says SIMULATED whenever you use one.</p>
+              <p data-i18n="yes-a-demo-makes.722d39">Yes. A demo makes a separate folder of made-up people, and simulators stand in for Twilio, Telnyx, email, SmartPost and the social networks. The top bar says SIMULATED whenever you use one.</p>
             </div>
           </div>
           <div class="faq-item">
@@ -147,9 +147,9 @@
         <h2 data-i18n="texting.f9ae67">Texting</h2>
         <div class="faq-list">
           <div class="faq-item">
-            <button class="faq-question"><span data-i18n="why-do-i-need.7eb168">Why do I need to register with Twilio?</span><span class="faq-icon">▼</span></button>
+            <button class="faq-question"><span data-i18n="why-do-i-need.4c1281">Why do I need to register to send texts?</span><span class="faq-icon">▼</span></button>
             <div class="faq-answer">
-              <p data-i18n="us-carriers-require-businesses.9bd22f">US carriers require businesses to register before they send marketing texts, and Twilio collects the details for them. It is a one-time job. Shoutfetti walks you through it step by step and prints an answer sheet for the form, and Twilio says its review takes up to about five business days.</p>
+              <p data-i18n="us-carriers-require-businesses.17d7dc">US carriers require businesses to register before they send marketing texts, and Twilio or Telnyx collects the details for them. It is a one-time job. Shoutfetti walks you through it step by step and prints an answer sheet for the form, and the review takes up to about five business days. From your own iPhone there is nothing to register, though a phone company may still limit a personal line used for marketing.</p>
             </div>
           </div>
           <div class="faq-item">
@@ -179,7 +179,7 @@
           <div class="faq-item">
             <button class="faq-question"><span data-i18n="what-if-my-mac.40b6b4">What if my Mac was off when someone texted STOP?</span><span class="faq-icon">▼</span></button>
             <div class="faq-answer">
-              <p data-i18n="before-it-sends-anything.942aa8">Before it sends anything, and every 10 minutes, Shoutfetti reads recent incoming texts from Twilio. If it cannot, it sends nothing.</p>
+              <p data-i18n="before-it-sends-anything.2bd5cf">Before it sends anything, and every 10 minutes, Shoutfetti reads recent incoming texts from Twilio. If it cannot, it sends nothing. Telnyx has no such list, so with Telnyx Shoutfetti relies on Telnyx refusing anyone who texted STOP.</p>
             </div>
           </div>
           <div class="faq-item">
@@ -219,7 +219,7 @@
           <div class="faq-item">
             <button class="faq-question"><span data-i18n="does-shoutfetti-post-to.3dcb45">Does Shoutfetti post to my accounts directly?</span><span class="faq-icon">▼</span></button>
             <div class="faq-answer">
-              <p data-i18n="no-it-hands-each.4eee58">No. It hands each post to SmartPost, which publishes it, so you need a SmartPost account.</p>
+              <p data-i18n="not-on-its-own.b9c2eb">Not on its own, unless you connect the network. By default it hands each post to SmartPost, which publishes it, so you need a SmartPost account. Or connect Facebook, Instagram, X, YouTube or TikTok directly, with a free app of your own for each, and Shoutfetti publishes the post itself.</p>
             </div>
           </div>
           <div class="faq-item">

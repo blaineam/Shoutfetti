@@ -724,6 +724,9 @@ export function createApp(
 
   app.all('/api/*', (c) => c.json({ error: msg('Not found.') }, 404));
 
+  // Browsers ask for this by name, whatever a page says. The app's own icon answers.
+  app.get('/favicon.ico', (c) => c.redirect('/icon.svg', 301));
+
   // The web app
   app.get('*', async (c) => {
     const root = resolve(config.webDir);

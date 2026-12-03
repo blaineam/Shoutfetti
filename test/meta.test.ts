@@ -341,7 +341,7 @@ test('Meta sends the browser back to one address that is checked by its state, w
   saveMetaApp(w.db, w.box, { appId: FAKE_META.appId, appSecret: FAKE_META.appSecret }, 't');
 
   // A stranger with no state, or a wrong one, connects nothing.
-  assert.equal((await go(`code=${FAKE_META.code}`)).status, 302);
+  assert.equal((await go(`code=${FAKE_META.code}`)).status, 200);
   assert.equal(directAccounts(w.db).length, 0);
   assert.match(socialStatus(w.db, w.config).meta.problem, /too old or was not started/);
   await go(`code=${FAKE_META.code}&state=forged`);
@@ -354,8 +354,10 @@ test('Meta sends the browser back to one address that is checked by its state, w
   // The real way back.
   const state = new URL(startLogin(w.db, w.config, Date.now())).searchParams.get('state')!;
   const done = await go(`code=${FAKE_META.code}&state=${state}`);
-  assert.equal(done.status, 302);
-  assert.equal(done.headers.get('location'), 'http://localhost:8787/#/social/connection');
+  // Not a redirect: a page of ours that moves on by itself, so the browser keeps the person signed in.
+  assert.equal(done.status, 200);
+  assert.equal(done.headers.get('location'), null);
+  assert.match(await done.text(), /http-equiv="refresh" content="0;url=http:\/\/localhost:8787\/#\/social\/connection"/);
   assert.equal(directAccounts(w.db).length, 2);
   assert.equal(socialStatus(w.db, w.config).meta.problem, '');
   // And the same link cannot be used twice.

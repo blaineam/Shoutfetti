@@ -63,6 +63,11 @@ export async function startFakeX() {
       return send(fault.status, { title: 'Problem', detail: fault.detail ?? 'Problem' });
     }
 
+    if (url.pathname === '/i/oauth2/authorize') {
+      state.codes.set(FAKE_X.code, fields.code_challenge ?? '');
+      response.writeHead(302, { location: `${fields.redirect_uri}?code=${FAKE_X.code}&state=${fields.state}` });
+      return response.end();
+    }
     if (url.pathname === '/2/oauth2/token') {
       const basic = `Basic ${Buffer.from(`${FAKE_X.clientId}:${FAKE_X.clientSecret}`).toString('base64')}`;
       if (auth !== basic) return send(401, { error: 'invalid_client' });

@@ -122,6 +122,9 @@ const workflow: Value = {
   WFWorkflowHasShortcutInputVariables: true,
 };
 
+/** The shortcut as data, before it is written out, so a test can read it. */
+export const shortcutWorkflow = workflow as { WFWorkflowActions: Array<{ WFWorkflowActionIdentifier: string; WFWorkflowActionParameters: Record<string, any> }>; WFWorkflowImportQuestions: Array<Record<string, any>> };
+
 export const shortcutPlist = (): string =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n${plist(workflow)}</plist>\n`;
 

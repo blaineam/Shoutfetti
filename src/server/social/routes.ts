@@ -21,6 +21,17 @@ import { disconnectX, finishXLogin, saveXApp, startXLogin } from './x-accounts.t
 import { connect, disconnect, refreshAccounts, setAutoFill, setSlotLimit, setSocialLive, smartpost, socialStatus, write } from './settings.ts';
 import { SocialError } from './smartpost.ts';
 
+/**
+ * Where to go after coming back from another site's sign-in. Not a redirect: a browser holds back a "strict" sign-in cookie for a
+ * whole redirect chain that started on another site, so the person would land signed out. A page of our own that moves on by
+ * itself is a fresh, same-site navigation, so they stay signed in.
+ */
+const backTo = (c: Context<any>, back: string) => {
+  c.header('Cache-Control', 'no-store');
+  c.header('Referrer-Policy', 'no-referrer');
+  return c.html(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=${back}"><title>Shoutfetti</title></head><body><p><a href="${back}">${msg('Continue to Shoutfetti')}</a></p></body></html>`);
+};
+
 export interface SocialRouteHelpers {
   need: (c: Context<any>, scope: Scope) => { actor: string };
   needSession: (c: Context<any>) => { actor: string };
@@ -88,14 +99,14 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
     const back = `${config.origin}/#/social/connection`;
     if (c.req.query('error')) {
       write(db, 'metaProblem', msg('Facebook did not give permission, so nothing was connected.'));
-      return c.redirect(back);
+      return backTo(c, back);
     }
     try {
       await finishLogin(db, box, config, String(c.req.query('code') ?? ''), String(c.req.query('state') ?? ''), clock(), 'meta');
     } catch (error) {
       write(db, 'metaProblem', (error as Error).message);
     }
-    return c.redirect(back);
+    return backTo(c, back);
   });
   app.post('/api/social/meta/check', async (c) => {
     need(c, 'edit');
@@ -131,14 +142,14 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
     const back = `${config.origin}/#/social/connection`;
     if (c.req.query('error')) {
       write(db, 'xProblem', msg('X did not give permission, so nothing was connected.'));
-      return c.redirect(back);
+      return backTo(c, back);
     }
     try {
       await finishXLogin(db, box, config, String(c.req.query('code') ?? ''), String(c.req.query('state') ?? ''), clock(), 'x');
     } catch (error) {
       write(db, 'xProblem', (error as Error).message);
     }
-    return c.redirect(back);
+    return backTo(c, back);
   });
   app.delete('/api/social/x', (c) => {
     disconnectX(db, needSession(c).actor);
@@ -160,14 +171,14 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
     const back = `${config.origin}/#/social/connection`;
     if (c.req.query('error')) {
       write(db, 'youtubeProblem', msg('Google did not give permission, so nothing was connected.'));
-      return c.redirect(back);
+      return backTo(c, back);
     }
     try {
       await finishYoutubeLogin(db, box, config, String(c.req.query('code') ?? ''), String(c.req.query('state') ?? ''), clock(), 'youtube');
     } catch (error) {
       write(db, 'youtubeProblem', (error as Error).message);
     }
-    return c.redirect(back);
+    return backTo(c, back);
   });
   app.delete('/api/social/youtube', (c) => {
     disconnectYoutube(db, needSession(c).actor);
@@ -189,14 +200,14 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
     const back = `${config.origin}/#/social/connection`;
     if (c.req.query('error')) {
       write(db, 'tiktokProblem', msg('TikTok did not give permission, so nothing was connected.'));
-      return c.redirect(back);
+      return backTo(c, back);
     }
     try {
       await finishTiktokLogin(db, box, config, String(c.req.query('code') ?? ''), String(c.req.query('state') ?? ''), clock(), 'tiktok');
     } catch (error) {
       write(db, 'tiktokProblem', (error as Error).message);
     }
-    return c.redirect(back);
+    return backTo(c, back);
   });
   app.delete('/api/social/tiktok', (c) => {
     disconnectTiktok(db, needSession(c).actor);

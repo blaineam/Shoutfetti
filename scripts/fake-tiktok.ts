@@ -58,6 +58,11 @@ export async function startFakeTikTok() {
       return fail(fault.status, fault.code ?? 'internal_error', fault.message);
     }
 
+    if (url.pathname === '/v2/auth/authorize/') {
+      state.codes.add('good-code');
+      response.writeHead(302, { location: `${fields.redirect_uri}?code=good-code&state=${fields.state}` });
+      return response.end();
+    }
     if (url.pathname === '/v2/oauth/token/') {
       if (fields.client_key !== FAKE_TT.clientKey || fields.client_secret !== FAKE_TT.clientSecret) return send(401, { error: 'invalid_client' });
       const issue = () => {

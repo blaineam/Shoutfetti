@@ -19,7 +19,7 @@ export interface ShortLink {
 }
 
 /** No letters that look alike. */
-const ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const CODE_LENGTH = 6;
 export const MAX_LINKS = 5000;
 const MAX_URL = 2000;

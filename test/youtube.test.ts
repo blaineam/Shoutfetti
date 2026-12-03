@@ -233,6 +233,6 @@ test('only a signed-in passkey session may change the app or sign in, and the wa
   assert.equal((await call('PUT', '/api/social/youtube/app')).status, 401);
   assert.equal((await call('POST', '/api/social/youtube/login')).status, 401);
   assert.equal((await call('DELETE', '/api/social/youtube')).status, 401);
-  assert.equal((await call('GET', '/api/social/youtube/callback?code=c&state=forged')).status, 302);
+  assert.equal((await call('GET', '/api/social/youtube/callback?code=c&state=forged')).status, 200);
   assert.match(socialStatus(w.db, w.config).youtube.problem, /too old or was not started/);
 });

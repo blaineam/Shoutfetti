@@ -219,3 +219,15 @@ test('the shortcut page and file are public, and carry no address or key', async
   assert.ok(bytes.length > 1000);
   assert.ok(!bytes.includes(Buffer.from(w.key)) && !bytes.includes(Buffer.from('shoutfetti.test')));
 });
+
+test('public pages name the icon, and the browser’s own request for it is answered', async (t) => {
+  const w = await world(t);
+  const page = await (await w.app.request(`${ORIGIN}/shortcut`, { headers: { host: 'shoutfetti.test' } })).text();
+  assert.match(page, /<link rel="icon" href="\/icon\.svg"/);
+  const policy = (await w.app.request(`${ORIGIN}/shortcut`, { headers: { host: 'shoutfetti.test' } })).headers.get('content-security-policy')!;
+  assert.match(policy, /img-src 'self'/, 'the icon may load, from this site only');
+  assert.match(policy, /default-src 'none'/, 'and nothing else may');
+  const asked = await w.app.request(`${ORIGIN}/favicon.ico`, { headers: { host: 'shoutfetti.test' } });
+  assert.equal(asked.status, 301);
+  assert.equal(asked.headers.get('location'), '/icon.svg');
+});

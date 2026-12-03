@@ -11,7 +11,11 @@ import sharp from 'sharp';
 import { isOpen } from '../src/server/texting/window.ts';
 import { lowContrast } from './contrast.ts';
 import { FAKE_MAIL, startFakeSmtp } from './fake-smtp.ts';
+import { FAKE_META, startFakeMeta } from './fake-meta.ts';
 import { FAKE_SMARTPOST_TOKEN, startFakeSmartPost } from './fake-smartpost.ts';
+import { FAKE_TT, startFakeTikTok } from './fake-tiktok.ts';
+import { FAKE_X, startFakeX } from './fake-x.ts';
+import { FAKE_YT, startFakeYoutube } from './fake-youtube.ts';
 import { sampleMp4 } from './sample-video.ts';
 import { FAKE, startFakeTwilio } from './fake-twilio.ts';
 import { LANGUAGES } from '../src/shared/i18n/core.ts';
@@ -32,7 +36,11 @@ const url = `http://localhost:${port}`;
 const carrier = await startFakeTwilio();
 const mailServer = await startFakeSmtp();
 const smartpost = await startFakeSmartPost();
-const env = { ...process.env, SHOUTFETTI_SMARTPOST_API: smartpost.url, SHOUTFETTI_TWILIO_API: carrier.origin, SHOUTFETTI_DATA: dir, SHOUTFETTI_PORT: String(port), SHOUTFETTI_ORIGIN: url, SHOUTFETTI_URL: url, XDG_CONFIG_HOME: join(dir, 'config') };
+const metaApi = await startFakeMeta();
+const xApi = await startFakeX();
+const youtubeApi = await startFakeYoutube();
+const tiktokApi = await startFakeTikTok();
+const env = { ...process.env, SHOUTFETTI_META_API: metaApi.origin, SHOUTFETTI_X_API: xApi.origin, SHOUTFETTI_GOOGLE_API: youtubeApi.origin, SHOUTFETTI_TIKTOK_API: tiktokApi.origin, SHOUTFETTI_SMARTPOST_API: smartpost.url, SHOUTFETTI_TWILIO_API: carrier.origin, SHOUTFETTI_DATA: dir, SHOUTFETTI_PORT: String(port), SHOUTFETTI_ORIGIN: url, SHOUTFETTI_URL: url, XDG_CONFIG_HOME: join(dir, 'config') };
 
 const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server/index.ts'], { cwd: root, env });
 let serverOutput = '';
@@ -56,8 +64,11 @@ try {
   const context = await browser.newContext({ viewport: { width: 1100, height: 850 }, acceptDownloads: true });
   page = await context.newPage();
   page.setDefaultTimeout(10000);
-  page.on('console', (m) => { if (m.type() === 'error' && !/status of 40[139]/.test(m.text())) problems.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/status of 40[139]/.test(m.text())) problems.push(`${m.text()} (${m.location().url})`); });
   page.on('pageerror', (e) => problems.push(e.message));
+  // Which address a "404" console error was for, so it can be named instead of guessed at.
+  const notFound: string[] = [];
+  page.on('response', (r) => { if (r.status() === 404) notFound.push(`${r.request().method()} ${r.url()}`); });
   page.on('dialog', (d) => void d.accept());
   const cdp = await context.newCDPSession(page);
   await cdp.send('WebAuthn.enable');
@@ -668,12 +679,12 @@ try {
   await page.locator('.outside-note button:enabled').waitFor();
   const shown = new Date();
   if (nextDay.getMonth() !== shown.getMonth() && !(await theirs.count())) await button('Next month').click();
+  // The test video has no real picture frames, so Chrome rejects it and the player is swapped for a note. What matters, and is
+  // checked, is that the file arrives through the app: so this waits for that answer, not for a player that may already be gone.
+  const arrived = page.waitForResponse((r) => /\/api\/social\/outside\/\d+\/media\/0$/.test(new URL(r.url()).pathname) && r.status() < 300, { timeout: 45_000 });
   await theirs.click();
-  // The test video has no real picture frames, so this checks the file arrives through the app.
-  // The picture arrives after the dialog opens; on a busy machine that can take longer than the usual ten seconds.
-  await page.getByRole('dialog').locator('video').waitFor({ timeout: 45_000 });
-  const source = await page.getByRole('dialog').locator('video').getAttribute('src');
-  assert.match(source!, /^\/api\/social\/outside\/\d+\/media\/0$/);
+  const source = new URL((await arrived).url()).pathname;
+  assert.match(source, /^\/api\/social\/outside\/\d+\/media\/0$/);
   assert.equal(await page.evaluate(async (path) => (await fetch(path)).headers.get('content-type'), source!), 'video/mp4');
   await page.screenshot({ path: join(shots, 'social-from-smartpost.png') });
   await page.getByRole('dialog').getByRole('button', { name: 'Edit post' }).click();
@@ -855,6 +866,104 @@ try {
   await page.emulateMedia({ colorScheme: 'light' });
   step('appearance can follow the device or be set by hand');
 
+  // ---- Posting straight to Facebook, Instagram, X, YouTube and TikTok, short links, the iPhone and Telnyx ----
+  // Each log-in is a real round trip: to a pretend sign-in page, and back to this app without a cookie on the way. The person must
+  // still be signed in when they arrive.
+  await go('Social');
+  await button('Accounts').click();
+  const card = (name: string) => page!.locator('.card').filter({ has: page!.getByRole('heading', { name, exact: true }) });
+  const connectProvider = async (title: string, id: [string, string], secret: [string, string], loginButton: string, connected: string | RegExp) => {
+    const c = card(title);
+    await c.getByLabel(id[0]).fill(id[1]);
+    await c.getByLabel(secret[0]).fill(secret[1]);
+    await c.getByRole('button', { name: 'Save app details' }).click();
+    await c.getByRole('button', { name: loginButton }).and(page!.locator(':not([disabled])')).waitFor();
+    await c.getByRole('button', { name: loginButton }).click();
+    // Back from the other site, and still signed in.
+    await page!.getByRole('navigation').waitFor();
+    await page!.waitForURL(/#\/social\/connection$/);
+    await card(title).getByText(connected).waitFor();
+  };
+  await connectProvider('Facebook and Instagram, directly', ['Meta app ID', FAKE_META.appId], ['Meta app secret', FAKE_META.appSecret], 'Log in with Facebook', '2 accounts connected.');
+  await connectProvider('X, directly', ['X client ID', FAKE_X.clientId], ['X client secret', FAKE_X.clientSecret], 'Log in with X', 'Connected as @fernbakery.');
+  await connectProvider('YouTube, directly', ['Google client ID', FAKE_YT.clientId], ['Google client secret', FAKE_YT.clientSecret], 'Log in with Google', 'Connected to Fern Bakery.');
+  await connectProvider('TikTok, directly', ['TikTok client key', FAKE_TT.clientKey], ['TikTok client secret', FAKE_TT.clientSecret], 'Log in with TikTok', 'Connected as Fern Bakery.');
+  await page.getByText('@fernbakery').first().waitFor();
+  await page.screenshot({ path: join(shots, 'social-direct-accounts.png'), fullPage: true });
+  assert.ok(!serverOutput.includes('PAGE-TOKEN') && !serverOutput.includes('access-'), 'no token in the log');
+  step('direct posting: Facebook, Instagram, X, YouTube and TikTok each log in and come back signed in');
+
+  // A post to a direct account: a long link made short, SmartPost's accounts set aside, and Facebook given the post to hold.
+  await page.getByRole('main').getByRole('button', { name: 'New post' }).click();
+  const longLink = 'https://www.example.com/products/spring-collection/very-long-name-for-a-wreath?utm_source=text&utm_campaign=spring-2027';
+  await page.getByRole('textbox', { name: 'Words' }).fill(`Fresh bread today! ${longLink}`);
+  await button('Make the links short').click();
+  await page.getByText(/1 link\(s\) made shorter, saving \d+ characters\./).waitFor();
+  const postWords = await page.getByRole('textbox', { name: 'Words' }).inputValue();
+  assert.match(postWords, new RegExp(`^Fresh bread today! ${url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/l/[A-Za-z0-9]{6}$`));
+  await page.getByRole('checkbox', { name: /Fern Bakery Facebook/ }).check();
+  await page.locator('.account input:disabled').first().waitFor();
+  assert.ok(await page.getByText('A post uses accounts from one place', { exact: false }).first().isVisible());
+  await page.getByRole('checkbox', { name: /@fernbakery X/ }).check();
+  await page.getByText(/X bills each post/).waitFor();
+  await page.getByText('Ready to schedule').waitFor();
+  await page.screenshot({ path: join(shots, 'social-composer-direct.png'), fullPage: true });
+  await page.getByRole('checkbox', { name: /@fernbakery X/ }).uncheck();
+  await button('Review and schedule').click();
+  await button('Schedule post').click();
+  await page.getByRole('status').getByText(/^Scheduled for/).waitFor();
+  await until('Facebook to be given the post', () => metaApi.calls.some((c) => c.path.endsWith('/feed') && c.fields.published === 'false'));
+  const feed = metaApi.calls.find((c) => c.path.endsWith('/feed'))!;
+  assert.match(feed.fields.message!, /Fresh bread today! http:\/\/localhost:\d+\/l\/[A-Za-z0-9]{6}$/);
+  assert.ok(Number(feed.fields.scheduled_publish_time) * 1000 > Date.now(), 'held by Facebook for its time');
+  assert.equal(smartpost.state.creates, 1, 'nothing went to SmartPost');
+  step('direct posting: a short link, one place per post, and Facebook holds it for its time');
+
+  // Short links: made by hand, followed by anyone, counted.
+  await go('Short links');
+  await page.getByLabel('The long link').fill('https://www.example.com/a/long/path/for/a/sale?utm_source=flyer&utm_medium=print');
+  await page.getByLabel('A name to remember it by (optional)').fill('Sale flyer');
+  await button('Make it and copy it').click();
+  await page.getByText('Sale flyer').waitFor();
+  const shortCode = (await page.locator('li code').first().textContent())!.match(/\/l\/([A-Za-z0-9]{6})$/)![1]!;
+  const followed = await fetch(`${url}/l/${shortCode}`, { redirect: 'manual' });
+  assert.equal(followed.status, 302);
+  assert.equal(followed.headers.get('location'), 'https://www.example.com/a/long/path/for/a/sale?utm_source=flyer&utm_medium=print');
+  assert.equal((await fetch(`${url}/l/zzzzzz`, { redirect: 'manual' })).status, 404);
+  await page.reload();
+  await page.getByText('1 clicks').waitFor();
+  step('short links: made, followed by anyone, and counted');
+
+  // Sending from an iPhone, or through Telnyx: chosen in setup, with the shortcut served to the phone.
+  await go('Inbox');
+  await button('Texting setup').click();
+  // How texts are sent cannot change while real texting is on, and the app says so.
+  const switchOff = button('Switch real texting off');
+  if (await switchOff.isVisible()) {
+    await page.getByRole('radio', { name: /From my own iPhone/ }).and(page.locator('[disabled]')).waitFor();
+    await page.getByText('Switch real texting off to change this.').waitFor();
+    await switchOff.click();
+    await page.getByRole('heading', { name: 'Real texting is off' }).waitFor();
+  }
+  await page.getByRole('radio', { name: /From my own iPhone/ }).check();
+  await page.getByRole('heading', { name: 'Your iPhone', exact: true }).waitFor();
+  await button('Connect my iPhone').click();
+  await page.getByText('Set up your iPhone').waitFor();
+  const setupText = (await page.locator('.notice code.secret').textContent())!;
+  assert.match(setupText, /^http:\/\/localhost:\d+\|sfp_[A-Za-z0-9_-]{20,}$/);
+  const shortcutPage = await fetch(`${url}/shortcut`);
+  assert.equal(shortcutPage.status, 200);
+  const shortcutFile = Buffer.from(await (await fetch(`${url}/shortcut/Shoutfetti.shortcut`)).arrayBuffer());
+  assert.ok(shortcutFile.length > 1000 && !shortcutFile.includes(Buffer.from(setupText.split('|')[1]!)), 'the file holds no key');
+  assert.equal((await fetch(`${url}/hooks/phone/next`, { method: 'POST', headers: { authorization: 'Bearer sfp_wrong' }, body: '{}' })).status, 401);
+  await page.screenshot({ path: join(shots, 'texting-iphone.png'), fullPage: true });
+  await page.getByRole('radio', { name: /Through Telnyx/ }).check();
+  await page.getByRole('heading', { name: 'Telnyx account', exact: true }).waitFor();
+  await page.getByText(`${url}/hooks/telnyx`).waitFor();
+  await page.getByRole('radio', { name: /Through Twilio/ }).check();
+  await page.getByRole('heading', { name: 'Twilio account', exact: true }).waitFor();
+  step('texting: choose your own iPhone or Telnyx, and the shortcut is served without a key');
+
   // ---- Every language, phone sized: translated, nothing left in English, nothing sideways ----
   await page.setViewportSize({ width: 375, height: 812 });
   const leftovers: string[] = [];
@@ -925,7 +1034,7 @@ try {
 
   const key = readFileSync(join(dir, 'backup.key'), 'utf8').trim();
   for (const secret of [FAKE_SMARTPOST_TOKEN, token, key, FAKE.authToken, FAKE_MAIL.password, 'mia@example.com', '555-0101', '+12025550101', '+12025550133', 'party?']) assert.ok(!serverOutput.includes(secret), 'server log leaks data');
-  assert.deepEqual(problems, [], 'browser console errors');
+  assert.deepEqual(problems, [], `browser console errors. Not found: ${notFound.join(', ')}`);
   step('no console errors, nothing sensitive in the server log');
 } catch (error) {
   await page?.screenshot({ path: join(shots, 'failure.png'), fullPage: true }).catch(() => {});
@@ -937,6 +1046,7 @@ try {
   await carrier.close();
   await mailServer.close();
   await smartpost.close();
+  await Promise.all([metaApi.close(), xApi.close(), youtubeApi.close(), tiktokApi.close()]);
   server.kill('SIGTERM');
   await new Promise((done) => server.once('exit', done));
   rmSync(dir, { recursive: true, force: true });

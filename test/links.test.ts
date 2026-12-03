@@ -11,7 +11,7 @@ import { previewCampaign, saveCampaign } from '../src/server/campaigns.ts';
 import { loadConfig } from '../src/server/config.ts';
 import { createContact, seedOptIn } from '../src/server/contacts.ts';
 import { openDb } from '../src/server/db.ts';
-import { addClicks, createLink, deleteLink, follow, listLinks, shortenText } from '../src/server/links.ts';
+import { addClicks, ALPHABET, createLink, deleteLink, follow, listLinks, shortenText } from '../src/server/links.ts';
 import { SecretBox } from '../src/server/secrets.ts';
 import { saveSettings } from '../src/server/settings.ts';
 import { saveTextingSettings } from '../src/server/texting/settings.ts';
@@ -33,6 +33,8 @@ function world(t: TestContext) {
 }
 
 test('a link is made once for an address, and only a real web address can be made', (t) => {
+  assert.ok(!/[ilo01IO]/i.test(ALPHABET), 'no letter or number that looks like another');
+  assert.equal(new Set(ALPHABET).size, ALPHABET.length);
   const w = world(t);
   const first = createLink(w.db, LONG, 'Spring wreaths', 't');
   assert.match(first.code, /^[a-hj-km-np-zA-HJ-KM-NP-Z2-9]{6}$/, 'no letters that look alike');

@@ -94,7 +94,19 @@ function Setup({ status, onChange }: { status: TextingStatus; onChange: () => Pr
   const set = (patch: Partial<TextingSettings>) => setForm({ ...form, ...patch });
   const viaPhone = form.sendVia === 'phone';
   const viaTelnyx = form.sendVia === 'telnyx';
-  const choose = (sendVia: TextingSettings['sendVia']) => act(t('Settings saved.'), async () => setForm((await api<TextingStatus>('/api/texting/settings', 'PUT', { sendVia })).settings));
+  // Shown at once, and put back if it could not be saved.
+  const choose = (sendVia: TextingSettings['sendVia']) => {
+    const before = form;
+    setForm({ ...form, sendVia });
+    return act(t('Settings saved.'), async () => {
+      try {
+        setForm((await api<TextingStatus>('/api/texting/settings', 'PUT', { sendVia })).settings);
+      } catch (error) {
+        setForm(before);
+        throw error;
+      }
+    });
+  };
   const text = (key: 'contactEmail' | 'forwardTo' | 'directNumber', label: string, type = 'text') => (
     <label>{t(label)}<input type={type} value={form[key]} onChange={(e) => set({ [key]: e.target.value })} /></label>
   );

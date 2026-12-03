@@ -66,6 +66,11 @@ export async function startFakeMeta() {
       return fail(fault.status, fault.code ?? 1, fault.message);
     }
 
+    // The page a person would see at Facebook: they say yes, and are sent back with a code.
+    if (path.endsWith('/dialog/oauth')) {
+      response.writeHead(302, { location: `${fields.redirect_uri}?code=${FAKE_META.code}&state=${fields.state}` });
+      return response.end();
+    }
     if (path === '/oauth/access_token') {
       if (fields.client_id !== FAKE_META.appId || fields.client_secret !== FAKE_META.appSecret) return fail(400, 101, 'Invalid app');
       if (fields.grant_type === 'fb_exchange_token') return fields.fb_exchange_token === 'SHORT' ? json(200, { access_token: FAKE_META.user }) : fail(400, 190);

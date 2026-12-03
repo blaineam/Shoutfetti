@@ -254,7 +254,7 @@ test('cancelling before its time sends nothing; disconnecting holds what is wait
   assert.equal((await call('PUT', '/api/social/tiktok/app')).status, 401);
   assert.equal((await call('POST', '/api/social/tiktok/login')).status, 401);
   assert.equal((await call('DELETE', '/api/social/tiktok')).status, 401);
-  assert.equal((await call('GET', '/api/social/tiktok/callback?code=c&state=forged')).status, 302);
+  assert.equal((await call('GET', '/api/social/tiktok/callback?code=c&state=forged')).status, 200);
   assert.match(socialStatus(w.db, w.config).tiktok.problem, /too old or was not started/);
   setSocialLive(w.db, true, 't');
   const video = await w.tall();

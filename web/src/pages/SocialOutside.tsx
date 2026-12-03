@@ -108,12 +108,32 @@ export function OutsideDetails({ post, onClose, onEdit, onChanged }: {
   );
 }
 
-/** A file SmartPost holds. If its address does not say what it is, a picture is tried first. */
+/**
+ * A file SmartPost holds. If its address does not say what it is, one byte is asked for first and the answer says what it is, so a
+ * video is never downloaded whole just to find out it is not a picture.
+ */
 function RemoteMedia({ media }: { media: OutsidePost['media'][number] }) {
-  const [video, setVideo] = useState(media.kind === 'video');
+  const [kind, setKind] = useState<'image' | 'video' | 'unknown'>(media.kind);
   const [gone, setGone] = useState(false);
+  useEffect(() => {
+    if (media.kind !== 'unknown') return;
+    let current = true;
+    fetch(media.path, { headers: { range: 'bytes=0-0' } }).then(
+      (response) => {
+        if (!current) return;
+        const type = response.headers.get('content-type') ?? '';
+        if (type.startsWith('video/')) setKind('video');
+        else if (type.startsWith('image/')) setKind('image');
+        else setGone(true);
+        void response.body?.cancel();
+      },
+      () => { if (current) setGone(true); },
+    );
+    return () => { current = false; };
+  }, [media.kind, media.path]);
   if (gone) return <p className="muted">{t('This picture or video could not be loaded.')}</p>;
-  return video
+  if (kind === 'unknown') return <p className="muted" role="status">{t('Loading…')}</p>;
+  return kind === 'video'
     ? <video className="player" src={media.path} controls playsInline preload="metadata" onError={() => setGone(true)} />
-    : <img className="player" src={media.path} alt="" onError={() => (media.kind === 'unknown' ? setVideo(true) : setGone(true))} />;
+    : <img className="player" src={media.path} alt="" onError={() => setGone(true)} />;
 }

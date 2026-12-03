@@ -210,6 +210,6 @@ test('the app’s details are checked, the secret is kept when blank, and only a
   assert.equal((await call('DELETE', '/api/social/x')).status, 401);
   // The way back from X is checked by its state, not by a cookie.
   const response = await call('GET', '/api/social/x/callback?code=c&state=forged');
-  assert.equal(response.status, 302);
+  assert.equal(response.status, 200);
   assert.match(socialStatus(w.db, w.config).x.problem, /too old or was not started/);
 });

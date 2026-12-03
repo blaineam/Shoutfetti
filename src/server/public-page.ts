@@ -28,7 +28,7 @@ export function visitorLanguage(c: Context, fallback: Language): Language {
 }
 
 export function page(c: Context, language: Language, title: string, body: string, status: 200 | 400 | 429 = 200, switchable = '') {
-  c.header('Content-Security-Policy', `default-src 'none'; style-src 'sha256-${STYLE_HASH}'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`);
+  c.header('Content-Security-Policy', `default-src 'none'; img-src 'self'; style-src 'sha256-${STYLE_HASH}'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`);
   // "same-origin", so the browser still says where the form came from.
   c.header('Referrer-Policy', 'same-origin');
   c.header('Cache-Control', 'no-store');
@@ -38,7 +38,7 @@ export function page(c: Context, language: Language, title: string, body: string
     ? `<p>${Object.entries(LANGUAGES).map(([code, name]) => (code === language ? `<strong lang="${code}">${name}</strong>` : `<a href="${switchable}?lang=${code}" hreflang="${code}" lang="${code}">${name}</a>`)).join(' · ')}</p>`
     : '';
   return c.html(
-    `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>${escape(title)}</title><style>${STYLE}</style></head><body><main><h1>${escape(title)}</h1>${body}<footer>${link('/terms', tr(language, 'Terms'))} · ${link('/privacy', tr(language, 'Privacy Policy'))}${languages}</footer></main></body></html>`,
+    `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><link rel="icon" href="/icon.svg" type="image/svg+xml"><title>${escape(title)}</title><style>${STYLE}</style></head><body><main><h1>${escape(title)}</h1>${body}<footer>${link('/terms', tr(language, 'Terms'))} · ${link('/privacy', tr(language, 'Privacy Policy'))}${languages}</footer></main></body></html>`,
     status,
   );
 }

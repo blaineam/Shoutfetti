@@ -20,6 +20,7 @@
 //
 // No dependencies beyond the shared rules in src/shared, so it can be read in one sitting.
 import { EDGE_VERSION } from '../src/shared/edge-version.ts';
+import { ICON_SVG } from './icon.ts';
 import { fromAcceptHeader, isLanguage, type Language } from '../src/shared/i18n/core.ts';
 import { actOnUnsubscribe } from './mailer.ts';
 import { actOnTwilio, runSender, SENDER_SCHEMA, SENDER_UPGRADES, senderRequest } from './sender.ts';
@@ -246,6 +247,10 @@ async function publicRequest(env: Env, request: Request, now: number): Promise<R
   if (post && ['/hooks/twilio/inbound', '/hooks/twilio/status', '/hooks/telnyx', '/hooks/ses', '/hooks/sendgrid'].includes(path)) return webhook(env, request, now, path);
 
   if (request.method === 'GET' || request.method === 'HEAD') {
+    // The pages carry the app's icon, and browsers ask for this one by name.
+    if (path === '/icon.svg' || path === '/favicon.ico') {
+      return new Response(request.method === 'HEAD' ? null : ICON_SVG, { headers: { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' } });
+    }
     const short = path.match(/^\/l\/([A-Za-z0-9]{4,12})$/);
     if (short) {
       const found = await env.DB.prepare('SELECT url FROM links WHERE code = ?').bind(short[1]!).first<{ url: string }>();
