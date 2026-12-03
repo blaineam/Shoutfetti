@@ -49,7 +49,8 @@ export function App() {
   const refresh = () => api<NonNullable<typeof status>>('/api/auth/status').then(setStatus, (e) => setError(message(e)));
   // "social/new" opens the Social page with its "new" action.
   const [page = '', rawAction = ''] = route.split('/');
-  const action = /^[a-z-]{0,32}$/.test(rawAction) ? rawAction : ''; // only a plain word reaches a page
+  // Only a plain word reaches a page, optionally with "@" and a number: the calendar plans a day as "text@<date>".
+  const action = /^[a-z-]{0,32}(@\d{1,16})?$/.test(rawAction) ? rawAction : '';
 
   useEffect(() => {
     void refresh();
