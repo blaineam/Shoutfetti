@@ -66,7 +66,7 @@ You can tap the shortcut whenever you send. To have it run at set times, make an
 
 Nothing outside your iPhone can start a shortcut, and an iPhone offers no "every few minutes". But it can start one **when an email arrives**. So Shoutfetti can send you a short email when texts are waiting, and your iPhone can run the shortcut the moment it lands. This needs no Mac and nothing at home.
 
-1. Set up your mail server under **Email**, the same one Shoutfetti uses for email. The wake-up goes through it.
+1. Set up your mail server under **Email**, the same one Shoutfetti uses for email. The wake-up goes through it. **Fill in for Gmail**, **iCloud Mail** and **Fastmail** buttons fill in the server, port and security for you. You add the password: an app password for Gmail (needs 2-Step Verification) or an app-specific password for iCloud.
 2. In **Texting**, under **Your iPhone**, enter an email address your iPhone checks (your own, not a customer's) and press **Save**. Press **Send a wake-up now** to send one, so you have a real email to build the automation from.
 3. On your iPhone, open **Shortcuts, Automation, New Automation, Email**. Choose the **sender** (the address Shoutfetti shows on the card) and put **Shoutfetti wake** in the subject. Choose **Run Immediately**, then pick the Shoutfetti shortcut.
 

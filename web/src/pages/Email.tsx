@@ -66,6 +66,16 @@ interface ServerForm { host: string; port: string; security: MailSecurity; usern
 const PRESETS: Record<string, Partial<ServerForm>> = {
   ses: { host: 'email-smtp.us-east-1.amazonaws.com', port: '587', security: 'starttls' },
   sendgrid: { host: 'smtp.sendgrid.net', port: '587', security: 'starttls', username: 'apikey' },
+  gmail: { host: 'smtp.gmail.com', port: '587', security: 'starttls' },
+  icloud: { host: 'smtp.mail.me.com', port: '587', security: 'starttls' },
+  fastmail: { host: 'smtp.fastmail.com', port: '465', security: 'tls' },
+};
+
+// Where the same account's mailbox is read (the optional IMAP part).
+const MAILBOX_PRESETS: Record<string, Partial<ServerForm>> = {
+  gmail: { host: 'imap.gmail.com', port: '993', security: 'tls' },
+  icloud: { host: 'imap.mail.me.com', port: '993', security: 'tls' },
+  fastmail: { host: 'imap.fastmail.com', port: '993', security: 'tls' },
 };
 
 function Setup({ status, reload }: { status: EmailStatus; reload: () => Promise<void> }) {
@@ -77,6 +87,7 @@ function Setup({ status, reload }: { status: EmailStatus; reload: () => Promise<
   const [smtp, setSmtp] = useState(() => serverForm(status.smtp, '587', 'starttls'));
   const [imap, setImap] = useState(() => serverForm(status.imap, '993', 'tls'));
   const [approved, setApproved] = useState(false);
+  const [help, setHelp] = useState('');
   const [note, setNote] = useState('');
   const { run, busy, error } = useAction();
   const act = (done: string, work: () => Promise<unknown>) => run(async () => {
@@ -176,11 +187,24 @@ function Setup({ status, reload }: { status: EmailStatus; reload: () => Promise<
         <p className="row">
           <button type="button" onClick={() => setSmtp({ ...smtp, ...PRESETS.ses })}>{t('Fill in for Amazon SES')}</button>
           <button type="button" onClick={() => setSmtp({ ...smtp, ...PRESETS.sendgrid })}>{t('Fill in for SendGrid')}</button>
+          <button type="button" onClick={() => { setSmtp({ ...smtp, ...PRESETS.gmail, username: smtp.username || form.fromAddress }); setHelp('gmail'); }}>{t('Fill in for Gmail')}</button>
+          <button type="button" onClick={() => { setSmtp({ ...smtp, ...PRESETS.icloud, username: smtp.username || form.fromAddress }); setHelp('icloud'); }}>{t('Fill in for iCloud Mail')}</button>
+          <button type="button" onClick={() => { setSmtp({ ...smtp, ...PRESETS.fastmail, username: smtp.username || form.fromAddress }); setHelp('fastmail'); }}>{t('Fill in for Fastmail')}</button>
         </p>
+        {help === 'gmail' && <p className="muted">{t('Use your Gmail address and an “app password”, which needs 2-Step Verification. Gmail limits how much you can send, so it suits only a small list.')} <a href="https://support.google.com/accounts/answer/185833" target="_blank" rel="noreferrer">{t('How to make one')}</a></p>}
+        {help === 'icloud' && <p className="muted">{t('Use your iCloud address and an app-specific password. Apple limits how much you can send, so it suits only a small list.')} {t('With a custom domain on iCloud+, the user name is still your main iCloud address, and the From address is the one you set up for the domain.')} <a href="https://support.apple.com/102654" target="_blank" rel="noreferrer">{t('How to make one')}</a></p>}
+        {help === 'fastmail' && <p className="muted">{t('Use your Fastmail address and an app password.')} <a href="https://www.fastmail.help/hc/en-us/articles/360058752854" target="_blank" rel="noreferrer">{t('How to make one')}</a></p>}
         <p className="muted">{t('For Amazon SES, change us-east-1 to your region and use SMTP credentials, not your AWS password.')}</p>
         {server('smtp', smtp, setSmtp, status.smtp)}
         <h2>{t('Mailbox to read (IMAP, optional)')}</h2>
         <p className="muted">{t('Where unsubscribe messages, returned mail and replies arrive. It is opened read-only.')}{status.mailboxCheckedAt && t(' Last checked {when}.', { when: when(status.mailboxCheckedAt) })}
+        </p>
+        <p className="row">
+          {(['gmail', 'icloud', 'fastmail'] as const).map((key) => (
+            <button key={key} type="button" onClick={() => setImap({ ...imap, ...MAILBOX_PRESETS[key], username: imap.username || smtp.username || form.fromAddress })}>
+              {key === 'gmail' ? t('Fill in for Gmail') : key === 'icloud' ? t('Fill in for iCloud Mail') : t('Fill in for Fastmail')}
+            </button>
+          ))}
         </p>
         {server('imap', imap, setImap, status.imap)}
         <p><button disabled={busy || !status.smtp} onClick={() => act(t('The mail connection works.'), () => api('/api/email/test-connection', 'POST', {}))}>{t('Test the mail connection')}</button></p>

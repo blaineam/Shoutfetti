@@ -506,6 +506,18 @@ try {
   await page.getByLabel('Accept email sign-ups on the web form (needs real email on)').check();
   await button('Save email settings').click();
   await page.getByText('Email settings saved.').waitFor();
+  // The provider buttons fill in the server, port and security, and the user name from the From address.
+  await button('Fill in for Gmail').first().click();
+  assert.equal(await page.getByLabel('SMTP server').inputValue(), 'smtp.gmail.com');
+  assert.equal(await page.getByLabel('SMTP user name').inputValue(), 'news@sunny.example');
+  await button('Fill in for iCloud Mail').first().click();
+  assert.equal(await page.getByLabel('SMTP server').inputValue(), 'smtp.mail.me.com');
+  assert.equal(await page.getByLabel('Sending security').inputValue(), 'starttls');
+  await button('Fill in for Gmail').last().click();
+  assert.equal(await page.getByLabel('IMAP server').inputValue(), 'imap.gmail.com');
+  assert.equal(await page.getByLabel('IMAP port').inputValue(), '993');
+  await page.getByLabel('SMTP user name').fill('');
+  await page.getByLabel('IMAP server').fill('');
   await page.getByLabel('SMTP server').fill('localhost');
   await page.getByLabel('SMTP port').fill(String(mailServer.port));
   await page.getByLabel('Sending security').selectOption('none');
