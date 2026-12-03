@@ -147,6 +147,7 @@ export function recordCarrierBlock(db: DB, phone: string): void {
 
 /** Why this message must not go out now, or ''. Shared with the hand-over to the Cloudflare Worker. */
 export function blocker(db: DB, row: Row, now: number): string {
+  if (!row.to_phone) return msg('There is no number to send this to');
   if (findLeftover(row.body)) return msg('Contains something that looks like a placeholder');
   const suppressed = isSuppressed(db, 'sms', row.to_phone);
   if (row.kind === 'campaign') {

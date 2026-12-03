@@ -392,3 +392,24 @@ test('pressing the test button for the wake-up does not use up the automatic wak
   await waker.tick();
   assert.equal(sent.length, MAX_PER_HOUR + 3, 'the real one still goes');
 });
+
+import { testSend } from '../src/server/texting/campaign-send.ts';
+
+test('a test goes to your own number when texts are sent from your iPhone, and a text with no number is never handed out', async (t) => {
+  const w = await world(t);
+  await w.prove();
+  const me = w.person('Me', BO);
+  const campaign = saveCampaign(w.db, { name: 'T', parts: [{ type: 'text', text: 'Testing!' }] }, 't');
+  // No number to send a test to: said so, nothing queued.
+  await assert.rejects(testSend(w.db, campaign.id, me.id, 't', Date.now()), /number of your own phone/);
+  assert.equal(Number(w.db.prepare("SELECT count(*) AS n FROM outbox WHERE kind = 'test'").get()!.n), 0);
+  saveTextingSettings(w.db, { directNumber: '+12025550199' }, 't');
+  await testSend(w.db, campaign.id, me.id, 't', Date.now());
+  assert.equal(w.db.prepare("SELECT to_phone FROM outbox WHERE kind = 'test'").get()!.to_phone, '+12025550199');
+  const given = await w.next();
+  assert.deepEqual(given.texts.map((x) => x.to), ['+12025550199']);
+  // A row that somehow has no number is not given to the phone: it is cancelled, with the reason.
+  w.db.prepare("INSERT INTO outbox (kind, to_phone, body, attachments, status, queued_at, topic) VALUES ('test', '', 'x', '[]', 'queued', ?, '')").run(Date.now());
+  assert.equal((await w.next()).texts.length, 0);
+  assert.match(String(w.db.prepare("SELECT reason FROM outbox WHERE to_phone = ''").get()!.reason), /no number/);
+});

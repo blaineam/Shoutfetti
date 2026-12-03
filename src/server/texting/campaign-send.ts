@@ -145,7 +145,11 @@ export async function testSend(db: DB, campaignId: number, contactId: number | n
   }
   const recent = db.prepare("SELECT count(*) AS n FROM outbox WHERE kind = 'test' AND queued_at > ?").get(at - 3600_000)!;
   if (Number(recent.n) >= 20) throw new UserError(msg('That is a lot of tests. Wait an hour.'), 429);
-  enqueue(db, { kind: 'test', to: settings.forwardTo, body: recipient.body, attachments }, at);
+  // A test goes to the owner's own phone: the cell that customers' replies are forwarded to, or, when texts are sent from the owner's
+  // iPhone (which forwards nothing, because the replies already arrive there), that iPhone's own number.
+  const to = settings.forwardTo || (settings.sendVia === 'phone' ? settings.directNumber : '');
+  if (!to) throw new UserError(msg('Enter the number of your own phone in Settings first, so the test knows where to send it.'));
+  enqueue(db, { kind: 'test', to, body: recipient.body, attachments }, at);
   audit(db, actor, 'campaign.test', `id ${campaignId}`);
 }
 
