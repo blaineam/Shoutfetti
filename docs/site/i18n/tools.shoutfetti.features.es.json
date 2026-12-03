@@ -148,5 +148,8 @@
   "live-chat-on-your.07f35c": "Chat en vivo en tu sitio web",
   "add-a-small-chat.c4846f": "Añade un pequeño botón de chat a tu sitio web con una sola línea de código, desde tu propia dirección. Responde a los visitantes en tiempo real o recibe un mensaje y un correo cuando estés ausente. Habla nueve idiomas y no envía nada a ningún servicio externo.",
   "newsletter-sign-ups-from.158c45": "Suscripciones al boletín desde tu sitio web",
-  "your-website-s-own.734377": "El propio servidor de tu sitio web puede enviar suscripciones a Shoutfetti con prueba de consentimiento y una etiqueta para la lista correcta. Cada persona sigue confirmando por correo antes de que nadie le escriba."
+  "your-website-s-own.734377": "El propio servidor de tu sitio web puede enviar suscripciones a Shoutfetti con prueba de consentimiento y una etiqueta para la lista correcta. Cada persona sigue confirmando por correo antes de que nadie le escriba.",
+  "haven-circles.31ca23": "Círculos de Haven",
+  "post-to-your-haven.c745dc": "Publica en tus círculos de Haven según un horario. Un agente de Haven en uno de tus propios dispositivos envía cada publicación a su hora. El texto puede ir a varios círculos; una imagen o un vídeo, a uno.",
+  "needs-the-haven-agent.0b45a9": "Requiere el agente de Haven en marcha"
 }

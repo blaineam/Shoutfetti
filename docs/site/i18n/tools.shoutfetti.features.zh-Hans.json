@@ -148,5 +148,8 @@
   "live-chat-on-your.07f35c": "网站上的在线聊天",
   "add-a-small-chat.c4846f": "只需一行代码，就能从您自己的地址为网站添加一个小小的聊天按钮。可实时回复访客，您不在时则收下留言和邮箱地址。支持九种语言，不会向任何外部服务发送数据。",
   "newsletter-sign-ups-from.158c45": "来自网站的通讯订阅",
-  "your-website-s-own.734377": "您网站自己的服务器可以把订阅连同同意记录和对应列表的标签发送给 Shoutfetti。在任何人联系之前，每个人仍需通过邮件确认。"
+  "your-website-s-own.734377": "您网站自己的服务器可以把订阅连同同意记录和对应列表的标签发送给 Shoutfetti。在任何人联系之前，每个人仍需通过邮件确认。",
+  "haven-circles.31ca23": "Haven 圈子",
+  "post-to-your-haven.c745dc": "按计划发布到你的 Haven 圈子。你自己设备上的 Haven 代理会在预定时间发送每条帖子。文字可以发到多个圈子，图片或视频只能发到一个。",
+  "needs-the-haven-agent.0b45a9": "需要运行 Haven 代理"
 }
