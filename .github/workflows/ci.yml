@@ -1,5 +1,6 @@
-# Typecheck, unit tests and the production build. Dependabot auto-merge waits on this.
-name: CI
+# Typecheck, docs links, unit tests and the production build. Runs on every pull request (no path filter) so the
+# main-branch ruleset can require the `check` job. Dependabot auto-merge waits on this.
+name: ci
 
 on:
   push:
@@ -15,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -28,5 +29,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run docs
       - run: npm test
       - run: npm run build

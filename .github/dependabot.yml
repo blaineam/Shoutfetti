@@ -1,4 +1,4 @@
-# Updates are grouped (one pull request for the lot), and a new release waits two weeks before it is
+# Minor and patch updates are grouped (one pull request for the lot); a major update arrives alone and waits for a person, and a new release waits two weeks before it is
 # offered. Security updates are separate and arrive as soon as an alert does. The auto-merge workflow
 # merges only the safe ones once CI passes; see .github/workflows/dependabot-automerge.yml.
 version: 2
@@ -8,8 +8,9 @@ updates:
     schedule:
       interval: monthly
     groups:
-      all:
+      minor-and-patch:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
     cooldown:
       default-days: 14
   - package-ecosystem: docker
@@ -23,7 +24,8 @@ updates:
     schedule:
       interval: weekly
     groups:
-      all:
+      minor-and-patch:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
     cooldown:
       default-days: 7
