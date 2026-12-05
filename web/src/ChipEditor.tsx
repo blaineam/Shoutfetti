@@ -162,7 +162,7 @@ export function ChipEditor({ initial, customFields, onChange, label = 'Message',
       </div>
       <div
         ref={box} className={`editor${singleLine ? ' one-line' : ''}`} contentEditable suppressContentEditableWarning role="textbox"
-        aria-multiline={!singleLine} aria-label={label} data-placeholder={singleLine ? t('Type your subject here') : t('Type your message here')}
+        spellCheck={false} autoCorrect="off" autoCapitalize="off" {...{ writingsuggestions: 'false' }} aria-multiline={!singleLine} aria-label={label} data-placeholder={singleLine ? t('Type your subject here') : t('Type your message here')}
         onInput={() => { pad(box.current!); changed(); }}
         onClick={(e) => {
           if (open(e.target)) return;

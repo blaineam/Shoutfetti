@@ -66,7 +66,7 @@ th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(-
 dialog { width: min(640px, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); padding: 1.1rem; }
 dialog::backdrop { background: rgb(10 5 20 / .55); }
 .chips button { border-radius: 99px; background: var(--soft); border-color: transparent; font-size: .9rem; padding: .35rem .8rem; min-height: 36px; }
-.editor { min-height: 9rem; margin-top: .25rem; padding: .7rem; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 2; }
+.editor { -webkit-user-select: text; user-select: text; -webkit-user-modify: read-write; min-height: 9rem; margin-top: .25rem; padding: .7rem; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 2; }
 .editor:empty::before { content: attr(data-placeholder); color: var(--muted); }
 .chip { display: inline-block; background: var(--accent); color: var(--accent-ink); border-radius: 99px; padding: 0 .6rem; margin: 0 1px; font-size: .85rem; font-weight: 700; cursor: pointer; user-select: all; line-height: 1.7; }
 .bubble { background: var(--soft); border-radius: 18px 18px 18px 4px; padding: .8rem 1rem; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 24rem; }
