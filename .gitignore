@@ -9,3 +9,7 @@ test-output/
 !.env.example
 .DS_Store
 dist-docs/
+
+soren-junit.xml
+soren-results.json
+soren-artifacts/
