@@ -226,6 +226,28 @@ try {
   const beforeTyping = await picture();
   await words.fill('Thank You So Very Much');
   await changedFrom(beforeTyping);
+  // Real keys, one at a time, the way a person types (fill() sets the whole text at once and would not catch a box that undoes each key).
+  await words.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' now!', { delay: 60 });
+  await page.waitForTimeout(700);
+  assert.equal((await words.innerText()).replaceAll('\u200b', '').trim(), 'Thank You So Very Much now!', 'typing in the flyer words box keeps each key');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await page.waitForTimeout(700);
+  assert.equal((await words.innerText()).replaceAll('\u200b', '').trim(), 'Thank You So Very Much no', 'deleting in the flyer words box works');
+  await page.getByRole('button', { name: '+ Words' }).click();
+  const fresh = page.getByRole('textbox', { name: 'Message' });
+  await fresh.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('Brand new', { delay: 60 });
+  await page.waitForTimeout(1200);
+  assert.equal((await fresh.innerText()).replaceAll('\u200b', '').trim(), 'Brand new', 'a newly added words box takes typing');
+  await page.waitForTimeout(11000);
+  await fresh.click();
+  await page.keyboard.type('!', { delay: 60 });
+  await page.waitForTimeout(500);
+  assert.equal((await fresh.innerText()).replaceAll('\u200b', '').trim(), 'Brand new!', 'typing still works after the page refreshes its status');
   await words.fill('Thank you '.repeat(40));
   await page.getByText(/does not fit its box/).waitFor();
   assert.ok(await button('Social post').isDisabled());
