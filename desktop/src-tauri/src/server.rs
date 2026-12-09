@@ -110,12 +110,16 @@ fn node_path() -> PathBuf {
 
 /// A line such as "First-time setup code: ABCD-EFGH-JKMN" holds the code that lets the first person create their sign-in.
 pub fn find_setup_code(line: &str) -> Option<String> {
-    if !line.to_ascii_lowercase().contains("code") {
+    let lower = line.to_ascii_lowercase();
+    if !lower.contains("code") {
         return None;
     }
     line.split(|c: char| c.is_whitespace()).map(|w| w.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '-')).find(|w| {
         let parts: Vec<&str> = w.split('-').collect();
-        parts.len() >= 3 && parts.iter().all(|p| p.len() == 4 && p.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()))
+        let grouped = parts.len() >= 3 && parts.iter().all(|p| p.len() == 4 && p.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()));
+        // The passphrase page's code is eight digits. A line that merely holds digits (a date, a port) has no "code" in it.
+        let digits = (6..=12).contains(&w.len()) && w.chars().all(|c| c.is_ascii_digit()) && lower.contains("code:");
+        grouped || digits
     }).map(str::to_string)
 }
 
@@ -342,7 +346,9 @@ mod tests {
     fn finds_the_setup_code_in_the_servers_words() {
         assert_eq!(find_setup_code("  First-time setup code: ABCD-EF23-JKMN").as_deref(), Some("ABCD-EF23-JKMN"));
         assert_eq!(find_setup_code("Passphrase page code: ABCD-EF23-JKMN").as_deref(), Some("ABCD-EF23-JKMN"));
+        assert_eq!(find_setup_code("  Passphrase page code: 48291736").as_deref(), Some("48291736"));
         assert_eq!(find_setup_code("Backup saved: 2027-01-02-x"), None);
+        assert_eq!(find_setup_code("Port 47821 code"), None);
         assert_eq!(find_setup_code("the code is not here"), None);
     }
 

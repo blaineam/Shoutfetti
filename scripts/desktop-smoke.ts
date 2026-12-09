@@ -3,7 +3,7 @@
 // Run after "npm run desktop:stage". Works on macOS and Windows, so CI runs it on both.
 import assert from 'node:assert/strict';
 import { type ChildProcess, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -64,17 +64,18 @@ try {
   assert.equal(enter.status, 302);
   const cookie = String((enter.headers['set-cookie'] as string[])[0]).split(';')[0]!;
   const page = await ask(port, '/', { cookie });
-  assert.equal(page.status, 200);
-  assert.match(page.text, /<div id="root">/, 'the web app is served');
-  assert.equal((JSON.parse((await ask(port, '/api/auth/status', { cookie })).text) as { setupNeeded: boolean }).setupNeeded, true);
-  assert.match(first.output(), /First-time setup code: [A-Z0-9]{4}-/, 'the first run prints the code the shell passes on');
+  assert.ok([200, 503].includes(page.status), 'the page answers (a new or locked install shows the passphrase page with 503)');
+  assert.match(page.text, /<div id="root">|id="setup"|passphrase|locked/i, `the web app or passphrase page is served: ${page.text.slice(0, 200)}`);
+  const status = await ask(port, '/__desktop/status', { cookie });
+  assert.equal(status.status, 200);
+  assert.match(first.output(), /code: ([A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}|\d{8})/, 'the first run prints the code the shell passes on');
   const stop = await ask(port, '/__desktop/stop', { 'x-shoutfetti-app': token }, 'POST');
   assert.equal(stop.status, 200);
   assert.equal(await first.exited, 0, 'it stops cleanly when asked');
-  assert.ok(existsSync(join(data, 'shoutfetti.db')) || readdirSync(data).some((f) => f.endsWith('.db')), 'the data is in the app folder');
+  assert.ok(readdirSync(data).length > 0, 'the server keeps its files in the app folder');
 
   const again = await launch(port);
-  assert.equal((await ask(port, '/api/auth/status', { 'x-shoutfetti-app': token })).status, 200, 'it starts again on the same data');
+  assert.equal((await ask(port, '/__desktop/status', { 'x-shoutfetti-app': token })).status, 200, 'it starts again on the same data');
   // Closing its input (what happens if the app is killed) stops it too.
   again.child.stdin!.end();
   assert.equal(await again.exited, 0, 'it stops by itself when the app disappears');

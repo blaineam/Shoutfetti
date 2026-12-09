@@ -113,8 +113,8 @@ there, and the app window is signed in. The browser itself is never left signed 
   link, show the data or log folder, check for updates, set the relay address, and read, write or delete **one** keychain entry named `vault-unlock`.
 - Content-Security-Policy is set by the server on every page (`default-src 'self'`, no framing) and by the app on its start page.
 - The server stops cleanly when you choose **Quit** (it is asked to close its database first), and also stops by itself if the app is killed.
-- **Encryption at rest and the keychain.** Your data folder is a plain folder the app owns: the encryption work keeps its files and unlock
-  screen in it, and the app already has the optional place to remember an unlock on this computer (the macOS Keychain or Windows
+- **Encryption at rest and the keychain.** A new install asks for a passphrase first (the app passes the setup code on for you, so you do not
+  copy it from a log), and the data is then encrypted in your data folder and locked on every start. The app already has the optional place to remember an unlock on this computer (the macOS Keychain or Windows
   Credential Manager, entry `vault-unlock`). Nothing is remembered there unless the unlock screen asks you.
 
 ## Updates
