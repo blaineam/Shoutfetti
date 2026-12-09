@@ -37,6 +37,11 @@ export function YouTubeConnect({ status, reload }: { status: SocialStatus; reloa
           })}>{youtube.connected ? t('Connect again with Google') : t('Log in with Google')}</button>
         </p>
       </form>
+      <label className="check">
+        <input type="checkbox" checked={youtube.takeBack} disabled={busy} onChange={(e) => void act(() => api('/api/social/youtube/take-back', 'PUT', { on: e.target.checked }))} />
+        {t('Let Shoutfetti take videos back')}
+      </label>
+      <p className="muted">{t('Needed to move or cancel a post once its video is on YouTube. It asks Google for wider access, so it is off unless you turn it on; connect again with Google afterwards.')}</p>
       {youtube.connected && (
         <p className="row">
           <span className="muted">{t('Connected to {channel}.', { channel: youtube.channel })}</span>

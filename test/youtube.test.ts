@@ -16,7 +16,7 @@ import { applyPosts, cancelPost, cleanDraft, getPost, planPosts } from '../src/s
 import { Publisher } from '../src/server/social/publisher.ts';
 import { checkPost } from '../src/server/social/rules.ts';
 import { accounts, setSocialLive, socialStatus } from '../src/server/social/settings.ts';
-import { disconnectYoutube, finishYoutubeLogin, saveYoutubeApp, startYoutubeLogin, youtubeAccount } from '../src/server/social/youtube-accounts.ts';
+import { disconnectYoutube, finishYoutubeLogin, saveYoutubeApp, setYoutubeTakeBack, startYoutubeLogin, youtubeAccount, youtubeStatus } from '../src/server/social/youtube-accounts.ts';
 import type { SocialDraft } from '../src/shared/social.ts';
 
 const MINUTE = 60_000;
@@ -222,17 +222,29 @@ test('cancelling takes the scheduled video off YouTube, and disconnecting holds 
   assert.equal(getPost(w.db, 2).state, 'held');
 });
 
-test('a sign-in too narrow to take a video back says to connect again, and changes nothing', async (t) => {
+test('the wide permission to take a video back is asked for only when switched on', async (t) => {
+  const w = await world(t, { live: false });
+  const scope = () => new URL(startYoutubeLogin(w.db, w.config, w.clock())).searchParams.get('scope');
+  assert.equal(youtubeStatus(w.db, w.config).takeBack, false, 'off by default');
+  assert.equal(scope(), 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly');
+  setYoutubeTakeBack(w.db, true, 't');
+  assert.equal(youtubeStatus(w.db, w.config).takeBack, true);
+  assert.equal(scope(), 'https://www.googleapis.com/auth/youtube');
+  setYoutubeTakeBack(w.db, false, 't');
+  assert.match(scope()!, /youtube\.upload/);
+});
+
+test('a sign-in too narrow to take a video back says what to do, and changes nothing', async (t) => {
   const w = await world(t);
   const video = await w.tall();
   w.schedule(w.draft({ media: [video.id] }));
   await w.settle(3);
   assert.equal(w.yt.state.videos.size, 1, 'the video is waiting on YouTube');
   w.yt.faults.push({ on: '/youtube/v3/videos', status: 403, reason: 'insufficientPermissions', message: 'Request had insufficient authentication scopes.' });
-  await assert.rejects(cancelPost(w.db, 1, null, 't', { box: w.box, config: w.config }), /connected again before Shoutfetti can take a video back/);
+  await assert.rejects(cancelPost(w.db, 1, null, 't', { box: w.box, config: w.config }), /Let Shoutfetti take videos back/);
   assert.notEqual(getPost(w.db, 1).state, 'cancelled', 'not cancelled while the video is still out there');
   assert.equal(w.yt.state.videos.size, 1);
-  // Once the sign-in is fresh, cancelling works.
+  // With the permission in place, cancelling works.
   await cancelPost(w.db, 1, null, 't', { box: w.box, config: w.config });
   assert.equal(getPost(w.db, 1).state, 'cancelled');
   assert.equal(w.yt.state.videos.size, 0);
@@ -249,6 +261,8 @@ test('only a signed-in passkey session may change the app or sign in, and the wa
   assert.equal((await call('PUT', '/api/social/youtube/app')).status, 401);
   assert.equal((await call('POST', '/api/social/youtube/login')).status, 401);
   assert.equal((await call('DELETE', '/api/social/youtube')).status, 401);
+  assert.equal((await call('PUT', '/api/social/youtube/take-back')).status, 401);
+  assert.equal(youtubeStatus(w.db, w.config).takeBack, false);
   assert.equal((await call('GET', '/api/social/youtube/callback?code=c&state=forged')).status, 200);
   assert.match(socialStatus(w.db, w.config).youtube.problem, /too old or was not started/);
 });

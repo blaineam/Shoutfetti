@@ -9,9 +9,11 @@ import { SocialError } from './smartpost.ts';
 
 type Json = Record<string, any>;
 
-// Taking a video back (moving or cancelling a post) needs more than uploading, so this is the full "manage" scope.
-// It also covers uploading and reading. A sign-in made with the older, narrower pair cannot take a video back.
-export const YOUTUBE_SCOPES = 'https://www.googleapis.com/auth/youtube';
+// What Shoutfetti asks Google for. Uploading and reading is enough to post.
+export const YOUTUBE_SCOPES = 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly';
+// Taking a video back (moving or cancelling a post whose video is already on YouTube) needs the full "manage" scope.
+// It is asked for only when the owner turns that on, because it is a wider permission.
+export const YOUTUBE_SCOPES_TAKE_BACK = 'https://www.googleapis.com/auth/youtube';
 
 export interface GoogleTokens {
   access: string;
@@ -29,7 +31,7 @@ function outcomeOf(status: number, data: Json | null): { outcome: SocialError['o
   if (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded') return { outcome: 'busy', message: msg('YouTube’s daily limit for uploads is used up. Shoutfetti will try again later.') };
   if (status === 429 || reason === 'rateLimitExceeded') return { outcome: 'busy', message: msg('YouTube’s limit is reached. Shoutfetti will wait.') };
   if (status === 403 && (reason === 'insufficientPermissions' || /insufficient authentication scopes/i.test(detail))) {
-    return { outcome: 'rejected', message: msg('YouTube needs to be connected again before Shoutfetti can take a video back. Press “Connect again with Google” under YouTube.') };
+    return { outcome: 'rejected', message: msg('Shoutfetti cannot take this video back from YouTube with the access it has. Turn on “Let Shoutfetti take videos back” under YouTube and connect again, or change the video in YouTube Studio.') };
   }
   if (status === 403) return { outcome: 'rejected', message: answered };
   if (status >= 500) return { outcome: 'unknown', message: answered };
@@ -68,10 +70,10 @@ export class YouTube {
 
   // ---- Signing in -----------------------------------------------------------------------------
 
-  authorizeUrl(clientId: string, redirectUri: string, state: string, challenge: string): string {
+  authorizeUrl(clientId: string, redirectUri: string, state: string, challenge: string, takeBack = false): string {
     const url = new URL('/o/oauth2/v2/auth', this.authBase);
     url.search = new URLSearchParams({
-      response_type: 'code', client_id: clientId, redirect_uri: redirectUri, scope: YOUTUBE_SCOPES, state,
+      response_type: 'code', client_id: clientId, redirect_uri: redirectUri, scope: takeBack ? YOUTUBE_SCOPES_TAKE_BACK : YOUTUBE_SCOPES, state,
       code_challenge: challenge, code_challenge_method: 'S256',
       // Offline access, and the consent screen every time, so Google sends a refresh token.
       access_type: 'offline', prompt: 'consent',

@@ -34,6 +34,8 @@ export const youtubeClient = (config: Config): YouTube =>
 export const youtubeRedirectUri = (config: Config) => `${config.origin}/api/social/youtube/callback`;
 
 const app = (db: DB) => read<App | null>(db, 'youtubeApp', null);
+/** Off unless the owner turns it on: asking Google for the wider permission that lets a waiting video be taken back. */
+export const youtubeTakeBack = (db: DB) => read<boolean>(db, 'youtubeTakeBack', false);
 export const youtubeAccount = (db: DB) => read<Account | null>(db, 'youtubeAccount', null);
 
 export const youtubeAsAccounts = (db: DB): SocialAccount[] => {
@@ -46,8 +48,13 @@ export function youtubeStatus(db: DB, config: Config) {
   const account = youtubeAccount(db);
   return {
     appSaved: Boolean(saved), clientId: saved?.clientId ?? '', connected: Boolean(account), channel: account?.title ?? '',
-    redirectUri: youtubeRedirectUri(config), problem: read(db, 'youtubeProblem', ''),
+    redirectUri: youtubeRedirectUri(config), problem: read(db, 'youtubeProblem', ''), takeBack: youtubeTakeBack(db),
   };
+}
+
+export function setYoutubeTakeBack(db: DB, on: boolean, actor: string): void {
+  write(db, 'youtubeTakeBack', Boolean(on));
+  audit(db, actor, on ? 'social.youtube.takeback.on' : 'social.youtube.takeback.off');
 }
 
 export function saveYoutubeApp(db: DB, box: SecretBox, input: { clientId?: string; clientSecret?: string }, actor: string): void {
@@ -70,7 +77,7 @@ export function startYoutubeLogin(db: DB, config: Config, at: number): string {
   const state = randomBytes(32).toString('base64url');
   const { verifier, challenge } = pkce();
   write(db, 'youtubeState', { state, verifier, at });
-  return youtubeClient(config).authorizeUrl(saved.clientId, youtubeRedirectUri(config), state, challenge);
+  return youtubeClient(config).authorizeUrl(saved.clientId, youtubeRedirectUri(config), state, challenge, youtubeTakeBack(db));
 }
 
 export async function finishYoutubeLogin(db: DB, box: SecretBox, config: Config, code: string, state: string, at: number, actor: string): Promise<string> {

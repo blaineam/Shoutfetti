@@ -156,5 +156,5 @@ export interface SocialStatus {
   /** TikTok, connected straight to TikTok. Until TikTok audits the app, direct posts can only be private. */
   tiktok: { appSaved: boolean; clientKey: string; direct: boolean; drafts: boolean; connected: boolean; name: string; redirectUri: string; problem: string; canDirect: boolean; canDraft: boolean };
   /** YouTube, connected straight to Google. Uploads stay private until Google has audited the app. */
-  youtube: { appSaved: boolean; clientId: string; connected: boolean; channel: string; redirectUri: string; problem: string };
+  youtube: { appSaved: boolean; clientId: string; connected: boolean; channel: string; redirectUri: string; problem: string; takeBack: boolean };
 }

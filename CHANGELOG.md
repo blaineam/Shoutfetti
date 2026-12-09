@@ -6,9 +6,9 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 (one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
 been run against the real Twilio or an email provider.
 
-### YouTube: taking a video back needs the full scope
-- **Fixed: moving or cancelling a post with a YouTube video waiting failed with "insufficient authentication scopes".** Found 2026-12-08 on a real account. Shoutfetti asked Google only for `youtube.upload` and `youtube.readonly`, which cannot delete a video, so the video already uploaded ahead could not be taken back. It now asks for the `youtube` scope (it covers upload and read). The post is left as it was when the take-back fails, as before.
-- **A sign-in made with the old scopes must be connected again once** (Connect again with Google). Until then, the failure now says exactly that instead of a bare 403. In the Google Cloud consent screen, add the `youtube` scope. Guide updated. Test: `a sign-in too narrow to take a video back says to connect again`.
+### YouTube: taking a video back (optional, off by default)
+- **Found 2026-12-08 on a real account:** moving or cancelling a post whose video was already uploaded to YouTube failed with "insufficient authentication scopes", because `youtube.upload` and `youtube.readonly` cannot delete a video. Deleting needs Google's wider `youtube` scope.
+- **That wider scope is optional and off by default** (owner's choice: no re-approval unless wanted). New switch under Social, Connection, YouTube: **Let Shoutfetti take videos back**. When on, the next Google sign-in asks for `youtube`; connect again once. When off, nothing changes for existing sign-ins, and a post with a waiting video still cannot be moved or cancelled, now with a message that says why and what to do. Guide updated. Tests: the sign-in asks for the narrow scopes by default and the wide one only when on; the message when taking back is refused; only a passkey session can change the switch.
 
 ### Instagram signed in to directly (no Facebook Page)
 - **Why:** Facebook Login finds an Instagram account only through a Page it is linked to, so an Instagram professional account that works in SmartPost (which signs in with Instagram Login) was invisible to the direct route.

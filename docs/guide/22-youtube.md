@@ -37,8 +37,18 @@ Choose this if you want your own connection to YouTube and are willing to apply 
 1. Go to **console.cloud.google.com** and sign in. Create a **new project**.
 2. Open **APIs & Services, then Library**. Search for **YouTube Data API v3** and **Enable** it.
 3. Open **OAuth consent screen** (it may be called **Google Auth platform**). Choose **External**. Give the app a name and your email.
-4. Add the scope **`youtube`** ("Manage your YouTube account"). It covers uploading, and it is what lets Shoutfetti take a video back when you move or cancel a post. If you connected before, with `youtube.upload` and `youtube.readonly`, add this scope and press **Connect again** under YouTube once: until then, a post that has a video waiting on YouTube cannot be moved or cancelled.
+4. Add the scopes **`youtube.upload`** and **`youtube.readonly`**. (Only if you turn on **Let Shoutfetti take videos back**, below, also add **`youtube`**.)
 5. **Publish the app.** While it says **Testing**, **Google ends the sign-in after 7 days**, and Shoutfetti must be connected again each week. Switch it to **In production**. You may see a warning that the app is unverified. That is expected for an app only you use.
+
+### Moving or cancelling a post whose video is already on YouTube
+
+Shoutfetti uploads a video ahead of its time, and YouTube publishes it then. To move or cancel such a post, Shoutfetti must delete that video from YouTube first, and Google allows that only with the wider **`youtube`** permission. It is **off by default**, so you are not asked for more than you need. If you want it:
+
+1. In Google Cloud's consent screen, add the scope **`youtube`**.
+2. In Shoutfetti, under **Social, then Connection, then YouTube**, tick **Let Shoutfetti take videos back**.
+3. Press **Connect again with Google** once.
+
+Without it, a post whose video is waiting on YouTube cannot be moved or cancelled in Shoutfetti: change or delete the video in YouTube Studio instead.
 
 ## Step 2: Make the sign-in keys
 
