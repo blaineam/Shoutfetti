@@ -9,11 +9,8 @@ import { SocialError } from './smartpost.ts';
 
 type Json = Record<string, any>;
 
-// What Shoutfetti asks Google for. Uploading and reading is enough to post.
+// What Shoutfetti asks Google for. Uploading and reading is enough: the video is sent at its time and is public from the start.
 export const YOUTUBE_SCOPES = 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly';
-// Taking a video back (moving or cancelling a post whose video is already on YouTube) needs the full "manage" scope.
-// It is asked for only when the owner turns that on, because it is a wider permission.
-export const YOUTUBE_SCOPES_TAKE_BACK = 'https://www.googleapis.com/auth/youtube';
 
 export interface GoogleTokens {
   access: string;
@@ -30,9 +27,6 @@ function outcomeOf(status: number, data: Json | null): { outcome: SocialError['o
   if (status === 401 || data?.error === 'invalid_grant') return { outcome: 'auth', message: msg('Google no longer accepts this sign-in. Connect YouTube again. If your Google app is still in Testing, its sign-in ends after 7 days.') };
   if (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded') return { outcome: 'busy', message: msg('YouTube’s daily limit for uploads is used up. Shoutfetti will try again later.') };
   if (status === 429 || reason === 'rateLimitExceeded') return { outcome: 'busy', message: msg('YouTube’s limit is reached. Shoutfetti will wait.') };
-  if (status === 403 && (reason === 'insufficientPermissions' || /insufficient authentication scopes/i.test(detail))) {
-    return { outcome: 'rejected', message: msg('Shoutfetti cannot take this video back from YouTube with the access it has. Turn on “Let Shoutfetti take videos back” under YouTube and connect again, or change the video in YouTube Studio.') };
-  }
   if (status === 403) return { outcome: 'rejected', message: answered };
   if (status >= 500) return { outcome: 'unknown', message: answered };
   return { outcome: 'rejected', message: answered };
@@ -70,10 +64,10 @@ export class YouTube {
 
   // ---- Signing in -----------------------------------------------------------------------------
 
-  authorizeUrl(clientId: string, redirectUri: string, state: string, challenge: string, takeBack = false): string {
+  authorizeUrl(clientId: string, redirectUri: string, state: string, challenge: string): string {
     const url = new URL('/o/oauth2/v2/auth', this.authBase);
     url.search = new URLSearchParams({
-      response_type: 'code', client_id: clientId, redirect_uri: redirectUri, scope: takeBack ? YOUTUBE_SCOPES_TAKE_BACK : YOUTUBE_SCOPES, state,
+      response_type: 'code', client_id: clientId, redirect_uri: redirectUri, scope: YOUTUBE_SCOPES, state,
       code_challenge: challenge, code_challenge_method: 'S256',
       // Offline access, and the consent screen every time, so Google sends a refresh token.
       access_type: 'offline', prompt: 'consent',
@@ -100,12 +94,12 @@ export class YouTube {
 
   /** Asks YouTube for a place to send the video. Nothing exists on the channel yet. */
   async startUpload(token: string, file: { size: number; mime: string }, details: {
-    title: string; description: string; categoryId: string; madeForKids: boolean; publishAt: number;
+    title: string; description: string; categoryId: string; madeForKids: boolean;
   }): Promise<string> {
     const body = JSON.stringify({
       snippet: { title: details.title, description: details.description, categoryId: details.categoryId },
-      // Private until its time. YouTube makes it public itself at publishAt.
-      status: { privacyStatus: 'private', publishAt: new Date(details.publishAt).toISOString(), selfDeclaredMadeForKids: details.madeForKids },
+      // Sent at its time, so it is public at once. (A Google project that has not been audited is forced to private.)
+      status: { privacyStatus: 'public', selfDeclaredMadeForKids: details.madeForKids },
     });
     const { response } = await this.#call('POST', new URL('/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', this.apiBase), token, body, {
       'content-type': 'application/json; charset=UTF-8', 'x-upload-content-length': String(file.size), 'x-upload-content-type': file.mime,
@@ -173,7 +167,4 @@ export class YouTube {
     return { privacy: String(found.status?.privacyStatus ?? ''), upload: String(found.status?.uploadStatus ?? ''), failure: String(found.status?.failureReason ?? found.status?.rejectionReason ?? '') };
   }
 
-  async remove(token: string, id: string): Promise<void> {
-    await this.#call('DELETE', new URL(`/youtube/v3/videos?${new URLSearchParams({ id })}`, this.apiBase), token);
-  }
 }

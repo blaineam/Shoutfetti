@@ -65,7 +65,7 @@ export function SocialConnection({ status, reload }: { status: SocialStatus; rel
                 ? t('Posts you schedule are sent to SmartPost, which publishes them at their time. Switching off holds anything still waiting here; posts already in SmartPost still go out unless you cancel them.')
                 : t('While this is off, nothing is sent to SmartPost. You can still plan drafts.')}
             </p>}
-            {(status.meta.connected > 0 || status.meta.instagram.connected > 0 || status.x.connected || status.youtube.connected || status.tiktok.connected || status.haven.connected) && <p className="muted">{t('Posts to Facebook, Instagram and X connected directly are sent by Shoutfetti at their time, so keep it running. Facebook and YouTube can hold a post made ahead, even if this computer is off.')}</p>}
+            {(status.meta.connected > 0 || status.meta.instagram.connected > 0 || status.x.connected || status.youtube.connected || status.tiktok.connected || status.haven.connected) && <p className="muted">{t('Posts to Facebook, Instagram, X and YouTube connected directly are sent by Shoutfetti at their time, so keep it running. Facebook can hold a post made ahead, even if this computer is off.')}</p>}
             <button className={status.live ? '' : 'primary'} disabled={busy} onClick={() => act(() => api('/api/social/live', 'POST', { on: !status.live }))}>
               {status.live ? t('Switch posting off') : t('Switch posting on')}
             </button>

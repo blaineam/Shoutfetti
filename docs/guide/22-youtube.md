@@ -5,7 +5,7 @@ description: Upload videos and Shorts to your channel with a Google Cloud app of
 
 # Post to YouTube directly
 
-You can upload videos and **Shorts** to your YouTube channel without SmartPost. Shoutfetti uploads the video ahead of time and tells YouTube when to make it public, so **YouTube publishes it even if your computer is off**.
+You can upload videos and **Shorts** to your YouTube channel without SmartPost. Shoutfetti keeps the video and your post until the time, like it does for every other network, then uploads it as a public video. **Shoutfetti must be running at that time.** A large video takes a little while to upload, so it goes public a few minutes after the time.
 
 > **Read this first: Google may keep every video private.** Google keeps all videos uploaded through the YouTube API **private** when the Google Cloud project that uploads them has not passed an **audit**. This applies to projects made since July 2020, which includes any you make for this. The video uploads fine, then stays private whatever the publish time says. Passing the audit is a free review that you apply for with a form, and it can take weeks. We cannot promise it will pass. If you need videos public today, use [SmartPost](08-social-and-calendar.md) for YouTube, which has already been audited. Shoutfetti shows a failed post with this reason if it happens, so a video is never silently lost.
 
@@ -21,7 +21,7 @@ Choose this if you want your own connection to YouTube and are willing to apply 
 |---|---|
 | Video | one video per post, up to your channel's limits |
 | Shorts | tick **Make this a Short**. A video that is **square or tall and 3 minutes or shorter** is a Short. YouTube decides from the shape and length. Shoutfetti adds `#Shorts` to the words |
-| Scheduling | uploaded straight away as private with a publish time. YouTube makes it public **at the time**. The time must be **at least 15 minutes ahead** |
+| Scheduling | Shoutfetti holds the video and uploads it **at the time**, as public. YouTube's own scheduling is not used. The time must be at least 5 minutes ahead |
 | Words | the **title** (100 characters), and the words of the post become the description |
 | Category | pick one from the list. People & Blogs is the default |
 | Made for kids | **you must answer.** YouTube requires it |
@@ -37,18 +37,8 @@ Choose this if you want your own connection to YouTube and are willing to apply 
 1. Go to **console.cloud.google.com** and sign in. Create a **new project**.
 2. Open **APIs & Services, then Library**. Search for **YouTube Data API v3** and **Enable** it.
 3. Open **OAuth consent screen** (it may be called **Google Auth platform**). Choose **External**. Give the app a name and your email.
-4. Add the scopes **`youtube.upload`** and **`youtube.readonly`**. (Only if you turn on **Let Shoutfetti take videos back**, below, also add **`youtube`**.)
+4. Add the scopes **`youtube.upload`** and **`youtube.readonly`**.
 5. **Publish the app.** While it says **Testing**, **Google ends the sign-in after 7 days**, and Shoutfetti must be connected again each week. Switch it to **In production**. You may see a warning that the app is unverified. That is expected for an app only you use.
-
-### Moving or cancelling a post whose video is already on YouTube
-
-Shoutfetti uploads a video ahead of its time, and YouTube publishes it then. To move or cancel such a post, Shoutfetti must delete that video from YouTube first, and Google allows that only with the wider **`youtube`** permission. It is **off by default**, so you are not asked for more than you need. If you want it:
-
-1. In Google Cloud's consent screen, add the scope **`youtube`**.
-2. In Shoutfetti, under **Social, then Connection, then YouTube**, tick **Let Shoutfetti take videos back**.
-3. Press **Connect again with Google** once.
-
-Without it, a post whose video is waiting on YouTube cannot be moved or cancelled in Shoutfetti: change or delete the video in YouTube Studio instead.
 
 ## Step 2: Make the sign-in keys
 
@@ -69,16 +59,16 @@ You can try without waiting: the first video you post may stay private, and Shou
 
 ## Step 5: Post
 
-Open **New post**, pick your channel, and add **one video**. Fill in the **video title**, the **category**, and **Made for kids?** Choose **Make this a Short** for a vertical video. Choose a time at least 15 minutes ahead, and **Review and schedule**.
+Open **New post**, pick your channel, and add **one video**. Fill in the **video title**, the **category**, and **Made for kids?** Choose **Make this a Short** for a vertical video. Choose a time at least 5 minutes ahead, and **Review and schedule**.
 
 **Switch posting on** under **Social, then Connection** when you are ready.
 
 ## What to expect
 
-- The video is **uploaded straight away** and waits private on YouTube. You can see it in YouTube Studio with a scheduled time.
+- The video **stays in Shoutfetti** until its time, so you can move or cancel the post freely. At the time it is uploaded as public.
 - **Cancel or move it** in Shoutfetti and the waiting video is removed from YouTube first.
 - If the connection breaks during a long upload, Shoutfetti carries on from where it got to. It never starts a second copy.
-- After the time, Shoutfetti looks that the video became public and shows its link. If it is still private half an hour later, it says so.
+- After the upload, Shoutfetti checks that the video is public and shows its link. If YouTube keeps it private, it says so.
 
 ## If something does not work
 

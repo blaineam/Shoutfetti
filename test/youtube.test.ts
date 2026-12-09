@@ -16,7 +16,7 @@ import { applyPosts, cancelPost, cleanDraft, getPost, planPosts } from '../src/s
 import { Publisher } from '../src/server/social/publisher.ts';
 import { checkPost } from '../src/server/social/rules.ts';
 import { accounts, setSocialLive, socialStatus } from '../src/server/social/settings.ts';
-import { disconnectYoutube, finishYoutubeLogin, saveYoutubeApp, noteYoutubeAudit, setYoutubeTakeBack, startYoutubeLogin, youtubeAccount, youtubeStatus } from '../src/server/social/youtube-accounts.ts';
+import { disconnectYoutube, finishYoutubeLogin, saveYoutubeApp, noteYoutubeAudit, startYoutubeLogin, youtubeAccount, youtubeStatus } from '../src/server/social/youtube-accounts.ts';
 import type { SocialDraft } from '../src/shared/social.ts';
 
 const MINUTE = 60_000;
@@ -75,26 +75,27 @@ test('signing in uses PKCE and a state made here, and the tokens are never shown
   await assert.rejects(finishYoutubeLogin(w.db, w.box, w.config, 'x', 'forged', w.clock(), 't'), /too old or was not started/);
 });
 
-test('the video is uploaded ahead, private with a publish time, and YouTube makes it public at the time', async (t) => {
+test('the video is kept here until its time, then uploaded as public', async (t) => {
   const w = await world(t);
   const video = await w.tall();
   const at = w.clock() + 2 * HOUR;
   w.schedule(w.draft({ media: [video.id], scheduledAt: at }));
   await w.settle(4);
-  assert.equal(w.yt.state.videos.size, 1, 'uploaded straight away, not at the time');
+  assert.equal(w.yt.state.videos.size, 0, 'nothing is on YouTube before the time');
+  assert.equal(getPost(w.db, 1).state, 'scheduled');
+  await w.settle(2);
+  w.set(at + 1000);
+  await w.settle(4, 31_000);
+  assert.equal(w.yt.state.videos.size, 1);
   const start = w.yt.calls.find((c) => c.path === '/upload/youtube/v3/videos')!;
   assert.equal(start.json.snippet.title, 'Fresh bread');
   assert.equal(start.json.snippet.categoryId, '22', 'a sensible default');
-  assert.equal(start.json.status.privacyStatus, 'private');
-  assert.equal(start.json.status.publishAt, new Date(at).toISOString());
+  assert.equal(start.json.status.privacyStatus, 'public');
+  assert.equal(start.json.status.publishAt, undefined, 'YouTube is not used to schedule');
   assert.equal(start.json.status.selfDeclaredMadeForKids, false);
-  assert.equal(getPost(w.db, 1).state, 'scheduled');
-  w.set(at + 4 * MINUTE);
-  await w.settle(3);
   const post = getPost(w.db, 1);
   assert.equal(post.state, 'published');
   assert.match(post.results[0]!.url, /^https:\/\/youtu\.be\/vid\d+$/);
-  assert.equal(w.yt.state.videos.size, 1, 'one video');
 });
 
 test('a Short is checked for shape and length, gets #Shorts, and links to the Shorts page', async (t) => {
@@ -102,7 +103,9 @@ test('a Short is checked for shape and length, gets #Shorts, and links to the Sh
   const video = await w.tall();
   const at = w.clock() + 2 * HOUR;
   w.schedule(w.draft({ media: [video.id], scheduledAt: at, short: true }));
-  await w.settle(3);
+  await w.settle(2);
+  w.set(at + 1000);
+  await w.settle(3, 31_000);
   assert.match(w.yt.calls.find((c) => c.path === '/upload/youtube/v3/videos')!.json.snippet.description, /\n\n#Shorts$/);
   w.set(at + 4 * MINUTE);
   await w.settle(3);
@@ -120,14 +123,13 @@ test('a Short is checked for shape and length, gets #Shorts, and links to the Sh
   assert.match(warned, /not been audited/);
 });
 
-test('YouTube insists on the made-for-kids answer and enough time for the upload', async (t) => {
+test('YouTube insists on the made-for-kids answer', async (t) => {
   const w = await world(t, { live: false });
   const clip = { id: 1, name: '', mime: 'video/mp4', kind: 'video' as const, size: 1000, width: 1080, height: 1920, duration: 20 };
   const check = (d: SocialDraft) => checkPost(d, accounts(w.db), [clip], w.clock()).problems.map((p) => p.message).join(' | ');
   const base = w.draft({ media: [1] });
   assert.equal(check(base), '');
   assert.match(check({ ...base, destinations: [{ ...base.destinations[0]!, youTubeMadeForKids: null }] }), /made for kids/);
-  assert.match(check({ ...base, scheduledAt: w.clock() + 10 * MINUTE }), /15 minutes ahead/);
   assert.match(check({ ...base, destinations: [{ ...base.destinations[0]!, youTubeTitle: '' }] }), /needs a title/);
 });
 
@@ -136,19 +138,23 @@ test('a broken connection carries on from where it got to, and a lost answer nev
   const video = await broken.tall();
   broken.yt.state.dropFirstUpload = true;
   broken.schedule(broken.draft({ media: [video.id] }));
-  await broken.settle(5);
+  await broken.settle(2);
+  broken.set(broken.clock() + 2 * HOUR + 1000);
+  await broken.settle(5, 31_000);
   assert.equal(broken.yt.state.videos.size, 1);
   assert.equal(broken.yt.calls.filter((c) => c.path === '/upload/youtube/v3/videos').length, 1, 'one upload was started');
-  assert.equal(getPost(broken.db, 1).state, 'scheduled');
+  assert.equal(getPost(broken.db, 1).state, 'published');
 
   const lost = await world(t);
   const clip = await lost.tall();
   lost.yt.state.dropAnswer = true;
   lost.schedule(lost.draft({ media: [clip.id] }));
-  await lost.settle(5);
+  await lost.settle(2);
+  lost.set(lost.clock() + 2 * HOUR + 1000);
+  await lost.settle(5, 31_000);
   assert.equal(lost.yt.state.videos.size, 1, 'it arrived once, and was found afterwards');
   assert.equal(lost.yt.calls.filter((c) => c.path === '/upload/youtube/v3/videos').length, 1);
-  assert.equal(getPost(lost.db, 1).state, 'scheduled');
+  assert.equal(getPost(lost.db, 1).state, 'published');
 });
 
 test('a Google project that has not been audited keeps the video private, and that is said', async (t) => {
@@ -157,9 +163,9 @@ test('a Google project that has not been audited keeps the video private, and th
   const video = await w.tall();
   const at = w.clock() + 2 * HOUR;
   w.schedule(w.draft({ media: [video.id], scheduledAt: at }));
-  await w.settle(3);
-  w.set(at + 40 * MINUTE);
-  await w.settle(4);
+  await w.settle(2);
+  w.set(at + 1000);
+  await w.settle(4, 31_000);
   const post = getPost(w.db, 1);
   assert.equal(post.state, 'failed');
   assert.match(post.results[0]!.error, /kept the video private/);
@@ -175,7 +181,7 @@ test('the unaudited warning is said until a video has gone public at its time, t
   w.schedule(w.draft({ media: [video.id], scheduledAt: at }));
   await w.settle(3);
   w.set(at + 4 * MINUTE);
-  await w.settle(3);
+  await w.settle(3, 31_000);
   assert.equal(getPost(w.db, 1).state, 'published');
   assert.equal(youtubeStatus(w.db, w.config).audited, true, 'a video that went public shows the project is audited');
   assert.equal(accounts(w.db).find((a) => a.platform === 'youtube')!.audited, true);
@@ -198,7 +204,9 @@ test('the Google sign-in is renewed by itself, and one that has ended asks to co
   const at = w.clock() + 3 * HOUR;
   w.set(w.clock() + 2 * HOUR);
   w.schedule(w.draft({ media: [video.id], scheduledAt: at + 2 * HOUR }));
-  await w.settle(3);
+  await w.settle(2);
+  w.set(at + 2 * HOUR + 1000);
+  await w.settle(3, 31_000);
   assert.equal(w.yt.state.refreshes, 1, 'renewed, because the hour had passed');
   assert.equal(w.yt.state.videos.size, 1);
 
@@ -207,7 +215,9 @@ test('the Google sign-in is renewed by itself, and one that has ended asks to co
   ended.yt.state.revoked = true;
   ended.set(ended.clock() + 2 * HOUR);
   ended.schedule(ended.draft({ media: [clip.id], scheduledAt: ended.clock() + 2 * HOUR }));
-  await ended.settle(4);
+  await ended.settle(2);
+  ended.set(ended.clock() + 2 * HOUR + 1000);
+  await ended.settle(4, 31_000);
   assert.equal(getPost(ended.db, 1).state, 'failed');
   assert.match(getPost(ended.db, 1).results[0]!.error, /Testing/);
   assert.ok(accounts(ended.db).find((a) => a.platform === 'youtube')!.needsReactivation);
@@ -218,29 +228,35 @@ test('a daily limit waits and tries again, and an upload address that is not Goo
   const video = await w.tall();
   w.yt.faults.push({ on: '/upload/youtube/v3/videos', status: 403, reason: 'quotaExceeded' });
   w.schedule(w.draft({ media: [video.id] }));
-  await w.settle(3);
+  await w.settle(2);
+  w.set(w.clock() + 2 * HOUR + 1000);
+  await w.settle(3, 31_000);
   assert.equal(getPost(w.db, 1).state, 'scheduled', 'still waiting, not failed');
   assert.equal(w.yt.state.videos.size, 0);
-  await w.settle(3, 40 * MINUTE);
-  assert.equal(w.yt.state.videos.size, 1, 'tried again later');
+  await w.settle(7, 6 * MINUTE);
+  // Nothing is held on YouTube any more, so a limit that lasts past the time ends as a failure, never as a silent miss.
+  assert.equal(getPost(w.db, 1).state, 'failed');
+  assert.equal(w.yt.state.videos.size, 0);
 
   const strange = await world(t);
   strange.yt.state.foreignSession = true;
   const clip = await strange.tall();
   strange.schedule(strange.draft({ media: [clip.id] }));
+  await strange.settle(2);
+  strange.set(strange.clock() + 2 * HOUR + 1000);
   await strange.settle(8, 5 * MINUTE);
   assert.equal(strange.yt.state.videos.size, 0);
   assert.equal(strange.yt.calls.filter((c) => c.method === 'PUT').length, 0, 'the video and the token went nowhere else');
 });
 
-test('cancelling takes the scheduled video off YouTube, and disconnecting holds what is waiting', async (t) => {
+test('cancelling needs nothing from YouTube, and disconnecting holds what is waiting', async (t) => {
   const w = await world(t);
   const video = await w.tall();
   w.schedule(w.draft({ media: [video.id] }));
   await w.settle(3);
   await cancelPost(w.db, 1, null, 't', { box: w.box, config: w.config });
   assert.equal(getPost(w.db, 1).state, 'cancelled');
-  assert.equal(w.yt.state.deleted.length, 1);
+  assert.equal(w.yt.state.deleted.length, 0);
   assert.equal(w.yt.state.videos.size, 0);
   const second = await w.add(sampleMp4({ seconds: 9, width: 720, height: 1280 }), 'two.mp4');
   w.schedule(w.draft({ media: [second.id], content: 'Second', scheduledAt: w.clock() + 5 * HOUR }));
@@ -249,32 +265,9 @@ test('cancelling takes the scheduled video off YouTube, and disconnecting holds 
   assert.equal(getPost(w.db, 2).state, 'held');
 });
 
-test('the wide permission to take a video back is asked for only when switched on', async (t) => {
+test('the sign-in asks Google only to upload and read', async (t) => {
   const w = await world(t, { live: false });
-  const scope = () => new URL(startYoutubeLogin(w.db, w.config, w.clock())).searchParams.get('scope');
-  assert.equal(youtubeStatus(w.db, w.config).takeBack, false, 'off by default');
-  assert.equal(scope(), 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly');
-  setYoutubeTakeBack(w.db, true, 't');
-  assert.equal(youtubeStatus(w.db, w.config).takeBack, true);
-  assert.equal(scope(), 'https://www.googleapis.com/auth/youtube');
-  setYoutubeTakeBack(w.db, false, 't');
-  assert.match(scope()!, /youtube\.upload/);
-});
-
-test('a sign-in too narrow to take a video back says what to do, and changes nothing', async (t) => {
-  const w = await world(t);
-  const video = await w.tall();
-  w.schedule(w.draft({ media: [video.id] }));
-  await w.settle(3);
-  assert.equal(w.yt.state.videos.size, 1, 'the video is waiting on YouTube');
-  w.yt.faults.push({ on: '/youtube/v3/videos', status: 403, reason: 'insufficientPermissions', message: 'Request had insufficient authentication scopes.' });
-  await assert.rejects(cancelPost(w.db, 1, null, 't', { box: w.box, config: w.config }), /Let Shoutfetti take videos back/);
-  assert.notEqual(getPost(w.db, 1).state, 'cancelled', 'not cancelled while the video is still out there');
-  assert.equal(w.yt.state.videos.size, 1);
-  // With the permission in place, cancelling works.
-  await cancelPost(w.db, 1, null, 't', { box: w.box, config: w.config });
-  assert.equal(getPost(w.db, 1).state, 'cancelled');
-  assert.equal(w.yt.state.videos.size, 0);
+  assert.equal(new URL(startYoutubeLogin(w.db, w.config, w.clock())).searchParams.get('scope'), 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly');
 });
 
 test('only a signed-in passkey session may change the app or sign in, and the way back is checked by its state', async (t) => {
@@ -288,8 +281,6 @@ test('only a signed-in passkey session may change the app or sign in, and the wa
   assert.equal((await call('PUT', '/api/social/youtube/app')).status, 401);
   assert.equal((await call('POST', '/api/social/youtube/login')).status, 401);
   assert.equal((await call('DELETE', '/api/social/youtube')).status, 401);
-  assert.equal((await call('PUT', '/api/social/youtube/take-back')).status, 401);
-  assert.equal(youtubeStatus(w.db, w.config).takeBack, false);
   assert.equal((await call('GET', '/api/social/youtube/callback?code=c&state=forged')).status, 200);
   assert.match(socialStatus(w.db, w.config).youtube.problem, /too old or was not started/);
 });

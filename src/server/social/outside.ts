@@ -24,8 +24,13 @@ interface Item {
   at: number;
   /** SmartPost's addresses for the files. */
   media: string[];
-  destinations: Array<{ accountId: number; name: string; accountType: string; status: string; url: string; error: string }>;
+  destinations: Array<{
+    accountId: number; name: string; accountType: string; status: string; url: string; error: string;
+    /** The choices SmartPost reports for this account (its own words, YouTube title and so on), when it says. */
+    settings: Record<string, unknown>;
+  }>;
 }
+const SETTINGS = ['messageOverride', 'isStory', 'youTubeTitle', 'youTubeMadeForKids', 'youTubeCategory', 'youTubePrivacy'] as const;
 interface Kept { items: Item[]; checkedAt: number; olderLeftOut: boolean }
 
 /** A time without a zone is read as UTC, not as this computer's own time. */
@@ -44,6 +49,7 @@ function keep(post: RemotePost & { mediaUrls?: unknown[] }): Item[] {
       accountId: Number(d.connectedAccountId), name: String(d.name ?? ''), accountType: String(d.accountType ?? ''),
       status: String(d.status ?? ''), url: /^https:\/\//.test(d.publishedUrl ?? '') ? String(d.publishedUrl) : '',
       error: String(d.error ?? d.errorCode ?? '').slice(0, 300),
+      settings: Object.fromEntries(SETTINGS.filter((k) => d[k] !== undefined && d[k] !== null).map((k) => [k, d[k]])),
     })),
   }];
 }
@@ -120,7 +126,7 @@ export async function outsidePosts(db: DB, box: SecretBox, config: Config, at: n
   if (connected) {
     const tried = read(db, 'outsideTried', 0);
     // A list saved by an older version has no file addresses, so it is read again at once.
-    const old = read<Kept | null>(db, 'outside', null)?.items.some((p) => !p.media) ?? false;
+    const old = read<Kept | null>(db, 'outside', null)?.items.some((p) => !p.media || p.destinations.some((d) => !d.settings)) ?? false;
     const due = (old || at - tried >= (force ? FORCED_GAP_MS : FRESH_MS)) && at >= read(db, 'outsideWait', 0);
     let current = running.get(db);
     if (!current && due) {

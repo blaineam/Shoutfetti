@@ -17,7 +17,7 @@ import * as posts from './posts.ts';
 import { checkInstagram, directAccounts, directToken, disconnectInstagram, disconnectMeta, finishInstagramLogin, finishLogin, markReconnect, metaClient, saveInstagramApp, saveMetaApp, startInstagramLogin, startLogin } from './meta-accounts.ts';
 import { connectHaven, disconnectHaven, refreshHaven } from './haven-accounts.ts';
 import { disconnectTiktok, finishTiktokLogin, saveTiktokApp, startTiktokLogin } from './tiktok-accounts.ts';
-import { disconnectYoutube, finishYoutubeLogin, saveYoutubeApp, setYoutubeTakeBack, startYoutubeLogin } from './youtube-accounts.ts';
+import { disconnectYoutube, finishYoutubeLogin, saveYoutubeApp, startYoutubeLogin } from './youtube-accounts.ts';
 import { disconnectX, finishXLogin, saveXApp, startXLogin } from './x-accounts.ts';
 import { connect, disconnect, refreshAccounts, setAutoFill, setSlotLimit, setSocialLive, smartpost, socialStatus, write } from './settings.ts';
 import { SocialError } from './smartpost.ts';
@@ -195,11 +195,6 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
   app.put('/api/social/youtube/app', async (c) => {
     const who = needSession(c);
     saveYoutubeApp(db, box, await body(c), who.actor);
-    return c.json(status());
-  });
-  app.put('/api/social/youtube/take-back', async (c) => {
-    const who = needSession(c);
-    setYoutubeTakeBack(db, Boolean((await body<{ on?: boolean }>(c)).on), who.actor);
     return c.json(status());
   });
   app.post('/api/social/youtube/login', (c) => {

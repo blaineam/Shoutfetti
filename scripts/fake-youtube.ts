@@ -19,7 +19,7 @@ export async function startFakeYoutube() {
     revoked: false,
     /** A project Google has not audited: every video stays private. */
     locked: false,
-    videos: new Map<string, { publishAt: number; meta: any; bytes: number }>(),
+    videos: new Map<string, { meta: any; bytes: number }>(),
     sessions: new Map<string, { size: number; received: number; meta: any; videoId: string }>(),
     deleted: [] as string[],
     /** Break the connection partway through the first upload. */
@@ -101,7 +101,7 @@ export async function startFakeYoutube() {
       if (!session) return fail(404);
       const range = String(request.headers['content-range'] ?? '');
       const complete = () => {
-        state.videos.set(session.videoId, { publishAt: Date.parse(session.meta.status.publishAt), meta: session.meta, bytes: session.received });
+        state.videos.set(session.videoId, { meta: session.meta, bytes: session.received });
         return { id: session.videoId, status: session.meta.status };
       };
       // "How much arrived?"
@@ -126,7 +126,7 @@ export async function startFakeYoutube() {
     if (url.pathname === '/youtube/v3/videos' && request.method === 'GET') {
       const video = state.videos.get(fields.id ?? '');
       if (!video) return send(200, { items: [] });
-      const live = !state.locked && video.publishAt <= state.now;
+      const live = !state.locked && video.meta.status.privacyStatus === 'public';
       return send(200, { items: [{ id: fields.id, status: { privacyStatus: live ? 'public' : 'private', uploadStatus: 'processed' } }] });
     }
     if (url.pathname === '/youtube/v3/videos' && request.method === 'DELETE') {

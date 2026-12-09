@@ -19,7 +19,7 @@ export function YouTubeConnect({ status, reload }: { status: SocialStatus; reloa
       <h2>{t('YouTube, directly')}</h2>
       <ErrorNote>{error}</ErrorNote>
       {youtube.problem && <div className="notice bad">{tm(youtube.problem)}</div>}
-      <p className="muted">{t('Upload videos and Shorts to your channel without SmartPost, using a Google Cloud app of your own. YouTube publishes each video at its time, even if this computer is off.')}</p>
+      <p className="muted">{t('Upload videos and Shorts to your channel without SmartPost, using a Google Cloud app of your own. Shoutfetti uploads each video at its time, so keep it running.')}</p>
       <p className="muted">{youtube.audited
         ? t('A video went public at its time, so Google has audited this app.')
         : t('Important: until Google audits your app, YouTube keeps every upload private. Read the YouTube guide first.')}</p>
@@ -40,11 +40,6 @@ export function YouTubeConnect({ status, reload }: { status: SocialStatus; reloa
           })}>{youtube.connected ? t('Connect again with Google') : t('Log in with Google')}</button>
         </p>
       </form>
-      <label className="check">
-        <input type="checkbox" checked={youtube.takeBack} disabled={busy} onChange={(e) => void act(() => api('/api/social/youtube/take-back', 'PUT', { on: e.target.checked }))} />
-        {t('Let Shoutfetti take videos back')}
-      </label>
-      <p className="muted">{t('Needed to move or cancel a post once its video is on YouTube. It asks Google for wider access, so it is off unless you turn it on; connect again with Google afterwards.')}</p>
       {youtube.connected && (
         <p className="row">
           <span className="muted">{t('Connected to {channel}.', { channel: youtube.channel })}</span>

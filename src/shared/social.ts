@@ -126,6 +126,43 @@ export interface OutsidePosts {
   problem: string;
 }
 
+/** One post being moved out of SmartPost and into Shoutfetti's own direct accounts. */
+export interface MoveRow {
+  /** outside:<SmartPost number> or own:<Shoutfetti post number>. */
+  key: string;
+  kind: 'outside' | 'own';
+  scheduledAt: number;
+  content: string;
+  files: number;
+  routes: Array<{ platform: Platform; from: string; to: string }>;
+  titles: string[];
+  /** The numbers to cancel in SmartPost once the copy is confirmed. */
+  remoteIds: number[];
+  ownId: number | null;
+  draft: SocialDraft | null;
+  /** ready: can be scheduled. problem: cannot. copied: scheduled here, not yet confirmed. confirmed: safe to cancel in SmartPost. done: cancelled there. */
+  state: 'ready' | 'problem' | 'copied' | 'confirmed' | 'done';
+  postId: number | null;
+  problems: string[];
+  warnings: string[];
+  /** What X will bill for this post, in cents. */
+  cents: number;
+}
+
+export interface MovePlan {
+  phase: 'none' | 'reading' | 'ready' | 'moving' | 'cancelling';
+  done: number;
+  total: number;
+  createdAt: number;
+  /** What the person approved is exactly what is scheduled: a changed list has a new digest. */
+  digest: string;
+  problem: string;
+  notes: string[];
+  /** Posts in SmartPost that are left alone: already published, failed, or with a time that has passed. */
+  skipped: number;
+  rows: MoveRow[];
+}
+
 export interface PostCheck {
   /** These stop the post being scheduled. */
   problems: Array<{ accountId: number | null; message: string }>;
@@ -158,5 +195,5 @@ export interface SocialStatus {
   /** TikTok, connected straight to TikTok. Until TikTok audits the app, direct posts can only be private. */
   tiktok: { appSaved: boolean; clientKey: string; direct: boolean; drafts: boolean; connected: boolean; name: string; redirectUri: string; problem: string; canDirect: boolean; canDraft: boolean };
   /** YouTube, connected straight to Google. Uploads stay private until Google has audited the app. */
-  youtube: { appSaved: boolean; clientId: string; connected: boolean; channel: string; redirectUri: string; problem: string; takeBack: boolean; audited: boolean };
+  youtube: { appSaved: boolean; clientId: string; connected: boolean; channel: string; redirectUri: string; problem: string; audited: boolean };
 }
