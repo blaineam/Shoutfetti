@@ -1,0 +1,21 @@
+{
+  "open": "Shoutfetti öffnen",
+  "quit": "Shoutfetti beenden",
+  "launch_at_login": "Beim Anmelden starten",
+  "check_updates": "Nach Updates suchen …",
+  "open_data": "Meinen Datenordner zeigen",
+  "open_logs": "Den Protokollordner zeigen",
+  "asleep_note": "Beiträge, die fällig sind, während dieser Computer aus ist oder schläft, erscheinen als Verpasst. Ein Klick verschiebt sie.",
+  "missed_title": "Beiträge verpasst",
+  "missed_body": "{n} Beitrag/Beiträge waren fällig, als Shoutfetti nicht senden konnte. Öffnen Sie Shoutfetti und wählen Sie Verschieben.",
+  "locked_title": "Shoutfetti ist gesperrt",
+  "locked_body": "Bald ist ein Beitrag fällig. Öffnen Sie Shoutfetti und entsperren Sie es, damit er gesendet wird.",
+  "background_title": "Shoutfetti läuft weiter",
+  "background_body": "Es läuft in der Menüleiste weiter, damit geplante Beiträge gesendet werden. Wählen Sie im Menü „Beenden“, um es zu stoppen.",
+  "no_update": "Sie haben die neueste Version.",
+  "update_title": "Update bereit",
+  "update_body": "Shoutfetti {version} wurde geladen und wird beim nächsten Öffnen der App verwendet.",
+  "update_off": "Updates sind in diesem Build nicht eingerichtet.",
+  "crashed_title": "Shoutfetti wurde angehalten",
+  "crashed_body": "Der Server von Shoutfetti wurde unerwartet beendet und neu gestartet. Wenn das öfter passiert, sehen Sie im Protokollordner nach."
+}

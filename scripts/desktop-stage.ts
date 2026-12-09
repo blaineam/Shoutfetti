@@ -1,0 +1,74 @@
+// Gets everything the desktop app carries ready, for the computer it is run on (the installers are built on the system they are for):
+//   desktop/src-tauri/binaries/shoutfetti-node-<target>   the Node runtime, checked against Node's published checksums
+//   desktop/stage/app/                                    the server, the built web app and its production packages
+// Why Node and not a single executable: the server runs TypeScript directly on node:sqlite (built into Node 24), and sharp loads a
+// native library next to its package. Node's single-executable bundles cannot carry that library, and rewriting the server to a
+// bundler's runtime would put the reliable path (the same Node the Docker image uses) at risk. The cost is about 100 MB.
+import { createHash } from 'node:crypto';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { join, resolve } from 'node:path';
+
+const NODE = '24.14.0';
+const root = resolve(import.meta.dirname, '..');
+const desktop = join(root, 'desktop');
+const stage = join(desktop, 'stage');
+const bins = join(desktop, 'src-tauri', 'binaries');
+
+const arch = process.env.DESKTOP_ARCH ?? process.arch;
+const target = process.platform === 'darwin' && arch === 'arm64' ? { triple: 'aarch64-apple-darwin', node: 'darwin-arm64', ext: 'tar.gz', exe: '' }
+  : process.platform === 'win32' && arch === 'x64' ? { triple: 'x86_64-pc-windows-msvc', node: 'win-x64', ext: 'zip', exe: '.exe' }
+  : null;
+if (!target) throw new Error(`The desktop app is built for macOS on Apple silicon and Windows x64, not ${process.platform} ${arch}.`);
+
+function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = process.env): void {
+  const result = spawnSync(command, args, { cwd, stdio: 'inherit', env, shell: process.platform === 'win32' });
+  if (result.status !== 0) throw new Error(`${command} ${args.join(' ')} failed.`);
+}
+
+async function download(url: string): Promise<Buffer> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  return Buffer.from(await response.arrayBuffer());
+}
+
+async function nodeRuntime(): Promise<void> {
+  const out = join(bins, `shoutfetti-node-${target!.triple}${target!.exe}`);
+  mkdirSync(bins, { recursive: true });
+  if (existsSync(out) && existsSync(`${out}.version`) && readFileSync(`${out}.version`, 'utf8') === NODE) return;
+  const base = `https://nodejs.org/dist/v${NODE}`;
+  const name = `node-v${NODE}-${target!.node}.${target!.ext}`;
+  const sums = (await download(`${base}/SHASUMS256.txt`)).toString('utf8');
+  const want = sums.split('\n').find((l) => l.endsWith(`  ${name}`))?.split(' ')[0];
+  if (!want) throw new Error(`No checksum for ${name}.`);
+  const archive = await download(`${base}/${name}`);
+  if (createHash('sha256').update(archive).digest('hex') !== want) throw new Error(`${name} does not match Node's published checksum.`);
+  const work = join(stage, 'node-download');
+  rmSync(work, { recursive: true, force: true });
+  mkdirSync(work, { recursive: true });
+  const file = join(work, name);
+  writeFileSync(file, archive);
+  // bsdtar (macOS, and the one Windows ships) reads both kinds.
+  run('tar', ['-xf', file, '-C', work], work);
+  cpSync(join(work, name.replace(/\.(tar\.gz|zip)$/, ''), `${target!.exe ? 'node.exe' : 'bin/node'}`), out);
+  if (!target!.exe) chmodSync(out, 0o755);
+  writeFileSync(`${out}.version`, NODE);
+  rmSync(work, { recursive: true, force: true });
+}
+
+async function app(): Promise<void> {
+  const dir = join(stage, 'app');
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  if (!existsSync(join(root, 'web', 'dist', 'index.html'))) run('npm', ['run', 'build'], root);
+  for (const part of ['src', 'assets', 'i18n', 'package.json', 'package-lock.json']) cpSync(join(root, part), join(dir, part), { recursive: true });
+  cpSync(join(root, 'web', 'dist'), join(dir, 'web', 'dist'), { recursive: true });
+  // Only what the server needs, built for this system. The server's own source finds the web app at ../../web/dist.
+  run('npm', ['ci', '--omit=dev', '--no-audit', '--no-fund'], dir, { ...process.env, npm_config_cache: join(stage, '.npm-cache') });
+  // A packaged app is one version at a time; the tests, docs and maps are not carried.
+  rmSync(join(dir, 'package-lock.json'), { force: true });
+}
+
+await nodeRuntime();
+await app();
+console.log('Desktop app staged for', target.triple);

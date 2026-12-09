@@ -1,0 +1,21 @@
+{
+  "open": "Shoutfettiを開く",
+  "quit": "Shoutfettiを終了",
+  "launch_at_login": "サインイン時に起動",
+  "check_updates": "アップデートを確認…",
+  "open_data": "データフォルダを表示",
+  "open_logs": "ログフォルダを表示",
+  "asleep_note": "このコンピュータの電源が切れている間やスリープ中に予定時刻が来た投稿は「見逃し」と表示されます。1回の操作で移せます。",
+  "missed_title": "投稿を見逃しました",
+  "missed_body": "Shoutfettiが送信できない間に{n}件の投稿の時刻が過ぎました。Shoutfettiを開いて「移動」を押すと再設定できます。",
+  "locked_title": "Shoutfettiはロックされています",
+  "locked_body": "まもなく送信予定の投稿があります。Shoutfettiを開いてロックを解除してください。",
+  "background_title": "Shoutfettiは動作を続けています",
+  "background_body": "予約投稿を送るため、メニューバーで動作を続けます。止めるにはメニューから「終了」を選んでください。",
+  "no_update": "最新バージョンです。",
+  "update_title": "アップデートの準備ができました",
+  "update_body": "Shoutfetti {version} をダウンロードしました。次にアプリを開くときに使われます。",
+  "update_off": "このビルドではアップデートは設定されていません。",
+  "crashed_title": "Shoutfettiが停止しました",
+  "crashed_body": "Shoutfettiのサーバーが予期せず停止し、再起動しました。繰り返す場合はログフォルダを確認してください。"
+}

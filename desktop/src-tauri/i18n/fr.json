@@ -1,0 +1,21 @@
+{
+  "open": "Ouvrir Shoutfetti",
+  "quit": "Quitter Shoutfetti",
+  "launch_at_login": "Démarrer à l’ouverture de session",
+  "check_updates": "Rechercher des mises à jour…",
+  "open_data": "Afficher mon dossier de données",
+  "open_logs": "Afficher le dossier des journaux",
+  "asleep_note": "Les publications prévues quand l’ordinateur est éteint ou en veille apparaissent comme Manquées. Un clic les déplace.",
+  "missed_title": "Publications manquées",
+  "missed_body": "{n} publication(s) étaient prévues alors que Shoutfetti ne pouvait pas envoyer. Ouvrez Shoutfetti et appuyez sur Déplacer pour les reprogrammer.",
+  "locked_title": "Shoutfetti est verrouillé",
+  "locked_body": "Une publication arrive bientôt. Ouvrez Shoutfetti et déverrouillez-le pour qu’elle parte.",
+  "background_title": "Shoutfetti reste actif",
+  "background_body": "Il continue dans la barre des menus pour que les publications programmées partent. Choisissez Quitter dans son menu pour l’arrêter.",
+  "no_update": "Vous avez la dernière version.",
+  "update_title": "Mise à jour prête",
+  "update_body": "Shoutfetti {version} a été téléchargé et sera utilisé à la prochaine ouverture de l’app.",
+  "update_off": "Les mises à jour ne sont pas configurées dans cette version.",
+  "crashed_title": "Shoutfetti s’est arrêté",
+  "crashed_body": "Le serveur de Shoutfetti s’est arrêté de façon inattendue et a été relancé. Si cela se répète, consultez le dossier des journaux."
+}

@@ -1,0 +1,21 @@
+{
+  "open": "Shoutfetti 열기",
+  "quit": "Shoutfetti 종료",
+  "launch_at_login": "로그인할 때 시작",
+  "check_updates": "업데이트 확인…",
+  "open_data": "내 데이터 폴더 보기",
+  "open_logs": "로그 폴더 보기",
+  "asleep_note": "컴퓨터가 꺼져 있거나 잠자기 중일 때 예정 시각이 된 게시물은 ‘놓침’으로 표시됩니다. 한 번 눌러 옮길 수 있습니다.",
+  "missed_title": "놓친 게시물이 있습니다",
+  "missed_body": "Shoutfetti가 보낼 수 없는 동안 게시물 {n}개의 시간이 지났습니다. Shoutfetti를 열고 ‘이동’을 눌러 다시 예약하세요.",
+  "locked_title": "Shoutfetti가 잠겨 있습니다",
+  "locked_body": "곧 보낼 게시물이 있습니다. Shoutfetti를 열어 잠금을 해제하세요.",
+  "background_title": "Shoutfetti가 계속 실행 중입니다",
+  "background_body": "예약된 게시물이 나가도록 메뉴 막대에서 계속 실행됩니다. 멈추려면 메뉴에서 ‘종료’를 선택하세요.",
+  "no_update": "최신 버전입니다.",
+  "update_title": "업데이트 준비됨",
+  "update_body": "Shoutfetti {version}을(를) 다운로드했으며 다음에 앱을 열 때 사용됩니다.",
+  "update_off": "이 빌드에는 업데이트가 설정되어 있지 않습니다.",
+  "crashed_title": "Shoutfetti가 중지되었습니다",
+  "crashed_body": "Shoutfetti 서버가 예기치 않게 중지되어 다시 시작되었습니다. 계속되면 로그 폴더를 확인하세요."
+}

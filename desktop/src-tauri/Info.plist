@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSCameraUsageDescription</key><string>Shoutfetti uses the camera only when you choose to take a picture for a post or flyer.</string>
+  <key>NSPhotoLibraryUsageDescription</key><string>Shoutfetti reads a picture only when you choose one for a post or flyer.</string>
+</dict>
+</plist>

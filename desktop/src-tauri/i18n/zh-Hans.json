@@ -1,0 +1,21 @@
+{
+  "open": "打开 Shoutfetti",
+  "quit": "退出 Shoutfetti",
+  "launch_at_login": "登录时启动",
+  "check_updates": "检查更新…",
+  "open_data": "显示我的数据文件夹",
+  "open_logs": "显示日志文件夹",
+  "asleep_note": "电脑关机或休眠期间到期的帖子会显示为“错过”。点一下即可改期。",
+  "missed_title": "有帖子被错过",
+  "missed_body": "Shoutfetti 无法发送期间，有 {n} 条帖子到期。请打开 Shoutfetti 并点按“移动”重新安排。",
+  "locked_title": "Shoutfetti 已锁定",
+  "locked_body": "有帖子即将发送。请打开 Shoutfetti 并解锁，以便发送。",
+  "background_title": "Shoutfetti 仍在运行",
+  "background_body": "它会在菜单栏中继续运行，以便按时发送计划的帖子。要停止，请从菜单中选择“退出”。",
+  "no_update": "您已是最新版本。",
+  "update_title": "更新已就绪",
+  "update_body": "已下载 Shoutfetti {version}，下次打开应用时将使用。",
+  "update_off": "此版本未设置更新。",
+  "crashed_title": "Shoutfetti 已停止",
+  "crashed_body": "Shoutfetti 的服务器意外停止并已重新启动。如果反复出现，请查看日志文件夹。"
+}

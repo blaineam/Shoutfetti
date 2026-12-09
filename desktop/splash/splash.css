@@ -1,0 +1,2 @@
+html,body{height:100%;margin:0}body{display:grid;place-items:center;font:16px system-ui,sans-serif;background:#fff;color:#222}
+@media(prefers-color-scheme:dark){body{background:#1b1b1d;color:#eee}}main{text-align:center}h1{margin:.5rem 0}p{opacity:.7;max-width:26rem}

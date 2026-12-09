@@ -1,0 +1,21 @@
+{
+  "open": "Abrir o Shoutfetti",
+  "quit": "Sair do Shoutfetti",
+  "launch_at_login": "Iniciar ao entrar",
+  "check_updates": "Buscar atualizações…",
+  "open_data": "Mostrar minha pasta de dados",
+  "open_logs": "Mostrar a pasta de registros",
+  "asleep_note": "Posts que vencem com o computador desligado ou em repouso aparecem como Perdidos. Um toque os move.",
+  "missed_title": "Posts perdidos",
+  "missed_body": "{n} post(s) venceram quando o Shoutfetti não podia enviar. Abra o Shoutfetti e toque em Mover para reagendar.",
+  "locked_title": "O Shoutfetti está bloqueado",
+  "locked_body": "Um post vence em breve. Abra o Shoutfetti e desbloqueie para que ele seja enviado.",
+  "background_title": "O Shoutfetti continua em execução",
+  "background_body": "Ele continua na barra de menus para que os posts agendados saiam. Escolha Sair no menu para parar.",
+  "no_update": "Você está com a versão mais recente.",
+  "update_title": "Atualização pronta",
+  "update_body": "O Shoutfetti {version} foi baixado e será usado na próxima vez que você abrir o app.",
+  "update_off": "As atualizações não estão configuradas nesta versão.",
+  "crashed_title": "O Shoutfetti parou",
+  "crashed_body": "O servidor do Shoutfetti parou inesperadamente e foi reiniciado. Se isso continuar, veja a pasta de registros."
+}

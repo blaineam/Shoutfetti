@@ -1,0 +1,21 @@
+{
+  "open": "Open Shoutfetti",
+  "quit": "Quit Shoutfetti",
+  "launch_at_login": "Start when I sign in",
+  "check_updates": "Check for updates…",
+  "open_data": "Show my data folder",
+  "open_logs": "Show the log folder",
+  "asleep_note": "Posts due while this computer is off or asleep show as Missed. One press moves them.",
+  "missed_title": "Posts were missed",
+  "missed_body": "{n} post(s) came due while Shoutfetti could not send. Open Shoutfetti and press Move to reschedule.",
+  "locked_title": "Shoutfetti is locked",
+  "locked_body": "A post is due soon. Open Shoutfetti and unlock it so it can be sent.",
+  "background_title": "Shoutfetti is still running",
+  "background_body": "It keeps running in the menu bar so scheduled posts go out. Choose Quit from its menu to stop it.",
+  "no_update": "You have the newest version.",
+  "update_title": "Update ready",
+  "update_body": "Shoutfetti {version} was downloaded and will be used the next time you open the app.",
+  "update_off": "Updates are not set up in this build.",
+  "crashed_title": "Shoutfetti stopped",
+  "crashed_body": "Shoutfetti’s server stopped unexpectedly and was started again. If this keeps happening, see the log folder."
+}

@@ -1,0 +1,21 @@
+{
+  "open": "Abrir Shoutfetti",
+  "quit": "Salir de Shoutfetti",
+  "launch_at_login": "Iniciar al iniciar sesión",
+  "check_updates": "Buscar actualizaciones…",
+  "open_data": "Mostrar mi carpeta de datos",
+  "open_logs": "Mostrar la carpeta de registros",
+  "asleep_note": "Las publicaciones que vencen con el equipo apagado o en reposo aparecen como Perdidas. Un clic las mueve.",
+  "missed_title": "Publicaciones perdidas",
+  "missed_body": "{n} publicación(es) vencieron cuando Shoutfetti no pudo enviar. Abre Shoutfetti y pulsa Mover para reprogramarlas.",
+  "locked_title": "Shoutfetti está bloqueado",
+  "locked_body": "Una publicación vence pronto. Abre Shoutfetti y desbloquéalo para que se envíe.",
+  "background_title": "Shoutfetti sigue en marcha",
+  "background_body": "Sigue funcionando en la barra de menús para que salgan las publicaciones programadas. Elige Salir en su menú para detenerlo.",
+  "no_update": "Tienes la versión más reciente.",
+  "update_title": "Actualización lista",
+  "update_body": "Shoutfetti {version} se descargó y se usará la próxima vez que abras la app.",
+  "update_off": "Las actualizaciones no están configuradas en esta compilación.",
+  "crashed_title": "Shoutfetti se detuvo",
+  "crashed_body": "El servidor de Shoutfetti se detuvo de forma inesperada y se reinició. Si sigue ocurriendo, mira la carpeta de registros."
+}

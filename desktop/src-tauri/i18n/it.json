@@ -1,0 +1,21 @@
+{
+  "open": "Apri Shoutfetti",
+  "quit": "Esci da Shoutfetti",
+  "launch_at_login": "Avvia all’accesso",
+  "check_updates": "Cerca aggiornamenti…",
+  "open_data": "Mostra la mia cartella dati",
+  "open_logs": "Mostra la cartella dei registri",
+  "asleep_note": "I post in scadenza mentre il computer è spento o in stop risultano Persi. Un clic li sposta.",
+  "missed_title": "Post persi",
+  "missed_body": "{n} post sono scaduti mentre Shoutfetti non poteva inviare. Apri Shoutfetti e premi Sposta per riprogrammarli.",
+  "locked_title": "Shoutfetti è bloccato",
+  "locked_body": "Un post scade a breve. Apri Shoutfetti e sbloccalo perché venga inviato.",
+  "background_title": "Shoutfetti è ancora in esecuzione",
+  "background_body": "Resta attivo nella barra dei menu così i post programmati partono. Scegli Esci dal suo menu per fermarlo.",
+  "no_update": "Hai la versione più recente.",
+  "update_title": "Aggiornamento pronto",
+  "update_body": "Shoutfetti {version} è stato scaricato e sarà usato alla prossima apertura dell’app.",
+  "update_off": "Gli aggiornamenti non sono configurati in questa versione.",
+  "crashed_title": "Shoutfetti si è fermato",
+  "crashed_body": "Il server di Shoutfetti si è fermato in modo imprevisto ed è stato riavviato. Se succede ancora, guarda la cartella dei registri."
+}

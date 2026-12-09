@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-redirect-base"
+description = "Enables the set_redirect_base command without any pre-configured scope."
+commands.allow = ["set_redirect_base"]
+
+[[permission]]
+identifier = "deny-set-redirect-base"
+description = "Denies the set_redirect_base command without any pre-configured scope."
+commands.deny = ["set_redirect_base"]
