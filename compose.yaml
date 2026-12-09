@@ -8,11 +8,17 @@ services:
       TZ: ${TZ:-America/New_York}
     volumes:
       - data:/data
+    # The app needs no extra privileges: it runs as a normal user and listens on a high port.
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     # No ports are published: only the tunnel can reach the app.
 
   tunnel:
     image: cloudflare/cloudflared:latest
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Set the tunnel token from the Cloudflare dashboard in .env}
