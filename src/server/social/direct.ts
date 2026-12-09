@@ -28,6 +28,7 @@ import { markYoutubeReconnect, noteYoutubeAudit, youtubeClient, youtubeToken } f
 import type { Meta } from './meta.ts';
 import { gifToMp4 } from './convert.ts';
 import { getSocialMedia, mediaDir } from './media.ts';
+import { plainPath } from '../vault/storage.ts';
 import { getPost } from './posts.ts';
 import { checkPost } from './rules.ts';
 import { accounts, socialIsLive, write } from './settings.ts';
@@ -251,7 +252,7 @@ export class DirectPublisher {
   #files(row: Row) {
     return (JSON.parse(row.media) as number[]).map((id) => {
       const m = getSocialMedia(this.ctx.db, id);
-      return { ...m, path: join(mediaDir(this.ctx.config.dataDir), m.file) };
+      return { ...m, path: plainPath(join(mediaDir(this.ctx.config.dataDir), m.file)) };
     });
   }
 

@@ -1,8 +1,53 @@
 import { chmodSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import Database from 'better-sqlite3-multiple-ciphers';
 
-export type DB = DatabaseSync;
+type Value = null | number | bigint | string | Uint8Array;
+export type Row = Record<string, Value>;
+export interface Statement {
+  run(...params: unknown[]): { changes: number | bigint; lastInsertRowid: number | bigint };
+  get(...params: unknown[]): Row | undefined;
+  all(...params: unknown[]): Row[];
+}
+
+/**
+ * The database. SQLite with the page cipher built in (SQLite3 Multiple Ciphers, ChaCha20-Poly1305 on every page), so the file, its
+ * write-ahead log and its journal are encrypted as a whole and queries and search work as they always did. Without a key it is a plain
+ * database, which is only how an install that has not been protected yet runs.
+ */
+export class DB {
+  readonly #raw: Database.Database;
+  constructor(path: string, key: Buffer | null = null, readonly = false) {
+    this.#raw = new Database(path, { readonly });
+    if (key) {
+      this.#raw.pragma("cipher = 'chacha20'");
+      this.#raw.pragma(`key = "x'${key.toString('hex')}'"`);
+    }
+  }
+  /** Fails here, rather than later in some query, when the key is wrong or the file is not a database. */
+  check(): void {
+    this.#raw.prepare('SELECT count(*) FROM sqlite_master').get();
+  }
+  exec(sql: string): void {
+    this.#raw.exec(sql);
+  }
+  prepare(sql: string): Statement {
+    const statement = this.#raw.prepare(sql);
+    const bind = (params: unknown[]) => params.map((p) => (p instanceof Uint8Array && !Buffer.isBuffer(p) ? Buffer.from(p.buffer, p.byteOffset, p.byteLength) : p));
+    const returns = statement.reader;
+    return {
+      run: (...params) => statement.run(...bind(params)),
+      get: (...params) => (returns ? (statement.get(...bind(params)) as Row | undefined) : undefined),
+      all: (...params) => (returns ? (statement.all(...bind(params)) as Row[]) : []),
+    };
+  }
+  close(): void {
+    this.#raw.close();
+  }
+  get open(): boolean {
+    return this.#raw.open;
+  }
+}
 
 const MIGRATIONS = [
   `
@@ -380,20 +425,34 @@ const MIGRATIONS = [
   );
   CREATE TABLE chat_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `,
+  `
+  -- Secrets that used to be files beside the database (secrets.key, edge.key). Kept here so they sit inside the encrypted file.
+  CREATE TABLE vault_secrets (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+  `,
 ];
 
 export const DB_FILE = 'shoutfetti.db';
 /** How many schema versions this app knows. A database from a newer one cannot be read. */
 export const MIGRATIONS_COUNT = MIGRATIONS.length;
 
-export function openDb(dataDir: string | ':memory:', upTo = MIGRATIONS.length): DB {
+/**
+ * Opens (and brings up to date) the database in a folder. `key` is the database key from the vault; with it the file is encrypted,
+ * without it the file is plain. Temporary tables and sort spill stay in memory, so nothing readable is ever written beside the file.
+ */
+export function openDb(dataDir: string | ':memory:', upTo = MIGRATIONS.length, key: Buffer | null = null, file = DB_FILE): DB {
   let path = ':memory:';
   if (dataDir !== ':memory:') {
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
-    path = join(dataDir, DB_FILE);
+    path = join(dataDir, file);
   }
-  const db = new DatabaseSync(path);
-  db.exec('PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA busy_timeout = 5000;');
+  const db = new DB(path, key);
+  try {
+    db.check();
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+  db.exec('PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA busy_timeout = 5000; PRAGMA temp_store = MEMORY;');
   if (path !== ':memory:') {
     db.exec('PRAGMA journal_mode = WAL;');
     chmodSync(path, 0o600);

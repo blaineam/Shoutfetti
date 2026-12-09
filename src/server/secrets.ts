@@ -2,6 +2,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { DB } from './db.ts';
 import { UserError } from './normalize.ts';
 import { msg } from '../shared/i18n/core.ts';
 
@@ -21,6 +22,20 @@ export class SecretBox {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error; // another process made it first: use that one
     }
     return new SecretBox(Buffer.from(readFileSync(path, 'utf8').trim(), 'hex'));
+  }
+
+  /** The key lives inside the encrypted database (vault_secrets), never in a file beside it. */
+  static fromDb(db: DB): SecretBox {
+    const row = db.prepare("SELECT value FROM vault_secrets WHERE name = 'secrets.key'").get();
+    if (row) return new SecretBox(Buffer.from(String(row.value), 'hex'));
+    const key = randomBytes(32);
+    db.prepare("INSERT INTO vault_secrets (name, value) VALUES ('secrets.key', ?)").run(key.toString('hex'));
+    return new SecretBox(key);
+  }
+
+  /** For a move to another computer, which carries the key with the data. */
+  keyHex(): string {
+    return this.#key.toString('hex');
   }
 
   /** Uses another key from now on, after a move brings in logins sealed with it. */

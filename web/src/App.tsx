@@ -70,6 +70,7 @@ export function App() {
   const [texting, setTexting] = useState<TextingStatus | null>(null);
   const [mail, setMail] = useState<EmailStatus | null>(null);
   const [social, setSocial] = useState<SocialStatus | null>(null);
+  const [vault, setVault] = useState<{ state: string } | null>(null);
   const [chatUnread, setChatUnread] = useState(0);
   const chatSeen = useRef(0);
   const signedIn = status?.signedIn;
@@ -79,6 +80,7 @@ export function App() {
       api<TextingStatus>('/api/texting').then(setTexting, () => {});
       api<EmailStatus>('/api/email').then(setMail, () => {});
       api<SocialStatus>('/api/social').then(setSocial, () => {});
+      api<{ state: string } | null>('/api/vault').then(setVault, () => {});
       // Also tells the server a window is open, which is what makes visitors see "here" instead of "away".
       api<{ unread: number }>('/api/chat/status').then(({ unread }) => {
         // Newer than the last look: tell the owner, if they allowed it and are not looking at the screen already.
@@ -120,7 +122,14 @@ export function App() {
   );
 
   // What is real, shown on every screen, the setup guide included.
+  const unprotected = vault?.state === 'unprotected' && (
+    <div className="practice" role="alert">
+      {t('Your data is not encrypted: anyone who copies this computer’s disk can read it.')} <a href="#/settings">{t('Protect it in Settings')}</a>
+    </div>
+  );
   const banner = texting && mail && social && (
+    <>
+    {unprotected}
     <div className={`practice${live ? ' live' : ''}`}>
       {texting.simulated && t('SIMULATED CARRIER: nothing reaches a real phone. ')}
       {mail.simulated && t('SIMULATED MAIL SERVER: no email leaves this computer. ')}
@@ -135,6 +144,7 @@ export function App() {
       {!mail.live && mail.problem && ` ${tm(mail.problem)}`}
       {social.problem && ` ${tm(social.problem)}`}
     </div>
+    </>
   );
   if (page === 'setup') {
     // The guide has the screen to itself, with no menu to wander off into.

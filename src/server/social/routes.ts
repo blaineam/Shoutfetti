@@ -1,5 +1,5 @@
 // The social part of the API. Connecting and switching on need a passkey session, never a token.
-import { createReadStream, statSync } from 'node:fs';
+import { openStored } from '../vault/storage.ts';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import type { Context, Hono } from 'hono';
@@ -344,13 +344,15 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
     need(c, 'read');
     const media = getSocialMedia(db, id(c));
     const path = join(mediaDir(config.dataDir), media.file);
-    let size: number;
+    let stored: ReturnType<typeof openStored>;
     try {
-      size = statSync(path).size;
-    } catch {
-      throw new UserError(msg('This file is missing. Add it again.'), 404);
+      stored = openStored(path);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new UserError(msg('This file is missing. Add it again.'), 404);
+      throw error;
     }
-    const headers: Record<string, string> = { 'Content-Type': media.mime, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=3600' };
+    const size = stored.size;
+    const headers: Record<string, string> = { 'Content-Type': media.mime, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, no-store' };
     const range = c.req.header('range')?.match(/^bytes=(\d*)-(\d*)$/);
     let start = 0;
     let end = size - 1;
@@ -361,7 +363,7 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
       headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
     }
     headers['Content-Length'] = String(end - start + 1);
-    return c.body(Readable.toWeb(createReadStream(path, { start, end })) as ReadableStream, headers['Content-Range'] ? 206 : 200, headers);
+    return c.body(Readable.toWeb(stored.stream(start, end)) as ReadableStream, headers['Content-Range'] ? 206 : 200, headers);
   });
 
   app.get('/api/social/posts', (c) => {

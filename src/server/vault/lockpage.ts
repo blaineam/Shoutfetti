@@ -1,0 +1,125 @@
+// The page shown while Shoutfetti is locked, being set up, or being protected. Plain HTML and a small script, with no dependence on the
+// web app (which is only served once there is data to open), written in the visitor's language.
+import { msg, type Language } from '../../shared/i18n/core.ts';
+import { trUi } from '../i18n.ts';
+import type { State, VaultStatus } from '../runtime.ts';
+
+/** Every phrase the page and its script use, so the translation files and the script see the same list. */
+function words(language: Language): Record<string, string> {
+  const say = (key: string) => trUi(language, key);
+  return {
+    unlock: say(msg('Unlock')),
+    passphrase: say(msg('Passphrase')),
+    recoveryKey: say(msg('Use the recovery key instead')),
+    recoveryLabel: say(msg('Recovery key')),
+    usePassphrase: say(msg('Use the passphrase instead')),
+    keyFile: say(msg('Use a key file')),
+    working: say(msg('Working…')),
+    saved: say(msg('I have stored the recovery key somewhere safe, away from this computer')),
+    recoveryTitle: say(msg('Your recovery key')),
+    recoveryHelp: say(msg('This is the only other way to open your data. Shoutfetti cannot show it again. Print it or write it down and keep it somewhere safe that is not this computer. If you lose both the passphrase and this key, your data is gone for good and nobody can get it back.')),
+    print: say(msg('Print')),
+    done: say(msg('Continue')),
+    again: say(msg('Type the passphrase again')),
+    mismatch: say(msg('The two do not match.')),
+    code: say(msg('Setup code')),
+    setCreate: say(msg('Protect my data')),
+    skip: say(msg('Continue without encryption')),
+    skipWarning: say(msg('Without encryption, anyone who copies this computer’s disk can read your contacts, messages and files. Continue anyway?')),
+    resume: say(msg('Finish protecting')),
+    failed: say(msg('That did not work.')),
+  };
+}
+
+const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+export function lockPage({ state, language, status }: { state: State; language: Language; status: VaultStatus }): string {
+  const say = (key: string) => escape(trUi(language, key));
+  const w = words(language);
+  const titles: Record<string, [string, string]> = {
+    locked: [msg('Shoutfetti is locked'), msg('Your data is encrypted. Enter your passphrase to open it. Scheduled posts and messages wait until you do.')],
+    fresh: [msg('Protect your data'), msg('Choose a passphrase. Everything Shoutfetti stores is encrypted with a key that only this passphrase (or your recovery key) can open. It is never kept on this computer.')],
+    interrupted: [msg('Protecting your data was interrupted'), msg('Enter your passphrase to finish. Nothing was lost.')],
+    migrating: [msg('Protecting your data'), msg('Shoutfetti is encrypting everything it stores and checking each piece. This can take a few minutes. Leave this page open.')],
+  };
+  const [title, lead] = titles[state] ?? titles.locked!;
+  const overdue = status.nextDue !== null && status.nextDue <= Date.now();
+  const form = state === 'locked' ? `
+    <form id="unlock" autocomplete="off">
+      <label id="l-pass">${say(msg('Passphrase'))}<input type="password" id="pass" autocomplete="current-password" autofocus></label>
+      <label id="l-rec" hidden>${say(msg('Recovery key'))}<input type="text" id="rec" autocomplete="off" spellcheck="false"></label>
+      <button type="submit" id="go">${say(msg('Unlock'))}</button>
+      <p class="links"><a href="#" id="toggle">${say(msg('Use the recovery key instead'))}</a> · <a href="#" id="file">${say(msg('Use a key file'))}</a><input type="file" id="keyfile" hidden></p>
+    </form>` : state === 'fresh' ? `
+    <form id="setup" autocomplete="off">
+      <label>${say(msg('Setup code'))}<input type="text" id="code" autocomplete="off" inputmode="numeric"></label>
+      <label>${say(msg('Passphrase'))}<input type="password" id="pass" autocomplete="new-password"></label>
+      <label>${say(msg('Type the passphrase again'))}<input type="password" id="pass2" autocomplete="new-password"></label>
+      <button type="submit" id="go">${say(msg('Protect my data'))}</button>
+      <p class="links"><a href="#" id="skip">${say(msg('Continue without encryption'))}</a></p>
+    </form>` : state === 'interrupted' ? `
+    <form id="resume" autocomplete="off">
+      <label>${say(msg('Passphrase'))}<input type="password" id="pass" autocomplete="current-password" autofocus></label>
+      <button type="submit" id="go">${say(msg('Finish protecting'))}</button>
+    </form>` : '<div id="progress" class="bar"><div></div></div>';
+  const notice = state === 'locked' && overdue
+    ? `<p class="warn">${say(msg('Something was due while Shoutfetti was locked. It will be handled as soon as you unlock.'))}</p>` : '';
+  const error = state === 'interrupted' && status.error ? `<p class="warn">${escape(status.error)}</p>` : '';
+  return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${escape(trUi(language, title))}</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f1fa;color:#1d1830}
+@media(prefers-color-scheme:dark){body{background:#17142a;color:#eeeaf8}input{background:#221e3b;color:#fff;border-color:#443f68}}
+main{width:min(26rem,92vw);padding:2rem;border-radius:1rem;box-shadow:0 8px 40px #0002;background:color-mix(in srgb,Canvas 92%,transparent)}
+h1{font-size:1.4rem;margin:.2rem 0 .6rem}p{line-height:1.45}label{display:block;margin:.8rem 0;font-size:.9rem}
+input[type=password],input[type=text]{display:block;width:100%;box-sizing:border-box;margin-top:.3rem;padding:.65rem;font-size:1rem;border:1px solid #bbb;border-radius:.5rem}
+button{width:100%;padding:.75rem;font-size:1rem;border:0;border-radius:.5rem;background:#6a3df0;color:#fff;cursor:pointer;margin-top:.4rem}
+button:disabled{opacity:.6}.links{font-size:.85rem;text-align:center}.warn{background:#ffe6e0;color:#7a1a05;padding:.6rem;border-radius:.5rem;font-size:.9rem}
+.err{color:#c0270a;min-height:1.3em;font-size:.9rem}.bar{height:.6rem;background:#8883;border-radius:1rem;overflow:hidden}.bar div{height:100%;width:0;background:#6a3df0;transition:width .4s}
+pre{font-size:1.05rem;white-space:pre-wrap;word-break:break-all;background:#8881;padding:.8rem;border-radius:.5rem;user-select:all}
+</style></head><body data-state="${state}"><main>
+<h1>${escape(trUi(language, title))}</h1><p>${escape(trUi(language, lead))}</p>${notice}${error}
+${form}<p class="err" id="err" role="alert"></p><div id="after"></div>
+<script type="application/json" id="words">${JSON.stringify(w).replace(/</g, '\\u003c')}</script>
+<script src="/api/vault/lock.js"></script></main></body></html>`;
+}
+
+/** The page's script. Served from the app's own address, which the page's security policy allows. */
+export function lockScript(): string {
+  return `(()=>{
+const W=JSON.parse(document.getElementById('words').textContent);
+const $=(id)=>document.getElementById(id);
+const state=document.body.dataset.state;
+const err=(t)=>{$('err').textContent=t||''};
+const post=async(url,body)=>{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||W.failed);return j};
+const busy=(on)=>{const b=$('go');if(b){b.disabled=on;}};
+if(state==='locked'){
+  let keyfile=null,useRec=false;
+  $('toggle').onclick=(e)=>{e.preventDefault();useRec=!useRec;$('l-pass').hidden=useRec;$('l-rec').hidden=!useRec;$('toggle').textContent=useRec?W.usePassphrase:W.recoveryKey;};
+  $('file').onclick=(e)=>{e.preventDefault();$('keyfile').click();};
+  $('keyfile').onchange=async()=>{const f=$('keyfile').files[0];if(!f)return;const buf=new Uint8Array(await f.arrayBuffer());let s='';buf.forEach(b=>s+=String.fromCharCode(b));keyfile=btoa(s);$('unlock').requestSubmit();};
+  $('unlock').onsubmit=async(e)=>{e.preventDefault();err('');busy(true);try{
+    await post('/api/vault/unlock',keyfile?{keyfile}:useRec?{recovery:$('rec').value}:{passphrase:$('pass').value});location.reload();
+  }catch(x){err(x.message);keyfile=null;busy(false)}};
+}else if(state==='interrupted'){
+  $('resume').onsubmit=async(e)=>{e.preventDefault();err('');busy(true);try{await post('/api/vault/resume',{passphrase:$('pass').value});location.reload();}catch(x){err(x.message);busy(false)}};
+}else if(state==='fresh'){
+  const code=()=>$('code').value;
+  $('skip').onclick=async(e)=>{e.preventDefault();if(!confirm(W.skipWarning))return;err('');try{await post('/api/vault/setup',{skip:true,code:code()});location.reload();}catch(x){err(x.message)}};
+  $('setup').onsubmit=async(e)=>{e.preventDefault();err('');if($('pass').value!==$('pass2').value){err(W.mismatch);return}busy(true);try{
+    const r=await post('/api/vault/setup',{passphrase:$('pass').value,code:code()});
+    $('setup').hidden=true;const a=$('after');
+    a.innerHTML='<h2></h2><p></p><pre></pre><label><input type="checkbox" id="ok"> <span></span></label><button id="print" type="button"></button><button id="next" type="button" disabled></button>';
+    a.querySelector('h2').textContent=W.recoveryTitle;a.querySelector('p').textContent=W.recoveryHelp;a.querySelector('pre').textContent=r.recoveryKey;
+    a.querySelector('label span').textContent=W.saved;$('print').textContent=W.print;$('next').textContent=W.done;
+    $('ok').onchange=()=>{$('next').disabled=!$('ok').checked};$('print').onclick=()=>window.print();$('next').onclick=()=>location.reload();
+  }catch(x){err(x.message);busy(false)}};
+}else if(state==='migrating'){
+  const tick=async()=>{try{const s=await (await fetch('/api/vault/status')).json();
+    if(s.state!=='migrating'){location.reload();return}
+    const p=s.progress;if(p){const pct=p.phase==='done'?100:Math.min(99,Math.round(100*p.done/Math.max(1,p.total)));document.querySelector('.bar div').style.width=pct+'%';}
+  }catch{}setTimeout(tick,1500)};tick();
+}
+})();`;
+}

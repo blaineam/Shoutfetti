@@ -19,6 +19,10 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { audit, type DB, openDb, MIGRATIONS_COUNT, transaction } from './db.ts';
+import { copyOut } from './vault/encrypt.ts';
+import { encryptor } from './vault/files.ts';
+import { readKeystore } from './vault/keystore.ts';
+import { encrypting, fileKey, openStored, scratchDir, wipeFile } from './vault/storage.ts';
 import { createBackup, prepareRestored, readCarriedFrom } from './backup.ts';
 import { readEdgeKey } from './config.ts';
 import { mediaDir } from './social/media.ts';
@@ -39,7 +43,7 @@ const MAX_ENTRIES = 200_000;
 const MAX_MANIFEST = 64 * 1024;
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$/;
 /** What a move never copies in: this instance's own way of signing in, and its own history of what was done. */
-const KEEP = new Set(['passkeys', 'sessions', 'challenges', 'one_time_codes', 'api_tokens', 'audit']);
+const KEEP = new Set(['passkeys', 'sessions', 'challenges', 'one_time_codes', 'api_tokens', 'audit', 'vault_secrets']);
 /** What the Worker was told, remembered so it would not be told twice. Cleared, so the Worker this one uses is told again. */
 const FORGET_TEXTING = ['cloudSetupHash', 'cloudSetupMode', 'cloudReady', 'cloudAvailable', 'cloudProblem', 'workerVersion'];
 const FORGET_EMAIL = ['cloudSetupHash', 'cloudReady', 'cloudAvailable', 'cloudProblem'];
@@ -96,6 +100,8 @@ export interface Part {
   size: number;
   /** A file to read, or the bytes themselves. */
   from: string | Buffer;
+  /** A social media file: read through the vault, so an encrypted one is sent as the picture or video it holds. */
+  stored?: boolean;
 }
 
 function mediaFiles(dataDir: string): Array<{ name: string; size: number; path: string }> {
@@ -103,20 +109,29 @@ function mediaFiles(dataDir: string): Array<{ name: string; size: number; path: 
   if (!existsSync(folder)) return [];
   return readdirSync(folder)
     .filter((name) => SAFE_NAME.test(name) && !name.endsWith('.part'))
-    .map((name) => ({ name, path: join(folder, name), size: statSync(join(folder, name)).size }));
+    .map((name) => ({ name, path: join(folder, name), size: openStored(join(folder, name)).size }));
 }
+
+/** The secrets that, on a protected install, live in the encrypted database instead of in files beside it. */
+const secretOf = (db: DB, name: string): string | null => {
+  try {
+    return String(db.prepare('SELECT value FROM vault_secrets WHERE name = ?').get(name)?.value ?? '') || null;
+  } catch {
+    return null;
+  }
+};
 
 /** What a move would carry, for the screen to show before anyone chooses. */
 export function describeInstance(db: DB, dataDir: string) {
   const media = mediaFiles(dataDir);
   const database = statSync(join(dataDir, 'shoutfetti.db')).size;
-  return { counts: countsOf(db), databaseBytes: database, mediaFiles: media.length, mediaBytes: media.reduce((sum, f) => sum + f.size, 0), worker: workerOf(dataDir) };
+  return { counts: countsOf(db), databaseBytes: database, mediaFiles: media.length, mediaBytes: media.reduce((sum, f) => sum + f.size, 0), worker: workerOf(dataDir, db) };
 }
 
-function workerOf(dataDir: string): string | null {
+function workerOf(dataDir: string, db: DB): string | null {
   try {
     const url = (JSON.parse(readFileSync(join(dataDir, 'config.json'), 'utf8')) as { edge?: { url?: string } }).edge?.url;
-    return url && readEdgeKey(dataDir) ? url : null;
+    return url && (encrypting() ? secretOf(db, 'edge.key') : readEdgeKey(dataDir)) ? url : null;
   } catch {
     return null;
   }
@@ -136,12 +151,21 @@ export interface Export {
  */
 export function exportMigration(db: DB, dataDir: string, origin: string, passphrase: string, includeMedia: boolean): Export {
   checkPassphrase(passphrase);
-  const snapshot = join(dataDir, `${STAGE_PREFIX}snapshot-${randomBytes(6).toString('hex')}.db`);
-  db.prepare('VACUUM INTO ?').run(snapshot);
-  const cleanup = () => { for (const suffix of ['', '-wal', '-shm']) rmSync(snapshot + suffix, { force: true }); };
+  // On a protected install the snapshot is made as a plain database in scratch (memory where there is a place for that), because the
+  // other computer has its own keys. It is wiped as soon as the file has been read.
+  const snapshot = encrypting() ? join(scratchDir(), `${STAGE_PREFIX}snapshot-${randomBytes(6).toString('hex')}.db`) : join(dataDir, `${STAGE_PREFIX}snapshot-${randomBytes(6).toString('hex')}.db`);
+  if (encrypting()) {
+    const fresh = openDb(scratchDir(), MIGRATIONS_COUNT, null, snapshot.split('/').pop());
+    fresh.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+    fresh.close();
+    copyOut(db, snapshot, ['vault_secrets']);
+  } else {
+    db.prepare('VACUUM INTO ?').run(snapshot);
+  }
+  const cleanup = () => { for (const suffix of ['', '-wal', '-shm']) wipeFile(snapshot + suffix); };
   try {
     const media = includeMedia ? mediaFiles(dataDir) : [];
-    const worker = workerOf(dataDir);
+    const worker = workerOf(dataDir, db);
     const manifest: Manifest = {
       format: 1, createdAt: new Date().toISOString(), schema: MIGRATIONS_COUNT, origin, includesMedia: includeMedia,
       mediaFiles: media.length, mediaBytes: media.reduce((sum, f) => sum + f.size, 0), worker, counts: countsOf(db),
@@ -149,13 +173,13 @@ export function exportMigration(db: DB, dataDir: string, origin: string, passphr
     const parts: Part[] = [
       { name: 'manifest.json', size: 0, from: Buffer.from(JSON.stringify(manifest)) },
       { name: 'shoutfetti.db', size: statSync(snapshot).size, from: snapshot },
-      { name: 'secrets.key', size: 0, from: readFileSync(join(dataDir, 'secrets.key')) },
+      { name: 'secrets.key', size: 0, from: encrypting() ? Buffer.from(`${secretOf(db, 'secrets.key')}\n`) : readFileSync(join(dataDir, 'secrets.key')) },
     ];
     if (worker) {
-      parts.push({ name: 'edge.key', size: 0, from: Buffer.from(readEdgeKey(dataDir)!) });
+      parts.push({ name: 'edge.key', size: 0, from: Buffer.from(encrypting() ? secretOf(db, 'edge.key')! : readEdgeKey(dataDir)!) });
       parts.push({ name: 'edge.json', size: 0, from: Buffer.from(JSON.stringify({ url: worker })) });
     }
-    for (const file of media) parts.push({ name: `social-media/${file.name}`, size: file.size, from: file.path });
+    for (const file of media) parts.push({ name: `social-media/${file.name}`, size: file.size, from: file.path, stored: true });
     for (const part of parts) if (typeof part.from !== 'string') part.size = part.from.length;
 
     const stream = sealParts(parts, passphrase);
@@ -182,7 +206,7 @@ async function* plain(parts: Part[]): AsyncGenerator<Buffer> {
     name.copy(head, 2);
     head.writeBigUInt64BE(BigInt(part.size), 2 + name.length);
     yield head;
-    if (typeof part.from === 'string') yield* createReadStream(part.from);
+    if (typeof part.from === 'string') yield* (part.stored ? openStored(part.from).stream() : createReadStream(part.from));
     else yield part.from;
   }
   yield Buffer.alloc(2);
@@ -268,17 +292,31 @@ async function* opened(path: string, passphrase: string): AsyncGenerator<Buffer>
 
 export interface Staged {
   dir: string;
+  /** Where the plain pieces (database, keys) are. The same folder, except on a protected install, where they stay in scratch. */
+  plain: string;
   manifest: Manifest;
   /** What is in the file's own database, counted after it was opened here. */
   counts: Counts;
   hasWorker: boolean;
 }
 
+/** Removes a staging folder, and the plain pieces kept in scratch on a protected install. */
+export function discardStage(staged: Pick<Staged, 'dir' | 'plain'>): void {
+  rmSync(staged.dir, { recursive: true, force: true });
+  if (staged.plain !== staged.dir && existsSync(staged.plain)) {
+    for (const name of readdirSync(staged.plain)) wipeFile(join(staged.plain, name));
+    rmSync(staged.plain, { recursive: true, force: true });
+  }
+}
+
 /** Unpacks the file into a staging folder, checking every name and size, and says what is in it. Changes nothing else. */
 export async function stageMigration(file: string, passphrase: string, dataDir: string, id: string): Promise<Staged> {
   const dir = join(dataDir, `${STAGE_PREFIX}stage-${id}`);
+  const plain = encrypting() ? join(scratchDir(), `${STAGE_PREFIX}stage-${id}`) : dir;
   rmSync(dir, { recursive: true, force: true });
+  rmSync(plain, { recursive: true, force: true });
   mkdirSync(join(dir, 'social-media'), { recursive: true, mode: 0o700 });
+  mkdirSync(plain, { recursive: true, mode: 0o700 });
   try {
     const source = opened(file, passphrase);
     let pending: Buffer = Buffer.alloc(0);
@@ -311,8 +349,13 @@ export async function stageMigration(file: string, passphrase: string, dataDir: 
       if (!allowed || seen.has(name) || size > MAX_BUNDLE_BYTES) throw new UserError(msg('That file is not valid.'));
       seen.add(name);
       if (name === 'manifest.json' && size > MAX_MANIFEST) throw new UserError(msg('That file is not valid.'));
-      const target = join(dir, name);
-      const out = createWriteStream(target, { mode: 0o600 });
+      const isMedia = name.startsWith('social-media/');
+      const target = join(isMedia || name === 'manifest.json' ? dir : plain, name);
+      // On a protected install a picture or video is encrypted as it is unpacked, so it never lies on the disk as a plain file.
+      const sink = createWriteStream(target, { mode: 0o600 });
+      const wrapper = isMedia && encrypting() ? encryptor(fileKey()!) : null;
+      wrapper?.pipe(sink);
+      const out = wrapper ?? sink;
       let left = size;
       try {
         while (left > 0) {
@@ -323,7 +366,7 @@ export async function stageMigration(file: string, passphrase: string, dataDir: 
           left -= take;
         }
       } finally {
-        await new Promise<void>((resume) => out.end(resume));
+        await new Promise<void>((resume) => (wrapper ? (sink.once('close', () => resume()), wrapper.end()) : out.end(resume)));
       }
       if (name === 'manifest.json') manifest = JSON.parse(readFileSync(target, 'utf8')) as Manifest;
       if (entries === 0 && name !== 'manifest.json') throw new UserError(msg('That file is not valid.'));
@@ -332,20 +375,20 @@ export async function stageMigration(file: string, passphrase: string, dataDir: 
     if (!Number.isInteger(manifest.schema) || manifest.schema > MIGRATIONS_COUNT) {
       throw new UserError(msg('That file was made by a newer Shoutfetti. Update this one first, then try again.'));
     }
-    const key = readFileSync(join(dir, 'secrets.key'), 'utf8').trim();
+    const key = readFileSync(join(plain, 'secrets.key'), 'utf8').trim();
     if (!/^[0-9a-f]{64}$/.test(key)) throw new UserError(msg('That file is not valid.'));
     // Opened here, which also brings an older database up to date.
-    const staged = openDb(dir);
+    const staged = openDb(plain);
     try {
       if (staged.prepare('PRAGMA integrity_check').get()!.integrity_check !== 'ok') throw new UserError(msg('The data in that file is damaged.'));
       const counts = countsOf(staged);
       staged.exec('PRAGMA wal_checkpoint(TRUNCATE)');
-      return { dir, manifest, counts, hasWorker: seen.has('edge.key') && seen.has('edge.json') };
+      return { dir, plain, manifest, counts, hasWorker: seen.has('edge.key') && seen.has('edge.json') };
     } finally {
       staged.close();
     }
   } catch (error) {
-    rmSync(dir, { recursive: true, force: true });
+    discardStage({ dir, plain });
     throw error;
   }
 }
@@ -377,15 +420,15 @@ const columnsOf = (db: DB, schema: string, table: string): string[] =>
  * What this instance had is backed up first.
  */
 export function applyMigration(db: DB, box: SecretBox, dataDir: string, backupDir: string, origin: string, staged: Staged, options: ApplyOptions, actor: string): Applied {
-  const backup = createBackup(db, dataDir, backupDir);
-  const stagedPath = join(staged.dir, 'shoutfetti.db');
-  const newKey = readFileSync(join(staged.dir, 'secrets.key'), 'utf8').trim();
+  const backup = createBackup(db, dataDir, backupDir, encrypting() ? readKeystore(dataDir) : null);
+  const stagedPath = join(staged.plain, 'shoutfetti.db');
+  const newKey = readFileSync(join(staged.plain, 'secrets.key'), 'utf8').trim();
   const pending = join(dataDir, 'secrets.key.pending');
   const marker = createHash('sha256').update(newKey).digest('hex');
 
   // Made safe the same way a restored backup is, while it is still a separate file.
   const carried = readCarriedFrom(db);
-  const prepared = openDb(staged.dir);
+  const prepared = openDb(staged.plain);
   let keptOptOuts: number;
   try {
     keptOptOuts = prepareRestored(prepared, carried, false);
@@ -398,9 +441,10 @@ export function applyMigration(db: DB, box: SecretBox, dataDir: string, backupDi
   }
 
   // The new key waits beside the old one, and the database says it is coming, so a stop half way is finished or undone at the next start.
-  writeFileSync(pending, `${newKey}\n`, { mode: 0o600 });
+  // On a protected install the key goes into the encrypted database in the same transaction as the data, so there is no half-way state.
+  if (!encrypting()) writeFileSync(pending, `${newKey}\n`, { mode: 0o600 });
   db.exec('PRAGMA foreign_keys = OFF');
-  db.prepare('ATTACH DATABASE ? AS incoming').run(stagedPath);
+  db.prepare("ATTACH DATABASE ? AS incoming KEY ''").run(stagedPath);
   try {
     transaction(db, () => {
       const tables = db.prepare("SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map((r) => String(r.name));
@@ -419,7 +463,8 @@ export function applyMigration(db: DB, box: SecretBox, dataDir: string, backupDi
         db.exec('INSERT INTO main.sqlite_sequence SELECT * FROM incoming.sqlite_sequence');
       }
       if (db.prepare('PRAGMA main.foreign_key_check').all().length) throw new UserError(msg('The data in that file is not consistent, so nothing was changed.'));
-      db.prepare("INSERT INTO texting (key, value) VALUES ('migrationKey', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(marker);
+      if (encrypting()) db.prepare("INSERT OR REPLACE INTO vault_secrets (name, value) VALUES ('secrets.key', ?)").run(newKey);
+      else db.prepare("INSERT INTO texting (key, value) VALUES ('migrationKey', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(marker);
     });
   } catch (error) {
     rmSync(pending, { force: true });
@@ -428,7 +473,8 @@ export function applyMigration(db: DB, box: SecretBox, dataDir: string, backupDi
     db.exec('DETACH DATABASE incoming');
     db.exec('PRAGMA foreign_keys = ON');
   }
-  finishKey(dataDir, db, box);
+  if (encrypting()) box.replaceKey(Buffer.from(newKey, 'hex'));
+  else finishKey(dataDir, db, box);
 
   let mediaCopied = 0;
   if (options.media) {
@@ -444,9 +490,11 @@ export function applyMigration(db: DB, box: SecretBox, dataDir: string, backupDi
   }
   let restartNeeded = false;
   if (options.keepWorker && staged.hasWorker) {
-    const url = (JSON.parse(readFileSync(join(staged.dir, 'edge.json'), 'utf8')) as { url?: string }).url;
+    const url = (JSON.parse(readFileSync(join(staged.plain, 'edge.json'), 'utf8')) as { url?: string }).url;
     if (url && /^https:\/\/[^/\s]+$/.test(url)) {
-      writeFileSync(join(dataDir, 'edge.key'), `${readFileSync(join(staged.dir, 'edge.key'), 'utf8').trim()}\n`, { mode: 0o600 });
+      const edgeKey = readFileSync(join(staged.plain, 'edge.key'), 'utf8').trim();
+      if (encrypting()) db.prepare("INSERT OR REPLACE INTO vault_secrets (name, value) VALUES ('edge.key', ?)").run(edgeKey);
+      else writeFileSync(join(dataDir, 'edge.key'), `${edgeKey}\n`, { mode: 0o600 });
       const path = join(dataDir, 'config.json');
       let config: Record<string, unknown> = {};
       try { config = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>; } catch { /* none yet */ }
@@ -455,7 +503,7 @@ export function applyMigration(db: DB, box: SecretBox, dataDir: string, backupDi
     }
   }
   audit(db, actor, 'migration.apply', `${staged.counts.contacts} contacts from ${staged.manifest.origin}`);
-  rmSync(staged.dir, { recursive: true, force: true });
+  discardStage(staged);
   return {
     counts: staged.counts, backup, restartNeeded, keptOptOuts, mediaCopied,
     newPhoneCode: !(options.keepWorker && staged.hasWorker) && staged.manifest.origin !== origin,

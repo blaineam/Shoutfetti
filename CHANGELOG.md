@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Encryption at rest
+- **New (owner's request, 2026-12-09):** everything Shoutfetti stores can be encrypted with a key that is **not on the disk**, so a copy of the disk, the data folder, a Docker volume or a backup cannot be read. The database, its write-ahead log and journal (SQLite3 Multiple Ciphers, ChaCha20-Poly1305 per page, so search and sorting work and tampering is detected), social pictures and videos (chunked ChaCha20-Poly1305, so videos still play and seek), backups, and the keys that used to be files (`secrets.key`, `backup.key`, `edge.key`, now rows inside the encrypted database).
+- **Keys:** a random data key wrapped by an Argon2id key from the owner's passphrase, a printable recovery key, and optionally a key file. Changing the passphrase or making a new recovery key only re-wraps the key. `keystore.json` holds nothing that opens anything on its own.
+- **Locked by default.** An encrypted install starts locked after every restart; the app serves only the unlock page. The scheduled-post publisher, texting and email cannot run while locked, and posts whose time passes are held as missed, never sent late. Unlock in the browser or with `shoutfetti unlock`. Optional: `SHOUTFETTI_NOTICE_URL` / `SHOUTFETTI_NOTICE_SMTP` tell the owner it restarted locked and when something is overdue; auto-lock after idle; opt-in unlock at start with `SHOUTFETTI_PASSPHRASE_FILE`, `SHOUTFETTI_PASSPHRASE` or `SHOUTFETTI_KEYFILE`, documented as weaker when the secret sits on the same machine.
+- **Existing installs** move in place from Settings › Data protection: an encrypted copy is built and every row read back and compared, media is encrypted file by file and read back, then the old files are overwritten. A journal makes a crash at any point resumable with the passphrase. Old backups are re-made under the new key. A banner on every screen says when data is not encrypted.
+- **Honest limits** are in the new guide page and in `docs/COMPLIANCE.md`: data in memory while unlocked, what was already sent to carriers and providers, metadata, swap, and old plaintext blocks and snapshots on copy-on-write filesystems.
+- Moves between computers (`.sfmove`) work from and into encrypted installs without leaving plaintext on the data disk. Temporary decrypted copies live in memory (`/scratch` tmpfs in Docker) and are overwritten after use. `admin` commands ask for the passphrase. New guide page, OPERATIONS and COMPLIANCE updates. 17 tests, including a scan of the whole data folder, WAL included, for planted markers, tampering, a crash at three points of the move, range-request playback, lock/unlock, the paused publisher and the overdue notice. Guided setup on a personal computer still starts unprotected (with the banner), Docker and `serve` ask for a passphrase first.
+
 ## 1.0.0 (2026-12-09)
 
 The first release. Shoutfetti is a marketing dashboard for one small business: texts, email, social posting, flyers and labels,

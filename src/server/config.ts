@@ -65,7 +65,11 @@ function chosen(dataDir: string): { origin?: string; port?: number; edge?: { url
 /** Where the data lives, without reading anything in it. */
 export const dataDirFrom = (env: NodeJS.ProcessEnv = process.env): string => resolve(env.SHOUTFETTI_DATA || join(homedir(), '.shoutfetti'));
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+/**
+ * `edgeKey` is the Worker's key when it comes from the encrypted database instead of a file; `locked` reads the settings that do not
+ * need it (address, port, folders) from an install that has not been unlocked yet.
+ */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env, { edgeKey, locked }: { edgeKey?: string | null; locked?: boolean } = {}): Config {
   const dataDir = dataDirFrom(env);
   const file = chosen(dataDir);
   const port = Number(env.SHOUTFETTI_PORT || file.port || 8787);
@@ -79,9 +83,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   const edgeUrl = env.SHOUTFETTI_EDGE_URL || file.edge?.url;
   let edge: Config['edge'] = null;
-  if (edgeUrl) {
+  if (edgeUrl && !locked) {
     const address = new URL(edgeUrl);
-    const key = readEdgeKey(dataDir);
+    const key = edgeKey || readEdgeKey(dataDir);
     // Plain http only for trying the Worker on this computer (wrangler dev).
     const loopback = ['localhost', '127.0.0.1'].includes(address.hostname);
     if (address.protocol !== 'https:' && !loopback) throw new Error('The Cloudflare Worker address must use https://.');

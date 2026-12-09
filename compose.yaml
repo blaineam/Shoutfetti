@@ -6,12 +6,19 @@ services:
     environment:
       SHOUTFETTI_ORIGIN: ${SHOUTFETTI_ORIGIN:?Set your public https address in .env}
       TZ: ${TZ:-America/New_York}
+      # Encrypted data starts locked: open the address and enter the passphrase. Optional, see docs/guide/30-encryption.md.
+      # Hear about a locked restart:   SHOUTFETTI_NOTICE_URL: https://ntfy.sh/your-private-topic
+      # Unlock at start (weaker if the secret is on this machine; never put the passphrase in this file):
+      #   SHOUTFETTI_PASSPHRASE_FILE: /run/secrets/shoutfetti_passphrase
     volumes:
       - data:/data
     # The app needs no extra privileges: it runs as a normal user and listens on a high port.
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
+    # Decrypted temporary copies (for ffmpeg and uploads) stay in memory and are wiped after use.
+    tmpfs:
+      - /scratch:size=1g,mode=0700,uid=1000,gid=1000
     # No ports are published: only the tunnel can reach the app.
 
   tunnel:

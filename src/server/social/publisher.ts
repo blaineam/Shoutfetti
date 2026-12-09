@@ -7,6 +7,7 @@ import type { Config } from '../config.ts';
 import { audit, type DB } from '../db.ts';
 import type { SecretBox } from '../secrets.ts';
 import { getSocialMedia, mediaDir } from './media.ts';
+import { plainPath, releasePlain } from '../vault/storage.ts';
 import { fillDirect, fillNext, finishChange, getPost, remoteBody, smartpostDrafts } from './posts.ts';
 import { checkPost } from './rules.ts';
 import { accounts, autoFill, refreshAccounts, slotLimit, smartpost, socialIsLive, write } from './settings.ts';
@@ -58,6 +59,11 @@ export class Publisher {
       .run(msg('Shoutfetti stopped while sending this. Check SmartPost.'));
   }
 
+  /** Whether a pass is in progress, so a lock can wait for it before the database is closed. */
+  get busy(): boolean {
+    return this.#busy;
+  }
+
   async tick(): Promise<void> {
     if (this.#busy) return;
     this.#busy = true;
@@ -69,6 +75,7 @@ export class Publisher {
         this.#smartpost().catch((error) => write(this.ctx.db, 'problem', (error as Error).message)),
       ]);
     } finally {
+      releasePlain();
       this.#busy = false;
     }
   }
@@ -189,7 +196,7 @@ export class Publisher {
     const references: string[] = [];
     try {
       for (const file of files) {
-        references.push(await client.upload({ path: join(mediaDir(config.dataDir), file.file), name: file.name, mime: file.mime, size: file.size }));
+        references.push(await client.upload({ path: plainPath(join(mediaDir(config.dataDir), file.file)), name: file.name, mime: file.mime, size: file.size }));
       }
     } catch (error) {
       // No post exists yet, so trying again cannot duplicate anything.

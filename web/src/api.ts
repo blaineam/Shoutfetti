@@ -13,6 +13,8 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, heade
   }
   const data = await response.json().catch(() => null);
   if (!response.ok) {
+    // Locked (or locked while this page was open): the address now answers with the page that unlocks it.
+    if (response.status === 423) location.reload();
     if (response.status === 401 && !path.startsWith('/api/auth/')) dispatchEvent(new Event('signed-out'));
     throw Object.assign(new Error(data?.error ?? `The server answered ${response.status}.`), { status: response.status });
   }

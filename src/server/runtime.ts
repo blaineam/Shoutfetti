@@ -1,0 +1,506 @@
+// Everything that runs while there is data to run on, and the doors that open and close it.
+//
+// The HTTP server is always up. Behind it is either nothing (locked) or the whole app. Unlocking builds the app on a database opened
+// with the key; locking stops it, closes the database and forgets the keys. While locked, nothing here can read any data, so the
+// scheduled-post publisher, texting and email do not run. That is the price of keeping the key off the disk.
+import { randomInt, randomBytes } from 'node:crypto';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { Hono } from 'hono';
+import { type ContentfulStatusCode } from 'hono/utils/http-status';
+import { createApp } from './app.ts';
+import { newSetupCode } from './auth.ts';
+import { backupIfDue } from './backup.ts';
+import { type Config, loadConfig } from './config.ts';
+import { CloudSender } from './edge/cloud.ts';
+import { EdgeSync } from './edge/sync.ts';
+import { EmailSender } from './email/sender.ts';
+import { makeEmailContext, purgeOldEmail } from './email/status.ts';
+import { type DB, MIGRATIONS_COUNT, openDb } from './db.ts';
+import { finishKey, purgeMigrationLeftovers } from './migration.ts';
+import { UserError } from './normalize.ts';
+import { purgePlans } from './plans.ts';
+import { runDue } from './schedules.ts';
+import { SecretBox } from './secrets.ts';
+import { Publisher } from './social/publisher.ts';
+import { purgeOldChat } from './chat/chat.ts';
+import { purgeOld } from './texting/inbox.ts';
+import { receive } from './texting/inbound.ts';
+import { Sender } from './texting/sender.ts';
+import { PhoneWaker } from './texting/phone-wake.ts';
+import { makeContext } from './texting/status.ts';
+import { begin, createFresh, type Progress, run as encryptRun } from './vault/encrypt.ts';
+import { type Keys, PENDING_KEYSTORE, type Vault } from './vault/vault.ts';
+import { KEYSTORE_FILE, type Secret } from './vault/keystore.ts';
+import { lockPage, lockScript } from './vault/lockpage.ts';
+import { type Notice } from './vault/notice.ts';
+import { setFileKey, wipeScratch } from './vault/storage.ts';
+import { fromAcceptHeader } from '../shared/i18n/core.ts';
+import { msg } from '../shared/i18n/core.ts';
+
+export type State = 'fresh' | 'unprotected' | 'locked' | 'interrupted' | 'migrating' | 'unlocked';
+
+export interface VaultStatus {
+  state: State;
+  /** True when the data on disk is encrypted, whether or not it is unlocked right now. */
+  encrypted: boolean;
+  progress: Progress | null;
+  error: string | null;
+  autolockMinutes: number;
+  unlockAtStart: boolean;
+  hasKeyfile: boolean;
+  /** When something is waiting to be sent, so a locked screen can say so. */
+  nextDue: number | null;
+}
+
+/** What the signed-in parts of the app are given, so they can change the vault. */
+export interface Controls {
+  status(): VaultStatus;
+  protect(passphrase: string): Promise<{ recoveryKey: string }>;
+  lock(): Promise<void>;
+  changePassphrase(current: string, next: string): Promise<void>;
+  newRecovery(passphrase: string): Promise<string>;
+  addKeyfile(passphrase: string): Promise<string>;
+  removeKeyfile(passphrase: string): Promise<void>;
+  setAutolock(minutes: number): void;
+}
+
+export interface Options {
+  env?: NodeJS.ProcessEnv;
+  vault: Vault;
+  /** Tests turn the timers off and call `tick` themselves. */
+  timers?: boolean;
+  clock?: () => number;
+  notice?: Notice | null;
+  log?: (line: string) => void;
+}
+
+interface Services {
+  db: DB;
+  box: SecretBox;
+  config: Config;
+  app: Hono<any>;
+  sender: Sender;
+  publisher: Publisher;
+  tick(): void;
+  housekeeping(): void;
+  stop(): void;
+}
+
+const SIX_HOURS = 6 * 3600_000;
+
+export class Runtime {
+  readonly vault: Vault;
+  readonly env: NodeJS.ProcessEnv;
+  readonly base: Config;
+  readonly clock: () => number;
+  state: State = 'locked';
+  services: Services | null = null;
+  progress: Progress | null = null;
+  error: string | null = null;
+  /** What a first-time visitor has to type to set the passphrase, printed in the log like the sign-in code is. */
+  freshCode: string | null = null;
+  #timers: NodeJS.Timeout[] = [];
+  #useTimers: boolean;
+  #notice: Notice | null;
+  #log: (line: string) => void;
+  #lastActive: number;
+  #lastNoticeAt = 0;
+  #lastNoticeDue: number | null = null;
+  #announced = false;
+  #busy = false;
+  readonly outer: Hono;
+
+  constructor(options: Options) {
+    this.vault = options.vault;
+    this.env = options.env ?? process.env;
+    this.clock = options.clock ?? (() => Date.now());
+    this.#useTimers = options.timers !== false;
+    this.#notice = options.notice === undefined ? null : options.notice;
+    this.#log = options.log ?? ((line) => console.log(line));
+    this.#lastActive = this.clock();
+    const mode = this.vault.mode;
+    this.base = loadConfig(this.env, { locked: mode === 'encrypted' || mode === 'interrupted' });
+    this.outer = this.#routes();
+  }
+
+  get fetch() {
+    return (request: Request) => this.outer.fetch(request);
+  }
+
+  // ---- Starting ----------------------------------------------------------------------------
+
+  async start(): Promise<void> {
+    const mode = this.vault.mode;
+    if (mode === 'unprotected' || (mode === 'fresh' && this.env.SHOUTFETTI_ENCRYPTION === 'off')) {
+      this.#run(null);
+    } else if (mode === 'fresh') {
+      this.state = 'fresh';
+      this.freshCode = String(randomInt(10_000_000, 99_999_999));
+    } else if (mode === 'interrupted') {
+      this.state = 'interrupted';
+    } else {
+      this.state = 'locked';
+      await this.#unlockFromOutside();
+    }
+    if (this.#useTimers) this.#timers.push(setInterval(() => void this.watch(), 30_000));
+  }
+
+  /** The opt-in "unlock at start": a secret the owner's orchestrator supplies from outside the data folder. */
+  async #unlockFromOutside(): Promise<void> {
+    const { SHOUTFETTI_PASSPHRASE: passphrase, SHOUTFETTI_PASSPHRASE_FILE: file, SHOUTFETTI_KEYFILE: keyfile } = this.env;
+    let secret: Secret | null = null;
+    try {
+      if (passphrase) secret = { passphrase };
+      else if (file) secret = { passphrase: readFileSync(file, 'utf8').replace(/\r?\n$/, '') };
+      else if (keyfile) secret = { keyfile: readFileSync(keyfile) };
+    } catch (error) {
+      this.#log(`UNLOCK AT START: the secret could not be read: ${(error as Error).message}`);
+    }
+    if (!secret) return;
+    try {
+      await this.unlock(secret);
+      this.#log('Unlocked at start with a secret from outside the data folder.');
+    } catch (error) {
+      this.#log(`UNLOCK AT START FAILED: ${(error as Error).message}. Shoutfetti stays locked.`);
+    }
+  }
+
+  // ---- Building and stopping the app ----------------------------------------------------------
+
+  #run(keys: Keys | null): void {
+    const { dataDir } = this.vault;
+    const db = openDb(dataDir, MIGRATIONS_COUNT, keys?.database ?? null);
+    let box: SecretBox;
+    let edgeKey: string | null = null;
+    if (keys) {
+      // Keys that used to be files beside the data live inside it now. A new one (from "npm run setup") is taken in and its file wiped.
+      const loose = join(dataDir, 'edge.key');
+      if (existsSync(loose)) {
+        db.prepare("INSERT OR REPLACE INTO vault_secrets (name, value) VALUES ('edge.key', ?)").run(readFileSync(loose, 'utf8').trim());
+        rmSync(loose, { force: true });
+      }
+      box = SecretBox.fromDb(db);
+      edgeKey = String(db.prepare("SELECT value FROM vault_secrets WHERE name = 'edge.key'").get()?.value ?? '') || null;
+    } else {
+      finishKey(dataDir, db);
+      box = SecretBox.fromDataDir(dataDir);
+    }
+    const config = keys ? loadConfig(this.env, { edgeKey }) : this.base;
+    this.services = this.#services(db, config, box);
+    this.state = keys ? 'unlocked' : 'unprotected';
+    this.error = null;
+    this.progress = null;
+    this.#lastActive = this.clock();
+    if (this.#useTimers) this.#timers.push(...this.#schedule(this.services));
+    this.services.housekeeping();
+    const code = newSetupCode(db);
+    if (code) this.#log(`\n  First-time setup code: ${code}\n`);
+    this.#log(this.state === 'unlocked' ? 'Your data is encrypted and unlocked.' : 'WARNING: your data is NOT encrypted. Open Settings › Security to protect it.');
+  }
+
+  #services(db: DB, config: Config, box: SecretBox): Services {
+    const clock = () => this.clock();
+    const sender = new Sender(makeContext(db, config, box, receive));
+    const mailer = new EmailSender(makeEmailContext(db, config, box));
+    const edge = new EdgeSync(sender.ctx, config);
+    const cloud = new CloudSender(sender.ctx, edge, clock, mailer.ctx);
+    if (edge.enabled) sender.ctx.publishPicture = (name, data, type) => edge.publishPicture(name, data, type);
+    const publisher = new Publisher({ db, config, box, clock, publishPicture: edge.enabled ? (name, data, type, keepDays) => edge.publishPicture(name, data, type, keepDays) : undefined });
+    const waker = new PhoneWaker({ db, box, clock });
+    const controls = this.controls();
+    const app = createApp(db, config, box, sender.ctx, mailer.ctx, clock, controls);
+    edge.attach((request) => app.fetch(request));
+    let held = false;
+    const services: Services = {
+      db, box, config, app, sender, publisher,
+      tick: () => {
+        edge.tick().catch((error: Error) => console.error(`CLOUDFLARE WORKER: ${error.stack}`));
+        cloud.tick().catch((error: Error) => console.error(`CLOUD SENDING: ${error.stack}`));
+        // With a Worker, nothing is sent until its queue has been read, so a STOP that arrived while this computer was off is applied first.
+        if (!edge.fresh()) {
+          if (!held) console.error('Sending is on hold until the Cloudflare Worker has been read.');
+          held = true;
+          publisher.tick().catch((error: Error) => console.error(`SOCIAL PROBLEM: ${error.stack}`));
+          return;
+        }
+        held = false;
+        sender.tick().catch((error: Error) => console.error(`SENDING PROBLEM: ${error.stack}`));
+        waker.tick().catch((error: Error) => console.error(`PHONE WAKE: ${error.stack}`));
+        mailer.tick().catch((error: Error) => console.error(`EMAIL PROBLEM: ${error.stack}`));
+        publisher.tick().catch((error: Error) => console.error(`SOCIAL PROBLEM: ${error.stack}`));
+      },
+      housekeeping: () => {
+        try {
+          purgePlans(db);
+          purgeMigrationLeftovers(this.vault.dataDir, Date.now());
+          purgeOld(db, Date.now());
+          purgeOldEmail(db, Date.now());
+          purgeOldChat(db);
+          const made = backupIfDue(db, this.vault.dataDir, config.backupDir, this.vault.store());
+          if (made) this.#log(`Backup saved: ${made}`);
+          this.#rememberDue(db);
+        } catch (error) {
+          console.error(`BACKUP FAILED: ${(error as Error).message}`);
+        }
+      },
+      stop: () => undefined,
+    };
+    return services;
+  }
+
+  #schedule(s: Services): NodeJS.Timeout[] {
+    return [
+      setInterval(() => s.housekeeping(), 3600_000),
+      setInterval(() => { if (this.services === s) s.tick(); }, 1000),
+      // Repeating sends are looked at every half minute.
+      setInterval(() => runDue(s.db, Date.now()), 30_000),
+      setInterval(() => this.#rememberDue(s.db), 60_000),
+    ];
+  }
+
+  /** Keeps the time the next post is due beside the keys, so a locked app can say something is waiting. Only a time, nothing else. */
+  #rememberDue(db: DB): void {
+    if (this.state !== 'unlocked') return;
+    const row = db.prepare("SELECT min(scheduled_at) AS t FROM social_posts WHERE state IN ('queued','scheduled')").get();
+    const run = db.prepare("SELECT min(next_at) AS t FROM runs WHERE state IN ('scheduled','sending','paused') AND next_at > 0").get();
+    const times = [row?.t, run?.t].filter((t) => typeof t === 'number' && t > 0) as number[];
+    this.vault.update({ nextDue: times.length ? Math.min(...times) : null });
+  }
+
+  /** Stops everything that reads data, closes the database, and removes every decrypted copy from the scratch folder. */
+  #stop(): void {
+    for (const timer of this.#timers.splice(0)) clearInterval(timer);
+    if (this.#useTimers) this.#timers.push(setInterval(() => void this.watch(), 30_000));
+    const s = this.services;
+    this.services = null;
+    if (s) {
+      try {
+        s.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+        s.db.close();
+      } catch { /* closed already */ }
+    }
+  }
+
+  // ---- Unlocking and locking -------------------------------------------------------------
+
+  async unlock(secret: Secret): Promise<void> {
+    if (this.state === 'unlocked' || this.state === 'unprotected') return;
+    if (this.state !== 'locked') throw new UserError(msg('Nothing is waiting to be unlocked.'), 409);
+    if (this.#busy) throw new UserError(msg('Another unlock is in progress.'), 409);
+    this.#busy = true;
+    try {
+      const keys = await this.vault.unlock(secret);
+      try {
+        this.#run(keys);
+      } catch (error) {
+        this.vault.lock();
+        throw error;
+      }
+      this.#announced = false;
+    } finally {
+      this.#busy = false;
+    }
+  }
+
+  async lock(): Promise<void> {
+    if (this.state !== 'unlocked') return;
+    const db = this.services?.db;
+    if (db) this.#rememberDue(db);
+    const publisher = this.services?.publisher;
+    // Timers stop first, then a pass in progress is given time to finish before the database is closed under it.
+    for (const timer of this.#timers.splice(0)) clearInterval(timer);
+    for (let waited = 0; publisher?.busy && waited < 60_000; waited += 100) await new Promise((r) => setTimeout(r, 100));
+    this.#stop();
+    this.vault.lock();
+    wipeScratch();
+    this.state = 'locked';
+    this.#lastNoticeAt = 0;
+  }
+
+  /** Called every half minute: locks when idle for too long, and tells the owner if something is waiting. */
+  async watch(): Promise<void> {
+    const now = this.clock();
+    if (this.state === 'unlocked') {
+      const minutes = this.vault.store()?.autolockMinutes ?? 0;
+      if (minutes > 0 && now - this.#lastActive > minutes * 60_000) await this.lock();
+      return;
+    }
+    if (this.state !== 'locked' || !this.#notice) return;
+    const due = this.vault.store()?.nextDue ?? null;
+    const overdue = due !== null && due <= now;
+    const first = !this.#announced;
+    const again = overdue && (this.#lastNoticeDue !== due || now - this.#lastNoticeAt >= SIX_HOURS);
+    if (!first && !again) return;
+    this.#announced = true;
+    this.#lastNoticeAt = now;
+    this.#lastNoticeDue = overdue ? due : null;
+    const where = this.base.origin;
+    const subject = overdue ? 'Shoutfetti is locked and posts are overdue' : 'Shoutfetti restarted and is locked';
+    const text = overdue
+      ? `Shoutfetti is locked, so scheduled posts and messages that were due cannot go out. Unlock it: ${where}`
+      : `Shoutfetti restarted and is waiting for its passphrase. Nothing scheduled will go out until it is unlocked: ${where}`;
+    await this.#notice(subject, text).catch(() => undefined);
+  }
+
+  // ---- Controls given to the signed-in app ---------------------------------------------------
+
+  status(): VaultStatus {
+    const store = this.vault.store();
+    return {
+      state: this.state, encrypted: this.vault.mode === 'encrypted' || this.state === 'unlocked' || this.state === 'locked',
+      progress: this.progress, error: this.error, autolockMinutes: store?.autolockMinutes ?? 0,
+      unlockAtStart: !!(this.env.SHOUTFETTI_PASSPHRASE || this.env.SHOUTFETTI_PASSPHRASE_FILE || this.env.SHOUTFETTI_KEYFILE),
+      hasKeyfile: this.vault.hasKeyfile(), nextDue: store?.nextDue ?? null,
+    };
+  }
+
+  controls(): Controls {
+    return {
+      status: () => this.status(),
+      protect: (passphrase) => this.protect(passphrase),
+      lock: () => this.lock(),
+      changePassphrase: (current, next) => this.vault.changePassphrase(current, next),
+      newRecovery: (passphrase) => this.vault.newRecovery(passphrase),
+      addKeyfile: async (passphrase) => (await this.vault.addKeyfile(passphrase)).toString('base64'),
+      removeKeyfile: (passphrase) => this.vault.removeKeyfile(passphrase),
+      setAutolock: (minutes) => this.vault.update({ autolockMinutes: Math.max(0, Math.min(1440, Math.round(minutes))) }),
+    };
+  }
+
+  /** Moves a running, unprotected install into the vault. Everything stops while it happens, and starts again unlocked. */
+  async protect(passphrase: string): Promise<{ recoveryKey: string }> {
+    if (this.state !== 'unprotected') throw new UserError(msg('This data is already protected.'), 409);
+    const recoveryKey = await begin(this.vault, passphrase);
+    this.#stop();
+    this.state = 'migrating';
+    this.progress = { phase: 'build', done: 0, total: 1 };
+    void this.#finishMove();
+    return { recoveryKey };
+  }
+
+  async #finishMove(): Promise<void> {
+    try {
+      const keys = this.vault.keys();
+      setFileKey(keys.files);
+      await encryptRun(this.vault, this.base.backupDir, (p) => { this.progress = p; });
+      this.#run(keys);
+    } catch (error) {
+      this.error = (error as Error).message;
+      this.state = 'interrupted';
+      this.vault.lock();
+      console.error(`PROTECTING THE DATA STOPPED: ${(error as Error).stack}`);
+    }
+  }
+
+  /** After an interrupted move: the passphrase opens the pending keystore and the move carries on. */
+  async resume(passphrase: string): Promise<void> {
+    if (this.state !== 'interrupted') throw new UserError(msg('Nothing is waiting to be finished.'), 409);
+    const file = existsSync(join(this.vault.dataDir, PENDING_KEYSTORE)) ? PENDING_KEYSTORE : KEYSTORE_FILE;
+    await this.vault.unlock({ passphrase }, file);
+    this.state = 'migrating';
+    this.error = null;
+    this.progress = { phase: 'build', done: 0, total: 1 };
+    void this.#finishMove();
+  }
+
+  async setup(passphrase: string, code: string, skip: boolean): Promise<{ recoveryKey: string | null }> {
+    if (this.state !== 'fresh') throw new UserError(msg('This is already set up.'), 409);
+    if (!this.freshCode || code.trim() !== this.freshCode) throw new UserError(msg('That setup code is not right. It is printed in the log where Shoutfetti started.'), 403);
+    if (skip) {
+      this.#run(null);
+      return { recoveryKey: null };
+    }
+    const recoveryKey = await createFresh(this.vault, passphrase);
+    const keys = this.vault.keys();
+    setFileKey(keys.files);
+    this.#run(keys);
+    return { recoveryKey };
+  }
+
+  /** For tests and shutdown. */
+  close(): void {
+    this.#stop();
+    for (const timer of this.#timers.splice(0)) clearInterval(timer);
+    this.vault.lock();
+    wipeScratch();
+  }
+
+  // ---- HTTP -------------------------------------------------------------------------------
+
+  #routes(): Hono {
+    const app = new Hono();
+    const allowed = new Set([new URL(this.base.origin).host, `localhost:${this.base.port}`, `127.0.0.1:${this.base.port}`]);
+    const secure = this.base.origin.startsWith('https:');
+    app.onError((error, c) => {
+      if (error instanceof UserError) return c.json({ error: error.message }, error.status as ContentfulStatusCode);
+      if (error instanceof SyntaxError) return c.json({ error: msg('The request was not valid JSON.') }, 400);
+      console.error(error.stack);
+      return c.json({ error: msg('Something went wrong on the server.') }, 500);
+    });
+    app.use('*', async (c, next) => {
+      const sessionCookie = (c.req.header('cookie') ?? '').includes('shoutfetti=');
+      if (sessionCookie) this.#lastActive = this.clock();
+      if (!this.services) {
+        // Locked, or not yet set up: only the vault's own doors, and the page that opens them.
+        const host = c.req.header('host') ?? new URL(c.req.url).host;
+        if (!allowed.has(host) && !(this.base.publicOrigin && host === new URL(this.base.publicOrigin).host)) return c.text('Unknown host.', 421);
+      }
+      await next();
+      if (!this.services) {
+        c.header('X-Content-Type-Options', 'nosniff');
+        c.header('Cache-Control', 'no-store');
+        if (secure) c.header('Strict-Transport-Security', 'max-age=31536000');
+      }
+    });
+    const json = async <T>(c: { req: { json(): Promise<unknown> } }): Promise<T> => {
+      const value = await c.req.json();
+      if (!value || typeof value !== 'object') throw new UserError(msg('The request was empty.'));
+      return value as T;
+    };
+    const sameSite = (c: { req: { method: string; header(n: string): string | undefined } }) => {
+      if (c.req.method !== 'GET' && c.req.header('origin') !== this.base.origin) throw new UserError(msg('This request came from another address.'), 403);
+    };
+
+    app.get('/healthz', (c) => (this.services ? this.services.app.fetch(c.req.raw) : c.json({ ok: true, state: this.state })));
+    app.get('/api/vault/status', (c) => c.json({ ...this.status(), language: fromAcceptHeader(c.req.header('accept-language') ?? '') }));
+    app.get('/api/vault/lock.js', (c) => c.body(lockScript(), 200, { 'Content-Type': 'text/javascript; charset=utf-8' }));
+    app.post('/api/vault/unlock', async (c) => {
+      sameSite(c);
+      const input = await json<{ passphrase?: string; recovery?: string; keyfile?: string }>(c);
+      const secret: Secret | null = input.passphrase ? { passphrase: input.passphrase }
+        : input.recovery ? { recovery: input.recovery } : input.keyfile ? { keyfile: Buffer.from(input.keyfile, 'base64') } : null;
+      if (!secret) throw new UserError(msg('Enter your passphrase.'));
+      await this.unlock(secret);
+      return c.json({ ok: true });
+    });
+    app.post('/api/vault/resume', async (c) => {
+      sameSite(c);
+      await this.resume((await json<{ passphrase?: string }>(c)).passphrase ?? '');
+      return c.json({ ok: true });
+    });
+    app.post('/api/vault/setup', async (c) => {
+      sameSite(c);
+      const input = await json<{ passphrase?: string; code?: string; skip?: boolean }>(c);
+      return c.json(await this.setup(input.passphrase ?? '', input.code ?? '', !!input.skip));
+    });
+
+    app.all('*', (c) => {
+      if (this.services) return this.services.app.fetch(c.req.raw);
+      const path = new URL(c.req.url).pathname;
+      const wantsPage = c.req.method === 'GET' && (c.req.header('accept') ?? '').includes('text/html');
+      if (wantsPage) {
+        return c.html(lockPage({ state: this.state, language: fromAcceptHeader(c.req.header('accept-language') ?? ''), status: this.status() }), 200);
+      }
+      if (path.startsWith('/api/') && !path.startsWith('/api/vault/')) {
+        // Callers inside the app are told plainly; Twilio and the public pages are told to try again later.
+        const mine = (c.req.header('cookie') ?? '').includes('shoutfetti=') || !!c.req.header('authorization');
+        return c.json({ locked: true, state: this.state, error: msg('Shoutfetti is locked. Unlock it first.') }, mine ? 423 : 503, mine ? {} : { 'Retry-After': '300' });
+      }
+      return c.text(msg('Shoutfetti is locked. Unlock it first.'), 503, { 'Retry-After': '300' });
+    });
+    return app;
+  }
+}
+
+export const newToken = () => randomBytes(16).toString('hex');

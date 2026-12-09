@@ -131,6 +131,10 @@ Read 2026-11-30. Details and the live test are in [Going live with email](EMAIL.
 Not verified: SendGrid pricing, and laws outside the US. Any email rules in your company's own
 guidelines (section 4) apply as well.
 
+## 6a. Data at rest
+
+Contacts, consent records and messages are personal data. Encrypting them at rest is a safeguard a regulator or a carrier reviewer will ask about, and it is the first answer to "what happens if the disk is lost or stolen". Shoutfetti encrypts the database, social files and backups with a key that is not kept on the disk ([Encryption and unlocking](guide/30-encryption.md)). It does not make you compliant by itself: it does not protect data in memory while unlocked, data you sent to carriers and providers, or old plaintext copies (snapshots, earlier backups) you still hold. Say that plainly if you are asked. Keep the recovery key somewhere separate: losing the passphrase and the recovery key loses the consent history too, and consent records are what you rely on if a customer disputes a message.
+
 ## 6. Translations
 
 Consent, privacy and automatic messages are translated by AI and **have not been reviewed by a

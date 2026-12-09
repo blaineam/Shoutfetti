@@ -9,7 +9,7 @@ FROM node:24-slim
 WORKDIR /app
 # ffmpeg turns a GIF into a short video, which is what Instagram takes.
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
-ENV NODE_ENV=production SHOUTFETTI_DATA=/data SHOUTFETTI_HOST=0.0.0.0
+ENV NODE_ENV=production SHOUTFETTI_DATA=/data SHOUTFETTI_HOST=0.0.0.0 SHOUTFETTI_SCRATCH=/scratch
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/src ./src
@@ -17,7 +17,7 @@ COPY --from=build /app/bin ./bin
 COPY --from=build /app/assets ./assets
 COPY --from=build /app/i18n ./i18n
 COPY --from=build /app/web/dist ./web/dist
-RUN mkdir /data && chown node:node /data
+RUN mkdir /data /scratch && chown node:node /data /scratch
 USER node
 VOLUME /data
 EXPOSE 8787

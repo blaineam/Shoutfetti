@@ -198,6 +198,10 @@ Set as environment variables.
 | `SHOUTFETTI_HOST` | `127.0.0.1` | Interface to listen on. The default is this computer only. |
 | `SHOUTFETTI_DATA` | `~/.shoutfetti` | Database and keys. |
 | `SHOUTFETTI_BACKUPS` | `backups` in the data folder | Where backups go: another drive or synced folder is better. |
+| `SHOUTFETTI_ENCRYPTION` | ask on first start | Set to `off` to start a new install without encryption (tests, guided setup). See [Encryption](guide/30-encryption.md). |
+| `SHOUTFETTI_PASSPHRASE_FILE`, `SHOUTFETTI_PASSPHRASE`, `SHOUTFETTI_KEYFILE` | none | Opt-in unlock at start. Supply from outside the data folder; weaker if the secret is on the same machine. |
+| `SHOUTFETTI_NOTICE_URL`, `SHOUTFETTI_NOTICE_SMTP`, `SHOUTFETTI_NOTICE_TO`, `SHOUTFETTI_NOTICE_FROM` | none | Where to send a message when Shoutfetti restarts locked or something is overdue while locked. |
+| `SHOUTFETTI_SCRATCH` | memory-backed folder | Where short-lived decrypted copies are made; use a `tmpfs`. |
 | `SHOUTFETTI_TWILIO_API` | Twilio | Testing only. Accepts only a simulator on this computer. |
 | `SHOUTFETTI_TELNYX_API` | Telnyx | Testing only. Accepts only a simulator on this computer. |
 | `SHOUTFETTI_META_API` | Facebook and Instagram | Testing only. Accepts only a simulator on this computer. |

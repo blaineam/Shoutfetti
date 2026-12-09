@@ -7,6 +7,8 @@ description: Backups, your backup key, passkeys (adding and replacing one), and 
 
 Your customers trust you with their phone numbers. This page covers four things that keep that data safe, and keep you from being locked out: backups, the backup key, passkeys and recovery codes.
 
+> **Encrypting your data** protects everything on disk, backups included, and changes how backups are opened and how Shoutfetti restarts. See [Encryption and unlocking](30-encryption.md). If you turned it on, ignore the backup key below: backups open with your passphrase or recovery key.
+
 ## Backups
 
 Shoutfetti makes a backup by itself every day while it runs. Backups are encrypted, and the newest 30 are kept.

@@ -53,7 +53,7 @@ interface Page {
 const GROUPS: Array<[string, string[]]> = [
   ['Get set up', ['start-here', 'install', 'public-pages-cloudflare', 'register-twilio', 'telnyx', 'send-from-iphone']],
   ['Use it', ['contacts-and-consent', 'first-text', 'email', 'social-and-calendar', 'facebook-instagram', 'x', 'youtube', 'tiktok', 'haven', 'iphone-automations', 'short-links', 'live-chat', 'repeating-sends', 'flyers-and-labels']],
-  ['Stay safe', ['keeping-it-safe', 'rules', 'troubleshooting']],
+  ['Stay safe', ['keeping-it-safe', 'encryption', 'rules', 'troubleshooting']],
   ['Look things up', ['faq', 'glossary']],
   ['Moving on', ['move-to-worker', 'move-to-another-instance', 'hosted-mode']],
 ];

@@ -6,6 +6,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import * as auth from './auth.ts';
 import { createBackup, listBackups } from './backup.ts';
+import { readKeystore } from './vault/keystore.ts';
 import { applyBulk, BULK_KINDS, type BulkKind, exportContacts, previewBulk, resultsCsv, templateCsv } from './bulk.ts';
 import * as campaigns from './campaigns.ts';
 import * as schedules from './schedules.ts';
@@ -25,6 +26,7 @@ import { normalizePhone, UserError } from './normalize.ts';
 import { isFormat, type SizeName } from '../shared/flyer.ts';
 import { getSettings, languageFor, saveSettings } from './settings.ts';
 import type { SecretBox } from './secrets.ts';
+import type { Controls } from './runtime.ts';
 import { migrationRoutes } from './migration-routes.ts';
 import { socialRoutes } from './social/routes.ts';
 import { emailRunMessages, resolveUnknownEmail, testEmail } from './email/campaign.ts';
@@ -75,7 +77,7 @@ function rateLimiter(limit: number, windowMs: number) {
 
 export function createApp(
   db: DB, config: Config, box: SecretBox, texting: TextingContext = makeContext(db, config, box, receive),
-  email: EmailContext = makeEmailContext(db, config, box), socialClock: () => number = () => Date.now(),
+  email: EmailContext = makeEmailContext(db, config, box), socialClock: () => number = () => Date.now(), vault?: Controls,
 ) {
   const app = new Hono<Env>();
   const secure = config.origin.startsWith('https:');
@@ -202,7 +204,48 @@ export function createApp(
   // Security settings: a passkey session only, never a token
   app.get('/api/security', (c) => {
     needSession(c);
-    return c.json({ ...auth.securityOverview(db), backups: listBackups(config.backupDir), dataDir: config.dataDir, backupDir: config.backupDir });
+    return c.json({ ...auth.securityOverview(db), backups: listBackups(config.backupDir), dataDir: config.dataDir, backupDir: config.backupDir, vault: vault?.status() ?? null });
+  });
+  // The vault: how the data is protected. Changing anything needs a passkey session and, for the keys, the passphrase as well.
+  app.get('/api/vault', (c) => {
+    needSession(c);
+    return c.json(vault ? vault.status() : null);
+  });
+  app.post('/api/vault/protect', async (c) => {
+    needSession(c);
+    if (!vault) throw new UserError(msg('Encryption is not available here.'), 404);
+    return c.json(await vault.protect((await body<{ passphrase?: string }>(c)).passphrase ?? ''));
+  });
+  app.post('/api/vault/lock', async (c) => {
+    needSession(c);
+    if (!vault) throw new UserError(msg('Encryption is not available here.'), 404);
+    // Answered first, because locking ends the session this request belongs to.
+    setTimeout(() => void vault.lock(), 50);
+    return c.json({ ok: true });
+  });
+  app.post('/api/vault/change-passphrase', async (c) => {
+    needSession(c);
+    const input = await body<{ current?: string; next?: string }>(c);
+    await vault?.changePassphrase(input.current ?? '', input.next ?? '');
+    return c.json({ ok: true });
+  });
+  app.post('/api/vault/recovery', async (c) => {
+    needSession(c);
+    return c.json({ recoveryKey: await vault?.newRecovery((await body<{ passphrase?: string }>(c)).passphrase ?? '') });
+  });
+  app.post('/api/vault/keyfile', async (c) => {
+    needSession(c);
+    return c.json({ keyfile: await vault?.addKeyfile((await body<{ passphrase?: string }>(c)).passphrase ?? '') });
+  });
+  app.delete('/api/vault/keyfile', async (c) => {
+    needSession(c);
+    await vault?.removeKeyfile((await body<{ passphrase?: string }>(c)).passphrase ?? '');
+    return c.json({ ok: true });
+  });
+  app.post('/api/vault/autolock', async (c) => {
+    needSession(c);
+    vault?.setAutolock(Number((await body<{ minutes?: number }>(c)).minutes) || 0);
+    return c.json({ ok: true });
   });
   app.delete('/api/passkeys/:id', (c) => {
     needSession(c);
@@ -228,7 +271,7 @@ export function createApp(
   });
   app.post('/api/backups', (c) => {
     needSession(c);
-    return c.json({ name: basename(createBackup(db, config.dataDir, config.backupDir)) });
+    return c.json({ name: basename(createBackup(db, config.dataDir, config.backupDir, vault && vault.status().encrypted ? readKeystore(config.dataDir) : null)) });
   });
 
   // Live chat, for the owner. Visitors reach it through chat/routes.ts.

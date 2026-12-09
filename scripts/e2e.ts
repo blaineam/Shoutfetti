@@ -40,7 +40,7 @@ const metaApi = await startFakeMeta();
 const xApi = await startFakeX();
 const youtubeApi = await startFakeYoutube();
 const tiktokApi = await startFakeTikTok();
-const env = { ...process.env, SHOUTFETTI_META_API: metaApi.origin, SHOUTFETTI_X_API: xApi.origin, SHOUTFETTI_GOOGLE_API: youtubeApi.origin, SHOUTFETTI_TIKTOK_API: tiktokApi.origin, SHOUTFETTI_SMARTPOST_API: smartpost.url, SHOUTFETTI_TWILIO_API: carrier.origin, SHOUTFETTI_DATA: dir, SHOUTFETTI_PORT: String(port), SHOUTFETTI_ORIGIN: url, SHOUTFETTI_URL: url, XDG_CONFIG_HOME: join(dir, 'config') };
+const env = { ...process.env, SHOUTFETTI_META_API: metaApi.origin, SHOUTFETTI_X_API: xApi.origin, SHOUTFETTI_GOOGLE_API: youtubeApi.origin, SHOUTFETTI_TIKTOK_API: tiktokApi.origin, SHOUTFETTI_SMARTPOST_API: smartpost.url, SHOUTFETTI_TWILIO_API: carrier.origin, SHOUTFETTI_DATA: dir, SHOUTFETTI_ENCRYPTION: 'off', SHOUTFETTI_PORT: String(port), SHOUTFETTI_ORIGIN: url, SHOUTFETTI_URL: url, XDG_CONFIG_HOME: join(dir, 'config') };
 
 const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server/index.ts'], { cwd: root, env });
 let serverOutput = '';

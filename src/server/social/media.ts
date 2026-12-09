@@ -1,15 +1,15 @@
 // Pictures and videos for social posts, kept as files in the data folder.
 import { createHash, randomBytes } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readSync, closeSync, renameSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, readSync, closeSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { Transform } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
+import { pipeline, Transform } from 'node:stream';
 import sharp from 'sharp';
 import { msg } from '../../shared/i18n/core.ts';
 import type { SocialMedia } from '../../shared/social.ts';
 import { audit, type DB, now } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import { probeVideo } from './probe.ts';
+import { plainPath, releasePlain, saveStream } from '../vault/storage.ts';
 
 /** SmartPost's upload limits. */
 export const LIMITS = { image: 40 * 1024 * 1024, gif: 15 * 1024 * 1024, video: 500 * 1024 * 1024 } as const;
@@ -28,12 +28,6 @@ export function getSocialMedia(db: DB, id: number): SocialMedia & { file: string
   const row = db.prepare(`SELECT ${COLUMNS}, file FROM social_media WHERE id = ?`).get(id);
   if (!row) throw new UserError(msg('That picture or video no longer exists.'), 404);
   return row as unknown as SocialMedia & { file: string };
-}
-
-async function hashFile(path: string): Promise<string> {
-  const hash = createHash('sha256');
-  await pipeline(createReadStream(path), hash);
-  return hash.digest('hex');
 }
 
 /** Looks at the file's real contents, never just its name. */
@@ -68,23 +62,27 @@ export async function addSocialMedia(
 ): Promise<SocialMedia> {
   const folder = mediaDir(dataDir);
   mkdirSync(folder, { recursive: true, mode: 0o700 });
-  const part = join(folder, `${randomBytes(16).toString('hex')}.part`);
+  const part = join(folder, `${randomBytes(16).toString('hex')}.upload`);
+  const hash = createHash('sha256');
   try {
     let received = 0;
     const room = Math.min(LIMITS.video, MAX_TOTAL - storageUsed(db));
     const limit = new Transform({
       transform(chunk: Buffer, _encoding, done) {
         received += chunk.length;
+        hash.update(chunk);
         done(received > room ? new UserError(msg('That file is too large. Videos can be up to 500 MB.'), 413) : null, chunk);
       },
     });
-    await pipeline(source, limit, createWriteStream(part, { mode: 0o600 }));
-    const size = statSync(part).size;
-    const found = await inspect(part);
+    // Encrypted as it arrives: the upload never exists on disk as a plain file.
+    await saveStream(pipeline(source, limit, () => undefined), part);
+    const size = received;
+    // The tools that read the picture or video need a real file, so they get a short-lived copy in scratch.
+    const found = await inspect(plainPath(part, 'upload')).finally(() => releasePlain('upload'));
     if (size > LIMITS[found.kind]) {
       throw new UserError(found.kind === 'gif' ? msg('A GIF can be up to 15 MB.') : msg('A picture can be up to 40 MB.'), 413);
     }
-    const sha = await hashFile(part);
+    const sha = hash.digest('hex');
     const existing = db.prepare(`SELECT ${COLUMNS} FROM social_media WHERE sha = ?`).get(sha);
     if (existing) {
       // After a restore onto another computer the record can outlive its file: adding it again repairs it.
@@ -103,6 +101,8 @@ export async function addSocialMedia(
     return saved;
   } finally {
     rmSync(part, { force: true });
+    rmSync(`${part}.part`, { force: true });
+    releasePlain('upload');
   }
 }
 

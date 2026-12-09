@@ -14,7 +14,7 @@ import { audit, type DB } from './db.ts';
 import { switchEmailOff } from './email/status.ts';
 import type { Config } from './config.ts';
 import {
-  applyMigration, checkPassphrase, describeInstance, exportMigration, MAX_BUNDLE_BYTES, purgeMigrationLeftovers, saveUpload, type Staged, stageMigration,
+  applyMigration, checkPassphrase, discardStage, describeInstance, exportMigration, MAX_BUNDLE_BYTES, purgeMigrationLeftovers, saveUpload, type Staged, stageMigration,
 } from './migration.ts';
 import { UserError } from './normalize.ts';
 import type { SecretBox } from './secrets.ts';
@@ -44,7 +44,7 @@ export function migrationRoutes(app: Hono<any>, db: DB, config: Config, box: Sec
     if (up) rmSync(up.path, { force: true });
     uploads.delete(id);
     const stage = stages.get(id);
-    if (stage) rmSync(stage.staged.dir, { recursive: true, force: true });
+    if (stage) discardStage(stage.staged);
     stages.delete(id);
   };
   const sweep = () => {

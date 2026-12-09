@@ -18,7 +18,8 @@ try {
     console.log('\nStarting Shoutfetti in this window. Keep it open; press Control-C to stop.');
     const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server/index.ts'], {
       // The server's own first-time code is hidden: setup shows one that matches the browser.
-      cwd: root, stdio: ['ignore', 'ignore', 'inherit'],
+      // Guided setup on your own computer starts unprotected, so it can show its sign-in code; Settings > Security protects it afterwards.
+      cwd: root, stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, SHOUTFETTI_ENCRYPTION: process.env.SHOUTFETTI_ENCRYPTION ?? 'off' },
     });
     for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => server.kill(signal));
     server.on('exit', (code) => process.exit(code ?? 0));

@@ -37,7 +37,7 @@ const mail = await startFakeSmtp();
 const smartpost = await startFakeSmartPost();
 const env: NodeJS.ProcessEnv = {
   HOME: home, XDG_CONFIG_HOME: join(home, '.config'), PATH: `${dirname(process.execPath)}:/bin`,
-  SHOUTFETTI_DATA: data, SHOUTFETTI_TWILIO_API: carrier.origin, SHOUTFETTI_SMARTPOST_API: smartpost.url,
+  SHOUTFETTI_DATA: data, SHOUTFETTI_ENCRYPTION: 'off', SHOUTFETTI_TWILIO_API: carrier.origin, SHOUTFETTI_SMARTPOST_API: smartpost.url,
 };
 
 // The background service runs a copy of the app, so prove a copy has everything it needs.
@@ -46,7 +46,7 @@ const env: NodeJS.ProcessEnv = {
   copyApp(root, copy);
   const alone = join(dir, 'copy-data');
   const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', join(copy, 'src/server/index.ts')],
-    { cwd: copy, env: { ...env, SHOUTFETTI_DATA: alone, SHOUTFETTI_PORT: String(port) } });
+    { cwd: copy, env: { ...env, SHOUTFETTI_DATA: alone, SHOUTFETTI_ENCRYPTION: 'off', SHOUTFETTI_PORT: String(port) } });
   try {
     assert.ok(await answersOk(`${url}/healthz`, 30), 'the copy starts');
     const html = await (await fetch(url)).text();

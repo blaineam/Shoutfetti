@@ -54,10 +54,15 @@ Bulk commands only PREVIEW until you add --apply.
   --results out.csv    save the result for every row
   --json               machine-readable output
 
+Encryption (see docs/ENCRYPTION.md):
+  unlock [--recovery] [--url ADDRESS]    open a locked Shoutfetti over the network; asks for the passphrase
+                                         (or reads SHOUTFETTI_PASSPHRASE, or a key file with --key-file)
+
 On the server computer:
   admin setup-code | recovery-code | backup | key-path
   admin verify <backup> [--key-file path]
-  admin restore <backup> [--key-file path] [--apply]
+  admin restore <backup> [--key-file path] [--recovery] [--apply]
+  On encrypted data these ask for the passphrase (or read SHOUTFETTI_PASSPHRASE). A backup of encrypted data needs no key file.
 
 Token and address come from SHOUTFETTI_TOKEN and SHOUTFETTI_URL, or from "login".
 Exit codes: 0 ok, 1 some rows failed, 2 wrong usage, 3 sign-in or server problem.`;
@@ -141,6 +146,7 @@ interface Options {
   gap?: string;
   phone?: string;
   'key-file'?: string;
+  recovery?: boolean;
 }
 
 async function bulk(kind: string, file: string | undefined, options: Options): Promise<number> {
@@ -319,21 +325,80 @@ type Row = { row: number; action: string; label: string; reason: string };
 /** File contents must not be able to send control codes to the terminal. */
 const printable = (value: string) => value.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ');
 
+/** Reads a secret without showing it. SHOUTFETTI_PASSPHRASE is used when set (never put it in a shell history or a file in the data folder). */
+async function secret(label: string): Promise<string> {
+  if (process.env.SHOUTFETTI_PASSPHRASE) return process.env.SHOUTFETTI_PASSPHRASE;
+  if (!process.stdin.isTTY) {
+    const chunks: Buffer[] = [];
+    for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+    return Buffer.concat(chunks).toString('utf8').replace(/\r?\n$/, '');
+  }
+  process.stderr.write(`${label}: `);
+  return new Promise((done) => {
+    let text = '';
+    process.stdin.setRawMode(true);
+    process.stdin.resume();
+    process.stdin.setEncoding('utf8');
+    const onData = (chunk: string) => {
+      for (const ch of chunk) {
+        if (ch === '\r' || ch === '\n' || ch === '\u0004') {
+          process.stdin.setRawMode(false);
+          process.stdin.pause();
+          process.stdin.off('data', onData);
+          process.stderr.write('\n');
+          done(text);
+          return;
+        }
+        if (ch === '\u0003') { process.stderr.write('\n'); process.exit(EXIT.usage); }
+        if (ch === '\u007f') text = text.slice(0, -1);
+        else text += ch;
+      }
+    };
+    process.stdin.on('data', onData);
+  });
+}
+
+async function unlockCommand(options: Options): Promise<number> {
+  const saved = savedLogin();
+  const url = safeUrl(String(options.url || process.env.SHOUTFETTI_URL || saved.url || 'http://localhost:8787'));
+  const body = options['key-file'] ? { keyfile: readFileSync(resolve(String(options['key-file']))).toString('base64') }
+    : options.recovery ? { recovery: await secret('Recovery key') } : { passphrase: await secret('Passphrase') };
+  const response = await fetch(`${url}/api/vault/unlock`, {
+    method: 'POST', headers: { 'content-type': 'application/json', origin: url }, body: JSON.stringify(body), redirect: 'error',
+  }).catch(() => { throw new CliError('Could not reach Shoutfetti.', EXIT.server); });
+  if (!response.ok) throw new CliError(((await response.json().catch(() => ({}))) as { error?: string }).error ?? 'That did not work.', EXIT.server);
+  console.log('Unlocked.');
+  return EXIT.ok;
+}
+
 async function admin(command: string | undefined, file: string | undefined, options: Options): Promise<number> {
   const [{ loadConfig }, { openDb }, auth, backup, { takeLock }] = await Promise.all([
     import('../server/config.ts'), import('../server/db.ts'), import('../server/auth.ts'),
     import('../server/backup.ts'), import('../server/lock.ts'),
   ]);
-  const config = loadConfig();
+  const config = loadConfig(process.env, { locked: true });
+  const [{ Vault, detectMode }, { setFileKey }] = await Promise.all([import('../server/vault/vault.ts'), import('../server/vault/storage.ts')]);
+  const mode = detectMode(config.dataDir);
+  if (mode === 'interrupted') throw new CliError('Protecting the data was interrupted. Start the server and enter the passphrase in the browser to finish it.');
+  // Encrypted data is opened with the passphrase, here, for as long as this command runs. Nothing is written down.
+  const vault = new Vault(config.dataDir);
+  let dbKey: Buffer | null = null;
+  const unlockHere = async () => {
+    if (mode !== 'encrypted' || dbKey) return;
+    const keys = await vault.unlock(options.recovery ? { recovery: await secret('Recovery key') } : { passphrase: await secret('Passphrase') });
+    setFileKey(keys.files);
+    dbKey = keys.database;
+  };
   const keyFile = options['key-file'] ? resolve(options['key-file']) : backup.keyPath(config.dataDir);
   const withDb = <T>(work: (db: ReturnType<typeof openDb>) => T): T => {
-    const db = openDb(config.dataDir);
+    const db = openDb(config.dataDir, undefined, dbKey);
     try {
       return work(db);
     } finally {
       db.close();
     }
   };
+  if (['setup-code', 'recovery-code', 'backup', 'verify', 'restore'].includes(command ?? '') && mode === 'encrypted') await unlockHere();
   switch (command) {
     case 'setup-code': {
       const code = withDb(auth.newSetupCode);
@@ -344,23 +409,34 @@ async function admin(command: string | undefined, file: string | undefined, opti
       console.log(withDb(auth.addRecoveryCode));
       return EXIT.ok;
     case 'backup':
-      console.log(withDb((db) => backup.createBackup(db, config.dataDir, config.backupDir)));
+      console.log(withDb((db) => backup.createBackup(db, config.dataDir, config.backupDir, mode === 'encrypted' ? vault.store() : null)));
       return EXIT.ok;
     case 'key-path':
+      if (mode === 'encrypted') {
+        console.log('This install is encrypted. Backups are opened with your passphrase or recovery key, so there is no backup key file.');
+        return EXIT.ok;
+      }
       backup.backupKey(config.dataDir);
       console.log(backup.keyPath(config.dataDir));
       return EXIT.ok;
     case 'verify': {
       if (!file) throw new CliError('Which backup file?');
       mkdirSync(config.dataDir, { recursive: true, mode: 0o700 });
-      const { contacts } = backup.verifyBackup(file, keyFile, config.dataDir);
+      const { contacts } = backup.verifyBackup(file, keyFile, config.dataDir, dbKey);
       console.log(`The backup is good. It holds ${contacts} contacts.`);
       return EXIT.ok;
     }
     case 'restore': {
       if (!file) throw new CliError('Which backup file?');
       mkdirSync(config.dataDir, { recursive: true, mode: 0o700 });
-      const { contacts } = backup.verifyBackup(file, keyFile, config.dataDir);
+      if (mode === 'fresh' && backup.isProtectedBackup(file)) {
+        // A new computer: the backup carries the keystore that opens it, so the passphrase (or recovery key) is all that is needed.
+        if (!options.apply) { console.log('This would restore an encrypted backup onto this empty folder. Add --apply.'); return EXIT.ok; }
+        const result = await backup.restoreProtectedOntoEmpty(file, config.dataDir, options.recovery ? { recovery: await secret('Recovery key') } : { passphrase: await secret('Passphrase') });
+        console.log(`Restored ${result.contacts} contacts. Start Shoutfetti and unlock it with the same passphrase.`);
+        return EXIT.ok;
+      }
+      const { contacts } = backup.verifyBackup(file, keyFile, config.dataDir, dbKey);
       if (!options.apply) {
         console.log(`This would replace the current data with a backup holding ${contacts} contacts.`);
         console.log('Later opt-outs are kept. Stop the server, then add --apply.');
@@ -373,7 +449,7 @@ async function admin(command: string | undefined, file: string | undefined, opti
       } catch {
         throw new CliError('Stop the Shoutfetti server first.', EXIT.server);
       }
-      const result = backup.restoreBackup(file, config.dataDir, keyFile);
+      const result = backup.restoreBackup(file, config.dataDir, keyFile, dbKey);
       release();
       if (result.currentUnreadable) {
         console.log('WARNING: the replaced data could not be read, so opt-outs made after this backup were NOT carried over.');
@@ -456,7 +532,7 @@ async function run(argv: string[]): Promise<number> {
     options: {
       apply: { type: 'boolean' }, drafts: { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
       channel: { type: 'string' }, 'create-rows': { type: 'string' }, results: { type: 'string' },
-      out: { type: 'string' }, url: { type: 'string' }, 'key-file': { type: 'string' },
+      out: { type: 'string' }, url: { type: 'string' }, 'key-file': { type: 'string' }, recovery: { type: 'boolean' },
       size: { type: 'string' }, phone: { type: 'string' }, png: { type: 'boolean' },
       sheet: { type: 'string' }, theme: { type: 'string' }, count: { type: 'string' }, start: { type: 'string' }, copies: { type: 'string' },
       message: { type: 'string' }, outlines: { type: 'boolean' }, everyone: { type: 'boolean' },
@@ -482,6 +558,7 @@ async function run(argv: string[]): Promise<number> {
     console.log(`Saved to ${configPath()}`);
     return EXIT.ok;
   }
+  if (group === 'unlock') return unlockCommand(values);
   if (group === 'admin') return admin(command, file, values);
   if (group === 'template' && command) {
     process.stdout.write(await (await api(`/api/bulk/${encodeURIComponent(command)}/template.csv`)).text());

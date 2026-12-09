@@ -29,7 +29,7 @@ const port = await new Promise<number>((done) => {
 });
 const url = `http://localhost:${port}`;
 const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server/index.ts'], {
-  cwd: root, env: { ...process.env, SHOUTFETTI_SMARTPOST_API: smartpost.url, SHOUTFETTI_DATA: dir, SHOUTFETTI_PORT: String(port), SHOUTFETTI_ORIGIN: url },
+  cwd: root, env: { ...process.env, SHOUTFETTI_SMARTPOST_API: smartpost.url, SHOUTFETTI_DATA: dir, SHOUTFETTI_ENCRYPTION: 'off', SHOUTFETTI_PORT: String(port), SHOUTFETTI_ORIGIN: url },
 });
 const code = await new Promise<string>((done, fail) => {
   let text = '';

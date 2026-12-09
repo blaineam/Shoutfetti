@@ -3,9 +3,9 @@ import {
   chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { optOut } from './contacts.ts';
-import { type DB, DB_FILE, openDb, transaction } from './db.ts';
+import { DB, DB_FILE, MIGRATIONS_COUNT, openDb, transaction } from './db.ts';
+import { type Keystore, openKeystore, type Secret, subkey, writeKeystore } from './vault/keystore.ts';
 import { UserError } from './normalize.ts';
 import { switchSocialOff } from './social/settings.ts';
 import { switchEmailOff } from './email/status.ts';
@@ -13,6 +13,11 @@ import { switchOff } from './texting/status.ts';
 import { msg } from '../shared/i18n/core.ts';
 
 const MAGIC = Buffer.from('SFBK1');
+/**
+ * Backups of a protected install: the encrypted database exactly as it is on disk, with the keystore that opens it. They need the
+ * passphrase (or the recovery key) and nothing else, so there is no backup key to keep, and nothing in one can be read without it.
+ */
+const MAGIC2 = Buffer.from('SFBK2');
 const KEEP = 30;
 const SUFFIX = '.sfbackup';
 
@@ -47,9 +52,44 @@ export function listBackups(backupDir: string): Array<{ name: string; size: numb
     });
 }
 
-export function createBackup(db: DB, dataDir: string, backupDir: string): string {
-  const key = backupKey(dataDir);
+export function packBackup(database: Buffer, store: Keystore): Buffer {
+  const keystore = Buffer.from(JSON.stringify(store));
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(keystore.length);
+  return Buffer.concat([MAGIC2, length, keystore, database]);
+}
+
+export function unpackBackup(data: Buffer): { store: Keystore; database: Buffer } {
+  if (!data.subarray(0, 5).equals(MAGIC2)) throw new UserError(msg('That is not a Shoutfetti backup.'));
+  const length = data.readUInt32BE(5);
+  return { store: JSON.parse(data.subarray(9, 9 + length).toString('utf8')) as Keystore, database: data.subarray(9 + length) };
+}
+
+export const isProtectedBackup = (file: string) => readFileSync(file).subarray(0, 5).equals(MAGIC2);
+
+export function writeBackupFile(path: string, bytes: Buffer): void {
+  writeFileSync(`${path}.part`, bytes, { mode: 0o600 });
+  renameSync(`${path}.part`, path);
+}
+
+const backupName = () => `shoutfetti-${new Date().toISOString().replace(/[:.]/g, '-')}${SUFFIX}`;
+
+export function createBackup(db: DB, dataDir: string, backupDir: string, store: Keystore | null = null): string {
   mkdirSync(backupDir, { recursive: true, mode: 0o700 });
+  if (store) {
+    // VACUUM INTO keeps the database's own encryption, so this snapshot is ciphertext on disk like the database it came from.
+    const snapshot = join(dataDir, `snapshot-${randomBytes(6).toString('hex')}.db`);
+    try {
+      db.prepare('VACUUM INTO ?').run(snapshot);
+      const path = join(backupDir, backupName());
+      writeBackupFile(path, packBackup(readFileSync(snapshot), store));
+      for (const old of listBackups(backupDir).slice(KEEP)) rmSync(join(backupDir, old.name), { force: true });
+      return path;
+    } finally {
+      rmSync(snapshot, { force: true });
+    }
+  }
+  const key = backupKey(dataDir);
   // The unencrypted snapshot stays in the private data folder, never in the backup folder.
   const snapshot = join(dataDir, `snapshot-${randomBytes(6).toString('hex')}.db`);
   try {
@@ -57,8 +97,7 @@ export function createBackup(db: DB, dataDir: string, backupDir: string): string
     const iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', key, iv);
     const encrypted = Buffer.concat([cipher.update(readFileSync(snapshot)), cipher.final()]);
-    const name = `shoutfetti-${new Date().toISOString().replace(/[:.]/g, '-')}${SUFFIX}`;
-    const path = join(backupDir, name);
+    const path = join(backupDir, backupName());
     writeFileSync(`${path}.part`, Buffer.concat([MAGIC, iv, cipher.getAuthTag(), encrypted]), { mode: 0o600 });
     renameSync(`${path}.part`, path);
     for (const old of listBackups(backupDir).slice(KEEP)) rmSync(join(backupDir, old.name), { force: true });
@@ -69,10 +108,10 @@ export function createBackup(db: DB, dataDir: string, backupDir: string): string
 }
 
 /** Takes a backup if the newest is more than a day old. Safe to call often. */
-export function backupIfDue(db: DB, dataDir: string, backupDir: string): string | null {
+export function backupIfDue(db: DB, dataDir: string, backupDir: string, store: Keystore | null = null): string | null {
   const newest = listBackups(backupDir)[0];
   if (newest && Date.now() - Date.parse(newest.at) < 24 * 3600 * 1000) return null;
-  return createBackup(db, dataDir, backupDir);
+  return createBackup(db, dataDir, backupDir, store);
 }
 
 export function decryptBackup(file: string, keyFile: string): Buffer {
@@ -88,11 +127,19 @@ export function decryptBackup(file: string, keyFile: string): Buffer {
 }
 
 /** Checks a backup opens and is sound, without changing anything. */
-export function verifyBackup(file: string, keyFile: string, workDir: string): { contacts: number } {
+export function verifyBackup(file: string, keyFile: string, workDir: string, databaseKey: Buffer | null = null): { contacts: number } {
   const path = join(workDir, `verify-${randomBytes(6).toString('hex')}.db`);
-  writeFileSync(path, decryptBackup(file, keyFile), { mode: 0o600 });
+  const protectedOne = isProtectedBackup(file);
+  if (protectedOne && !databaseKey) throw new UserError(msg('This backup is encrypted. Unlock Shoutfetti, or use the passphrase or recovery key, to open it.'));
+  writeFileSync(path, protectedOne ? unpackBackup(readFileSync(file)).database : decryptBackup(file, keyFile), { mode: 0o600 });
   try {
-    const db = new DatabaseSync(path, { readOnly: true });
+    const db = new DB(path, protectedOne ? databaseKey : null, true);
+    try {
+      db.check();
+    } catch {
+      db.close();
+      throw new UserError(msg('The backup could not be opened: wrong key, or the file is damaged.'));
+    }
     try {
       if (db.prepare('PRAGMA integrity_check').get()!.integrity_check !== 'ok') {
         throw new UserError(msg('The backup is damaged.'));
@@ -164,17 +211,18 @@ export function prepareRestored(restored: DB, current: Carried | 'unreadable' | 
  * Replaces the database with a backup. The server must be stopped. Opt-outs made after the
  * backup are carried forward, and old sign-ins and tokens are not brought back to life.
  */
-export function restoreBackup(file: string, dataDir: string, keyFile = keyPath(dataDir)) {
-  verifyBackup(file, keyFile, dataDir);
+export function restoreBackup(file: string, dataDir: string, keyFile = keyPath(dataDir), databaseKey: Buffer | null = null) {
+  verifyBackup(file, keyFile, dataDir, databaseKey);
+  const protectedOne = isProtectedBackup(file);
   const staging = join(dataDir, 'restoring');
   rmSync(staging, { recursive: true, force: true });
   mkdirSync(staging, { mode: 0o700 });
   const stagedPath = join(staging, DB_FILE);
-  writeFileSync(stagedPath, decryptBackup(file, keyFile), { mode: 0o600 });
-  const restored = openDb(staging);
+  writeFileSync(stagedPath, protectedOne ? unpackBackup(readFileSync(file)).database : decryptBackup(file, keyFile), { mode: 0o600 });
+  const restored = openDb(staging, MIGRATIONS_COUNT, protectedOne ? databaseKey : null);
   const livePath = join(dataDir, DB_FILE);
   // A damaged current database must not stop a restore, but the person has to be told.
-  const current = existsSync(livePath) ? readCarried(dataDir) : null;
+  const current = existsSync(livePath) ? readCarried(dataDir, databaseKey) : null;
   const keptOptOuts = prepareRestored(restored, current, true);
   restored.exec('PRAGMA wal_checkpoint(TRUNCATE)');
   restored.close();
@@ -188,7 +236,7 @@ export function restoreBackup(file: string, dataDir: string, keyFile = keyPath(d
   chmodSync(livePath, 0o600);
   rmSync(staging, { recursive: true, force: true });
   // On a new computer, keep using the key the person already saved.
-  if (!existsSync(keyPath(dataDir))) writeFileSync(keyPath(dataDir), readFileSync(keyFile), { mode: 0o600 });
+  if (!protectedOne && !existsSync(keyPath(dataDir))) writeFileSync(keyPath(dataDir), readFileSync(keyFile), { mode: 0o600 });
   return { keptOptOuts, previous, currentUnreadable: current === 'unreadable' };
 }
 
@@ -198,9 +246,9 @@ export function readCarriedFrom(db: DB) {
   return { suppressions: all('suppressions'), email_bounces: all('email_bounces'), passkeys: all('passkeys'), one_time_codes: all('one_time_codes') };
 }
 
-function readCarried(dataDir: string) {
+function readCarried(dataDir: string, databaseKey: Buffer | null) {
   try {
-    const db = openDb(dataDir);
+    const db = openDb(dataDir, MIGRATIONS_COUNT, databaseKey);
     try {
       const carried = readCarriedFrom(db);
       db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
@@ -210,5 +258,40 @@ function readCarried(dataDir: string) {
     }
   } catch {
     return 'unreadable' as const;
+  }
+}
+
+/**
+ * Brings an encrypted backup onto a computer with no data: the backup carries the keystore that opens it, so the passphrase (or the
+ * recovery key) is all that is needed. Nothing is written until the secret has opened the backup's own database.
+ */
+export async function restoreProtectedOntoEmpty(file: string, dataDir: string, secret: Secret): Promise<{ contacts: number }> {
+  const { store, database } = unpackBackup(readFileSync(file));
+  let dek: Buffer;
+  try {
+    dek = await openKeystore(store, secret);
+  } catch {
+    throw new UserError(msg('That is not the right passphrase, recovery key or key file.'), 403);
+  }
+  const key = subkey(dek, 'database');
+  const probe = join(dataDir, `verify-${randomBytes(6).toString('hex')}.db`);
+  writeFileSync(probe, database, { mode: 0o600 });
+  try {
+    const db = new DB(probe, key, true);
+    try {
+      db.check();
+      const contacts = Number(db.prepare('SELECT count(*) AS n FROM contacts').get()!.n);
+      db.close();
+      writeKeystore(dataDir, store);
+      renameSync(probe, join(dataDir, DB_FILE));
+      return { contacts };
+    } catch {
+      db.close();
+      throw new UserError(msg('The backup could not be opened: wrong key, or the file is damaged.'));
+    }
+  } finally {
+    rmSync(probe, { force: true });
+    for (const suffix of ['-wal', '-shm']) rmSync(probe + suffix, { force: true });
+    dek.fill(0);
   }
 }

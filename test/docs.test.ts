@@ -38,7 +38,7 @@ test('every npm script and command-line command in the docs is real', () => {
     login: [], contacts: ['import', 'update', 'tag', 'delete', 'export'], consent: ['opt-out'], template: ['import', 'update', 'tag', 'delete', 'opt-out'],
     campaigns: ['list', 'send', 'practice'], runs: ['list', 'pause', 'resume', 'cancel'], flyers: ['list', 'render'], labels: ['sheets', 'themes', 'return', 'shipping', 'template'],
     social: ['accounts', 'posts', 'upload', 'template', 'drafts', 'schedule', 'cancel', 'auto'],
-    admin: ['setup-code', 'recovery-code', 'backup', 'key-path', 'verify', 'restore'],
+    unlock: [], admin: ['setup-code', 'recovery-code', 'backup', 'key-path', 'verify', 'restore'],
   };
   for (const [group, commands] of Object.entries(known)) {
     for (const word of [group, ...commands]) assert.ok(help.includes(word), `--help does not mention ${word}`);
@@ -60,7 +60,7 @@ test('every npm script and command-line command in the docs is real', () => {
 });
 
 test('every setting in the docs is one the app reads, and every one the app reads is documented', () => {
-  const source = read(join(root, 'src/server/config.ts'));
+  const source = ['config.ts', 'runtime.ts', 'vault/notice.ts', 'vault/storage.ts'].map((f) => read(join(root, 'src/server', f))).join('\n');
   const used = new Set([...source.matchAll(/env\.(SHOUTFETTI_[A-Z_]+)/g)].map((m) => m[1]!));
   const install = read(join(root, 'docs/INSTALL.md'));
   for (const name of used) assert.ok(install.includes(`\`${name}\``), `INSTALL.md does not document ${name}`);

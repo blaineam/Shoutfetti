@@ -17,6 +17,8 @@ contacts, consent, messages, flyers, photos, fonts and social posts, but **not t
 and video library**. `admin backup` or **Back up now** makes one
 at once. Photos and fonts are copied into every backup (200 MB of uploads at most).
 
+**Encrypted installs** (see [the guide](guide/30-encryption.md)): backups are the encrypted database plus the keystore that opens it. They need your passphrase or recovery key and there is no `backup.key`. The paragraph and table below describe an install that is not encrypted.
+
 Two key files live in the data folder:
 
 | File | Opens | If lost |
@@ -37,6 +39,8 @@ file backup, or keep your original files. After moving or restoring, copy the fo
 the files again: adding the same file repairs its entry.
 
 ## Restoring
+
+**Encrypted install:** stop the server, then `npm run cli -- admin restore file.sfbackup --apply`. It asks for the passphrase (or `--recovery`). On a new computer with an empty data folder the same command installs the keystore and database from the backup; start Shoutfetti and unlock it with the passphrase you had.
 
 1. Stop the server: `npm run stop`, or Control-C in its window.
 2. Check the backup, which changes nothing:
@@ -77,6 +81,12 @@ docker compose start shoutfetti
 
 The data that was replaced is left beside the new database, **not encrypted**. Delete it once you
 are happy.
+
+## Locked after a restart (encrypted installs)
+
+An encrypted Shoutfetti starts **locked** and waits for the passphrase. Scheduled posts, texts and email do not go out until it is unlocked. To unlock, open its address, or run `npm run cli -- unlock --url <address>` from any computer that can reach it. To be told about it, set `SHOUTFETTI_NOTICE_URL` (or `SHOUTFETTI_NOTICE_SMTP` and `SHOUTFETTI_NOTICE_TO`) in the container's environment. To unlock automatically, supply `SHOUTFETTI_PASSPHRASE_FILE`, `SHOUTFETTI_PASSPHRASE` or `SHOUTFETTI_KEYFILE` from outside the data folder; that is weaker if the secret is on the same machine (see the guide). Mount `/scratch` as `tmpfs` in Docker so decrypted temporary files stay in memory (the shipped `compose.yaml` does).
+
+After turning encryption on, remove old plaintext: earlier copies of the data folder, backups made before, and filesystem snapshots (a journaling or copy-on-write filesystem such as Btrfs can keep old blocks until they are reused).
 
 ## Updating
 

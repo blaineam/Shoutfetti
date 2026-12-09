@@ -3,6 +3,7 @@ import type { Settings as Values } from '../../../src/shared/types.ts';
 import { api, useLoad } from '../api.ts';
 import { Dialog, ErrorNote, useAction, when } from '../ui.tsx';
 import { MoveInstance } from './MoveInstance.tsx';
+import { Protection, type VaultStatus } from './Protection.tsx';
 import { addPasskey, RecoveryCodes } from './SignIn.tsx';
 import { mayLeave } from '../unsaved.ts';
 import { chooseTheme, savedTheme, type Theme } from '../theme.ts';
@@ -16,6 +17,7 @@ interface Security {
   backups: Array<{ name: string; at: string }>;
   dataDir: string;
   backupDir: string;
+  vault: VaultStatus | null;
 }
 
 export function Settings() {
@@ -33,6 +35,7 @@ export function Settings() {
       {settings.data && <Business initial={settings.data} />}
       {security.data && (
         <>
+          <Protection status={security.data.vault} reload={() => location.reload()} />
           <SignInSettings data={security.data} reload={security.reload} />
           <Tokens data={security.data} reload={security.reload} />
           <Backups data={security.data} reload={security.reload} />
@@ -204,7 +207,9 @@ function Backups({ data, reload }: { data: Security; reload: () => void }) {
       <h2>{t('Backups')}</h2>
       <ErrorNote>{error}</ErrorNote>
       <p>{data.backups[0] ? t('Latest: {when}. {count} kept.', { when: when(data.backups[0].at), count: data.backups.length }) : t('No backups yet.')}</p>
-      <p className="muted">{t('An encrypted backup is made daily while the server runs, in {backupDir}.', { backupDir: data.backupDir })}<strong>{' '}{t('Copy the file backup.key from {dataDir} somewhere safe and separate.', { dataDir: data.dataDir })}</strong>{' '}{t('Without it, no backup can be opened.')}</p>
+      {data.vault?.state === 'unlocked'
+        ? <p className="muted">{t('An encrypted backup is made daily while the server runs, in {backupDir}.', { backupDir: data.backupDir })}{' '}{t('Backups are opened with your passphrase or recovery key. Keep your recovery key safe.')}</p>
+        : <p className="muted">{t('An encrypted backup is made daily while the server runs, in {backupDir}.', { backupDir: data.backupDir })}<strong>{' '}{t('Copy the file backup.key from {dataDir} somewhere safe and separate.', { dataDir: data.dataDir })}</strong>{' '}{t('Without it, no backup can be opened.')}</p>}
       <button disabled={busy} onClick={() => run(async () => { await api('/api/backups', 'POST', {}); reload(); })}>{t('Back up now')}</button>
     </div>
   );
