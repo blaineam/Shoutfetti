@@ -176,7 +176,7 @@ export function Composer({ initial, status, library, reloadLibrary, onBack }: {
                   <label key={a.id} className={`account${on ? ' on' : ''}`}>
                     <input type="checkbox" checked={on} disabled={other} onChange={(e) => toggle(a, e.target.checked)} />
                     <PlatformBadge platform={a.platform} />
-                    <span><strong>{a.name}</strong><span className="muted">{platformName(a.platform)}{a.source && a.source !== 'smartpost' ? ` · ${t('direct')}` : ''}</span></span>
+                    <span><strong>{a.name}</strong>{a.beta && <> <span className="badge">{t('Beta')}</span></>}<span className="muted">{platformName(a.platform)}{a.source && a.source !== 'smartpost' ? ` · ${t('direct')}` : ''}</span></span>
                   </label>
                 );
               })}
@@ -290,7 +290,7 @@ function AccountOptions({ account, value, onChange, check }: {
   const needs = !direct && !directTikTok && (account.platform === 'youtube' || account.platform === 'tiktok');
   return (
     <section className="account-options" aria-label={`${platformName(account.platform)}: ${account.name}`}>
-      <p className="person"><PlatformBadge platform={account.platform} /><strong>{platformName(account.platform)}</strong><span className="muted">{account.name}</span></p>
+      <p className="person"><PlatformBadge platform={account.platform} /><strong>{platformName(account.platform)}</strong><span className="muted">{account.name}</span>{account.beta && <span className="badge">{t('Beta')}</span>}</p>
       {problems.map((p) => <p key={p.message} className="issue bad"><TriangleAlert aria-hidden="true" />{tm(p.message)}</p>)}
       {warnings.map((p) => <p key={p.message} className="issue warn"><TriangleAlert aria-hidden="true" />{tm(p.message)}</p>)}
       <div className="grid">

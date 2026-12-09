@@ -8,6 +8,7 @@ import { InstagramConnect } from './InstagramConnect.tsx';
 import { MetaConnect } from './MetaConnect.tsx';
 import { XConnect } from './XConnect.tsx';
 import { BlueskyConnect } from './BlueskyConnect.tsx';
+import { NetworkConnect } from './NetworkConnect.tsx';
 import { HavenConnect } from './HavenConnect.tsx';
 import { TikTokConnect } from './TikTokConnect.tsx';
 import { YouTubeConnect } from './YouTubeConnect.tsx';
@@ -45,6 +46,7 @@ export function SocialConnection({ status, reload }: { status: SocialStatus; rel
       <InstagramConnect status={status} reload={reload} />
       <XConnect status={status} reload={reload} />
       <BlueskyConnect status={status} reload={reload} />
+      {(['linkedin', 'pinterest', 'threads'] as const).map((key) => <NetworkConnect key={key} network={key} status={status} reload={reload} />)}
       <YouTubeConnect status={status} reload={reload} />
       <TikTokConnect status={status} reload={reload} />
       <HavenConnect status={status} reload={reload} />
@@ -82,7 +84,7 @@ export function SocialConnection({ status, reload }: { status: SocialStatus; rel
             <ul className="list">
               {status.accounts.map((a) => (
                 <li key={a.id} className="row between">
-                  <span className="person"><PlatformBadge platform={a.platform} /><span><strong>{a.name}</strong><br /><span className="muted">{platformName(a.platform)}{a.source && a.source !== 'smartpost' ? ` · ${t('direct')}` : ''}</span></span></span>
+                  <span className="person"><PlatformBadge platform={a.platform} /><span><strong>{a.name}</strong>{a.beta && <> <span className="badge">{t('Beta')}</span></>}<br /><span className="muted">{platformName(a.platform)}{a.source && a.source !== 'smartpost' ? ` · ${t('direct')}` : ''}</span></span></span>
                   {a.needsReactivation ? <span className="badge bad">{a.source && a.source !== 'smartpost' ? t('Connect again below') : t('Reconnect in SmartPost')}</span>
                     : a.canPublish ? <span className="badge good">{t('Ready')}</span> : <span className="badge warn">{t('Cannot publish')}</span>}
                 </li>

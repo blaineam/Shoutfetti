@@ -239,6 +239,16 @@ SmartPost**. **Cancel post** removes it from SmartPost.
 - **When the computer is off**, only Facebook can hold a post itself. Shoutfetti records gaps in running (`/api/social/downtime`) and shows them with the missed posts.
 - **Bluesky** posts directly with an app password (pictures only, 300 characters). LinkedIn, Pinterest and Threads are not supported directly: each needs a developer app and review that the owner must obtain.
 
+## LinkedIn, Pinterest and Threads (beta)
+
+Posting straight to these three is **beta**: built against each network's published API and a pretend server (`scripts/fake-networks.ts`), never tried on a real account. The connection card and the account picker say **Beta**, and every post to them carries a warning.
+
+- **Accounts.** Each uses the owner's own developer app (client ID and secret, sealed) and a one-time sign-in whose return address is `/api/social/<network>/callback`, protected by a single-use state. Tokens are sealed. `network-accounts.ts` holds the shared logic; `networks.ts` holds each API.
+- **LinkedIn.** Posts API with `w_member_social`: text, up to 20 pictures or one video, as the person. Pages (`w_organization_social`) work only if LinkedIn approves the Community Management product for the app. Refresh tokens are given only to some apps; without one, the account must sign in again about every 60 days.
+- **Pinterest.** API v5 pins: a picture, 2 to 5 pictures, or a video, on the board chosen per account. Trial access limits visibility until Pinterest approves standard access.
+- **Threads.** Threads API: text, pictures, videos or carousels (500 characters). Threads fetches files from the public address, as Instagram does. Tokens last 60 days and are renewed with themselves.
+- **Nothing is held remotely.** None can hold a post for later, so Shoutfetti must be running at the post's time; a missed post is shown under Missed like the others.
+
 ## What the states mean
 
 | State | Meaning | What to do |

@@ -24,6 +24,8 @@ export interface Config {
   metaApi: string;
   xApi: string;
   blueskyApi: string;
+  /** Empty for the real LinkedIn, Pinterest and Threads. For tests, a pretend server on this computer. */
+  networksApi: string;
   googleApi: string;
   tiktokApi: string;
   simulated: boolean;
@@ -108,6 +110,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (blueskyApi.origin !== 'https://bsky.social' && !['127.0.0.1', 'localhost'].includes(blueskyApi.hostname)) {
     throw new Error('SHOUTFETTI_BLUESKY_API may only be changed to an address on this computer, for testing.');
   }
+  const networksApi = env.SHOUTFETTI_NETWORKS_API ? new URL(env.SHOUTFETTI_NETWORKS_API) : null;
+  // Sign-in tokens are sent to this address, so it may only be this computer, for testing.
+  if (networksApi && !['127.0.0.1', 'localhost'].includes(networksApi.hostname)) {
+    throw new Error('SHOUTFETTI_NETWORKS_API may only be changed to an address on this computer, for testing.');
+  }
   const xApi = new URL(env.SHOUTFETTI_X_API || 'https://api.x.com');
   const xSimulated = xApi.origin !== 'https://api.x.com';
   // The X sign-in is sent to this address, so it may only be the real one or this computer.
@@ -147,6 +154,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     metaApi: metaApi.origin,
     xApi: xApi.origin,
     blueskyApi: blueskyApi.origin,
+    networksApi: networksApi ? networksApi.origin : '',
     googleApi: googleApi.origin,
     tiktokApi: tiktokApi.origin,
     simulated: simulated || telnyxSimulated,

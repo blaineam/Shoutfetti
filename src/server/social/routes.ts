@@ -21,6 +21,7 @@ import { checkInstagram, directAccounts, directToken, disconnectInstagram, disco
 import { connectHaven, disconnectHaven, refreshHaven } from './haven-accounts.ts';
 import { disconnectTiktok, finishTiktokLogin, saveTiktokApp, startTiktokLogin } from './tiktok-accounts.ts';
 import { disconnectYoutube, finishYoutubeLogin, saveYoutubeApp, startYoutubeLogin } from './youtube-accounts.ts';
+import { NETWORKS, disconnectNetwork, finishNetworkLogin, saveNetworkApp, setPinterestBoard, startNetworkLogin } from './network-accounts.ts';
 import { connectBluesky, disconnectBluesky } from './bluesky-accounts.ts';
 import { disconnectX, finishXLogin, saveXApp, startXLogin } from './x-accounts.ts';
 import { connect, disconnect, refreshAccounts, setAutoFill, setSlotLimit, setSocialLive, smartpost, socialStatus, write } from './settings.ts';
@@ -192,6 +193,41 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
   });
   app.delete('/api/social/x', (c) => {
     disconnectX(db, needSession(c).actor, Number(c.req.query('account')) || undefined);
+    return c.json(status());
+  });
+
+  // LinkedIn, Pinterest and Threads (beta): the owner's own developer app, then a sign-in that returns here once.
+  for (const key of NETWORKS) {
+    app.put(`/api/social/${key}/app`, async (c) => {
+      saveNetworkApp(db, box, key, await body(c), needSession(c).actor);
+      return c.json(status());
+    });
+    app.post(`/api/social/${key}/login`, (c) => {
+      needSession(c);
+      return c.json({ url: startNetworkLogin(db, config, key, clock()) });
+    });
+    // Protected by the single-use state made when the login started, since the sign-in cookie is not sent on a return from another site.
+    app.get(`/api/social/${key}/callback`, async (c) => {
+      const back = `${config.origin}/#/social/connection`;
+      if (c.req.query('error')) {
+        write(db, `${key}Problem`, msg('Permission was not given, so nothing was connected.'));
+        return backTo(c, back);
+      }
+      try {
+        await finishNetworkLogin(db, box, config, key, String(c.req.query('code') ?? ''), String(c.req.query('state') ?? ''), clock(), key);
+      } catch (error) {
+        write(db, `${key}Problem`, (error as Error).message);
+      }
+      return backTo(c, back);
+    });
+    app.delete(`/api/social/${key}`, (c) => {
+      disconnectNetwork(db, key, needSession(c).actor, Number(c.req.query('account')) || undefined);
+      return c.json(status());
+    });
+  }
+  app.put('/api/social/pinterest/board', async (c) => {
+    const input = await body<{ account?: number; board?: string }>(c);
+    setPinterestBoard(db, Number(input.account), String(input.board ?? ''), needSession(c).actor);
     return c.json(status());
   });
 

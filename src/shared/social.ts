@@ -23,7 +23,7 @@ export const placeOf = (account: { source?: string }): 'smartpost' | 'direct' =>
 export interface SocialAccount {
   id: number;
   /** Where the account is connected: SmartPost, or straight to Meta (Facebook and Instagram). */
-  source?: 'smartpost' | 'meta' | 'x' | 'youtube' | 'tiktok' | 'haven' | 'bluesky';
+  source?: 'smartpost' | 'meta' | 'x' | 'youtube' | 'tiktok' | 'haven' | 'bluesky' | 'linkedin' | 'pinterest' | 'threads';
   name: string;
   accountType: string;
   platform: Platform;
@@ -31,6 +31,8 @@ export interface SocialAccount {
   needsReactivation: boolean;
   /** YouTube, direct: a video has gone public at its time, so Google has audited the project. */
   audited?: boolean;
+  /** Built from the network's documentation and a pretend server; never tried on a real account. */
+  beta?: boolean;
 }
 
 export interface SocialMedia {
@@ -190,6 +192,11 @@ export interface SocialStatus {
   };
   /** X (Twitter), connected straight to X. Each post costs money, billed by X. */
   x: { accounts: Array<{ id: number; name: string }>; appSaved: boolean; clientId: string; connected: boolean; username: string; redirectUri: string; problem: string };
+  /** LinkedIn, Pinterest and Threads, connected straight to each with the owner's own developer app. Beta. */
+  networks: Record<'linkedin' | 'pinterest' | 'threads', {
+    appSaved: boolean; clientId: string; pages: boolean; connected: boolean; redirectUri: string; problem: string;
+    accounts: Array<{ id: number; name: string; kind: string; board: string; boards: Array<{ id: string; name: string }> }>;
+  }>;
   /** Bluesky, connected straight to Bluesky with an app password. */
   bluesky: { accounts: Array<{ id: number; name: string }>; connected: boolean; problem: string };
   /** Haven, through an agent running as one of the owner's own Haven devices. Each circle is an account. */

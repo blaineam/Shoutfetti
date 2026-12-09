@@ -28,6 +28,12 @@ const RULES: Record<Exclude<Platform, 'other'>, Rule> = {
   haven: { images: 1, gif: false, video: true, textOnly: true },
 };
 
+const DIRECT_RULES: Partial<Record<Platform, Rule>> = {
+  linkedin: { images: 20, gif: false, video: true, textOnly: true },
+  pinterest: { images: 5, gif: false, video: true, textOnly: false },
+  threads: { images: 20, gif: false, video: true, textOnly: true },
+};
+
 export const SOONEST_MS = 5 * 60 * 1000;
 const MAX_VIDEO_SECONDS = 300;
 
@@ -96,7 +102,8 @@ export function checkPost(draft: SocialDraft, accounts: SocialAccount[], media: 
       warn(msg('Shoutfetti does not know the rules for {account}. SmartPost may refuse the post.', { account: where }), account.id);
       continue;
     }
-    const rule = RULES[account.platform];
+    // Posting straight to these networks takes more than SmartPost does.
+    const rule = direct && account.platform in DIRECT_RULES ? DIRECT_RULES[account.platform]! : RULES[account.platform];
     // YouTube says below that it needs a video.
     if (!media.length && !rule.textOnly && account.platform !== 'youtube') bad(msg('{account} needs a picture or a video.', { account: where }));
     if (videos.length && !rule.video) bad(msg('{account} does not take videos.', { account: where }));
@@ -160,6 +167,26 @@ export function checkPost(draft: SocialDraft, accounts: SocialAccount[], media: 
         if (item.kind === 'gif') bad(msg('An Instagram GIF must be between 4:5 and 1.91:1 in shape.'));
         if (item.kind === 'image' && !destination.isStory) warn(msg('Instagram will crop a picture of this shape.'), account.id);
       }
+    }
+    if (direct && account.platform === 'linkedin') {
+      if ([...words].length > 3000) bad(msg('A LinkedIn post can be 3,000 characters at most.'));
+      if (media.length && (videos.length ? media.length > 1 : gifs.length > 0 || media.length > 20)) bad(msg('LinkedIn takes one video, or up to 20 pictures.'));
+      for (const item of media) if (item.kind === 'image' && item.size > 36_152_320) bad(msg('LinkedIn pictures can be 36 MB at most.'));
+    }
+    if (direct && account.platform === 'pinterest') {
+      if (!media.length) bad(msg('A Pinterest pin needs a picture or a video.'));
+      if (gifs.length) bad(msg('Pinterest does not take GIFs when posting directly.'));
+      if (videos.length ? media.length > 1 : media.length > 5) bad(msg('Pinterest takes one video, or 2 to 5 pictures in one pin.'));
+      if ([...words].length > 800) bad(msg('A Pinterest description can be 800 characters at most.'));
+    }
+    if (direct && account.platform === 'threads') {
+      if ([...words].length > 500) bad(msg('A Threads post can be 500 characters at most.'));
+      if (gifs.length) bad(msg('Threads does not take GIFs when posting directly.'));
+      if (media.length > 20) bad(msg('A Threads post can have 20 pictures or videos at most.'));
+      for (const item of media) if (item.size > 100 * 1024 * 1024) bad(msg('Threads pictures and videos can be 100 MB at most here.'));
+    }
+    if (direct && ['linkedin', 'pinterest', 'threads'].includes(account.platform)) {
+      warn(msg('{network} is in beta: it has not been tried on a real account yet.', { network: PLATFORMS[account.platform] }), account.id);
     }
     if (direct && account.platform === 'bluesky') {
       if (videos.length || gifs.length) bad(msg('Bluesky takes pictures only when posting directly.'));

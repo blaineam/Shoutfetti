@@ -6,6 +6,11 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 (one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
 been run against the real Twilio or an email provider.
 
+### LinkedIn, Pinterest and Threads, directly (beta)
+- **Beta:** built from each network's published API and a pretend server, **not yet tried on a real account**. Marked Beta on the connection card, in the account picker, and with a warning on each post.
+- **LinkedIn** (text, up to 20 pictures or one video; pages when LinkedIn approves them), **Pinterest** (picture, 2 to 5 pictures or video pins on a chosen board) and **Threads** (text, pictures, videos, carousels; 500 characters). Each uses the owner's own developer app, a sealed token, and posts only what was scheduled.
+- Guides for each say honestly where the network needs approval or app review first. 44 phrases in all languages. Tests for sign-in, sealed tokens, each kind of post, limits, renewal and disconnecting.
+
 ### Closing the gaps in posting directly
 - **Instagram:** a carousel may now mix pictures and videos, and a GIF is turned into a short video (with ffmpeg, now in the Docker image) before it goes out. Without ffmpeg a GIF is still refused, and says why.
 - **YouTube:** videos waiting for their time are listed under Accounts with their title and a made-for-kids box. Titles can be edited and the answer set per video or for all, until the video is sent.

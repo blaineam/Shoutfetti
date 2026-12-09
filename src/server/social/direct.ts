@@ -19,6 +19,8 @@ import { fetchPublic, publicName, publish } from '../texting/public-media.ts';
 import { accountToken, directToken, instagramClient, markReconnect, metaClient } from './meta-accounts.ts';
 import { blueskyClient, blueskySession, markBlueskyReconnect } from './bluesky-accounts.ts';
 import { forBluesky } from './bluesky.ts';
+import { markNetworkReconnect, networkToken } from './network-accounts.ts';
+import { LinkedIn, type NetworkKey, Pinterest, Threads } from './networks.ts';
 import { markXReconnect, xClient, xToken } from './x-accounts.ts';
 import { havenFor, markHavenReconnect } from './haven-accounts.ts';
 import { markTiktokReconnect, tiktokClient, tiktokToken } from './tiktok-accounts.ts';
@@ -181,6 +183,10 @@ export class DirectPublisher {
         await this.#x(row, await xToken(db, box, config, now, accountId));
         return;
       }
+      if (account.platform === 'linkedin' || account.platform === 'pinterest' || account.platform === 'threads') {
+        await this.#network(row, account.platform, await networkToken(db, box, config, account.platform, accountId, now));
+        return;
+      }
       if (account.platform === 'bluesky') {
         await this.#bluesky(row, await blueskySession(db, box, config, accountId));
         return;
@@ -217,6 +223,7 @@ export class DirectPublisher {
       const platform = accounts(db).find((a) => a.id === accountId)?.platform;
       if (platform === 'x') markXReconnect(db, accountId);
       else if (platform === 'bluesky') markBlueskyReconnect(db, accountId);
+      else if (platform === 'linkedin' || platform === 'pinterest' || platform === 'threads') markNetworkReconnect(db, platform, accountId);
       else if (platform === 'youtube') markYoutubeReconnect(db, accountId);
       else if (platform === 'tiktok') markTiktokReconnect(db, accountId);
       else if (platform === 'haven') markHavenReconnect(db);
@@ -381,6 +388,44 @@ export class DirectPublisher {
     this.#settle(Number(row.post_id));
   }
 
+  // ---- LinkedIn, Pinterest, Threads (beta) -----------------------------------------------------
+
+  /** Shown on the pin: its first line, kept short. */
+  #pinTitle(words: string): string {
+    const line = words.split('\n').find((l) => l.trim())?.trim() ?? '';
+    return ([...line].length > 100 ? `${[...line].slice(0, 99).join('').trimEnd()}…` : line) || 'Pin';
+  }
+
+  async #network(row: Row, platform: NetworkKey, auth: Awaited<ReturnType<typeof networkToken>>): Promise<void> {
+    const { config } = this.ctx;
+    const destination = (JSON.parse(row.destinations) as Array<Dest & { pinterestUrl?: string }>).find((d) => d.accountId === Number(row.account_id))!;
+    const words = wordsFor(String(row.content), destination);
+    const sleep = this.ctx.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
+    const files = this.#files(row);
+    let url: string;
+    if (platform === 'linkedin') {
+      const li = new LinkedIn(config);
+      const media = files.length ? await li.upload(auth.token, auth.account.remoteId, files, sleep) : null;
+      this.#set(row, { state: 'publishing' });
+      const id = await li.post(auth.token, auth.account.remoteId, words, media);
+      url = `https://www.linkedin.com/feed/update/${id}`;
+    } else if (platform === 'pinterest') {
+      if (!auth.account.extra.board) return this.#fail(Number(row.post_id), Number(row.account_id), msg('Choose a Pinterest board for this account under Social.'));
+      this.#set(row, { state: 'publishing' });
+      const id = await new Pinterest(config).pin(auth.token, { board: auth.account.extra.board, title: this.#pinTitle(words), description: words, link: destination.pinterestUrl?.trim() || undefined, files }, sleep);
+      url = `https://www.pinterest.com/pin/${id}/`;
+    } else {
+      const th = new Threads(config);
+      const media = [];
+      for (const f of files) media.push({ kind: f.kind === 'video' ? 'video' as const : 'image' as const, url: await this.#publicUrl(f) });
+      const container = await th.prepare(auth.account.remoteId, auth.token, words, media, sleep);
+      this.#set(row, { state: 'publishing' });
+      url = await th.publish(auth.account.remoteId, auth.token, container);
+    }
+    this.#set(row, { state: 'published', url });
+    this.#settle(Number(row.post_id));
+  }
+
   // ---- Bluesky ----------------------------------------------------------------------------------
 
   async #bluesky(row: Row, session: Awaited<ReturnType<typeof blueskySession>>): Promise<void> {
@@ -468,8 +513,13 @@ export class DirectPublisher {
 
   /** A public address for a picture, which Instagram fetches itself. It expires after a few days. */
   async #pictureUrl(file: { path: string; mime: string; size: number }): Promise<string> {
-    const { db, config, clock } = this.ctx;
     if (file.size > MAX_INSTAGRAM_PICTURE) throw new SocialError(msg('Instagram pictures can be 8 MB at most.'), 'rejected');
+    return this.#publicUrl(file);
+  }
+
+  /** A public address the network can fetch the file from. */
+  async #publicUrl(file: { path: string; mime: string }): Promise<string> {
+    const { db, config, clock } = this.ctx;
     const token = publish(db, readFileSync(file.path), file.mime, clock());
     const name = publicName(db, token)!;
     const found = fetchPublic(db, name, clock());

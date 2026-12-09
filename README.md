@@ -42,6 +42,8 @@ person, from your own computer.
   [Guide](docs/guide/26-haven.md). It needs the Haven agent, which runs as one of your own Haven devices ([contract](docs/HAVEN-AGENT.md)).
 - **YouTube and Shorts, directly.** Upload to your channel without SmartPost, with a Google Cloud app of your own.
   Google keeps videos private until it audits the app. [Guide](docs/guide/22-youtube.md).
+- **LinkedIn, Pinterest and Threads, directly (beta).** Built from each network's published documentation and a pretend server, not yet tried on a real account.
+  Guides: [LinkedIn](docs/guide/29-linkedin.md), [Pinterest](docs/guide/30-pinterest.md), [Threads](docs/guide/31-threads.md).
 - **X, directly.** Post to X without SmartPost, with an X developer app of your own. X bills each post.
   [Guide](docs/guide/21-x.md).
 - **Facebook and Instagram, directly.** Post to your Page and Instagram without SmartPost, with a free Meta app of
