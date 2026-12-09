@@ -197,3 +197,14 @@ export interface SocialStatus {
   /** YouTube, connected straight to Google. Uploads stay private until Google has audited the app. */
   youtube: { accounts: Array<{ id: number; name: string }>; appSaved: boolean; clientId: string; connected: boolean; channel: string; redirectUri: string; problem: string; audited: boolean };
 }
+
+/** A direct post whose time went by without it being sent (Shoutfetti was off, or could not send in time). */
+export interface MissedPost {
+  id: number;
+  scheduledAt: number;
+  /** Why, in the words saved with it. */
+  reason: string;
+  accountIds: number[];
+  /** The soonest open time for it now. */
+  suggestedAt: number;
+}

@@ -13,6 +13,7 @@ import { UserError } from '../normalize.ts';
 import type { SecretBox } from '../secrets.ts';
 import { addSocialMedia, deleteSocialMedia, getSocialMedia, listSocialMedia, mediaDir } from './media.ts';
 import { cancelOutside, outsideFile, outsidePosts, prepareEdit } from './outside.ts';
+import { missedPosts, rescheduleAllMissed, rescheduleMissed } from './missed.ts';
 import { applyMove, refreshMove, startFinish, startPreview } from './move.ts';
 import * as posts from './posts.ts';
 import { checkInstagram, directAccounts, directToken, disconnectInstagram, disconnectMeta, finishInstagramLogin, finishLogin, markReconnect, metaClient, saveInstagramApp, saveMetaApp, startInstagramLogin, startLogin } from './meta-accounts.ts';
@@ -335,6 +336,19 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
     const who = need(c, 'send');
     await cancelOutside(db, box, config, id(c), who.actor);
     return c.json({ ok: true });
+  });
+  app.get('/api/social/missed', (c) => {
+    need(c, 'read');
+    return c.json(missedPosts(db, clock()));
+  });
+  app.post('/api/social/missed/reschedule-all', (c) => {
+    const who = need(c, 'send');
+    rescheduleAllMissed(db, who.actor, clock());
+    return c.json(missedPosts(db, clock()));
+  });
+  app.post('/api/social/missed/:id/reschedule', (c) => {
+    const who = need(c, 'send');
+    return c.json(rescheduleMissed(db, id(c), who.actor, clock()));
   });
   app.get('/api/social/move', (c) => {
     need(c, 'read');

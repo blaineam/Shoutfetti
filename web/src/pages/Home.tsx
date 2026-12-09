@@ -10,6 +10,7 @@ import type { Contact, Settings } from '../../../src/shared/types.ts';
 import { useLoad } from '../api.ts';
 import { Avatar, ErrorNote, PageHead } from '../ui.tsx';
 import { contactName } from './Contacts.tsx';
+import { SocialMissed } from './SocialMissed.tsx';
 import { OutsideRow, PostRow } from './socialParts.tsx';
 import { useOutsidePosts } from './SocialOutside.tsx';
 import { language, t } from '../i18n.ts';
@@ -118,6 +119,7 @@ export function Home() {
           </ul>
         </details>
       )}
+      <SocialMissed accounts={social.data?.accounts ?? []} reload={() => void posts.reload()} />
       {attention.length > 0 && (
         <section className="card attention">
           <h2><TriangleAlert aria-hidden="true" />{t('Posts that need you')}</h2>

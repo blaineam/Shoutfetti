@@ -341,7 +341,8 @@ export function startFinish(db: DB, box: SecretBox, config: Config, actor: strin
         row.problems = [];
       } catch (error) {
         row.problems = [(error as Error).message];
-        busy = (error as { status?: number }).status === 429;
+        // Stop at the first problem (SmartPost's limit among them): what is left is safe, and a later press carries on.
+        busy = true;
       }
       write(db, 'move', { ...read<MovePlan>(db, 'move', EMPTY), done: i + 1, rows: plan.rows });
     }

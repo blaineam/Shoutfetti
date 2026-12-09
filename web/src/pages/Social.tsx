@@ -7,6 +7,7 @@ import { mayLeave } from '../unsaved.ts';
 import { Calendar, type CalendarRun, type PlannedRepeat } from './SocialCalendar.tsx';
 import type { Schedule } from './Schedules.tsx';
 import { type ComposerDraft, Composer, newDraft } from './SocialComposer.tsx';
+import { SocialMissed } from './SocialMissed.tsx';
 import { SocialMove } from './SocialMove.tsx';
 import { SocialConnection } from './SocialConnection.tsx';
 import { PostDetails } from './SocialDetails.tsx';
@@ -88,6 +89,7 @@ export function Social({ action }: { action: string }) {
       />
       {tab === 'calendar' && (
         <>
+          <SocialMissed accounts={accounts} reload={reload} />
           {attention.length > 0 && (
             <section className="card attention">
               <h2>{t('Posts that need you')}</h2>

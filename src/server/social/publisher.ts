@@ -11,6 +11,7 @@ import { fillNext, finishChange, getPost, remoteBody } from './posts.ts';
 import { checkPost } from './rules.ts';
 import { accounts, autoFill, refreshAccounts, slotLimit, smartpost, socialIsLive, write } from './settings.ts';
 import { DirectPublisher } from './direct.ts';
+import { notifyMissed } from './missed.ts';
 import { type RemotePost, type SmartPost, SocialError } from './smartpost.ts';
 
 const MINUTE = 60_000;
@@ -60,6 +61,7 @@ export class Publisher {
     this.#busy = true;
     try {
       await this.direct.tick();
+      await notifyMissed({ db: this.ctx.db, box: this.ctx.box, clock: this.ctx.clock }).catch(() => 0);
       await this.#work();
     } finally {
       this.#busy = false;

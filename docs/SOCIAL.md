@@ -149,6 +149,18 @@ SmartPost may keep one post for each account. Posts with the same words, time an
 are shown as one, and each is edited or cancelled separately. SmartPost's drafts are not in its
 API.
 
+### Missed posts
+
+Instagram, X and YouTube posts are sent by Shoutfetti at their time, so the computer has to be on.
+If it was off, restarting, or could not send within 25 minutes of the time, the post is **not**
+posted late. It appears under **Missed posts** on Home and Social with the reason, the time it was
+meant for and the next open time. **Reschedule to the next open slot** moves it; **Reschedule all
+missed** moves every one. The next open time is the soonest 5-minute mark at least 10 minutes ahead
+that passes the usual time rules and is at least 30 minutes from any other waiting post on the same
+accounts. Accounts that already published are left alone. When the email server and the address used for the iPhone
+wake-up are set, the owner also gets one email (subject "Shoutfetti: posts were missed") for each
+missed post, at most once a minute, with no post text in it.
+
 ### Moving everything out of SmartPost
 
 Once Facebook, Instagram, X or YouTube are connected directly, **Accounts** has a card, **Move your

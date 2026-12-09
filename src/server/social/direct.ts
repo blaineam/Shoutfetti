@@ -49,7 +49,32 @@ type Dest = {
   tikTokMode?: 'draft' | 'direct'; tikTokVisibility?: string; tikTokComments?: boolean; tikTokDuet?: boolean; tikTokStitch?: boolean; tikTokOwnBrand?: boolean;
 };
 
+/** When each account's part of a post needs working on. Instagram is made ready just before; Facebook holds it itself when it can; the rest are sent at their time. */
+export function dueFor(platform: string, destination: { isStory?: boolean }, scheduledAt: number, now: number): number {
+  const lead = scheduledAt - now;
+  const due = platform === 'instagram' ? scheduledAt - INSTAGRAM_PREPARES
+    : platform === 'facebook' && !destination.isStory && lead >= FACEBOOK_HOLDS_FROM && lead <= FACEBOOK_HOLDS_UNTIL ? now
+    : platform === 'facebook' && !destination.isStory && lead > FACEBOOK_HOLDS_UNTIL ? scheduledAt - 28 * DAY : scheduledAt;
+  return Math.max(due, 0);
+}
+
+/** The reason kept on a post or an account whose time went by, so it can be found and moved. */
+export const MISSED_LIKE = 'Its time passed%';
+
 const wordsFor = (content: string, destination: Dest) => (destination.caption?.trim() ? destination.caption : content);
+
+/** The post's own state, and what the screens show, from its accounts' rows. */
+export function settlePost(db: DB, postId: number): void {
+  const rows = db.prepare('SELECT * FROM social_direct WHERE post_id = ? ORDER BY rowid').all(postId);
+  const shown = (state: string) => (state === 'published' ? 'published' : state === 'failed' ? 'failed' : state === 'publishing' ? 'sending' : 'scheduled');
+  const destinations: DestinationResult[] = rows.map((r) => ({ accountId: Number(r.account_id), status: shown(String(r.state)), url: String(r.url), error: String(r.error) }));
+  db.prepare('UPDATE social_posts SET results = ? WHERE id = ?').run(JSON.stringify({ destinations, processing: [] }), postId);
+  if (!rows.length || rows.some((r) => ['pending', 'scheduled', 'ready', 'publishing'].includes(String(r.state)))) return;
+  const failed = rows.filter((r) => r.state === 'failed').length;
+  const state = !failed ? 'published' : failed === rows.length ? 'failed' : 'partial';
+  db.prepare("UPDATE social_posts SET state = ?, note = ? WHERE id = ? AND state = 'scheduled'")
+    .run(state, failed ? msg('Check the accounts that failed.') : '', postId);
+}
 
 export class DirectPublisher {
   ctx: SocialContext;
@@ -123,14 +148,8 @@ export class DirectPublisher {
     if (problems.length) return hold('failed', problems.map((p) => p.message).join('; '));
     for (const destination of post.destinations) {
       const account = accounts(db).find((a) => a.id === destination.accountId)!;
-      const lead = post.scheduledAt - clock();
-      // Facebook holds it itself when it can; otherwise this waits for the time. Instagram is always made ready just before.
-      // X cannot hold a post for later, nor can a Facebook Story, so those are made at their time.
-      // YouTube, like X, is sent at its time and is public at once.
-      const due = account.platform === 'instagram' ? post.scheduledAt - INSTAGRAM_PREPARES
-        : account.platform === 'facebook' && !destination.isStory && lead >= FACEBOOK_HOLDS_FROM && lead <= FACEBOOK_HOLDS_UNTIL ? clock()
-        : account.platform === 'facebook' && !destination.isStory && lead > FACEBOOK_HOLDS_UNTIL ? post.scheduledAt - 28 * DAY : post.scheduledAt;
-      db.prepare("INSERT OR IGNORE INTO social_direct (post_id, account_id, state, due_at) VALUES (?, ?, 'pending', ?)").run(id, destination.accountId, Math.max(due, 0));
+      const due = dueFor(account.platform, destination, post.scheduledAt, clock());
+      db.prepare("INSERT OR IGNORE INTO social_direct (post_id, account_id, state, due_at) VALUES (?, ?, 'pending', ?)").run(id, destination.accountId, due);
     }
     db.prepare("UPDATE social_posts SET state = 'scheduled', note = '', check_at = 0 WHERE id = ?").run(id);
     this.#settle(id);
@@ -138,16 +157,7 @@ export class DirectPublisher {
 
   /** The post's own state, and what the screens show, from its accounts' rows. */
   #settle(postId: number): void {
-    const { db } = this.ctx;
-    const rows = db.prepare('SELECT * FROM social_direct WHERE post_id = ? ORDER BY rowid').all(postId);
-    const shown = (state: string) => (state === 'published' ? 'published' : state === 'failed' ? 'failed' : state === 'publishing' ? 'sending' : 'scheduled');
-    const destinations: DestinationResult[] = rows.map((r) => ({ accountId: Number(r.account_id), status: shown(String(r.state)), url: String(r.url), error: String(r.error) }));
-    db.prepare('UPDATE social_posts SET results = ? WHERE id = ?').run(JSON.stringify({ destinations, processing: [] }), postId);
-    if (!rows.length || rows.some((r) => ['pending', 'scheduled', 'ready', 'publishing'].includes(String(r.state)))) return;
-    const failed = rows.filter((r) => r.state === 'failed').length;
-    const state = !failed ? 'published' : failed === rows.length ? 'failed' : 'partial';
-    db.prepare("UPDATE social_posts SET state = ?, note = ? WHERE id = ? AND state = 'scheduled'")
-      .run(state, failed ? msg('Check the accounts that failed.') : '', postId);
+    settlePost(this.ctx.db, postId);
   }
 
   async #step(row: Row): Promise<void> {
