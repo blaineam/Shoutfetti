@@ -2,8 +2,8 @@
 
 > **New here?** The [step-by-step guide](guide/01-start-here.md) covers texting in plain words, one short step at a time: [this part](guide/06-first-text.md). This page is the full reference.
 
-> **Nothing here has been tried with the real Twilio service or a real carrier.** Shoutfetti is
-> tested against a simulator built from Twilio's documentation. Treat your first live use as a
+> **Tried with real accounts.** Texting has been run by the owner with real accounts, and is also
+> tested against a simulator built from Twilio's documentation. Your carrier or number may differ, so treat your first live use as a
 > test: yourself first, then one or two people who know it is a test.
 
 **First, read [Compliance](COMPLIANCE.md).** For some businesses, including multi-level marketing,

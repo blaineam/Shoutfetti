@@ -7,7 +7,7 @@ description: Write a message, preview it, test it on your own phone, then send i
 
 You have approval from Twilio and a few contacts who said yes. Now you send a text. Go slowly the first time.
 
-> **Nothing here has been tried with real Twilio or a real phone carrier.** Shoutfetti is tested against a simulator. Treat your first real send as a test. Send to yourself first, then to one or two people who know it is a test.
+> **Texting has been tried with real accounts**, and is also tested against a simulator. Your own number or carrier may differ, so treat your first real send as a test. Send to yourself first, then to one or two people who know it is a test.
 
 ## Practice first, with no risk
 

@@ -7,7 +7,7 @@ description: Step by step Twilio registration, with the exact answers for every 
 
 Before anyone can be texted, Twilio has to approve your business. That is a one-time job. It sounds scary, but it comes down to filling in three forms. Shoutfetti prints every answer for you, so you copy and paste.
 
-> **Not tried with a real Twilio account.** This follows Twilio's documentation as read on 2026-12-01. If a screen looks different from what is described here, trust the screen, and tell us.
+> **Texting has been tried with real accounts.** This page follows Twilio's documentation as read on 2026-12-01. If a screen looks different from what is described here, trust the screen, and tell us.
 
 ## The short version
 

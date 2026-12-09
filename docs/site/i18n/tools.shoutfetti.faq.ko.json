@@ -33,7 +33,7 @@
   "is-it-translated.960ddb": "번역되어 있나요?",
   "is-shoutfetti-ready-to.7fbd86": "Shoutfetti를 바로 써도 되나요?",
   "is-there-a-hosted.5e8b0e": "호스팅 버전이 있나요?",
-  "it-is-an-early.1bcb99": "버전 1.0.0입니다. Facebook, Instagram, X, YouTube, SmartPost 게시는 실제 계정으로 실행해 보았습니다. 문자, 이메일, TikTok, Bluesky, LinkedIn, Pinterest, Threads는 연습용 버전을 상대로만 만들고 테스트했으며, LinkedIn, Pinterest, Threads는 베타로 표시됩니다. 켜기 전까지는 모두 꺼져 있으며, 처음 보내는 실제 메시지는 본인 휴대폰으로 보내세요.",
+  "it-is-an-early.1bcb99": "버전 1.0.0입니다. 문자, 이메일, Facebook, Instagram, X, YouTube, SmartPost 게시는 실제 계정으로 실행해 보았습니다. TikTok, Bluesky, LinkedIn, Pinterest, Threads는 연습용 버전을 상대로만 만들고 테스트했으며, LinkedIn, Pinterest, Threads는 베타로 표시됩니다. 켜기 전까지는 모두 꺼져 있으며, 처음 보내는 실제 메시지는 본인 휴대폰으로 보내세요.",
   "it-might-not-be.f10eae": "허용되지 않을 수도 있어요. 등록비를 내기 전에 Twilio에 먼저 물어보고, 소속 회사의 규정을 확인하세요. 그리고 이 문자를 사람을 모집하는 데 쓰지는 마세요.",
   "no-it-does-have.a5565f": "아니요. 하루 한도는 있어요.",
   "no-only-the-customer.91b9e5": "아니요. 고객 본인만 할 수 있어요. 수신 거부 처리는 언제든 할 수 있고요.",

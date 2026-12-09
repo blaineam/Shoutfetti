@@ -11,7 +11,7 @@ This guide takes you from nothing to your first text. Every page uses short step
 
 ![The Home page: shortcuts, counts, upcoming posts and birthdays](../images/home-light.png)
 
-> **Heads up.** Shoutfetti is new. Its texting, email and social posting have been tested only against pretend versions of Twilio, SmartPost and a mail server. None of it has been run against the real services yet. Each page tells you what to watch for, and your first real send should go to your own phone.
+> **Heads up.** Shoutfetti is version 1.0.0. Its texting, email and posting to Facebook, Instagram, X, YouTube and SmartPost have been tried with real accounts. TikTok, Bluesky, LinkedIn, Pinterest and Threads are beta: not yet tried on a real account. Each page tells you what to watch for, and your first real send should go to your own phone.
 
 ## What you can do with it
 

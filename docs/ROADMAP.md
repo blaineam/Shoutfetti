@@ -57,7 +57,7 @@
 1. **Desk** — built. Passkeys, contacts, consent, imports, messages, practice sends, backups,
    command line.
 2. **Flyer studio** — built.
-3. **Texting** — built against a simulator. **Not tried with real Twilio or a carrier.**
+3. **Texting** — built against a simulator, and tried by the owner with real accounts.
 4. **Email** — built against a pretend mail server. **Not tried with a real provider or mailbox.**
    Nine languages were added alongside it. **No native speaker has reviewed them.**
 5. **Social** — built against a pretend SmartPost, [video](SOCIAL.md#video) included. **Only a first

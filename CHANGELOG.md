@@ -5,12 +5,11 @@
 The first release. Shoutfetti is a marketing dashboard for one small business: texts, email, social posting, flyers and labels,
 short links and live chat, in nine languages, running on your own computer or NAS, with everything off until you switch it on.
 
-**Tried against real services** (by the owner, on 2026-12-01 and 2026-12-08): SmartPost, Facebook and Instagram through Meta, X and
-YouTube. See [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test) for what was run.
+**Tried against real services** (by the owner): texting, email, SmartPost, Facebook and Instagram through Meta, X and
+YouTube (social on 2026-12-01 and 2026-12-08). See [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test) for what was run.
 
 **Beta, built from each network's published documentation and a pretend server, not yet tried on a real account:** LinkedIn,
-Pinterest and Threads (marked Beta in the app), and also Bluesky and TikTok.
-**Not run against a real provider:** Twilio and Telnyx texting and email providers. Send your first real messages to yourself.
+Pinterest and Threads (marked Beta in the app), and also Bluesky and TikTok. Send your first real messages to yourself anyway.
 
 ### Setup links and what works before approval
 - Every direct network's card now has links beside each field to the exact page where the value is found, a numbered "Get set up" list
