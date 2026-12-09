@@ -2,7 +2,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { msg } from '../../shared/i18n/core.ts';
 import { DIRECT_BASE, type SocialAccount } from '../../shared/social.ts';
-import type { Config } from '../config.ts';
+import { type Config, redirectFor } from '../config.ts';
 import { audit, type DB } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import type { SecretBox } from '../secrets.ts';
@@ -35,7 +35,7 @@ const RENEW_BEFORE_MS = 10 * 60 * 1000;
 
 export const tiktokClient = (config: Config): TikTok =>
   config.tiktokApi === 'https://open.tiktokapis.com' ? new TikTok() : new TikTok(config.tiktokApi, config.tiktokApi);
-export const tiktokRedirectUri = (config: Config) => `${config.redirectBase}/api/social/tiktok/callback`;
+export const tiktokRedirectUri = (config: Config) => redirectFor(config, 'tiktok', '/api/social/tiktok/callback');
 
 const app = (db: DB) => read<App | null>(db, 'tiktokApp', null);
 export const tiktokAccounts = (db: DB) => accountsOf<Account>(db, 'tiktokAccount');

@@ -4,8 +4,7 @@
   "version": "1.0.0",
   "identifier": "com.wemiller.shoutfetti",
   "build": {
-    "frontendDist": "../splash",
-    "beforeBuildCommand": "node --disable-warning=ExperimentalWarning ../../scripts/desktop-stage.ts"
+    "frontendDist": "../splash"
   },
   "app": {
     "withGlobalTauri": false,
@@ -17,13 +16,28 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app", "dmg", "nsis", "msi"],
+    "targets": [
+      "app",
+      "dmg",
+      "nsis",
+      "msi"
+    ],
     "category": "Business",
     "shortDescription": "Your marketing desk, on your computer",
     "copyright": "AGPL-3.0-or-later",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
-    "externalBin": ["binaries/shoutfetti-node"],
-    "resources": { "../stage/app": "app" },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "externalBin": [
+      "binaries/shoutfetti-node"
+    ],
+    "resources": {
+      "../stage/app": "app"
+    },
     "createUpdaterArtifacts": false,
     "macOS": {
       "minimumSystemVersion": "13.0",
@@ -32,16 +46,30 @@
       "signingIdentity": null
     },
     "windows": {
-      "webviewInstallMode": { "type": "embedBootstrapper" },
-      "nsis": { "installMode": "currentUser" }
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser"
+      }
     }
   },
   "plugins": {
-    "deep-link": { "desktop": { "schemes": ["shoutfetti"] } },
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "shoutfetti"
+        ]
+      }
+    },
     "updater": {
       "pubkey": "UNSET",
-      "endpoints": ["https://github.com/blaineam/Shoutfetti/releases/latest/download/latest.json"],
-      "windows": { "installMode": "passive" }
+      "endpoints": [
+        "https://github.com/blaineam/Shoutfetti/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

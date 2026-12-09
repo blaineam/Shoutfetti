@@ -3,7 +3,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { msg } from '../../shared/i18n/core.ts';
 import { DIRECT_BASE, type SocialAccount } from '../../shared/social.ts';
-import type { Config } from '../config.ts';
+import { type Config, redirectFor } from '../config.ts';
 import { audit, type DB } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import type { SecretBox } from '../secrets.ts';
@@ -42,8 +42,8 @@ export const instagramClient = (config: Config): Meta =>
     : new Meta(config.metaApi, config.metaApi, config.metaApi, config.metaApi, config.metaApi);
 
 /** The address Meta sends people back to. It must be listed in the Meta app's settings. */
-export const redirectUri = (config: Config) => `${config.redirectBase}/api/social/meta/callback`;
-export const instagramRedirectUri = (config: Config) => `${config.redirectBase}/api/social/instagram/callback`;
+export const redirectUri = (config: Config) => redirectFor(config, 'meta', '/api/social/meta/callback');
+export const instagramRedirectUri = (config: Config) => redirectFor(config, 'instagram', '/api/social/instagram/callback');
 
 const app = (db: DB) => read<App | null>(db, 'metaApp', null);
 const instagramApp = (db: DB) => read<App | null>(db, 'metaIgApp', null);

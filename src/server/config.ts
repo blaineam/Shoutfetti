@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { redirectBaseFor } from '../shared/desktop.ts';
+import type { NetworkId } from '../shared/networkLinks.ts';
 
 export interface Config {
   /** The exact address people type, e.g. https://desk.example.com. Passkeys are tied to it. */
@@ -17,6 +19,10 @@ export interface Config {
    * unless a network will not take this computer's own address (see docs/DESKTOP.md): then an https page of yours passes it on.
    */
   redirectBase: string;
+  /** True when an https address of yours was chosen for sign-in returns, instead of this computer's own. */
+  redirectRelay: boolean;
+  /** Running inside the desktop app (see desktop.ts). */
+  desktop: boolean;
   rpID: string;
   port: number;
   host: string;
@@ -158,6 +164,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, { edgeKey, lock
   return {
     origin: url.origin,
     redirectBase,
+    redirectRelay: Boolean(base),
+    desktop: Boolean(env.SHOUTFETTI_DESKTOP_TOKEN),
     publicOrigin: edge?.url ?? url.origin,
     edge,
     rpID: url.hostname,
@@ -179,3 +187,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, { edgeKey, lock
     socialSimulated: socialSimulated || metaSimulated || xSimulated || googleSimulated || tiktokSimulated,
   };
 }
+
+/** The address to give a network as the place people come back to after signing in. */
+export const redirectFor = (config: Config, network: NetworkId, path: string): string =>
+  `${config.desktop ? redirectBaseFor(network, config.redirectBase, config.redirectRelay) : config.redirectBase}${path}`;

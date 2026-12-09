@@ -33,7 +33,10 @@
     "screenshots": "node --disable-warning=ExperimentalWarning scripts/screenshots.ts",
     "i18n": "node --disable-warning=ExperimentalWarning scripts/i18n.ts",
     "fake-smartpost": "node --disable-warning=ExperimentalWarning scripts/fake-smartpost.ts",
-    "fake-email": "node --disable-warning=ExperimentalWarning scripts/fake-smtp.ts"
+    "fake-email": "node --disable-warning=ExperimentalWarning scripts/fake-smtp.ts",
+    "desktop:stage": "node --disable-warning=ExperimentalWarning scripts/desktop-stage.ts",
+    "desktop:build": "npm run desktop:stage && cd desktop && cargo tauri build",
+    "desktop:dev": "npm run desktop:stage && cd desktop && cargo tauri dev"
   },
   "dependencies": {
     "@fontsource/abril-fatface": "^5.3.0",

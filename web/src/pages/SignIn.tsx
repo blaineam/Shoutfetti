@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.ts';
 import { ErrorNote, useAction } from '../ui.tsx';
 import { LANGUAGES, chooseLanguage, savedLanguage, t, type Language } from '../i18n.ts';
+import { openOutside, useDesktop } from '../desktop.ts';
 import { RestoreMove } from './MoveInstance.tsx';
 
 export async function addPasskey(code: string, label: string) {
@@ -26,6 +27,12 @@ export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () =
   );
 }
 
+function BrowserChoice({ busy, waiting, onChoose }: { busy: boolean; waiting: boolean; onChoose: () => void }) {
+  return waiting
+    ? <p className="muted">{t('Waiting for your browser. Finish there, then come back to this window.')}</p>
+    : <p><button type="button" className="link" disabled={busy} onClick={onChoose}>{t('Use your web browser for the passkey')}</button></p>;
+}
+
 export function SignIn({ setupNeeded, onDone }: { setupNeeded: boolean; onDone: () => void }) {
   const [useCode, setUseCode] = useState(false);
   // "npm run setup" opens the browser with the code after "#", which is never sent to the server.
@@ -40,6 +47,26 @@ export function SignIn({ setupNeeded, onDone }: { setupNeeded: boolean; onDone: 
   const [codes, setCodes] = useState<string[] | null>(null);
   const { run, busy, error } = useAction();
   const withCode = setupNeeded || useCode;
+  const desktop = useDesktop();
+  const [waiting, setWaiting] = useState(false);
+  // The app window cannot always use passkeys. The person's own browser can, and the app collects the sign-in from it.
+  const viaBrowser = () => run(async () => {
+    const { url, code: handoff } = await api<{ url: string; code: string }>('/__desktop/handoff', 'POST', {});
+    await openOutside(setupNeeded && code ? `${url}#setup=${code}` : url);
+    setWaiting(true);
+    for (let tries = 0; tries < 200; tries++) {
+      await new Promise((r) => setTimeout(r, 1500));
+      const reply = await api<{ state: string }>(`/__desktop/handoff/${handoff}`, 'POST', {}).catch(() => ({ state: 'expired' }));
+      if (reply.state === 'signed-in') {
+        if (setupNeeded) location.hash = '#/setup';
+        onDone();
+        return;
+      }
+      if (reply.state === 'expired') break;
+    }
+    setWaiting(false);
+    throw new Error(t('That took too long. Try again.'));
+  });
 
   const signIn = () => run(async () => {
     const { options, challengeId } = await api<{ options: Parameters<typeof startAuthentication>[0]['optionsJSON']; challengeId: string }>(
@@ -79,6 +106,7 @@ export function SignIn({ setupNeeded, onDone }: { setupNeeded: boolean; onDone: 
               <input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoCapitalize="characters" required />
             </label>
             <p><button className="primary" disabled={busy}>{t('Create passkey')}</button></p>
+            {desktop && setupNeeded && <BrowserChoice busy={busy} waiting={waiting} onChoose={viaBrowser} />}
             {!setupNeeded && <button type="button" className="link" onClick={() => setUseCode(false)}>{t('Back to sign in')}</button>}
           </form>
           {setupNeeded && (
@@ -93,6 +121,7 @@ export function SignIn({ setupNeeded, onDone }: { setupNeeded: boolean; onDone: 
           <>
             <p><button className="primary" disabled={busy} onClick={signIn}>{t('Sign in with a passkey')}</button></p>
             <button className="link" onClick={() => setUseCode(true)}>{t('Lost your passkey?')}</button>
+            {desktop && <BrowserChoice busy={busy} waiting={waiting} onChoose={viaBrowser} />}
           </>
         )}
       </div>

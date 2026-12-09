@@ -3,7 +3,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { msg } from '../../shared/i18n/core.ts';
 import { DIRECT_BASE, type SocialAccount } from '../../shared/social.ts';
-import type { Config } from '../config.ts';
+import { type Config, redirectFor } from '../config.ts';
 import { audit, type DB } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import type { SecretBox } from '../secrets.ts';
@@ -28,7 +28,7 @@ const RENEW_BEFORE_MS = 5 * 60 * 1000;
 
 const app = (db: DB, key: NetworkKey) => read<App | null>(db, `${key}App`, null);
 export const networkAccounts = (db: DB, key: NetworkKey) => accountsOf<Account>(db, `${key}Account`);
-export const networkRedirect = (config: Config, key: NetworkKey) => `${config.redirectBase}/api/social/${key}/callback`;
+export const networkRedirect = (config: Config, key: NetworkKey) => redirectFor(config, key, `/api/social/${key}/callback`);
 
 export const networkAsAccounts = (db: DB): SocialAccount[] => NETWORKS.flatMap((key) =>
   networkAccounts(db, key).map((a): SocialAccount => ({

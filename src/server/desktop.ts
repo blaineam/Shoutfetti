@@ -120,13 +120,13 @@ export function desktopGuard(options: DesktopOptions | null, next: Handler): Han
     const handCookie = cookies(request)[HAND_COOKIE];
     const handing = handCookie && !isApp(request) ? handoffs.get(handCookie) : undefined;
     if (handing && handCookie && handing.expires > clock() && !handing.done) {
-      // The handoff page may do only what signing in needs.
+      // The handoff page may do only what signing in (or creating the first passkey) needs.
       const ok = (request.method === 'GET' && (path === '/handoff.html' || path.startsWith('/assets/') || path === '/icon.svg' || path === '/api/auth/status'))
-        || (request.method === 'POST' && (path === '/api/auth/login/options' || path === '/api/auth/login/verify'));
+        || (request.method === 'POST' && ['/api/auth/login/options', '/api/auth/login/verify', '/api/auth/register/options', '/api/auth/register/verify'].includes(path));
       if (!ok) return text(msg('Not allowed.'), 403);
       if (request.method === 'POST' && request.headers.get('origin') !== origin) return text(msg('Not allowed.'), 403);
       const response = await next(request);
-      if (path === '/api/auth/login/verify' && response.ok) {
+      if ((path === '/api/auth/login/verify' || path === '/api/auth/register/verify') && response.ok) {
         // The session goes to the app window, not to this browser.
         const session = response.headers.getSetCookie().find((c) => /^(__Host-)?shoutfetti=/.test(c));
         if (session) handing.done = session;

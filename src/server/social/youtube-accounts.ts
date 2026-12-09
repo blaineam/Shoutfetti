@@ -2,7 +2,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { msg } from '../../shared/i18n/core.ts';
 import { DIRECT_BASE, type SocialAccount } from '../../shared/social.ts';
-import type { Config } from '../config.ts';
+import { type Config, redirectFor } from '../config.ts';
 import { audit, type DB } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import type { SecretBox } from '../secrets.ts';
@@ -32,7 +32,7 @@ const RENEW_BEFORE_MS = 5 * 60 * 1000;
 
 export const youtubeClient = (config: Config): YouTube =>
   config.googleApi === 'https://www.googleapis.com' ? new YouTube() : new YouTube(config.googleApi, config.googleApi, config.googleApi);
-export const youtubeRedirectUri = (config: Config) => `${config.redirectBase}/api/social/youtube/callback`;
+export const youtubeRedirectUri = (config: Config) => redirectFor(config, 'youtube', '/api/social/youtube/callback');
 
 const app = (db: DB) => read<App | null>(db, 'youtubeApp', null);
 /**

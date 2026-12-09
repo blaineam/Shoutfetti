@@ -6,6 +6,7 @@ import { MoveInstance } from './MoveInstance.tsx';
 import { Protection, type VaultStatus } from './Protection.tsx';
 import { addPasskey, RecoveryCodes } from './SignIn.tsx';
 import { mayLeave } from '../unsaved.ts';
+import { shell, useDesktop } from '../desktop.ts';
 import { chooseTheme, savedTheme, type Theme } from '../theme.ts';
 import { LANGUAGES, chooseLanguage, msg, savedLanguage, t, type Language } from '../i18n.ts';
 
@@ -31,6 +32,7 @@ export function Settings() {
         <span>{t('Connect your accounts step by step.')}</span>
         <a className="button" href="#/setup">{t('Open the setup guide')}</a>
       </div>
+      <DesktopApp />
       <Appearance />
       {settings.data && <Business initial={settings.data} />}
       {security.data && (
@@ -43,6 +45,40 @@ export function Settings() {
         </>
       )}
     </>
+  );
+}
+
+/** Only inside the desktop app: what it does in the background, where the data is, updates, and the https relay for sign-in returns. */
+function DesktopApp() {
+  const desktop = useDesktop();
+  const [login, setLogin] = useState<boolean | null>(null);
+  const [relay, setRelay] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const { run, error } = useAction();
+  if (!desktop) return null;
+  const launch = login ?? desktop.launchAtLogin;
+  const address = relay ?? desktop.redirectBase ?? '';
+  return (
+    <section className="card">
+      <h2>{t('Desktop app')}</h2>
+      <p className="muted">{t('Version {version}. Shoutfetti keeps running in the menu bar or tray when you close this window, so scheduled posts go out. Posts due while this computer is off or asleep show as Missed, and one press moves them to the next open time.', { version: desktop.version })}</p>
+      <ErrorNote>{error}</ErrorNote>
+      <label className="check">
+        <input type="checkbox" checked={launch} onChange={(e) => void run(async () => setLogin(await shell<boolean>('set_launch_at_login', { enabled: e.target.checked }) ?? false))} /> {t('Start Shoutfetti when I sign in to this computer')}
+      </label>
+      <p className="row">
+        <button type="button" onClick={() => void shell('reveal_data_folder')}>{t('Show my data folder')}</button>
+        <button type="button" onClick={() => void shell('reveal_logs')}>{t('Show the log folder')}</button>
+        <button type="button" onClick={() => void run(async () => setNote(await shell<string>('check_for_updates') ?? ''))}>{t('Check for updates')}</button>
+      </p>
+      {note && <p className="muted">{note === 'current' ? t('You have the newest version.') : note === 'off' ? t('Updates are not set up in this build.') : t('An update was downloaded. It is used the next time you open the app.')}</p>}
+      <h3>{t('Sign-in return page')}</h3>
+      <p className="muted">{t('Some networks only take an https address for signing in. Put your Cloudflare Worker’s address here, followed by /oauth-relay/{port}, to use the relay page it provides. Leave it empty to use this computer’s own address.', { port: String(desktop.port) })}</p>
+      <form className="row" onSubmit={(e) => { e.preventDefault(); void run(async () => { await shell('set_redirect_base', { url: address || null }); setNote(''); }); }}>
+        <input value={address} onChange={(e) => setRelay(e.target.value)} placeholder={`https://desk.example.com/oauth-relay/${desktop.port}`} aria-label={t('Sign-in return page')} />
+        <button>{t('Save')}</button>
+      </form>
+    </section>
   );
 }
 
