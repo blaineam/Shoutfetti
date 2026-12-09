@@ -133,3 +133,25 @@ Next: [Flyers and labels](09-flyers-and-labels.md).
 
 
 > **Facebook and Instagram without SmartPost.** You can also connect them [directly](20-facebook-instagram.md). A single post uses either SmartPost accounts or direct ones.
+
+<!-- network-help:bluesky:start -->
+### Links and what works before approval: Bluesky
+
+**Works now. Nothing needs approval.**
+
+Where to get each value:
+
+- Where to make an app password: <https://bsky.app/settings/app-passwords>
+
+Get set up:
+
+1. Make an app password for Shoutfetti in Bluesky’s settings, and paste it here with your handle. <https://bsky.app/settings/app-passwords>
+
+What works right away:
+
+- Posting words and pictures to your own account with an app password. No developer account or approval. (<https://bsky.app/settings/app-passwords>)
+
+What needs approval first:
+
+- Nothing.
+<!-- network-help:bluesky:end -->

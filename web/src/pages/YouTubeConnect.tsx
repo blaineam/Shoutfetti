@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import type { SocialStatus } from '../../../src/shared/social.ts';
 import { api } from '../api.ts';
+import { CopyButton, FieldHelp, SetupHelp } from './SetupHelp.tsx';
 import { ErrorNote, useAction } from '../ui.tsx';
 import { t, tm } from '../i18n.ts';
 
@@ -23,15 +24,16 @@ export function YouTubeConnect({ status, reload }: { status: SocialStatus; reloa
       <p className="muted">{youtube.audited
         ? t('A video went public at its time, so Google has audited this app.')
         : t('Important: until Google audits your app, YouTube keeps every upload private. Read the YouTube guide first.')}</p>
+      <SetupHelp network="youtube" redirectUri={youtube.redirectUri} open={!youtube.connected} />
       <form onSubmit={(e) => {
         e.preventDefault();
         void act(async () => { await api('/api/social/youtube/app', 'PUT', form); setForm({ ...form, clientSecret: '' }); });
       }}>
         <div className="grid">
-          <label>{t('Google client ID')}<input autoComplete="off" value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })} /></label>
-          <label>{t('Google client secret')}<input type="password" autoComplete="off" value={form.clientSecret} placeholder={youtube.appSaved ? t('Saved. Leave empty to keep it.') : ''} onChange={(e) => setForm({ ...form, clientSecret: e.target.value })} /></label>
+          <label>{t('Google client ID')}<input autoComplete="off" value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })} /><FieldHelp network="youtube" field="clientId" /></label>
+          <label>{t('Google client secret')}<input type="password" autoComplete="off" value={form.clientSecret} placeholder={youtube.appSaved ? t('Saved. Leave empty to keep it.') : ''} onChange={(e) => setForm({ ...form, clientSecret: e.target.value })} /><FieldHelp network="youtube" field="clientSecret" /></label>
         </div>
-        <p className="muted">{t('In Google Cloud, add this as an Authorized redirect URI:')} <code className="secret">{youtube.redirectUri}</code></p>
+        <p className="muted">{t('In Google Cloud, add this as an Authorized redirect URI:')} <code className="secret">{youtube.redirectUri}</code> <CopyButton text={youtube.redirectUri} /></p>
         <p className="row">
           <button disabled={busy}>{t('Save app details')}</button>
           <button type="button" className="primary" disabled={busy || !youtube.appSaved} onClick={() => void act(async () => {

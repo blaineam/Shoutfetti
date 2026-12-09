@@ -33,7 +33,7 @@
   "is-it-translated.960ddb": "有翻译吗?",
   "is-shoutfetti-ready-to.7fbd86": "Shoutfetti 可以正式使用了吗?",
   "is-there-a-hosted.5e8b0e": "有托管版本吗?",
-  "it-is-an-early.1bcb99": "这是早期版本 0.1.0。短信、邮件和社交发布已针对 Twilio、Telnyx、SmartPost、各社交网络和邮件服务器的练习版本构建并测试，但尚未用真实账户或运营商运行过，iPhone 快捷指令也尚未在真实 iPhone 上运行过。在你开启之前一切都保持关闭，你的第一批真实消息应发给你自己的手机。",
+  "it-is-an-early.1bcb99": "这是 1.0.0 版。向 Facebook、Instagram、X、YouTube 和 SmartPost 发布已用真实账号运行过。短信、邮件、TikTok、Bluesky、LinkedIn、Pinterest 和 Threads 仅针对练习版本构建并测试，其中 LinkedIn、Pinterest 和 Threads 标为测试版。在你开启之前一切都保持关闭，你的第一批真实消息应发给你自己的手机。",
   "it-might-not-be.f10eae": "可能不行。付注册费之前先问问 Twilio,查看你所在公司自己的规定,并且绝不要用这些短信去招募人员。",
   "no-it-does-have.a5565f": "没有。不过它设有每日发送上限。",
   "no-only-the-customer.91b9e5": "不可以。只有客户本人才能选择加入。你随时可以让某个人退订。",

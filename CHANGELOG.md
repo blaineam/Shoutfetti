@@ -1,10 +1,23 @@
 # Changelog
 
-## Unreleased (0.1.0)
+## 1.0.0 (2026-12-09)
 
-Built 2026-11-30. Not yet released. Social had a first run against the real SmartPost on 2026-12-01
-(one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
-been run against the real Twilio or an email provider.
+The first release. Shoutfetti is a marketing dashboard for one small business: texts, email, social posting, flyers and labels,
+short links and live chat, in nine languages, running on your own computer or NAS, with everything off until you switch it on.
+
+**Tried against real services** (by the owner, on 2026-12-01 and 2026-12-08): SmartPost, Facebook and Instagram through Meta, X and
+YouTube. See [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test) for what was run.
+
+**Beta, built from each network's published documentation and a pretend server, not yet tried on a real account:** LinkedIn,
+Pinterest and Threads (marked Beta in the app), and also Bluesky and TikTok.
+**Not run against a real provider:** Twilio and Telnyx texting and email providers. Send your first real messages to yourself.
+
+### Setup links and what works before approval
+- Every direct network's card now has links beside each field to the exact page where the value is found, a numbered "Get set up" list
+  with a Copy button for the redirect address, and two short lists: what works right away, and what needs the network's approval first,
+  each with a source link. One file, `src/shared/networkLinks.ts`, drives the cards and the guide pages (a script writes the guides' blocks
+  and a test fails if they drift). Links to Meta, X and TikTok pages could not be fetched when this was written and are marked **not verified**.
+- Google's current page says videos from unverified YouTube projects are not forced private. The YouTube guide and card say so.
 
 ### LinkedIn, Pinterest and Threads, directly (beta)
 - **Beta:** built from each network's published API and a pretend server, **not yet tried on a real account**. Marked Beta on the connection card, in the account picker, and with a warning on each post.

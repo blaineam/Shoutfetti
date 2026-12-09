@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { SocialStatus } from '../../../src/shared/social.ts';
 import { api } from '../api.ts';
+import { CopyButton, FieldHelp, SetupHelp } from './SetupHelp.tsx';
 import { ErrorNote, useAction } from '../ui.tsx';
 import { t, tm } from '../i18n.ts';
 
@@ -24,18 +25,19 @@ export function NetworkConnect({ network, status, reload }: { network: Network; 
       <ErrorNote>{error}</ErrorNote>
       <p className="muted">{t('Beta: built from {network}’s published documentation and a pretend server, and not yet tried on a real account. It may need changes, and {network} may need to approve your app first.', { network: name })}</p>
       {s.problem && <div className="notice bad">{tm(s.problem)}</div>}
+      <SetupHelp network={network} redirectUri={s.redirectUri} open={!s.connected} />
       <form onSubmit={(e) => {
         e.preventDefault();
         void act(async () => { await api(`/api/social/${network}/app`, 'PUT', form); setForm({ ...form, clientSecret: '' }); });
       }}>
         <div className="grid">
-          <label>{t('Client ID')}<input autoComplete="off" value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })} /></label>
-          <label>{t('Client secret')}<input type="password" autoComplete="off" value={form.clientSecret} placeholder={s.appSaved ? t('Saved. Leave empty to keep it.') : ''} onChange={(e) => setForm({ ...form, clientSecret: e.target.value })} /></label>
+          <label>{t('Client ID')}<input autoComplete="off" value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })} /><FieldHelp network={network} field="clientId" /></label>
+          <label>{t('Client secret')}<input type="password" autoComplete="off" value={form.clientSecret} placeholder={s.appSaved ? t('Saved. Leave empty to keep it.') : ''} onChange={(e) => setForm({ ...form, clientSecret: e.target.value })} /><FieldHelp network={network} field="clientSecret" /></label>
         </div>
         {network === 'linkedin' && (
           <label className="row"><input type="checkbox" checked={form.pages} onChange={(e) => setForm({ ...form, pages: e.target.checked })} />{t('Also post as the LinkedIn pages I manage (needs LinkedIn’s approval for your app)')}</label>
         )}
-        <p className="muted">{t('In your {network} app’s settings, add this as a redirect address:', { network: name })} <code className="secret">{s.redirectUri}</code></p>
+        <p className="muted">{t('In your {network} app’s settings, add this as a redirect address:', { network: name })} <code className="secret">{s.redirectUri}</code> <CopyButton text={s.redirectUri} /></p>
         <p className="row">
           <button disabled={busy}>{t('Save app details')}</button>
           <button type="button" className="primary" disabled={busy || !s.appSaved} onClick={() => void act(async () => {

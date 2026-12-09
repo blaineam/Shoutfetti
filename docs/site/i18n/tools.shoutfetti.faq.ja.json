@@ -33,7 +33,7 @@
   "is-it-translated.960ddb": "翻訳されていますか?",
   "is-shoutfetti-ready-to.7fbd86": "Shoutfettiはもう使えますか?",
   "is-there-a-hosted.5e8b0e": "ホスト版はありますか?",
-  "it-is-an-early.1bcb99": "これは初期版（バージョン0.1.0）です。テキスト、メール、SNS投稿は、Twilio、Telnyx、SmartPost、各SNS、メールサーバーの練習用バージョンを相手に作り、テストしていますが、本物のアカウントや通信会社ではまだ試していません。iPhoneのショートカットも本物のiPhoneではまだ動かしていません。オンにするまで、すべてオフのままです。最初の本番メッセージは、自分の電話に送ってください。",
+  "it-is-an-early.1bcb99": "これはバージョン1.0.0です。Facebook、Instagram、X、YouTube、SmartPostへの投稿は本物のアカウントで動かしています。テキスト、メール、TikTok、Bluesky、LinkedIn、Pinterest、Threadsは練習用バージョンを相手にのみ作り、テストしており、LinkedIn、Pinterest、Threadsはベータと表示されます。オンにするまで、すべてオフのままです。最初の本番メッセージは、自分の電話に送ってください。",
   "it-might-not-be.f10eae": "難しいかもしれません。登録料を払う前に Twilio に確認し、ご自分の会社のルールも調べて、このテキストを勧誘には決して使わないでください。",
   "no-it-does-have.a5565f": "いいえ。ただし、1日の上限はあります。",
   "no-only-the-customer.91b9e5": "いいえ。できるのはお客さま本人だけです。オプトアウトはいつでもできます。",

@@ -79,4 +79,30 @@ Review and schedule as for any post. **Switch posting on** under **Social, then 
 - Shoutfetti only sends what you approved, and a video is sent once.
 - You can remove the app in TikTok at any time, under **Settings and privacy, then Security and permissions, then Apps and services**.
 
+<!-- network-help:tiktok:start -->
+### Links and what works before approval: TikTok
+
+**Drafts work now. Public posting needs TikTok’s audit.**
+
+Where to get each value:
+
+- Where to find the TikTok client key: <https://developers.tiktok.com/apps/> *(not verified)*
+- Where to find the TikTok client secret: <https://developers.tiktok.com/apps/> *(not verified)*
+
+Get set up:
+
+1. Create an app in the TikTok developer portal and add Login Kit and Content Posting API. <https://developers.tiktok.com/apps/> *(not verified)*
+2. Add the redirect address below as a Redirect URI under Login Kit. (the address is shown on the card, with a Copy button)
+3. To post directly rather than to drafts: have the app audited. <https://developers.tiktok.com/doc/content-sharing-guidelines> *(not verified)*
+
+What works right away:
+
+- Sending videos to your TikTok drafts, where you tap Post yourself. (<https://developers.tiktok.com/doc/content-posting-api-get-started> *(not verified)*)
+- Direct posts from an unaudited app, but only as private videos. (<https://developers.tiktok.com/doc/content-sharing-guidelines> *(not verified)*)
+
+What needs approval first:
+
+- Public direct posts: TikTok must audit the app first. (<https://developers.tiktok.com/doc/content-sharing-guidelines> *(not verified)*)
+<!-- network-help:tiktok:end -->
+
 See also: [Social posts and the calendar](08-social-and-calendar.md), [YouTube directly](22-youtube.md), [X directly](21-x.md).

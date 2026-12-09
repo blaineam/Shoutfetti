@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import type { SocialStatus } from '../../../src/shared/social.ts';
 import { api } from '../api.ts';
+import { CopyButton, FieldHelp, SetupHelp } from './SetupHelp.tsx';
 import { ErrorNote, useAction } from '../ui.tsx';
 import { t, tm } from '../i18n.ts';
 
@@ -20,15 +21,16 @@ export function XConnect({ status, reload }: { status: SocialStatus; reload: () 
       <ErrorNote>{error}</ErrorNote>
       {x.problem && <div className="notice bad">{tm(x.problem)}</div>}
       <p className="muted">{t('Post to X without SmartPost, using an X developer app of your own. X no longer has a free plan: it bills each post to your developer account, about 1.5 cents, or 20 cents if the post has a link. Shoutfetti posts at the time you choose, so keep it running.')}</p>
+      <SetupHelp network="x" redirectUri={x.redirectUri} open={!x.connected} />
       <form onSubmit={(e) => {
         e.preventDefault();
         void act(async () => { await api('/api/social/x/app', 'PUT', form); setForm({ ...form, clientSecret: '' }); });
       }}>
         <div className="grid">
-          <label>{t('X client ID')}<input autoComplete="off" value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })} /></label>
-          <label>{t('X client secret')}<input type="password" autoComplete="off" value={form.clientSecret} placeholder={x.appSaved ? t('Saved. Leave empty to keep it.') : ''} onChange={(e) => setForm({ ...form, clientSecret: e.target.value })} /></label>
+          <label>{t('X client ID')}<input autoComplete="off" value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })} /><FieldHelp network="x" field="clientId" /></label>
+          <label>{t('X client secret')}<input type="password" autoComplete="off" value={form.clientSecret} placeholder={x.appSaved ? t('Saved. Leave empty to keep it.') : ''} onChange={(e) => setForm({ ...form, clientSecret: e.target.value })} /><FieldHelp network="x" field="clientSecret" /></label>
         </div>
-        <p className="muted">{t('In your X app’s settings, add this as a Callback URI:')} <code className="secret">{x.redirectUri}</code></p>
+        <p className="muted">{t('In your X app’s settings, add this as a Callback URI:')} <code className="secret">{x.redirectUri}</code> <CopyButton text={x.redirectUri} /></p>
         <p className="row">
           <button disabled={busy}>{t('Save app details')}</button>
           <button type="button" className="primary" disabled={busy || !x.appSaved} onClick={() => void act(async () => {

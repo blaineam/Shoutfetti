@@ -50,4 +50,30 @@ Pages need LinkedIn's **Community Management API** product, which LinkedIn **rev
 - **"LinkedIn answered 403."** The app lacks a product or permission. Check Step 1.
 - **"LinkedIn no longer accepts this sign-in."** The token ended or was removed. Sign in again.
 
+<!-- network-help:linkedin:start -->
+### Links and what works before approval: LinkedIn
+
+**Works now for your own profile (beta). Company pages need approval.**
+
+Where to get each value:
+
+- Where to find the LinkedIn client ID: <https://www.linkedin.com/developers/apps>
+- Where to find the LinkedIn client secret: <https://www.linkedin.com/developers/apps>
+
+Get set up:
+
+1. Create a LinkedIn app (it needs a LinkedIn Page to belong to). <https://www.linkedin.com/developers/apps>
+2. Under Products, request Share on LinkedIn. <https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/share-on-linkedin>
+3. Under Auth, add the redirect address below. (the address is shown on the card, with a Copy button)
+4. Only for company pages: apply for the Community Management API. <https://learn.microsoft.com/en-us/linkedin/marketing/community-management/community-management-overview>
+
+What works right away:
+
+- Posting as your own profile with the Share on LinkedIn product, which LinkedIn describes as self-serve. (<https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/share-on-linkedin>)
+
+What needs approval first:
+
+- Posting as a company page: LinkedIn reviews applications for the Community Management API. (<https://learn.microsoft.com/en-us/linkedin/marketing/community-management/community-management-overview>)
+<!-- network-help:linkedin:end -->
+
 See also: [Social posts and the calendar](08-social-and-calendar.md), [X directly](21-x.md), [Pinterest directly](30-pinterest.md), [Threads directly](31-threads.md).

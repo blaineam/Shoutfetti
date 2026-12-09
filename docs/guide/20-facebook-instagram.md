@@ -113,4 +113,57 @@ Facebook Stories need no extra setup, but they use a part of Meta's interface th
 - Shoutfetti only posts what you have approved, to the accounts you chose, and never repeats a post it cannot be sure about.
 - You can also remove the app in Facebook at any time, under **Settings, then Business Integrations**.
 
+<!-- network-help:meta:start -->
+### Links and what works before approval: Facebook and Instagram
+
+**Works now for your own Page and Instagram account.**
+
+Where to get each value:
+
+- Where to find the Meta app ID: <https://developers.facebook.com/apps/> *(not verified)*
+- Where to find the Meta app secret: <https://developers.facebook.com/apps/> *(not verified)*
+
+Get set up:
+
+1. Create a Meta app (type Business) and add Facebook Login. <https://developers.facebook.com/apps/> *(not verified)*
+2. Add the redirect address below as a Valid OAuth Redirect URI. (the address is shown on the card, with a Copy button)
+3. Add yourself and anyone else who posts under Roles. <https://developers.facebook.com/docs/development/build-and-test/app-roles/> *(not verified)*
+4. Only if others must see the posts: make the app live, and apply for the permissions it needs. <https://developers.facebook.com/docs/app-review/> *(not verified)*
+
+What works right away:
+
+- Connecting your own Pages and Instagram business accounts, and posting to them, while the app is in development mode. (<https://developers.facebook.com/docs/development/build-and-test/app-roles/> *(not verified)*)
+- People you give a role on the app can connect and post the same way. (<https://developers.facebook.com/docs/development/build-and-test/app-roles/> *(not verified)*)
+
+What needs approval first:
+
+- Posts that anyone else can see: Meta wants the app live, with a privacy policy address and an icon. (<https://developers.facebook.com/docs/development/release/> *(not verified)*)
+- Using other people’s accounts: some permissions need App Review. (<https://developers.facebook.com/docs/app-review/> *(not verified)*)
+<!-- network-help:meta:end -->
+
+<!-- network-help:instagram:start -->
+### Links and what works before approval: Instagram sign-in
+
+**Works now for your own Instagram account.**
+
+Where to get each value:
+
+- Where to find the Instagram app ID: <https://developers.facebook.com/apps/> *(not verified)*
+- Where to find the Instagram app secret: <https://developers.facebook.com/apps/> *(not verified)*
+
+Get set up:
+
+1. In your Meta app, open Instagram and set up API with Instagram login. <https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/> *(not verified)*
+2. Add the redirect address below to the Instagram business login settings. (the address is shown on the card, with a Copy button)
+3. Add your Instagram account as an Instagram tester under Roles, and accept it in Instagram. <https://developers.facebook.com/docs/development/build-and-test/app-roles/> *(not verified)*
+
+What works right away:
+
+- Signing in as your own Instagram professional account, or as a tester you added, while the app is in development mode. (<https://developers.facebook.com/docs/development/build-and-test/app-roles/> *(not verified)*)
+
+What needs approval first:
+
+- Posting as accounts that are not on the app: Meta requires App Review and a live app. (<https://developers.facebook.com/docs/app-review/> *(not verified)*)
+<!-- network-help:instagram:end -->
+
 See also: [Social posts and the calendar](08-social-and-calendar.md), [Keeping it safe](10-keeping-it-safe.md).

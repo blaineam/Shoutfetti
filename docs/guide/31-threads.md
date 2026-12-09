@@ -41,4 +41,29 @@ Enter them as the client ID and secret, press **Save app details**, then **Log i
 - **"Threads no longer accepts this sign-in."** The token lapsed (Shoutfetti was off for over 60 days) or was removed. Sign in again.
 - **"Threads is still processing a video."** Shoutfetti tries again shortly.
 
+<!-- network-help:threads:start -->
+### Links and what works before approval: Threads
+
+**Works now for your own Threads account (beta).**
+
+Where to get each value:
+
+- Where to find the Threads app ID: <https://developers.facebook.com/docs/threads/get-started/> *(not verified)*
+- Where to find the Threads app secret: <https://developers.facebook.com/docs/threads/get-started/> *(not verified)*
+
+Get set up:
+
+1. Create a Meta app and add the Threads API use case. <https://developers.facebook.com/docs/threads/get-started/> *(not verified)*
+2. Add the redirect address below as a redirect callback URL. (the address is shown on the card, with a Copy button)
+3. Add your Threads account as a Threads tester under Roles, and accept it in Threads. <https://developers.facebook.com/docs/development/build-and-test/app-roles/> *(not verified)*
+
+What works right away:
+
+- Your own account, and testers you add, while the app is in development mode. (<https://developers.facebook.com/docs/threads/get-started/> *(not verified)*)
+
+What needs approval first:
+
+- Posting as other people’s accounts: the app must be live and pass Meta’s app review. (<https://developers.facebook.com/docs/app-review/> *(not verified)*)
+<!-- network-help:threads:end -->
+
 See also: [Social posts and the calendar](08-social-and-calendar.md), [LinkedIn directly](29-linkedin.md), [Pinterest directly](30-pinterest.md).

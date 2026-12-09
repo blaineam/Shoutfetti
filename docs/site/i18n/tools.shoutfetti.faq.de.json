@@ -33,7 +33,7 @@
   "is-it-translated.960ddb": "Ist es übersetzt?",
   "is-shoutfetti-ready-to.7fbd86": "Ist Shoutfetti schon einsatzbereit?",
   "is-there-a-hosted.5e8b0e": "Gibt es eine gehostete Version?",
-  "it-is-an-early.1bcb99": "Dies ist eine frühe Version, 0.1.0. Texte, E-Mail und Social-Posting sind gebaut und gegen Übungsversionen von Twilio, Telnyx, SmartPost, den sozialen Netzwerken und einem Mailserver getestet, wurden aber noch nicht mit echten Konten oder einem Mobilfunknetz ausprobiert, und der iPhone-Kurzbefehl lief noch nicht auf einem echten iPhone. Alles bleibt ausgeschaltet, bis du es einschaltest, und deine ersten echten Nachrichten sollten an dein eigenes Handy gehen.",
+  "it-is-an-early.1bcb99": "Es ist Version 1.0.0. Das Posten auf Facebook, Instagram, X, YouTube und über SmartPost lief mit echten Konten. SMS, E-Mail, TikTok, Bluesky, LinkedIn, Pinterest und Threads sind gebaut und nur mit Übungsversionen getestet, und LinkedIn, Pinterest und Threads sind als Beta gekennzeichnet. Alles bleibt aus, bis du es einschaltest, und deine ersten echten Nachrichten sollten an dein eigenes Telefon gehen.",
   "it-might-not-be.f10eae": "Vielleicht nicht. Frag Twilio, bevor du die Registrierung bezahlst, prüfe die Regeln deiner eigenen Firma und nutze diese Texte nie, um Leute anzuwerben.",
   "no-it-does-have.a5565f": "Nein. Es gibt aber ein Tageslimit.",
   "no-only-the-customer.91b9e5": "Nein. Das kann nur der Kunde. Du kannst jemanden jederzeit abmelden.",

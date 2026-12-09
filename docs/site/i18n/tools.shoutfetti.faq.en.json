@@ -33,7 +33,7 @@
   "is-it-translated.960ddb": "Is it translated?",
   "is-shoutfetti-ready-to.7fbd86": "Is Shoutfetti ready to use?",
   "is-there-a-hosted.5e8b0e": "Is there a hosted version?",
-  "it-is-an-early.1bcb99": "It is an early release, version 0.1.0. Texting, email and social posting are built and tested against practice versions of Twilio, Telnyx, SmartPost, the social networks and a mail server, but have not yet been run against real accounts or a phone carrier, and the iPhone shortcut has not run on a real iPhone. Everything stays off until you switch it on, and your first real messages should go to your own phone.",
+  "it-is-an-early.1bcb99": "It is version 1.0.0. Social posting to Facebook, Instagram, X, YouTube and SmartPost has been run against real accounts. Texting, email, TikTok, Bluesky, LinkedIn, Pinterest and Threads are built and tested against practice versions only, and LinkedIn, Pinterest and Threads are marked Beta. Everything stays off until you switch it on, and your first real messages should go to your own phone.",
   "it-might-not-be.f10eae": "It might not be. Ask Twilio before you pay for registration, check your company's own rules, and never use these texts to recruit.",
   "no-it-does-have.a5565f": "No. It does have a daily limit.",
   "no-only-the-customer.91b9e5": "No. Only the customer can. You can opt someone out at any time.",

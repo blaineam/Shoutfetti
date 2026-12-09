@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import type { SocialStatus } from '../../../src/shared/social.ts';
 import { api } from '../api.ts';
+import { FieldHelp, SetupHelp } from './SetupHelp.tsx';
 import { ErrorNote, useAction } from '../ui.tsx';
 import { t, tm } from '../i18n.ts';
 
@@ -19,13 +20,14 @@ export function BlueskyConnect({ status, reload }: { status: SocialStatus; reloa
       <ErrorNote>{error}</ErrorNote>
       {bluesky.problem && <div className="notice bad">{tm(bluesky.problem)}</div>}
       <p className="muted">{t('Post pictures and words to Bluesky for free. In Bluesky, open Settings, then Privacy and security, then App passwords, and make one for Shoutfetti. Never use your main password.')}</p>
+      <SetupHelp network="bluesky" open={!bluesky.connected} />
       <form onSubmit={(e) => {
         e.preventDefault();
         void act(async () => { await api('/api/social/bluesky', 'PUT', form); setForm({ handle: '', appPassword: '' }); });
       }}>
         <div className="grid">
           <label>{t('Bluesky handle')}<input autoComplete="off" placeholder="name.bsky.social" value={form.handle} onChange={(e) => setForm({ ...form, handle: e.target.value })} /></label>
-          <label>{t('App password')}<input type="password" autoComplete="off" placeholder="abcd-efgh-ijkl-mnop" value={form.appPassword} onChange={(e) => setForm({ ...form, appPassword: e.target.value })} /></label>
+          <label>{t('App password')}<input type="password" autoComplete="off" placeholder="abcd-efgh-ijkl-mnop" value={form.appPassword} onChange={(e) => setForm({ ...form, appPassword: e.target.value })} /><FieldHelp network="bluesky" field="appPassword" /></label>
         </div>
         <p className="row"><button className="primary" disabled={busy}>{bluesky.connected ? t('Add another account') : t('Connect Bluesky')}</button></p>
       </form>

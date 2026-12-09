@@ -57,7 +57,7 @@ The Google app is shared, so you do not make another. Press **Add another accoun
 
 ## Step 4: Ask Google for the audit
 
-Without this, videos stay private. Search for **YouTube API Services audit and quota extension form**, and fill it in as a small business posting its own videos with its own app. Say how you use the API: to upload your own business's videos on a schedule. Google replies by email.
+Google's current page says videos from an unverified project are **not** forced private, and a project of this kind has been seen posting public videos. Older projects, or a project Google has flagged, may still be limited to private, and the audit is also what raises the daily quota. Search for **YouTube API Services audit and quota extension form**, and fill it in as a small business posting its own videos with its own app. Say how you use the API: to upload your own business's videos on a schedule. Google replies by email.
 
 You can try without waiting: the first video you post may stay private, and Shoutfetti tells you so. Then you know the audit is still needed.
 
@@ -86,5 +86,32 @@ Open **New post**, pick your channel, and add **one video**. Fill in the **video
 
 - The client secret and your sign-in are stored encrypted on this computer and never shown again. **Disconnect** removes them.
 - Shoutfetti asks only for permission to upload and to look at your videos. You can remove it at any time at **myaccount.google.com/permissions**.
+
+<!-- network-help:youtube:start -->
+### Links and what works before approval: YouTube
+
+**Works now for your own channel. An audit is needed only for more than the default quota.**
+
+Where to get each value:
+
+- Where to create the Google client ID: <https://console.cloud.google.com/apis/credentials>
+- Where to find the Google client secret: <https://console.cloud.google.com/apis/credentials>
+
+Get set up:
+
+1. Enable the YouTube Data API v3 in a Google Cloud project. <https://console.cloud.google.com/apis/library/youtube.googleapis.com>
+2. Set up the OAuth consent screen, add the YouTube scopes, and publish the app. <https://console.cloud.google.com/apis/credentials/consent>
+3. Create an OAuth client ID (Web application) and add the redirect address below. <https://console.cloud.google.com/apis/credentials> (the address is shown on the card, with a Copy button)
+4. Only if you need more quota: ask Google for an audit. <https://support.google.com/youtube/contact/yt_api_form>
+
+What works right away:
+
+- Connecting your channel and uploading videos. Google says videos from unverified projects are not forced private. (<https://developers.google.com/youtube/v3/guides/quota_and_compliance_audits>)
+- If the app is left in Testing, the sign-in ends after 7 days, so publish it. (<https://console.cloud.google.com/apis/credentials/consent>)
+
+What needs approval first:
+
+- More than the default daily quota needs Google’s audit and quota extension. Some older projects were limited to private videos. (<https://developers.google.com/youtube/v3/guides/quota_and_compliance_audits>)
+<!-- network-help:youtube:end -->
 
 See also: [Social posts and the calendar](08-social-and-calendar.md), [Facebook and Instagram directly](20-facebook-instagram.md), [X directly](21-x.md).
