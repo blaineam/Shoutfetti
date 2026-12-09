@@ -14,7 +14,7 @@ import { openDb } from '../src/server/db.ts';
 import { saveEmailSettings, saveServer } from '../src/server/email/settings.ts';
 import { SecretBox } from '../src/server/secrets.ts';
 import { addSocialMedia } from '../src/server/social/media.ts';
-import { missedPosts, nextSlot, notifyMissed, rescheduleAllMissed, rescheduleMissed } from '../src/server/social/missed.ts';
+import { missedPosts, nextSlot, noteBeat, noteStart, recentDowntime, notifyMissed, rescheduleAllMissed, rescheduleMissed } from '../src/server/social/missed.ts';
 import { applyPosts, cleanDraft, getPost, planPosts } from '../src/server/social/posts.ts';
 import { Publisher } from '../src/server/social/publisher.ts';
 import { accounts, setSocialLive } from '../src/server/social/settings.ts';
@@ -115,4 +115,15 @@ test('the owner is told once for each missed post, through the mail already set 
   assert.equal(smtp.received[0]!.header('subject'), 'Shoutfetti: posts were missed');
   assert.equal(await notifyMissed({ db: w.db, box: w.box, clock: () => w.clock() + 5 * MINUTE }), 0, 'only once');
   assert.ok(id);
+});
+
+test('a gap between one start and the last sign of life is kept as time Shoutfetti was off', async (t) => {
+  const w = await world(t);
+  noteBeat(w.db, NOON);
+  noteStart(w.db, NOON + 5 * MINUTE); // an ordinary restart
+  assert.deepEqual(recentDowntime(w.db, NOON + 5 * MINUTE), []);
+  noteBeat(w.db, NOON + 10 * MINUTE);
+  noteStart(w.db, NOON + 3 * HOUR);
+  assert.deepEqual(recentDowntime(w.db, NOON + 3 * HOUR), [{ from: NOON + 10 * MINUTE, to: NOON + 3 * HOUR }]);
+  assert.deepEqual(recentDowntime(w.db, NOON + 10 * 24 * HOUR), [], 'old ones are forgotten');
 });

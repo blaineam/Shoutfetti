@@ -232,6 +232,13 @@ library, which can take a minute for a video.
 Press **Review change**, confirm that you filled in what the post needs, then **Replace in
 SmartPost**. **Cancel post** removes it from SmartPost.
 
+## Gaps closed in direct posting
+
+- **Instagram carousels** may mix pictures and videos. A GIF is made into an MP4 with ffmpeg (in the Docker image) and posted as a video; without ffmpeg it is refused.
+- **YouTube titles and the made-for-kids answer** can be edited under Accounts until each video is sent (`PUT /api/social/posts/:id/youtube/:account`, `POST /api/social/youtube/kids`).
+- **When the computer is off**, only Facebook can hold a post itself. Shoutfetti records gaps in running (`/api/social/downtime`) and shows them with the missed posts.
+- **Bluesky** posts directly with an app password (pictures only, 300 characters). LinkedIn, Pinterest and Threads are not supported directly: each needs a developer app and review that the owner must obtain.
+
 ## What the states mean
 
 | State | Meaning | What to do |

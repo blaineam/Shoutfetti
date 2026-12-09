@@ -116,3 +116,23 @@ export async function notifyMissed(ctx: MissedMail): Promise<number> {
   write(db, 'missedTold', [...told, ...fresh.map((m) => m.id)].slice(-500));
   return fresh.length;
 }
+
+export interface Downtime { from: number; to: number }
+/** A gap this long between one look and the next means Shoutfetti was not running. */
+const GAP_MS = 10 * MINUTE;
+
+/** Remembers that Shoutfetti is running, at most once a minute. */
+export function noteBeat(db: DB, at: number): void {
+  if (at - read<number>(db, 'beat', 0) >= MINUTE) write(db, 'beat', at);
+}
+
+/** Called when Shoutfetti starts: if it was last seen long ago, the gap is kept so the person can be told. */
+export function noteStart(db: DB, at: number): void {
+  const last = read<number>(db, 'beat', 0);
+  if (last && at - last > GAP_MS) write(db, 'downtimes', [...read<Downtime[]>(db, 'downtimes', []), { from: last, to: at }].slice(-20));
+  write(db, 'beat', at);
+}
+
+/** Times Shoutfetti was off in the last few days, newest last. */
+export const recentDowntime = (db: DB, at: number, days = 3): Downtime[] =>
+  read<Downtime[]>(db, 'downtimes', []).filter((d) => d.to > at - days * 24 * 60 * MINUTE);

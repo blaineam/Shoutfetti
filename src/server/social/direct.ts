@@ -17,11 +17,14 @@ import { audit } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import { fetchPublic, publicName, publish } from '../texting/public-media.ts';
 import { accountToken, directToken, instagramClient, markReconnect, metaClient } from './meta-accounts.ts';
+import { blueskyClient, blueskySession, markBlueskyReconnect } from './bluesky-accounts.ts';
+import { forBluesky } from './bluesky.ts';
 import { markXReconnect, xClient, xToken } from './x-accounts.ts';
 import { havenFor, markHavenReconnect } from './haven-accounts.ts';
 import { markTiktokReconnect, tiktokClient, tiktokToken } from './tiktok-accounts.ts';
 import { markYoutubeReconnect, noteYoutubeAudit, youtubeClient, youtubeToken } from './youtube-accounts.ts';
 import type { Meta } from './meta.ts';
+import { gifToMp4 } from './convert.ts';
 import { getSocialMedia, mediaDir } from './media.ts';
 import { getPost } from './posts.ts';
 import { checkPost } from './rules.ts';
@@ -178,6 +181,10 @@ export class DirectPublisher {
         await this.#x(row, await xToken(db, box, config, now, accountId));
         return;
       }
+      if (account.platform === 'bluesky') {
+        await this.#bluesky(row, await blueskySession(db, box, config, accountId));
+        return;
+      }
       if (account.platform === 'youtube') {
         await this.#youtube(row, await youtubeToken(db, box, config, now, accountId));
         return;
@@ -209,6 +216,7 @@ export class DirectPublisher {
     if (error.outcome === 'auth') {
       const platform = accounts(db).find((a) => a.id === accountId)?.platform;
       if (platform === 'x') markXReconnect(db, accountId);
+      else if (platform === 'bluesky') markBlueskyReconnect(db, accountId);
       else if (platform === 'youtube') markYoutubeReconnect(db, accountId);
       else if (platform === 'tiktok') markTiktokReconnect(db, accountId);
       else if (platform === 'haven') markHavenReconnect(db);
@@ -373,6 +381,22 @@ export class DirectPublisher {
     this.#settle(Number(row.post_id));
   }
 
+  // ---- Bluesky ----------------------------------------------------------------------------------
+
+  async #bluesky(row: Row, session: Awaited<ReturnType<typeof blueskySession>>): Promise<void> {
+    const bluesky = blueskyClient(this.ctx.config);
+    const destination = (JSON.parse(row.destinations) as Dest[]).find((d) => d.accountId === Number(row.account_id))!;
+    const words = wordsFor(String(row.content), destination);
+    // Pictures are only files waiting at Bluesky, so uploading them again after a crash does no harm.
+    const blobs = [];
+    for (const file of this.#files(row)) blobs.push(await bluesky.uploadPicture(session, await forBluesky(file.path)));
+    // From here the request makes the post, so it is never repeated.
+    this.#set(row, { state: 'publishing' });
+    const url = await bluesky.post(session, words, blobs);
+    this.#set(row, { state: 'published', url });
+    this.#settle(Number(row.post_id));
+  }
+
   // ---- Facebook ---------------------------------------------------------------------------------
 
   async #facebook(row: Row, pageId: string, token: string): Promise<void> {
@@ -460,17 +484,33 @@ export class DirectPublisher {
     if (row.state === 'ready') return this.#instagramPublish(row, igId, token, client);
     const destination = (JSON.parse(row.destinations) as Dest[]).find((d) => d.accountId === Number(row.account_id))!;
     const words = wordsFor(String(row.content), destination);
-    const files = this.#files(row);
+    // Instagram takes no GIF, so each is made into a short video first.
+    const files = this.#files(row).map((f) => (f.kind === 'gif' ? { ...f, ...gifToMp4(f.path), kind: 'video' as const } : f));
     let container: string;
     if (destination.isStory) {
       container = await client.instagramStory(igId, token, files[0]!.kind === 'video' ? files[0]! : { imageUrl: await this.#pictureUrl(files[0]!) });
-    } else if (files[0]!.kind === 'video') {
+    } else if (files[0]!.kind === 'video' && files.length === 1) {
       container = await client.instagramReel(igId, token, files[0]!, words);
     } else if (files.length === 1) {
       container = await client.instagramImage(igId, token, { imageUrl: await this.#pictureUrl(files[0]!), caption: words });
     } else {
       const children: string[] = [];
-      for (const file of files) children.push(await client.instagramImage(igId, token, { imageUrl: await this.#pictureUrl(file), carouselItem: true }));
+      for (const file of files) {
+        children.push(file.kind === 'video'
+          ? await client.instagramVideoItem(igId, token, file)
+          : await client.instagramImage(igId, token, { imageUrl: await this.#pictureUrl(file), carouselItem: true }));
+      }
+      // A video in a carousel must be finished before the carousel is made. If it is not soon, this is tried again later.
+      for (const [i, child] of children.entries()) {
+        if (files[i]!.kind !== 'video') continue;
+        let status = await client.instagramStatus(child, token);
+        for (let tries = 0; status === 'working' && tries < 36; tries++) {
+          await (this.ctx.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms))))(5000);
+          status = await client.instagramStatus(child, token);
+        }
+        if (status === 'failed') return this.#fail(Number(row.post_id), Number(row.account_id), msg('Instagram could not process the picture or video.'));
+        if (status === 'working') throw new SocialError(msg('Instagram is still processing a video. Shoutfetti will try again.'), 'busy');
+      }
       container = await client.instagramCarousel(igId, token, children, words);
     }
     // Ready is only a place waiting, so making it twice after a crash does no harm.

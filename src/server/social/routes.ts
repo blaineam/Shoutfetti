@@ -13,13 +13,15 @@ import { UserError } from '../normalize.ts';
 import type { SecretBox } from '../secrets.ts';
 import { addSocialMedia, deleteSocialMedia, getSocialMedia, listSocialMedia, mediaDir } from './media.ts';
 import { cancelOutside, outsideFile, outsidePosts, prepareEdit } from './outside.ts';
-import { missedPosts, rescheduleAllMissed, rescheduleMissed } from './missed.ts';
+import { editVideo, setAllKids, waitingVideos } from './youtube-edit.ts';
+import { missedPosts, recentDowntime, rescheduleAllMissed, rescheduleMissed } from './missed.ts';
 import { applyMove, refreshMove, startFinish, startPreview } from './move.ts';
 import * as posts from './posts.ts';
 import { checkInstagram, directAccounts, directToken, disconnectInstagram, disconnectMeta, finishInstagramLogin, finishLogin, markReconnect, metaClient, saveInstagramApp, saveMetaApp, startInstagramLogin, startLogin } from './meta-accounts.ts';
 import { connectHaven, disconnectHaven, refreshHaven } from './haven-accounts.ts';
 import { disconnectTiktok, finishTiktokLogin, saveTiktokApp, startTiktokLogin } from './tiktok-accounts.ts';
 import { disconnectYoutube, finishYoutubeLogin, saveYoutubeApp, startYoutubeLogin } from './youtube-accounts.ts';
+import { connectBluesky, disconnectBluesky } from './bluesky-accounts.ts';
 import { disconnectX, finishXLogin, saveXApp, startXLogin } from './x-accounts.ts';
 import { connect, disconnect, refreshAccounts, setAutoFill, setSlotLimit, setSocialLive, smartpost, socialStatus, write } from './settings.ts';
 import { SocialError } from './smartpost.ts';
@@ -193,6 +195,17 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
     return c.json(status());
   });
 
+  // Bluesky, connected with an app password.
+  app.put('/api/social/bluesky', async (c) => {
+    const who = needSession(c);
+    await connectBluesky(db, box, config, await body(c), who.actor);
+    return c.json(status());
+  });
+  app.delete('/api/social/bluesky', (c) => {
+    disconnectBluesky(db, needSession(c).actor, Number(c.req.query('account')) || undefined);
+    return c.json(status());
+  });
+
   // YouTube, connected straight to Google with the owner's own Google Cloud app.
   app.put('/api/social/youtube/app', async (c) => {
     const who = needSession(c);
@@ -340,6 +353,24 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
   app.post('/api/social/posts/:id/own-accounts', (c) => {
     const who = need(c, 'send');
     return c.json(posts.sendThroughOwn(db, id(c), who.actor, clock()));
+  });
+  app.get('/api/social/youtube/waiting', (c) => {
+    need(c, 'read');
+    return c.json(waitingVideos(db));
+  });
+  app.put('/api/social/posts/:id/youtube/:account', async (c) => {
+    const who = need(c, 'send');
+    const input = await body<{ title?: string; madeForKids?: boolean }>(c);
+    return c.json(editVideo(db, id(c), Number(c.req.param('account')), input, who.actor));
+  });
+  app.post('/api/social/youtube/kids', async (c) => {
+    const who = need(c, 'send');
+    const input = await body<{ madeForKids?: boolean }>(c);
+    return c.json(setAllKids(db, input.madeForKids, who.actor));
+  });
+  app.get('/api/social/downtime', (c) => {
+    need(c, 'read');
+    return c.json(recentDowntime(db, clock()));
   });
   app.get('/api/social/missed', (c) => {
     need(c, 'read');

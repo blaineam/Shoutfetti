@@ -11,7 +11,7 @@ import { fillDirect, fillNext, finishChange, getPost, remoteBody, smartpostDraft
 import { checkPost } from './rules.ts';
 import { accounts, autoFill, refreshAccounts, slotLimit, smartpost, socialIsLive, write } from './settings.ts';
 import { DirectPublisher } from './direct.ts';
-import { notifyMissed } from './missed.ts';
+import { noteBeat, noteStart, notifyMissed } from './missed.ts';
 import { type RemotePost, type SmartPost, SocialError } from './smartpost.ts';
 
 const MINUTE = 60_000;
@@ -51,6 +51,7 @@ export class Publisher {
   constructor(ctx: SocialContext) {
     this.ctx = ctx;
     this.direct = new DirectPublisher(ctx);
+    noteStart(ctx.db, ctx.clock());
     // An interrupted upload made no post, so it is safe to start over. An interrupted create may have.
     ctx.db.prepare("UPDATE social_posts SET state = 'queued' WHERE state = 'uploading' AND source = 'smartpost'").run();
     ctx.db.prepare("UPDATE social_posts SET state = 'unknown', note = ? WHERE state = 'sending' AND source = 'smartpost'")
@@ -61,6 +62,7 @@ export class Publisher {
     if (this.#busy) return;
     this.#busy = true;
     try {
+      noteBeat(this.ctx.db, this.ctx.clock());
       // Posting straight to the networks never waits on SmartPost: its slow answers, limits and errors stay on its own side.
       await Promise.all([
         this.direct.tick().then(() => notifyMissed({ db: this.ctx.db, box: this.ctx.box, clock: this.ctx.clock })).catch(() => 0),

@@ -12,10 +12,11 @@ import { sampleMp4 } from '../scripts/sample-video.ts';
 import { loadConfig } from '../src/server/config.ts';
 import { openDb } from '../src/server/db.ts';
 import { SecretBox } from '../src/server/secrets.ts';
-import { addSocialMedia } from '../src/server/social/media.ts';
+import { addSocialMedia, getSocialMedia } from '../src/server/social/media.ts';
 import { directAccounts, disconnectMeta, finishLogin, saveMetaApp, startLogin } from '../src/server/social/meta-accounts.ts';
 import { applyPosts, cancelPost, cleanDraft, getPost, planPosts, reschedule } from '../src/server/social/posts.ts';
 import { Publisher } from '../src/server/social/publisher.ts';
+import { hasFfmpeg } from '../src/server/social/convert.ts';
 import { checkPost } from '../src/server/social/rules.ts';
 import { accounts, setSocialLive, socialStatus, write } from '../src/server/social/settings.ts';
 import type { SocialDraft } from '../src/shared/social.ts';
@@ -214,6 +215,26 @@ test('an Instagram carousel and a Reel are made the way Instagram asks', async (
   const upload = w.meta.calls.find((c) => c.path.startsWith('/ig-api-upload/'))!;
   assert.match(upload.auth, /^PAGE-TOKEN/);
   assert.ok([...w.meta.state.containers.values()].some((c) => c.bytes > 1000), 'the video itself was sent');
+});
+
+const checkMixed = (w: Awaited<ReturnType<typeof world>>, ids: number[], at: number) =>
+  checkPost(w.draft({ destinations: [{ accountId: w.ig.id }], media: ids, scheduledAt: at, content: 'Mixed' }), accounts(w.db), ids.map((id) => getSocialMedia(w.db, id)), w.clock()).problems;
+
+test('a carousel may mix pictures and videos, and a GIF is turned into a video first', { skip: !hasFfmpeg() && 'ffmpeg is not installed here' }, async (t) => {
+  const w = await world(t);
+  const a = await w.add(await w.jpeg(), 'a.jpg');
+  const video = await w.add(sampleMp4({ seconds: 5, width: 1080, height: 1080 }), 'clip.mp4');
+  const gif = await w.add(await sharp({ create: { width: 64, height: 64, channels: 3, background: '#2563eb' } }).gif().toBuffer(), 'spin.gif');
+  assert.equal(gif.kind, 'gif');
+  const at = w.clock() + 2 * HOUR;
+  assert.deepEqual(checkMixed(w, [a.id, video.id, gif.id], at), [], 'no longer refused');
+  w.schedule(w.draft({ destinations: [{ accountId: w.ig.id }], media: [a.id, video.id, gif.id], scheduledAt: at, content: 'Mixed' }));
+  w.set(at - 9 * MINUTE);
+  await w.settle(8);
+  const made = w.meta.calls.filter((c) => c.path.endsWith('/media'));
+  assert.equal(made.filter((c) => c.fields.is_carousel_item === 'true').length, 3);
+  assert.equal(made.filter((c) => c.fields.media_type === 'VIDEO').length, 2, 'the video and the GIF, both as videos');
+  assert.equal(made.find((c) => c.fields.media_type === 'CAROUSEL')!.fields.children!.split(',').length, 3);
 });
 
 test('Instagram’s own processing is waited for', async (t) => {

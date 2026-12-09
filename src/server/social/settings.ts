@@ -24,12 +24,13 @@ const forgetOutsidePosts = (db: DB) =>
 export const socialIsLive = (db: DB) => read(db, 'live', false);
 import { directAsAccounts, directAccounts, metaStatus } from './meta-accounts.ts';
 import { xAccount, xAsAccounts, xStatus } from './x-accounts.ts';
+import { blueskyAccounts, blueskyAsAccounts, blueskyStatus } from './bluesky-accounts.ts';
 import { tiktokAccount, tiktokAsAccounts, tiktokStatus } from './tiktok-accounts.ts';
 import { havenAsAccounts, havenCircles, havenStatus } from './haven-accounts.ts';
 import { youtubeAccount, youtubeAsAccounts, youtubeStatus } from './youtube-accounts.ts';
 
 /** Every account that can be posted to: SmartPost's, and any connected straight to Meta. */
-export const accounts = (db: DB) => [...read<SocialAccount[]>(db, 'accounts', []).map((a) => ({ ...a, source: 'smartpost' as const })), ...directAsAccounts(db), ...xAsAccounts(db), ...youtubeAsAccounts(db), ...tiktokAsAccounts(db), ...havenAsAccounts(db)];
+export const accounts = (db: DB) => [...read<SocialAccount[]>(db, 'accounts', []).map((a) => ({ ...a, source: 'smartpost' as const })), ...directAsAccounts(db), ...xAsAccounts(db), ...youtubeAsAccounts(db), ...tiktokAsAccounts(db), ...havenAsAccounts(db), ...blueskyAsAccounts(db)];
 /** How many posts the SmartPost plan can hold at once. 0 means not set. */
 export const slotLimit = (db: DB) => read(db, 'slotLimit', 0);
 
@@ -103,7 +104,7 @@ export function switchSocialOff(db: DB, reason = msg('Posting was switched off.'
 }
 
 export function setSocialLive(db: DB, on: boolean, actor: string): void {
-  if (on && !read(db, 'token', '') && !directAccounts(db).length && !xAccount(db) && !youtubeAccount(db) && !tiktokAccount(db) && !havenCircles(db).length) throw new UserError(msg('Connect SmartPost, or Facebook and Instagram, first.'), 409);
+  if (on && !read(db, 'token', '') && !directAccounts(db).length && !xAccount(db) && !youtubeAccount(db) && !tiktokAccount(db) && !havenCircles(db).length && !blueskyAccounts(db).length) throw new UserError(msg('Connect SmartPost, or Facebook and Instagram, first.'), 409);
   if (on) write(db, 'live', true);
   else transaction(db, () => switchSocialOff(db));
   audit(db, actor, on ? 'social.live.on' : 'social.live.off');
@@ -112,7 +113,7 @@ export function setSocialLive(db: DB, on: boolean, actor: string): void {
 export function socialStatus(db: DB, config: Config): SocialStatus {
   return {
     connected: Boolean(read(db, 'token', '')), live: socialIsLive(db), simulated: config.socialSimulated,
-    accounts: accounts(db), meta: metaStatus(db, config), x: xStatus(db, config), youtube: youtubeStatus(db, config), tiktok: tiktokStatus(db, config), haven: havenStatus(db), usage: read<SocialStatus['usage']>(db, 'usage', null), problem: read(db, 'problem', '') || read(db, 'outsideProblem', ''),
+    accounts: accounts(db), meta: metaStatus(db, config), x: xStatus(db, config), youtube: youtubeStatus(db, config), tiktok: tiktokStatus(db, config), haven: havenStatus(db), bluesky: blueskyStatus(db), usage: read<SocialStatus['usage']>(db, 'usage', null), problem: read(db, 'problem', '') || read(db, 'outsideProblem', ''),
     accountsAt: read<number | null>(db, 'accountsAt', null), storageBytes: storageUsed(db), slotLimit: slotLimit(db), autoFill: autoFill(db),
   };
 }

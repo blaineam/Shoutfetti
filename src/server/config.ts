@@ -23,6 +23,7 @@ export interface Config {
   telnyxApi: string;
   metaApi: string;
   xApi: string;
+  blueskyApi: string;
   googleApi: string;
   tiktokApi: string;
   simulated: boolean;
@@ -103,6 +104,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (metaSimulated && !['127.0.0.1', 'localhost'].includes(metaApi.hostname)) {
     throw new Error('SHOUTFETTI_META_API can only point to a simulator on this computer.');
   }
+  const blueskyApi = new URL(env.SHOUTFETTI_BLUESKY_API || 'https://bsky.social');
+  if (blueskyApi.origin !== 'https://bsky.social' && !['127.0.0.1', 'localhost'].includes(blueskyApi.hostname)) {
+    throw new Error('SHOUTFETTI_BLUESKY_API may only be changed to an address on this computer, for testing.');
+  }
   const xApi = new URL(env.SHOUTFETTI_X_API || 'https://api.x.com');
   const xSimulated = xApi.origin !== 'https://api.x.com';
   // The X sign-in is sent to this address, so it may only be the real one or this computer.
@@ -141,6 +146,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     telnyxApi: telnyxApi.origin,
     metaApi: metaApi.origin,
     xApi: xApi.origin,
+    blueskyApi: blueskyApi.origin,
     googleApi: googleApi.origin,
     tiktokApi: tiktokApi.origin,
     simulated: simulated || telnyxSimulated,

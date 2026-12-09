@@ -7,16 +7,21 @@ import { formatDate, t, tm } from '../i18n.ts';
 
 export function SocialMissed({ accounts, reload }: { accounts: SocialAccount[]; reload: () => void }) {
   const [missed, setMissed] = useState<MissedPost[]>([]);
+  const [off, setOff] = useState<Array<{ from: number; to: number }>>([]);
   const { run, busy, error } = useAction();
   const load = useCallback(async () => {
-    try { setMissed(await api<MissedPost[]>('/api/social/missed')); } catch { /* the rest of the page says what is wrong */ }
+    try {
+      setMissed(await api<MissedPost[]>('/api/social/missed'));
+      setOff(await api<Array<{ from: number; to: number }>>('/api/social/downtime'));
+    } catch { /* the rest of the page says what is wrong */ }
   }, []);
   useEffect(() => {
     void load();
     const timer = setInterval(() => { if (!document.hidden) void load(); }, 15_000);
     return () => clearInterval(timer);
   }, [load]);
-  if (!missed.length) return null;
+  const lastOff = off.at(-1);
+  if (!missed.length) return lastOff ? <p className="muted" role="status">{t('Shoutfetti was not running from {from} to {to}. Nothing was missed.', { from: formatDate(lastOff.from), to: formatDate(lastOff.to) })}</p> : null;
   const move = (path: string) => run(async () => { setMissed(await api<MissedPost[]>(path, 'POST', {})); reload(); });
   return (
     <section className="card attention" aria-labelledby="missed-title">
@@ -25,6 +30,7 @@ export function SocialMissed({ accounts, reload }: { accounts: SocialAccount[]; 
         {missed.length > 1 && <button type="button" className="primary" disabled={busy} onClick={() => void move('/api/social/missed/reschedule-all')}>{t('Reschedule all missed')}</button>}
       </div>
       <p className="muted">{t('Shoutfetti could not send these at their time. Move each to the next open time.')}</p>
+      {lastOff && <p className="muted">{t('Shoutfetti was not running from {from} to {to}.', { from: formatDate(lastOff.from), to: formatDate(lastOff.to) })}</p>}
       <ErrorNote>{error}</ErrorNote>
       <ul className="list">
         {missed.map((m) => (

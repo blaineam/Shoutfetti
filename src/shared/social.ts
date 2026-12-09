@@ -23,7 +23,7 @@ export const placeOf = (account: { source?: string }): 'smartpost' | 'direct' =>
 export interface SocialAccount {
   id: number;
   /** Where the account is connected: SmartPost, or straight to Meta (Facebook and Instagram). */
-  source?: 'smartpost' | 'meta' | 'x' | 'youtube' | 'tiktok' | 'haven';
+  source?: 'smartpost' | 'meta' | 'x' | 'youtube' | 'tiktok' | 'haven' | 'bluesky';
   name: string;
   accountType: string;
   platform: Platform;
@@ -190,6 +190,8 @@ export interface SocialStatus {
   };
   /** X (Twitter), connected straight to X. Each post costs money, billed by X. */
   x: { accounts: Array<{ id: number; name: string }>; appSaved: boolean; clientId: string; connected: boolean; username: string; redirectUri: string; problem: string };
+  /** Bluesky, connected straight to Bluesky with an app password. */
+  bluesky: { accounts: Array<{ id: number; name: string }>; connected: boolean; problem: string };
   /** Haven, through an agent running as one of the owner's own Haven devices. Each circle is an account. */
   haven: { connected: boolean; url: string; device: string; circles: number; problem: string };
   /** TikTok, connected straight to TikTok. Until TikTok audits the app, direct posts can only be private. */

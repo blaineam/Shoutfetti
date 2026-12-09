@@ -7,6 +7,7 @@ import { PlatformBadge, platformName } from './socialParts.tsx';
 import { InstagramConnect } from './InstagramConnect.tsx';
 import { MetaConnect } from './MetaConnect.tsx';
 import { XConnect } from './XConnect.tsx';
+import { BlueskyConnect } from './BlueskyConnect.tsx';
 import { HavenConnect } from './HavenConnect.tsx';
 import { TikTokConnect } from './TikTokConnect.tsx';
 import { YouTubeConnect } from './YouTubeConnect.tsx';
@@ -43,6 +44,7 @@ export function SocialConnection({ status, reload }: { status: SocialStatus; rel
       <MetaConnect status={status} reload={reload} />
       <InstagramConnect status={status} reload={reload} />
       <XConnect status={status} reload={reload} />
+      <BlueskyConnect status={status} reload={reload} />
       <YouTubeConnect status={status} reload={reload} />
       <TikTokConnect status={status} reload={reload} />
       <HavenConnect status={status} reload={reload} />

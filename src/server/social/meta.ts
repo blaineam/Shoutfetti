@@ -316,6 +316,11 @@ export class Meta {
     return data.id;
   }
 
+  /** A video inside a carousel. It must finish processing before the carousel is made. */
+  async instagramVideoItem(igId: string, token: string, file: { path: string; size: number }): Promise<string> {
+    return this.#resumable(igId, token, file, { media_type: 'VIDEO', is_carousel_item: 'true' });
+  }
+
   /** A Reel: Meta makes a place for it, and the file is sent there in one piece. */
   async instagramReel(igId: string, token: string, file: { path: string; size: number }, caption: string): Promise<string> {
     return this.#resumable(igId, token, file, { media_type: 'REELS', caption });

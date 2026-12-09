@@ -8,6 +8,7 @@ import { Calendar, type CalendarRun, type PlannedRepeat } from './SocialCalendar
 import type { Schedule } from './Schedules.tsx';
 import { type ComposerDraft, Composer, newDraft } from './SocialComposer.tsx';
 import { SocialMissed } from './SocialMissed.tsx';
+import { YouTubeWaiting } from './YouTubeWaiting.tsx';
 import { SocialMove } from './SocialMove.tsx';
 import { SocialConnection } from './SocialConnection.tsx';
 import { PostDetails } from './SocialDetails.tsx';
@@ -110,6 +111,7 @@ export function Social({ action }: { action: string }) {
       )}
       {tab === 'library' && <Library media={media.data} reload={media.reload} used={status.data?.storageBytes ?? 0} />}
       {tab === 'connection' && status.data && <SocialConnection status={status.data} reload={reload} />}
+      {tab === 'connection' && <YouTubeWaiting />}
       {tab === 'connection' && status.data?.connected && status.data.accounts.some((a) => a.source && a.source !== 'smartpost') && <SocialMove reload={reload} />}
       {openedOutside && (
         <OutsideDetails

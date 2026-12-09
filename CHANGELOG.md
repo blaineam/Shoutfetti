@@ -6,6 +6,13 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 (one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
 been run against the real Twilio or an email provider.
 
+### Closing the gaps in posting directly
+- **Instagram:** a carousel may now mix pictures and videos, and a GIF is turned into a short video (with ffmpeg, now in the Docker image) before it goes out. Without ffmpeg a GIF is still refused, and says why.
+- **YouTube:** videos waiting for their time are listed under Accounts with their title and a made-for-kids box. Titles can be edited and the answer set per video or for all, until the video is sent.
+- **If the computer is off:** Facebook already holds its posts itself (20 minutes to 29 days ahead), so they go out even then. Shoutfetti now also notes when it was not running and says so under Missed, with the missed-post email as before. Instagram, X and YouTube have to be sent from here, so they cannot be held.
+- **Bluesky, directly:** connect with an app password (free), post pictures and words, links become links, 300-character limit checked. LinkedIn, Pinterest and Threads are not built: each needs its own developer app and approval from the network, which cannot be done from here.
+- Tests for each, 30 phrases in all languages.
+
 ### More than one account on X, YouTube and TikTok
 - **New (owner's request, 2026-12-08):** connect several accounts on each platform, like Facebook and Instagram already allowed. The developer app's keys are shared, so nothing new is set up: on the connection page press **Add another account** and sign in as the other one. Each account is listed by name, picked by name when posting, and disconnects on its own without touching the others or the app's keys. Signing in to one that is already connected reconnects it instead of adding a copy.
 - **Safe for what is already saved:** the single account saved by earlier versions is moved to the new list the first time it is read. A sign-in that stops working marks only that account for reconnecting, and posts to one account never use another's sign-in. YouTube's Google sign-in now opens its account chooser.

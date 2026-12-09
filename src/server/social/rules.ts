@@ -2,6 +2,7 @@
 // the length and shape rules that its API says it does NOT check itself.
 import { msg } from '../../shared/i18n/core.ts';
 import { type Destination, type Platform, PLATFORMS, placeOf, type PostCheck, type SocialAccount, type SocialDraft, type SocialMedia } from '../../shared/social.ts';
+import { hasFfmpeg } from './convert.ts';
 import { findLeftover } from '../../shared/template.ts';
 
 interface Rule {
@@ -43,7 +44,12 @@ export function checkPost(draft: SocialDraft, accounts: SocialAccount[], media: 
   if (media.length !== draft.media.length) stop(msg('A picture or video in this post is missing.'));
   const videos = media.filter((m) => m.kind === 'video');
   const gifs = media.filter((m) => m.kind === 'gif');
-  if ((videos.length || gifs.length) && media.length > 1) stop(msg('A video or GIF must be the only attachment.'));
+  // Instagram's carousels may mix pictures, videos and GIFs when posted directly. Everywhere else a video or GIF stands alone.
+  const onlyInstagram = draft.destinations.length > 0 && draft.destinations.every((d) => {
+    const a = accounts.find((x) => x.id === d.accountId);
+    return a?.platform === 'instagram' && placeOf(a) === 'direct' && !d.isStory;
+  });
+  if ((videos.length || gifs.length) && media.length > 1 && !onlyInstagram) stop(msg('A video or GIF must be the only attachment.'));
   for (const video of videos) {
     if (!video.duration) stop(msg('The length of this video could not be read.'));
     else if (video.duration > MAX_VIDEO_SECONDS) stop(msg('Videos can be 5 minutes at most.'));
@@ -68,9 +74,8 @@ export function checkPost(draft: SocialDraft, accounts: SocialAccount[], media: 
       // What the direct route does not do yet, so a post is never accepted and then dropped.
       if (destination.isStory) warn(msg('A Story shows no words. Only the picture or video is posted.'), account.id);
       if (account.platform === 'instagram') {
-        if (gifs.length) bad(msg('Instagram does not take GIFs when posting directly.'));
+        if (gifs.length && !hasFfmpeg()) bad(msg('Instagram does not take GIFs, and this computer cannot turn one into a video.'));
         if (media.some((m) => m.kind === 'image' && m.mime !== 'image/jpeg')) bad(msg('Instagram needs JPEG pictures when posting directly.'));
-        if (media.length > 1 && videos.length) bad(msg('Instagram carousels take pictures only.'));
       }
     }
     const words = destination.caption?.trim() ? destination.caption : draft.content;
@@ -155,6 +160,10 @@ export function checkPost(draft: SocialDraft, accounts: SocialAccount[], media: 
         if (item.kind === 'gif') bad(msg('An Instagram GIF must be between 4:5 and 1.91:1 in shape.'));
         if (item.kind === 'image' && !destination.isStory) warn(msg('Instagram will crop a picture of this shape.'), account.id);
       }
+    }
+    if (direct && account.platform === 'bluesky') {
+      if (videos.length || gifs.length) bad(msg('Bluesky takes pictures only when posting directly.'));
+      if ([...new Intl.Segmenter().segment(words)].length > 300) bad(msg('A Bluesky post can be 300 characters at most.'));
     }
     if (direct && account.platform === 'instagram' && [...words].length > 2200) bad(msg('An Instagram caption can be 2,200 characters at most.'));
     if (direct && account.platform === 'x') {
