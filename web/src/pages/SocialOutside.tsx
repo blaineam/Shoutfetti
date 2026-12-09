@@ -37,7 +37,7 @@ export function OutsideNote({ outside }: { outside: ReturnType<typeof useOutside
   const { data, busy, error, load } = outside;
   return (
     <>
-      <ErrorNote>{error || data?.problem || ''}</ErrorNote>
+      <ErrorNote>{error}</ErrorNote>
       <div className="row between outside-note">
         <span className="muted">
           {data?.checkedAt

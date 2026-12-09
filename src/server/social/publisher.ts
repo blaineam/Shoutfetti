@@ -2,12 +2,12 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { msg } from '../../shared/i18n/core.ts';
-import type { DestinationResult } from '../../shared/social.ts';
+import { type DestinationResult, placeOf } from '../../shared/social.ts';
 import type { Config } from '../config.ts';
 import { audit, type DB } from '../db.ts';
 import type { SecretBox } from '../secrets.ts';
 import { getSocialMedia, mediaDir } from './media.ts';
-import { fillNext, finishChange, getPost, remoteBody } from './posts.ts';
+import { fillDirect, fillNext, finishChange, getPost, remoteBody, smartpostDrafts } from './posts.ts';
 import { checkPost } from './rules.ts';
 import { accounts, autoFill, refreshAccounts, slotLimit, smartpost, socialIsLive, write } from './settings.ts';
 import { DirectPublisher } from './direct.ts';
@@ -46,6 +46,7 @@ export class Publisher {
   #busy = false;
   #last = 0;
   #filled = 0;
+  #directFilled = 0;
 
   constructor(ctx: SocialContext) {
     this.ctx = ctx;
@@ -60,12 +61,34 @@ export class Publisher {
     if (this.#busy) return;
     this.#busy = true;
     try {
-      await this.direct.tick();
-      await notifyMissed({ db: this.ctx.db, box: this.ctx.box, clock: this.ctx.clock }).catch(() => 0);
-      await this.#work();
+      // Posting straight to the networks never waits on SmartPost: its slow answers, limits and errors stay on its own side.
+      await Promise.all([
+        this.direct.tick().then(() => notifyMissed({ db: this.ctx.db, box: this.ctx.box, clock: this.ctx.clock })).catch(() => 0),
+        this.#smartpost().catch((error) => write(this.ctx.db, 'problem', (error as Error).message)),
+      ]);
     } finally {
       this.#busy = false;
     }
+  }
+
+  /** Whether SmartPost has anything to do. A person with their own accounts and nothing routed through SmartPost makes no call to it. */
+  #smartpostNeeded(now: number): boolean {
+    const { db } = this.ctx;
+    if (!accounts(db).some((a) => placeOf(a) === 'direct')) return true;
+    if (db.prepare("SELECT 1 FROM social_posts WHERE source = 'smartpost' AND (state IN ('queued','uploading','sending','unknown') OR (state = 'scheduled' AND remote_ids != '[]')) LIMIT 1").get()) return true;
+    return autoFill(db) && slotLimit(db) > 0 && smartpostDrafts(db, now).length > 0;
+  }
+
+  async #smartpost(): Promise<void> {
+    const { db, clock } = this.ctx;
+    const now = clock();
+    // Drafts that go straight to the person's own accounts need no room anywhere.
+    if (socialIsLive(db) && autoFill(db) && now - this.#directFilled >= FILL_EVERY_MS) {
+      this.#directFilled = now;
+      fillDirect(db, 'auto-schedule', now);
+    }
+    if (!this.#smartpostNeeded(now)) return;
+    await this.#work();
   }
 
   async #work(): Promise<void> {

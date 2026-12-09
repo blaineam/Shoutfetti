@@ -337,6 +337,10 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
     await cancelOutside(db, box, config, id(c), who.actor);
     return c.json({ ok: true });
   });
+  app.post('/api/social/posts/:id/own-accounts', (c) => {
+    const who = need(c, 'send');
+    return c.json(posts.sendThroughOwn(db, id(c), who.actor, clock()));
+  });
   app.get('/api/social/missed', (c) => {
     need(c, 'read');
     return c.json(missedPosts(db, clock()));

@@ -10,6 +10,7 @@ import type { SecretBox } from '../secrets.ts';
 import { withdraw } from './direct.ts';
 import { getSocialMedia } from './media.ts';
 import { dropOutsideItem, outsideItem } from './outside.ts';
+import { retarget } from './retarget.ts';
 import { checkPost, SOONEST_MS, toRemoteDestination } from './rules.ts';
 import { accounts, socialIsLive } from './settings.ts';
 import type { SmartPost } from './smartpost.ts';
@@ -175,14 +176,55 @@ export function planDrafts(db: DB, actor: string, at: number) {
   return planPosts(db, rows, actor, at);
 }
 
+const YEAR = 360 * 24 * 3600 * 1000;
+/** Drafts with a time ahead, which are still waiting to be made into posts. */
+const waitingDrafts = (db: DB, at: number) => listPosts(db, at + SOONEST_MS).filter((p) => p.state === 'draft' && p.scheduledAt <= at + YEAR);
+
+/** Drafts that can only go through SmartPost: none of their accounts has a direct stand-in. */
+export function smartpostDrafts(db: DB, at: number): SocialPost[] {
+  const known = accounts(db);
+  return waitingDrafts(db, at).filter((p) => p.destinations.length > 0 && !p.destinations.some((d) => isDirectAccount(d.accountId)) && 'problem' in retarget(known, p.destinations));
+}
+
+/** How far ahead drafts are scheduled by themselves when they go straight out. They are held here, so there is no queue to keep short. */
+const DIRECT_WINDOW = 45 * 24 * 3600 * 1000;
+
+/**
+ * Schedules the earliest drafts that go straight to the person's own accounts (their own, or a SmartPost account's direct stand-in),
+ * with no SmartPost involved and no limit on how many. Returns how many it made. A draft that fails a check is left with the reason on it.
+ */
+export function fillDirect(db: DB, actor: string, at: number, most = 25): number {
+  const known = accounts(db);
+  let made = 0;
+  for (const d of waitingDrafts(db, at)) {
+    if (made >= most || d.scheduledAt > at + DIRECT_WINDOW) break;
+    if (!d.destinations.length) continue;
+    const mapped = retarget(known, d.destinations);
+    if ('problem' in mapped) continue;
+    const draft: SocialDraft = { content: d.content, media: d.media, destinations: mapped.destinations, scheduledAt: d.scheduledAt };
+    try {
+      transaction(db, () => {
+        scheduleCopy(db, draft, actor, at);
+        db.prepare("DELETE FROM social_posts WHERE id = ? AND state = 'draft'").run(d.id);
+      });
+      made++;
+    } catch (error) {
+      const note = msg('Not scheduled automatically: {why}', { why: (error as Error).message });
+      if (d.note !== note) db.prepare("UPDATE social_posts SET note = ? WHERE id = ? AND state = 'draft'").run(note, d.id);
+    }
+  }
+  if (made) audit(db, actor, 'social.autofill', `${made} posts, direct`);
+  return made;
+}
+
 /**
  * Schedules the earliest draft that fits in `room` posts, through the same preview and checks as a person would.
  * Returns how many posts it used, or 0 when nothing more fits. Drafts that fail a check are left alone, with the reason noted on them.
  * A draft that is too big for the room stops the pass, so a later, smaller one cannot take its place.
  */
 export function fillNext(db: DB, actor: string, at: number, room: number): number {
-  // Room is SmartPost's, so drafts for accounts connected straight to Meta are left to be scheduled by hand.
-  const drafts = listPosts(db, at + SOONEST_MS).filter((p) => p.state === 'draft' && p.scheduledAt <= at + 360 * 24 * 3600 * 1000 && !p.destinations.some((d) => isDirectAccount(d.accountId)));
+  // Room is SmartPost's, so only drafts that have to go through SmartPost are filled here. The rest go straight out: see fillDirect.
+  const drafts = smartpostDrafts(db, at);
   for (const d of drafts) {
     const row: BulkRow = { row: d.id, draftId: d.id, draft: cleanDraft(d) };
     const result = evaluateRows(db, [row], at).results[0]!;
@@ -380,4 +422,36 @@ export function resolvePost(db: DB, id: number, action: 'found' | 'retry' | 'dro
     db.prepare("UPDATE social_posts SET state = 'cancelled', note = ? WHERE id = ?").run(msg('You chose not to resend'), id);
   } else throw new UserError(msg('Unknown choice.'));
   audit(db, actor, `social.resolve.${action}`, `id ${id}`);
+}
+
+/**
+ * A post that failed or is on hold because it was routed through SmartPost is sent again through the person's own accounts.
+ * It keeps its time when that is still ahead, otherwise it takes the next open one. If X would refuse the words it is saved as a
+ * draft instead, with the real length, so the person can shorten them.
+ */
+export function sendThroughOwn(db: DB, id: number, actor: string, at: number): { action: 'scheduled' | 'draft'; postId: number; note: string } {
+  const post = getPost(db, id);
+  const row = db.prepare('SELECT source FROM social_posts WHERE id = ?').get(id);
+  if (row?.source !== 'smartpost' || !['failed', 'held', 'partial'].includes(post.state)) throw new UserError(msg('Only a failed or held post that was routed through SmartPost can be sent this way.'), 409);
+  if (remoteIds(db, id).length) throw new UserError(msg('This post has a number in SmartPost. Check it there first.'), 409);
+  const known = accounts(db);
+  const mapped = retarget(known, post.destinations);
+  if ('problem' in mapped) throw new UserError(mapped.problem, 409);
+  if (mapped.destinations.some((d) => isDirectAccount(d.accountId) === false)) throw new UserError(msg('No account connected directly stands in for one of this post\'s accounts.'), 409);
+  const draft: SocialDraft = { content: post.content, media: post.media, destinations: mapped.destinations, scheduledAt: post.scheduledAt };
+  if (draft.scheduledAt < at + 10 * 60_000) draft.scheduledAt = Math.ceil((at + 10 * 60_000) / (5 * 60_000)) * (5 * 60_000);
+  const xLength = [...(mapped.destinations.find((d) => known.find((a) => a.id === d.accountId)?.platform === 'x')?.caption?.trim() || post.content)].length;
+  const hasX = mapped.destinations.some((d) => known.find((a) => a.id === d.accountId)?.platform === 'x');
+  let result: { action: 'scheduled' | 'draft'; postId: number; note: string };
+  if (hasX && xLength > 280) {
+    const note = msg('This is {length} characters long and X takes {limit}. Shorten the words, then schedule it.', { length: xLength, limit: 280 });
+    const draftId = insert(db, draft, 'draft', actor);
+    db.prepare('UPDATE social_posts SET note = ? WHERE id = ?').run(note, draftId);
+    result = { action: 'draft', postId: draftId, note };
+  } else {
+    result = { action: 'scheduled', postId: scheduleCopy(db, draft, actor, at), note: '' };
+  }
+  db.prepare("UPDATE social_posts SET state = 'cancelled', note = ? WHERE id = ?").run(msg('Sent through your own accounts instead'), id);
+  audit(db, actor, 'social.own', `id ${id}`);
+  return result;
 }

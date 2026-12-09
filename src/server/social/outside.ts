@@ -3,7 +3,7 @@
 import { Readable } from 'node:stream';
 import { msg } from '../../shared/i18n/core.ts';
 import type { OutsidePost, OutsidePosts, SocialDraft } from '../../shared/social.ts';
-import { platformOf } from '../../shared/social.ts';
+import { placeOf, platformOf } from '../../shared/social.ts';
 import type { Config } from '../config.ts';
 import { audit, type DB } from '../db.ts';
 import { UserError } from '../normalize.ts';
@@ -17,6 +17,13 @@ const MINUTE = 60_000;
 export const FRESH_MS = 30 * MINUTE;
 /** The "check now" button cannot be pressed faster than this. */
 const FORCED_GAP_MS = MINUTE;
+/** With their own accounts connected and nothing routed through SmartPost, SmartPost is looked at only rarely. */
+export const QUIET_MS = 12 * FRESH_MS;
+
+/** True when the person posts through their own accounts and has nothing waiting in SmartPost that Shoutfetti sent. */
+export const smartpostQuiet = (db: DB): boolean =>
+  accounts(db).some((a) => placeOf(a) === 'direct')
+  && !db.prepare("SELECT 1 FROM social_posts WHERE source = 'smartpost' AND state IN ('queued','uploading','sending','unknown','scheduled') LIMIT 1").get();
 
 interface Item {
   id: number;
@@ -127,7 +134,7 @@ export async function outsidePosts(db: DB, box: SecretBox, config: Config, at: n
     const tried = read(db, 'outsideTried', 0);
     // A list saved by an older version has no file addresses, so it is read again at once.
     const old = read<Kept | null>(db, 'outside', null)?.items.some((p) => !p.media || p.destinations.some((d) => !d.settings)) ?? false;
-    const due = (old || at - tried >= (force ? FORCED_GAP_MS : FRESH_MS)) && at >= read(db, 'outsideWait', 0);
+    const due = (old || at - tried >= (force ? FORCED_GAP_MS : smartpostQuiet(db) ? QUIET_MS : FRESH_MS)) && at >= read(db, 'outsideWait', 0);
     let current = running.get(db);
     if (!current && due) {
       current = look(db, box, config, at).finally(() => running.delete(db));

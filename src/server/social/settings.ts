@@ -112,7 +112,7 @@ export function setSocialLive(db: DB, on: boolean, actor: string): void {
 export function socialStatus(db: DB, config: Config): SocialStatus {
   return {
     connected: Boolean(read(db, 'token', '')), live: socialIsLive(db), simulated: config.socialSimulated,
-    accounts: accounts(db), meta: metaStatus(db, config), x: xStatus(db, config), youtube: youtubeStatus(db, config), tiktok: tiktokStatus(db, config), haven: havenStatus(db), usage: read<SocialStatus['usage']>(db, 'usage', null), problem: read(db, 'problem', ''),
+    accounts: accounts(db), meta: metaStatus(db, config), x: xStatus(db, config), youtube: youtubeStatus(db, config), tiktok: tiktokStatus(db, config), haven: havenStatus(db), usage: read<SocialStatus['usage']>(db, 'usage', null), problem: read(db, 'problem', '') || read(db, 'outsideProblem', ''),
     accountsAt: read<number | null>(db, 'accountsAt', null), storageBytes: storageUsed(db), slotLimit: slotLimit(db), autoFill: autoFill(db),
   };
 }

@@ -1,6 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 import { useState } from 'react';
-import type { SocialAccount, SocialMedia, SocialPost } from '../../../src/shared/social.ts';
+import { isDirectAccount, type SocialAccount, type SocialMedia, type SocialPost } from '../../../src/shared/social.ts';
 import { api } from '../api.ts';
 import { Dialog, ErrorNote, useAction } from '../ui.tsx';
 import { type ComposerDraft, fromPost, toLocalInput } from './SocialComposer.tsx';
@@ -12,6 +12,10 @@ export function PostDetails({ post, accounts, media, onClose, onChanged, onEdit 
 }) {
   const [when, setWhen] = useState(toLocalInput(post.scheduledAt));
   const { run, busy, error } = useAction();
+  const [sent, setSent] = useState('');
+  // Failed or held because it was routed through SmartPost, while accounts of the person's own are connected.
+  const ownable = ['failed', 'held', 'partial'].includes(post.state) && post.destinations.length > 0
+    && post.destinations.every((d) => !isDirectAccount(d.accountId)) && accounts.some((a) => isDirectAccount(a.id));
   const files = post.media.flatMap((id) => media.find((m) => m.id === id) ?? []);
   const movable = post.state === 'scheduled' || post.state === 'queued' || post.state === 'held';
   const finished = ['published', 'partial', 'failed', 'cancelled'].includes(post.state);
@@ -24,6 +28,7 @@ export function PostDetails({ post, accounts, media, onClose, onChanged, onEdit 
     <Dialog title={t('Post')} onClose={onClose}>
       <p className="row"><StateBadge state={post.state} /><span className="muted">{formatDate(post.scheduledAt)}</span></p>
       <ErrorNote>{error}</ErrorNote>
+      {sent && <div className="notice warn" role="status">{sent}</div>}
       {post.note && <div className="notice">{tm(post.note)}</div>}
       {post.replaces && post.state !== 'cancelled' && <div className="notice warn">{t('This is a change to a post in SmartPost. Until it arrives there, the old version stays scheduled.')}</div>}
       <p className="post-body">{post.content || t('(no words)')}</p>
@@ -55,6 +60,14 @@ export function PostDetails({ post, accounts, media, onClose, onChanged, onEdit 
           onChanged();
           onEdit(fromPost(draft, draft.id));
         })}>{t('Edit post')}</button></p>
+      )}
+      {ownable && (
+        <p><button className="primary" disabled={busy} onClick={() => run(async () => {
+          const result = await api<{ action: 'scheduled' | 'draft'; note: string }>(`/api/social/posts/${post.id}/own-accounts`, 'POST', {});
+          onChanged();
+          if (result.action === 'draft') setSent(tm(result.note));
+          else onClose();
+        })}>{t('Send through my own accounts')}</button></p>
       )}
       {movable && (
         <form className="row end" onSubmit={(e) => {

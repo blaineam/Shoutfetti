@@ -149,6 +149,27 @@ SmartPost may keep one post for each account. Posts with the same words, time an
 are shown as one, and each is edited or cancelled separately. SmartPost's drafts are not in its
 API.
 
+### SmartPost and your own accounts side by side
+
+SmartPost stays fully supported for anyone who uses it. If you also have accounts connected
+directly, Shoutfetti does not depend on SmartPost for them:
+
+- Direct posts are sent on their own track. SmartPost being slow, over its limit or down cannot
+  delay or fail one.
+- With your own accounts connected and **nothing routed through SmartPost**, Shoutfetti makes no
+  call to SmartPost in the background, and looks at its list only about every six hours (the
+  **Check SmartPost now** button still works). Its problems appear under **Accounts**, never as a
+  banner over the calendar.
+- **Schedule drafts as room opens** sends drafts straight to your own accounts, no slot limit
+  needed. A draft that names a SmartPost account is swapped for the matching account connected
+  directly (matched by name, so only the accounts that match are used; if several could match it
+  is left alone). Only a draft with no direct stand-in goes to SmartPost. Drafts are scheduled
+  45 days ahead at most, 25 at a time.
+- A post that **failed or is held** because it was routed through SmartPost shows **Send through
+  my own accounts**. It moves to the matching direct accounts, keeping its time while that is
+  still ahead. If X would refuse the words, it is saved as a draft with the real length (X takes
+  280) so you can shorten it.
+
 ### Missed posts
 
 Instagram, X and YouTube posts are sent by Shoutfetti at their time, so the computer has to be on.

@@ -8,13 +8,16 @@
 import { Readable } from 'node:stream';
 import sharp from 'sharp';
 import { msg } from '../../shared/i18n/core.ts';
-import { type Destination, type MovePlan, type MoveRow, type Platform, placeOf, type SocialAccount, type SocialDraft, type SocialMedia } from '../../shared/social.ts';
+import { type Destination, type MovePlan, type MoveRow, type Platform, type SocialAccount, type SocialDraft, type SocialMedia } from '../../shared/social.ts';
 import type { Config } from '../config.ts';
 import { audit, type DB } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import { digestOf } from '../plans.ts';
 import type { SecretBox } from '../secrets.ts';
 import { getSocialMedia, addSocialMedia } from './media.ts';
+import { directFor } from './retarget.ts';
+
+export { directFor };
 import { cancelOutside, outsideFile, outsideItem, outsidePosts } from './outside.ts';
 import { cancelPost, check, getPost, scheduleCopy } from './posts.ts';
 import { accounts, read, smartpost, write } from './settings.ts';
@@ -50,27 +53,6 @@ function save(db: DB, plan: MovePlan): MovePlan {
   return next;
 }
 
-const normal = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
-
-/** The account connected straight to the network that stands in for a SmartPost one, or why there is none. */
-export function directFor(known: SocialAccount[], from: SocialAccount, map: Record<string, number> = {}): { account: SocialAccount } | { problem: string } {
-  const name = from.name || from.platform;
-  const chosen = map[String(from.id)];
-  const same = known.filter((a) => placeOf(a) === 'direct' && a.platform === from.platform);
-  if (chosen) {
-    const found = same.find((a) => a.id === chosen);
-    return found ? { account: found } : { problem: msg('The account chosen for {account} is not connected directly.', { account: name }) };
-  }
-  if (!same.length) return { problem: msg('{account} has no matching account connected directly. Connect it under Social first.', { account: name }) };
-  if (same.length === 1) return { account: same[0]! };
-  const wanted = normal(name);
-  const exact = same.filter((a) => normal(a.name) === wanted);
-  if (exact.length === 1) return { account: exact[0]! };
-  const near = same.filter((a) => wanted.length >= 6 && normal(a.name).length >= 6 && (normal(a.name).includes(wanted) || wanted.includes(normal(a.name))));
-  if (near.length === 1) return { account: near[0]! };
-  return { problem: msg('Several accounts connected directly could stand in for {account}. Say which one.', { account: name }) };
-}
-
 /** A YouTube title for a video whose title SmartPost did not report: the first sentence, then the app's name when the words give it. */
 export function youTubeTitle(content: string, short: boolean): string {
   const tag = short ? ' #Shorts' : '';
@@ -95,6 +77,8 @@ export const xCents = (text: string) => (hasLink(text) ? 20 : 1.5);
 const tallShort = (m: SocialMedia | undefined) => Boolean(m && m.kind === 'video' && m.width <= m.height && m.duration && m.duration <= 180);
 
 interface Source {
+  /** Not yet sent to SmartPost, so there is nothing to cancel there. */
+  local?: boolean;
   key: string;
   kind: 'outside' | 'own';
   scheduledAt: number;
@@ -163,14 +147,14 @@ const settingsOf = (accountId: number, s: Record<string, unknown>): Destination 
 });
 
 function ownSources(db: DB, known: SocialAccount[], held: Set<string>): Source[] {
-  const rows = db.prepare("SELECT id, remote_ids FROM social_posts WHERE workspace_id = ? AND source = 'smartpost' AND state = 'scheduled' ORDER BY scheduled_at, id").all(WORKSPACE);
+  const rows = db.prepare("SELECT id, remote_ids FROM social_posts WHERE workspace_id = ? AND source = 'smartpost' AND state IN ('scheduled','queued') ORDER BY scheduled_at, id").all(WORKSPACE);
   return rows.flatMap((r): Source[] => {
     const id = Number(r.id);
     if (held.has(`own:${id}`)) return [];
     const post = getPost(db, id);
     if (post.replaces) return [];
     return [{
-      key: `own:${id}`, kind: 'own', scheduledAt: post.scheduledAt, content: post.content, remoteIds: JSON.parse(r.remote_ids as string) as number[], ownId: id,
+      key: `own:${id}`, kind: 'own', scheduledAt: post.scheduledAt, content: post.content, remoteIds: JSON.parse(r.remote_ids as string) as number[], ownId: id, local: post.state === 'queued',
       sends: post.destinations.map((d) => ({ from: known.find((a) => a.id === d.accountId), fromId: d.accountId, settings: d })),
       media: async () => post.media,
     }];
@@ -184,7 +168,7 @@ async function build(db: DB, source: Source, known: SocialAccount[], options: Mo
   };
   const problem = (text: string) => void (row.problems.includes(text) || row.problems.push(text));
   if (!source.sends.length) problem(msg('Some of this post is already published in SmartPost, so it cannot be moved as a whole.'));
-  if (!source.remoteIds.length) problem(msg('Its number in SmartPost is not known, so it cannot be cancelled there. Cancel it by hand.'));
+  if (!source.remoteIds.length && !source.local) problem(msg('Its number in SmartPost is not known, so it cannot be cancelled there. Cancel it by hand.'));
   const destinations: Destination[] = [];
   for (const send of source.sends) {
     if (!send.from) { problem(msg('An account in this post is no longer connected.')); continue; }
