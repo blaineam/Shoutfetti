@@ -32,7 +32,7 @@ const RENEW_BEFORE_MS = 5 * 60 * 1000;
 
 export const youtubeClient = (config: Config): YouTube =>
   config.googleApi === 'https://www.googleapis.com' ? new YouTube() : new YouTube(config.googleApi, config.googleApi, config.googleApi);
-export const youtubeRedirectUri = (config: Config) => `${config.origin}/api/social/youtube/callback`;
+export const youtubeRedirectUri = (config: Config) => `${config.redirectBase}/api/social/youtube/callback`;
 
 const app = (db: DB) => read<App | null>(db, 'youtubeApp', null);
 /**

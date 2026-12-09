@@ -28,7 +28,7 @@ const RENEW_BEFORE_MS = 5 * 60 * 1000;
 
 const app = (db: DB, key: NetworkKey) => read<App | null>(db, `${key}App`, null);
 export const networkAccounts = (db: DB, key: NetworkKey) => accountsOf<Account>(db, `${key}Account`);
-export const networkRedirect = (config: Config, key: NetworkKey) => `${config.origin}/api/social/${key}/callback`;
+export const networkRedirect = (config: Config, key: NetworkKey) => `${config.redirectBase}/api/social/${key}/callback`;
 
 export const networkAsAccounts = (db: DB): SocialAccount[] => NETWORKS.flatMap((key) =>
   networkAccounts(db, key).map((a): SocialAccount => ({

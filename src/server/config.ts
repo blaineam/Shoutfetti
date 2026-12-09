@@ -12,6 +12,11 @@ export interface Config {
   publicOrigin: string;
   /** Set when a Cloudflare Worker is the public front desk. Your computer then only dials out. */
   edge: { url: string; key: string } | null;
+  /**
+   * The start of the addresses networks send people back to after they sign in, e.g. https://desk.example.com. It is `origin`
+   * unless a network will not take this computer's own address (see docs/DESKTOP.md): then an https page of yours passes it on.
+   */
+  redirectBase: string;
   rpID: string;
   port: number;
   host: string;
@@ -46,7 +51,7 @@ export function readEdgeKey(dataDir: string): string | null {
 }
 
 /** What "npm run setup" chose. Environment variables win over it. */
-function chosen(dataDir: string): { origin?: string; port?: number; edge?: { url?: string } } {
+function chosen(dataDir: string): { origin?: string; port?: number; redirectBase?: string; edge?: { url?: string } } {
   let text: string;
   try {
     text = readFileSync(join(dataDir, 'config.json'), 'utf8');
@@ -55,7 +60,7 @@ function chosen(dataDir: string): { origin?: string; port?: number; edge?: { url
     throw error;
   }
   try {
-    return JSON.parse(text) as { origin?: string; port?: number; edge?: { url?: string } };
+    return JSON.parse(text) as { origin?: string; port?: number; redirectBase?: string; edge?: { url?: string } };
   } catch {
     // Guessing the address would break sign-ins, so say so.
     throw new Error(`${join(dataDir, 'config.json')} is damaged. Run "npm run setup" again, or delete the file.`);
@@ -143,8 +148,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, { edgeKey, lock
   if (socialSimulated && !['127.0.0.1', 'localhost'].includes(smartpostApi.hostname)) {
     throw new Error('SHOUTFETTI_SMARTPOST_API can only point to a simulator on this computer.');
   }
+  const base = env.SHOUTFETTI_REDIRECT_BASE || file.redirectBase;
+  let redirectBase = url.origin;
+  if (base) {
+    const address = new URL(base);
+    if (address.protocol !== 'https:') throw new Error('SHOUTFETTI_REDIRECT_BASE must use https://.');
+    redirectBase = `${address.origin}${address.pathname.replace(/\/+$/, '')}`;
+  }
   return {
     origin: url.origin,
+    redirectBase,
     publicOrigin: edge?.url ?? url.origin,
     edge,
     rpID: url.hostname,

@@ -32,7 +32,7 @@ const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const RENEW_BEFORE_MS = 5 * 60 * 1000;
 
 export const xClient = (config: Config): X => (config.xApi === 'https://api.x.com' ? new X() : new X(config.xApi, config.xApi));
-export const xRedirectUri = (config: Config) => `${config.origin}/api/social/x/callback`;
+export const xRedirectUri = (config: Config) => `${config.redirectBase}/api/social/x/callback`;
 
 const app = (db: DB) => read<App | null>(db, 'xApp', null);
 export const xAccounts = (db: DB) => accountsOf<Account>(db, 'xAccount');

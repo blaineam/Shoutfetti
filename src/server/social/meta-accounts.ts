@@ -42,8 +42,8 @@ export const instagramClient = (config: Config): Meta =>
     : new Meta(config.metaApi, config.metaApi, config.metaApi, config.metaApi, config.metaApi);
 
 /** The address Meta sends people back to. It must be listed in the Meta app's settings. */
-export const redirectUri = (config: Config) => `${config.origin}/api/social/meta/callback`;
-export const instagramRedirectUri = (config: Config) => `${config.origin}/api/social/instagram/callback`;
+export const redirectUri = (config: Config) => `${config.redirectBase}/api/social/meta/callback`;
+export const instagramRedirectUri = (config: Config) => `${config.redirectBase}/api/social/instagram/callback`;
 
 const app = (db: DB) => read<App | null>(db, 'metaApp', null);
 const instagramApp = (db: DB) => read<App | null>(db, 'metaIgApp', null);
