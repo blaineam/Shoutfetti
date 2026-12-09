@@ -91,6 +91,7 @@ Not built yet: support tickets and automatic birthday or reorder messages. See t
 
 - **Mac** (Apple silicon): `Shoutfetti_<version>_aarch64.dmg`. Drag Shoutfetti to Applications.
 - **Windows** (64-bit): `Shoutfetti_<version>_x64-setup.exe`, or the `.msi`.
+- **Linux** (64-bit Intel/AMD or ARM): the `.AppImage` (any distribution), the `.deb` or the `.rpm`.
 
 No Terminal, no Docker, no Node. The first time it opens it walks you through creating your
 passkey and then through logging in to each of your services. It keeps running in the menu bar

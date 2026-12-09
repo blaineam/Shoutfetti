@@ -28,9 +28,11 @@ export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () =
 }
 
 function BrowserChoice({ busy, waiting, onChoose }: { busy: boolean; waiting: boolean; onChoose: () => void }) {
+  // Some app windows (Linux's WebKitGTK) have no passkeys at all: then the browser is the way, so it is the main button.
+  const noPasskeys = !('PublicKeyCredential' in window);
   return waiting
     ? <p className="muted">{t('Waiting for your browser. Finish there, then come back to this window.')}</p>
-    : <p><button type="button" className="link" disabled={busy} onClick={onChoose}>{t('Use your web browser for the passkey')}</button></p>;
+    : <p><button type="button" className={noPasskeys ? 'primary' : 'link'} disabled={busy} onClick={onChoose}>{t('Use your web browser for the passkey')}</button></p>;
 }
 
 export function SignIn({ setupNeeded, onDone }: { setupNeeded: boolean; onDone: () => void }) {

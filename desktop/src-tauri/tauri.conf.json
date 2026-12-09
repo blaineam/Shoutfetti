@@ -20,7 +20,10 @@
       "app",
       "dmg",
       "nsis",
-      "msi"
+      "msi",
+      "appimage",
+      "deb",
+      "rpm"
     ],
     "category": "Business",
     "shortDescription": "Your marketing desk, on your computer",
@@ -51,6 +54,22 @@
       },
       "nsis": {
         "installMode": "currentUser"
+      }
+    },
+    "linux": {
+      "deb": {
+        "recommends": [
+          "gnome-keyring",
+          "libayatana-appindicator3-1"
+        ]
+      },
+      "rpm": {
+        "recommends": [
+          "gnome-keyring"
+        ]
+      },
+      "appimage": {
+        "bundleMediaFramework": false
       }
     }
   },

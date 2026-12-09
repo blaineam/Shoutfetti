@@ -1,9 +1,10 @@
-# The desktop app: builds the macOS (Apple silicon) and Windows (x64) installers, tests them, and on a version tag attaches them
+# The desktop app: builds the macOS (Apple silicon), Windows (x64) and Linux (x64, arm64) installers, tests them, and on a version tag attaches them
 # to that release (as a draft, with checksums and the signed update manifest). Nothing is published for you.
 #
 # Signing is driven by secrets and skipped when they are absent, so this runs (unsigned) on any fork. See docs/DESKTOP.md for
 # exactly which secrets exist and how to make them:
 #   APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID   (macOS sign + notarize)
+#   (Linux has no signing certificate; the updater key signs the AppImage.)
 #   WINDOWS_CERTIFICATE, WINDOWS_CERTIFICATE_PASSWORD                                                                (Windows sign)
 #   TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD, TAURI_UPDATER_PUBKEY                              (signed auto-update)
 name: desktop
@@ -32,6 +33,10 @@ jobs:
             name: macos-arm64
           - os: windows-latest
             name: windows-x64
+          - os: ubuntu-22.04   # the oldest supported glibc, so it runs on most distributions
+            name: linux-x64
+          - os: ubuntu-24.04-arm
+            name: linux-arm64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
@@ -54,6 +59,12 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Linux libraries (WebKitGTK, tray, secret store, rpm, virtual display)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev \
+            librsvg2-dev libdbus-1-dev libsecret-1-dev rpm xvfb dbus-x11 xz-utils
       - run: npm ci
       - run: npm run build
       - name: Stage the server and the Node runtime
@@ -108,15 +119,42 @@ jobs:
           if [ -n "$WINDOWS_THUMBPRINT" ]; then
             CONFIG=$(CONFIG="$CONFIG" node -e 'const c=JSON.parse(process.env.CONFIG);c.bundle={...c.bundle,windows:{certificateThumbprint:process.env.WINDOWS_THUMBPRINT,digestAlgorithm:"sha256",timestampUrl:"http://timestamp.digicert.com"}};console.log(JSON.stringify(c))')
           fi
-          if [ "$RUNNER_OS" = "macOS" ]; then BUNDLES=app,dmg; else BUNDLES=nsis,msi; fi
+          case "$RUNNER_OS" in macOS) BUNDLES=app,dmg ;; Linux) BUNDLES=appimage,deb,rpm ;; *) BUNDLES=nsis,msi ;; esac
+          export NO_STRIP=true APPIMAGE_EXTRACT_AND_RUN=1
           cargo tauri build --bundles "$BUNDLES" --config "$CONFIG"
+
+      - name: Launch the installed app without a screen, and check it serves the UI
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get install -y ./desktop/src-tauri/target/release/bundle/deb/*.deb
+          export HOME="$RUNNER_TEMP/home"; mkdir -p "$HOME"
+          xvfb-run -a dbus-run-session -- bash -c '
+            shoutfetti-desktop > "$RUNNER_TEMP/app.log" 2>&1 &
+            for i in $(seq 1 60); do
+              PID=$(pgrep -f "shoutfetti-node.*src/server/index.ts" | head -1); [ -n "$PID" ] && break; sleep 1
+            done
+            [ -n "$PID" ] || { echo "the server did not start"; cat "$RUNNER_TEMP/app.log"; exit 1; }
+            TOKEN=$(tr "\0" "\n" < /proc/$PID/environ | sed -n "s/^SHOUTFETTI_DESKTOP_TOKEN=//p")
+            for i in $(seq 1 60); do
+              curl -fsS -H "x-shoutfetti-app: $TOKEN" http://localhost:47821/healthz >/dev/null 2>&1 && break; sleep 1
+            done
+            curl -fsS -H "x-shoutfetti-app: $TOKEN" http://localhost:47821/healthz
+            echo; echo "without the secret:"; test "$(curl -s -o /dev/null -w "%{http_code}" http://localhost:47821/)" = 403
+            curl -sS -H "x-shoutfetti-app: $TOKEN" -H "Accept: text/html" http://localhost:47821/ | grep -qiE "root|passphrase|locked"
+            echo "the UI is served"
+            # Quit the way the system does: the server must stop cleanly with the app.
+            pkill -TERM -f "^shoutfetti-desktop" || true
+            sleep 3
+            ! pgrep -f "shoutfetti-node" >/dev/null
+          '
 
       - name: Collect what was built
         shell: bash
         run: |
           mkdir -p out
           B=desktop/src-tauri/target/release/bundle
-          find "$B" -type f \( -name '*.dmg' -o -name '*.msi' -o -name '*-setup.exe' -o -name '*.sig' -o -name '*.app.tar.gz' -o -name '*.nsis.zip' -o -name '*.msi.zip' \) -exec cp {} out/ \;
+          find "$B" -type f \( -name '*.dmg' -o -name '*.msi' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*-setup.exe' -o -name '*.sig' -o -name '*.app.tar.gz' -o -name '*.nsis.zip' -o -name '*.msi.zip' \) -exec cp {} out/ \;
           ls -la out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -154,6 +192,11 @@ jobs:
           if (mac && sig(mac)) platforms['darwin-aarch64'] = { signature: sig(mac), url: url(mac) };
           const win = files.find((f) => f.endsWith('-setup.exe'));
           if (win && sig(win)) platforms['windows-x86_64'] = { signature: sig(win), url: url(win) };
+          // The AppImage updates itself through the updater. The .deb and .rpm are updated by the system's package manager.
+          for (const f of files.filter((f) => f.endsWith('.AppImage'))) {
+            const arch = /aarch64|arm64/.test(f) ? 'linux-aarch64' : 'linux-x86_64';
+            if (sig(f)) platforms[arch] = { signature: sig(f), url: url(f) };
+          }
           if (Object.keys(platforms).length) {
             fs.writeFileSync('latest.json', JSON.stringify({ version: tag.replace(/^v/, ''), notes: `Shoutfetti ${tag}`, pub_date: new Date().toISOString(), platforms }, null, 2));
           } else {

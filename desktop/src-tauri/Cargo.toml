@@ -30,6 +30,10 @@ open = "5"
 sys-locale = "0.3"
 url = "2"
 
+# The Secret Service (GNOME Keyring, KWallet) holds the optional remembered unlock on Linux. With none running, the command says so.
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 

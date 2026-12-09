@@ -22,7 +22,7 @@ pub struct Awake {
 
 #[derive(Default)]
 struct Inner {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     child: Option<std::process::Child>,
     holding: bool,
 }
@@ -47,6 +47,18 @@ impl Awake {
             // -i: do not let the computer fall asleep on its own. It ends by itself after the time given, even if this app is killed.
             inner.child = std::process::Command::new("/usr/bin/caffeinate").args(["-i", "-t", &seconds.to_string()]).spawn().ok();
         }
+        #[cfg(target_os = "linux")]
+        {
+            if let Some(mut old) = inner.child.take() {
+                let _ = old.kill();
+                let _ = old.wait();
+            }
+            // systemd's own inhibitor: no idle sleep while it runs, and it ends by itself after the time given. Without systemd, nothing is held.
+            inner.child = std::process::Command::new("systemd-inhibit")
+                .args(["--what=idle:sleep", "--who=Shoutfetti", "--why=A scheduled post is about to go out", "--mode=block", "sleep", &seconds.to_string()])
+                .spawn()
+                .ok();
+        }
         #[cfg(windows)]
         {
             let _ = seconds;
@@ -58,7 +70,7 @@ impl Awake {
 
     pub fn release(&self) {
         let Ok(mut inner) = self.inner.lock() else { return };
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
         if let Some(mut old) = inner.child.take() {
             let _ = old.kill();
             let _ = old.wait();

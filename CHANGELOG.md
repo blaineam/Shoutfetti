@@ -11,7 +11,7 @@
 - **Honest limits** are in the new guide page and in `docs/COMPLIANCE.md`: data in memory while unlocked, what was already sent to carriers and providers, metadata, swap, and old plaintext blocks and snapshots on copy-on-write filesystems.
 - Moves between computers (`.sfmove`) work from and into encrypted installs without leaving plaintext on the data disk. Temporary decrypted copies live in memory (`/scratch` tmpfs in Docker) and are overwritten after use. `admin` commands ask for the passphrase. New guide page, OPERATIONS and COMPLIANCE updates. 17 tests, including a scan of the whole data folder, WAL included, for planted markers, tampering, a crash at three points of the move, range-request playback, lock/unlock, the paused publisher and the overdue notice. Guided setup on a personal computer still starts unprotected (with the banner), Docker and `serve` ask for a passphrase first.
 
-### Desktop app (macOS Apple silicon and Windows x64)
+### Desktop app (macOS Apple silicon, Windows x64 and Linux x64/arm64)
 - **Shoutfetti now runs as a Tauri desktop app**, the main way to use it: download, open, sign in. No Terminal, Docker or Node. The
   server runs on the person's own computer as a managed child process (a bundled, checksum-verified Node 24 plus the server's own code,
   so `node:sqlite`, sharp's native library and the Docker image's exact runtime are the ones used), bound to 127.0.0.1 on a fixed port,
@@ -32,6 +32,10 @@
   in the app-data folder, no telemetry. Menus and notifications in all nine languages.
 - **Takes over a Terminal install by itself**: on first launch it stops the old background service, copies `~/.shoutfetti` into the app's
   folder (leaving the old one with a note), and, if the old passkey was for another address, asks for a new one at first sign-in.
+- **Linux**: AppImage (self-updating), `.deb` and `.rpm`, x64 and arm64. Tray through AppIndicator with a minimize-instead-of-hide fallback when the
+  desktop has none, XDG autostart, data in the XDG data folder, the Secret Service for the optional remembered unlock (clear message when none
+  runs), `systemd-inhibit` while a post is due, and, because WebKitGTK has no passkeys, the passkey in the default browser as the main button.
+  CI installs the `.deb` and launches it under a virtual display to check it serves the UI.
 - **Updates and releases**: Tauri updater with signed manifests on GitHub Releases. The `desktop` workflow builds both installers on a
   tag, attaches them with `SHA256SUMS.txt` and `latest.json` to a draft release, and signs and notarizes only when its secrets exist.
 

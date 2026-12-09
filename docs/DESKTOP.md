@@ -1,17 +1,36 @@
 # Desktop app
 
-Shoutfetti for **macOS (Apple silicon)** and **Windows (64-bit)**. Download it, open it, log in to your services, and it runs on your
+Shoutfetti for **macOS (Apple silicon)**, **Windows (64-bit)** and **Linux (64-bit Intel/AMD and ARM)**. Download it, open it, log in to your services, and it runs on your
 computer. This is the main way to use Shoutfetti. A server, a NAS or Docker is the [advanced instance](INSTALL.md).
 
 ## Install
 
 1. Open the [latest release](https://github.com/blaineam/Shoutfetti/releases/latest).
 2. **Mac:** download the `.dmg`, open it, drag **Shoutfetti** to **Applications**. **Windows:** download `…_x64-setup.exe` (or the `.msi`) and run it.
+   **Linux:** download the `.AppImage` (any distribution: `chmod +x` it and run it; it updates itself), or the `.deb` (Debian, Ubuntu, Mint: `sudo apt install ./Shoutfetti_…_amd64.deb`) or the `.rpm` (Fedora, openSUSE: `sudo dnf install ./Shoutfetti-….rpm`). Pick `amd64`/`x86_64` or `arm64`/`aarch64` to match your computer.
 3. Open Shoutfetti. The first time, it asks you to create a passkey (Touch ID, Windows Hello or a security key) and shows recovery codes. Print or save them.
 4. The setup guide then walks you through your business, contacts and **logging in to each service**.
 
 If a release is not signed yet, your computer warns you the first time: on a Mac, right-click the app and choose Open; on Windows,
 choose More info, then Run anyway. Each download has its checksum in `SHA256SUMS.txt` on the release page.
+
+## Linux
+
+**What it needs.** A desktop with **WebKitGTK 4.1** (`libwebkit2gtk-4.1-0`), GTK 3 and glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 38 or newer). The `.deb` and `.rpm` pull these in; for the AppImage install them yourself if they are missing:
+
+```sh
+sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0 libayatana-appindicator3-1 gnome-keyring    # Debian, Ubuntu
+sudo dnf install webkit2gtk4.1 gtk3 libappindicator-gtk3 gnome-keyring                     # Fedora
+```
+
+- **Tray icon.** It uses AppIndicator. GNOME needs the "AppIndicator and KStatusNotifierItem Support" extension to show it; KDE, Xfce, Cinnamon and MATE show it as is. **With no tray, the app still works**: closing the window minimizes it instead of hiding it, so you can always get back, and the log says no tray was available.
+- **Start when I sign in** writes a standard XDG autostart entry (`~/.config/autostart/Shoutfetti.desktop`). Off until you turn it on.
+- **Data** is in `~/.local/share/com.wemiller.shoutfetti` (or `$XDG_DATA_HOME`).
+- **Passkeys.** WebKitGTK has no WebAuthn, so the app window cannot use a passkey. The sign-in screen makes **Use your web browser for the passkey** the main button: it opens a one-time page in your default browser (Firefox, Chrome, and so on) against the same local server, with the same per-launch protection, you use your passkey there, and the app window is signed in. If your browser has no passkey support either, use a recovery code.
+- **Remembered unlock** (optional) uses the Secret Service (GNOME Keyring or KWallet through libsecret). If none is running the app says so and simply asks for the passphrase each time.
+- **Awake while a post is due** uses `systemd-inhibit`. Without systemd nothing is held, and a post due while the computer sleeps shows as Missed.
+- **One window** (a second launch brings the first forward), and `shoutfetti://` links work through the `.desktop` file (the AppImage registers itself at first run).
+- **Updates:** the AppImage updates itself. The `.deb` and `.rpm` do not: download the new package.
 
 ## Moving from a Terminal install
 
@@ -32,6 +51,7 @@ shows it in a window. Your data is in your own app-data folder, which **Show my 
 |---|---|
 | Mac | `~/Library/Application Support/com.wemiller.shoutfetti` |
 | Windows | `%APPDATA%\com.wemiller.shoutfetti` |
+| Linux | `~/.local/share/com.wemiller.shoutfetti` |
 
 Inside: your database and `backup.key`, `backups/`, and `logs/` (`server.log`, `shell.log`, and `crash.log` if the app crashed).
 **Keep a copy of `backup.key` away from this computer.** Nothing is sent anywhere for statistics.
@@ -125,7 +145,7 @@ unsigned build, updates are off and Settings says so.
 
 ## For the maintainer: building and releasing
 
-Local build on a Mac (Apple silicon) or Windows:
+Local build on a Mac (Apple silicon), Windows or Linux (install WebKitGTK's development packages first, as in the workflow):
 
 ```sh
 npm install
@@ -133,7 +153,7 @@ npm run desktop:build      # stages Node and the server, then builds the install
 npm run desktop:smoke      # checks the staged server's doors, clean stop and restart on the same data
 ```
 
-The `desktop` workflow does the same on a macOS Apple silicon runner and a Windows runner on every pull request that touches it, runs the
+The `desktop` workflow does the same on a macOS Apple silicon runner, a Windows runner and Ubuntu x64 and arm64 runners on every pull request that touches it, runs the
 shell's tests, and on a `v*` tag attaches the installers, `SHA256SUMS.txt` and `latest.json` to a **draft** release. Nothing is
 published for you.
 
@@ -154,4 +174,4 @@ library the app carries before signing the app, with Hardened Runtime and the en
 
 **How well this is tested.** The macOS app was built and launched on Apple silicon: it starts its server, answers only its own window, keeps
 its data across quit and relaunch, and stops its server on Quit. Passkeys inside the macOS window, notarization, auto-update and a real Windows
-desktop have **not** been tried. Windows is built, and its server and shell tests run, by the workflow on a Windows runner.
+desktop have **not** been tried. Windows and Linux are built, and their server and shell tests run, by the workflow on their own runners; on Linux it also installs the `.deb` and launches the app under a virtual display to check the server starts and serves the UI. None of those workflow runs has happened yet, and Linux has not been run on a real desktop.

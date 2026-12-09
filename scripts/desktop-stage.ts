@@ -18,8 +18,10 @@ const bins = join(desktop, 'src-tauri', 'binaries');
 const arch = process.env.DESKTOP_ARCH ?? process.arch;
 const target = process.platform === 'darwin' && arch === 'arm64' ? { triple: 'aarch64-apple-darwin', node: 'darwin-arm64', ext: 'tar.gz', exe: '' }
   : process.platform === 'win32' && arch === 'x64' ? { triple: 'x86_64-pc-windows-msvc', node: 'win-x64', ext: 'zip', exe: '.exe' }
+  : process.platform === 'linux' && arch === 'x64' ? { triple: 'x86_64-unknown-linux-gnu', node: 'linux-x64', ext: 'tar.xz', exe: '' }
+  : process.platform === 'linux' && arch === 'arm64' ? { triple: 'aarch64-unknown-linux-gnu', node: 'linux-arm64', ext: 'tar.xz', exe: '' }
   : null;
-if (!target) throw new Error(`The desktop app is built for macOS on Apple silicon and Windows x64, not ${process.platform} ${arch}.`);
+if (!target) throw new Error(`The desktop app is built for macOS on Apple silicon, Windows x64 and Linux (x64 and arm64), not ${process.platform} ${arch}.`);
 
 function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = process.env): void {
   const result = spawnSync(command, args, { cwd, stdio: 'inherit', env, shell: process.platform === 'win32' });
@@ -50,7 +52,7 @@ async function nodeRuntime(): Promise<void> {
   writeFileSync(file, archive);
   // bsdtar (macOS, and the one Windows ships) reads both kinds.
   run('tar', ['-xf', file, '-C', work], work);
-  cpSync(join(work, name.replace(/\.(tar\.gz|zip)$/, ''), `${target!.exe ? 'node.exe' : 'bin/node'}`), out);
+  cpSync(join(work, name.replace(/\.(tar\.gz|tar\.xz|zip)$/, ''), `${target!.exe ? 'node.exe' : 'bin/node'}`), out);
   if (!target!.exe) chmodSync(out, 0o755);
   writeFileSync(`${out}.version`, NODE);
   rmSync(work, { recursive: true, force: true });

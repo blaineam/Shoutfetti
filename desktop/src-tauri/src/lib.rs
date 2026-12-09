@@ -37,6 +37,8 @@ pub struct App {
     pub ready: AtomicBool,
     pub setup_code: Mutex<Option<String>>,
     pub last_missed: AtomicI64,
+    /// False when the desktop has no tray (some Linux desktops). Closing the window then minimizes it instead of hiding it.
+    pub tray: AtomicBool,
 }
 
 type Shared = Arc<App>;
@@ -275,17 +277,26 @@ fn build_menus(app: &AppHandle, state: &Shared) -> tauri::Result<CheckMenuItem<t
         &PredefinedMenuItem::separator(app)?,
         &MenuItem::with_id(app, "quit", w.get("quit", &[]), true, Some("CmdOrCtrl+Q"))?,
     ])?;
-    TrayIconBuilder::with_id("tray")
-        .icon(app.default_window_icon().cloned().expect("icon"))
-        .tooltip("Shoutfetti")
-        .menu(&tray_menu)
-        .show_menu_on_left_click(false)
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
-                show_main(tray.app_handle());
-            }
-        })
-        .build(app)?;
+    // Some Linux desktops have no tray (no AppIndicator host). The app then works without one, and says so in its log.
+    let icon = app.default_window_icon().cloned();
+    let handle = app.clone();
+    let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        TrayIconBuilder::with_id("tray")
+            .icon(icon.expect("icon"))
+            .tooltip("Shoutfetti")
+            .menu(&tray_menu)
+            .show_menu_on_left_click(false)
+            .on_tray_icon_event(|tray, event| {
+                if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                    show_main(tray.app_handle());
+                }
+            })
+            .build(&handle)
+    }));
+    if !matches!(built, Ok(Ok(_))) {
+        state.tray.store(false, Ordering::SeqCst);
+        server::log(state, "no tray icon is available on this desktop; closing the window will minimize it instead");
+    }
 
     // The menu bar (macOS) needs Edit for copy and paste to work in the window.
     let app_menu = Submenu::with_items(app, "Shoutfetti", true, &[
@@ -387,6 +398,7 @@ pub fn run() {
                 ready: AtomicBool::new(false),
                 setup_code: Mutex::new(None),
                 last_missed: AtomicI64::new(0),
+                tray: AtomicBool::new(true),
             });
             app.manage(state.clone());
 
@@ -400,6 +412,9 @@ pub fn run() {
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
                 let h = handle.clone();
+                // An AppImage is not installed, so it registers its own shoutfetti:// link (the .deb and .rpm do it by their .desktop file).
+                #[cfg(target_os = "linux")]
+                let _ = app.deep_link().register_all();
                 app.deep_link().on_open_url(move |_| show_main(&h));
             }
 
@@ -423,9 +438,15 @@ pub fn run() {
             // Closing the window leaves Shoutfetti running, so scheduled posts still go out. Quit is in the menu.
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
-                let _ = window.hide();
-                if let Some(state) = window.app_handle().try_state::<Shared>() {
-                    server::tell_once_about_background(window.app_handle(), &state);
+                let tray = window.app_handle().try_state::<Shared>().map(|s| s.tray.load(Ordering::SeqCst)).unwrap_or(true);
+                if tray {
+                    let _ = window.hide();
+                    if let Some(state) = window.app_handle().try_state::<Shared>() {
+                        server::tell_once_about_background(window.app_handle(), &state);
+                    }
+                } else {
+                    // Without a tray there would be no way back to a hidden window, so it is minimized.
+                    let _ = window.minimize();
                 }
             }
         })
