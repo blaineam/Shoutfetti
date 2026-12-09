@@ -1,0 +1,166 @@
+# The desktop app: builds the macOS (Apple silicon) and Windows (x64) installers, tests them, and on a version tag attaches them
+# to that release (as a draft, with checksums and the signed update manifest). Nothing is published for you.
+#
+# Signing is driven by secrets and skipped when they are absent, so this runs (unsigned) on any fork. See docs/DESKTOP.md for
+# exactly which secrets exist and how to make them:
+#   APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID   (macOS sign + notarize)
+#   WINDOWS_CERTIFICATE, WINDOWS_CERTIFICATE_PASSWORD                                                                (Windows sign)
+#   TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD, TAURI_UPDATER_PUBKEY                              (signed auto-update)
+name: desktop
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['desktop/**', 'scripts/desktop-*.ts', '.github/workflows/desktop.yml', 'src/server/desktop*.ts']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest   # Apple silicon only: Intel Macs are not supported
+            name: macos-arm64
+          - os: windows-latest
+            name: windows-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      TAURI_UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Stage the server and the Node runtime
+        run: npm run desktop:stage
+      - name: The staged server answers only the app's window, and stops cleanly
+        run: npm run desktop:smoke
+      - name: Install the Tauri command line
+        run: cargo install tauri-cli --version "^2" --locked
+      - name: Shell tests
+        working-directory: desktop/src-tauri
+        run: cargo test
+
+      # ---- macOS signing (skipped without the certificate) ----
+      - name: Import the Developer ID certificate and sign everything the app carries
+        if: runner.os == 'macOS' && env.APPLE_CERTIFICATE != ''
+        shell: bash
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          echo "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychain -d user -s "$KEYCHAIN" login.keychain-db
+          rm "$RUNNER_TEMP/cert.p12"
+          # Hardened Runtime refuses unsigned code, so every native library under the packages is signed first.
+          find desktop/stage/app -type f \( -name '*.node' -o -name '*.dylib' -o -name '*.so' \) -print0 |
+            xargs -0 -n 20 codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" --keychain "$KEYCHAIN"
+
+      # ---- Windows signing (skipped without the certificate) ----
+      - name: Import the Windows signing certificate
+        if: runner.os == 'Windows' && env.WINDOWS_CERTIFICATE != ''
+        shell: pwsh
+        run: |
+          $bytes = [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE)
+          $path = Join-Path $env:RUNNER_TEMP 'cert.pfx'
+          [IO.File]::WriteAllBytes($path, $bytes)
+          $cert = Import-PfxCertificate -FilePath $path -CertStoreLocation Cert:\CurrentUser\My -Password (ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force)
+          Remove-Item $path
+          "WINDOWS_THUMBPRINT=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Build the installers
+        working-directory: desktop
+        shell: bash
+        run: |
+          CONFIG='{}'
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$TAURI_UPDATER_PUBKEY" ]; then
+            CONFIG=$(node -e 'console.log(JSON.stringify({bundle:{createUpdaterArtifacts:true},plugins:{updater:{pubkey:process.env.TAURI_UPDATER_PUBKEY}}}))')
+          fi
+          if [ -n "$WINDOWS_THUMBPRINT" ]; then
+            CONFIG=$(CONFIG="$CONFIG" node -e 'const c=JSON.parse(process.env.CONFIG);c.bundle={...c.bundle,windows:{certificateThumbprint:process.env.WINDOWS_THUMBPRINT,digestAlgorithm:"sha256",timestampUrl:"http://timestamp.digicert.com"}};console.log(JSON.stringify(c))')
+          fi
+          if [ "$RUNNER_OS" = "macOS" ]; then BUNDLES=app,dmg; else BUNDLES=nsis,msi; fi
+          cargo tauri build --bundles "$BUNDLES" --config "$CONFIG"
+
+      - name: Collect what was built
+        shell: bash
+        run: |
+          mkdir -p out
+          B=desktop/src-tauri/target/release/bundle
+          find "$B" -type f \( -name '*.dmg' -o -name '*.msi' -o -name '*-setup.exe' -o -name '*.sig' -o -name '*.app.tar.gz' -o -name '*.nsis.zip' -o -name '*.msi.zip' \) -exec cp {} out/ \;
+          ls -la out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shoutfetti-${{ matrix.name }}
+          path: out/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: out
+          merge-multiple: true
+      - name: Checksums, update manifest, and a draft release to attach them to
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          cd out
+          # The update manifest the app reads: one entry per platform, each with the signature made by the updater key.
+          node - <<'JS'
+          const fs = require('fs');
+          const tag = process.env.TAG, repo = process.env.REPO;
+          const files = fs.readdirSync('.');
+          const sig = (f) => (files.includes(f + '.sig') ? fs.readFileSync(f + '.sig', 'utf8').trim() : null);
+          const url = (f) => `https://github.com/${repo}/releases/download/${tag}/${encodeURIComponent(f)}`;
+          const platforms = {};
+          const mac = files.find((f) => f.endsWith('.app.tar.gz'));
+          if (mac && sig(mac)) platforms['darwin-aarch64'] = { signature: sig(mac), url: url(mac) };
+          const win = files.find((f) => f.endsWith('-setup.exe'));
+          if (win && sig(win)) platforms['windows-x86_64'] = { signature: sig(win), url: url(win) };
+          if (Object.keys(platforms).length) {
+            fs.writeFileSync('latest.json', JSON.stringify({ version: tag.replace(/^v/, ''), notes: `Shoutfetti ${tag}`, pub_date: new Date().toISOString(), platforms }, null, 2));
+          } else {
+            console.log('No signed update files, so no update manifest: the updater key is not set up.');
+          }
+          JS
+          sha256sum * | grep -v SHA256SUMS > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 || gh release create "$TAG" --repo "$REPO" --draft --title "Shoutfetti $TAG" --notes "Desktop installers for $TAG."
+          gh release upload "$TAG" --repo "$REPO" --clobber *

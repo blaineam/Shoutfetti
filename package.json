@@ -36,6 +36,7 @@
     "fake-email": "node --disable-warning=ExperimentalWarning scripts/fake-smtp.ts",
     "desktop:stage": "node --disable-warning=ExperimentalWarning scripts/desktop-stage.ts",
     "desktop:build": "npm run desktop:stage && cd desktop && cargo tauri build",
+    "desktop:smoke": "node --disable-warning=ExperimentalWarning scripts/desktop-smoke.ts",
     "desktop:dev": "npm run desktop:stage && cd desktop && cargo tauri dev"
   },
   "dependencies": {

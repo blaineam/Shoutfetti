@@ -1,0 +1,146 @@
+# Desktop app
+
+Shoutfetti for **macOS (Apple silicon)** and **Windows (64-bit)**. Download it, open it, log in to your services, and it runs on your
+computer. This is the main way to use Shoutfetti. A server, a NAS or Docker is the [advanced instance](INSTALL.md).
+
+## Install
+
+1. Open the [latest release](https://github.com/blaineam/Shoutfetti/releases/latest).
+2. **Mac:** download the `.dmg`, open it, drag **Shoutfetti** to **Applications**. **Windows:** download `…_x64-setup.exe` (or the `.msi`) and run it.
+3. Open Shoutfetti. The first time, it asks you to create a passkey (Touch ID, Windows Hello or a security key) and shows recovery codes. Print or save them.
+4. The setup guide then walks you through your business, contacts and **logging in to each service**.
+
+If a release is not signed yet, your computer warns you the first time: on a Mac, right-click the app and choose Open; on Windows,
+choose More info, then Run anyway. Each download has its checksum in `SHA256SUMS.txt` on the release page.
+
+## What runs on your computer
+
+Shoutfetti starts a small server **on your computer only** (`127.0.0.1`, port **47821**, the next free port if that one is taken) and
+shows it in a window. Your data is in your own app-data folder, which **Show my data folder** in Settings or the tray menu opens:
+
+| | Folder |
+|---|---|
+| Mac | `~/Library/Application Support/com.wemiller.shoutfetti` |
+| Windows | `%APPDATA%\com.wemiller.shoutfetti` |
+
+Inside: your database and `backup.key`, `backups/`, and `logs/` (`server.log`, `shell.log`, and `crash.log` if the app crashed).
+**Keep a copy of `backup.key` away from this computer.** Nothing is sent anywhere for statistics.
+
+**Why a bundled Node and not a single executable.** The server runs TypeScript directly on Node 24's built-in `node:sqlite`, and the
+`sharp` image library loads a native file beside its package. Node's single-file bundles cannot carry that file, and rewriting the server
+for another runtime would swap the one the Docker image already proves for an untested one. So the app carries the same Node 24
+(checked against Node's published checksum when the installer is made), the server's code and its packages. The cost is about 120 MB.
+GIF-to-video for Instagram uses `ffmpeg` if it is installed on the computer; without it that one conversion says so.
+
+## Posts when the computer is off
+
+Scheduled posts go out while Shoutfetti is running. Closing the window **does not quit it**: it stays in the menu bar (Mac) or tray
+(Windows). Turn on **Start Shoutfetti when I sign in** in Settings (it is off until you choose it).
+
+- From ten minutes before a post is due until five minutes after, Shoutfetti **asks the computer not to sleep on its own**
+  (`caffeinate` on a Mac, the execution-state flag on Windows). A closed laptop lid still sleeps, and an app cannot wake a computer
+  that is already asleep or off.
+- A post that comes due while the computer is **off or asleep** is **not sent late by surprise**: it shows as **Missed**, you get a
+  notification when Shoutfetti is running again, and one press moves it to the next open time.
+- To send texts and email while the computer is off, use the [Cloudflare Worker](CLOUDFLARE.md). Social posts need this computer on.
+
+## Logging in to your services (sign-in return addresses)
+
+Each network sends you back to Shoutfetti after you approve it, to an address you register in that network's developer settings. The
+card for the network shows the exact address to copy. Because Shoutfetti is on your computer, it is `http://localhost:47821/api/social/<network>/callback`
+(for X, `http://127.0.0.1:47821/…`). Networks differ in what they accept:
+
+| Network | Register | Notes |
+|---|---|---|
+| YouTube (Google) | `http://localhost:47821/api/social/youtube/callback` | Google exempts localhost from its https rule. |
+| X | `http://127.0.0.1:47821/api/social/x/callback` | X wants `127.0.0.1`, not `localhost`. Shoutfetti uses that form for X in the desktop app. |
+| Pinterest | `http://localhost:47821/api/social/pinterest/callback` | |
+| Facebook | `http://localhost:47821/api/social/meta/callback` | Works while your Meta app is in **development mode**. When live, use the https relay. |
+| Instagram | `http://localhost:47821/api/social/instagram/callback` | Same as Facebook. |
+| Threads | https relay | Reported to need https even for localhost. |
+| TikTok | https relay | TikTok's web sign-in wants https. |
+| LinkedIn | https relay | LinkedIn asks for https. |
+| Bluesky | none | It uses an app password, no return address. |
+
+Where the loopback form is not allowed, the **https relay** works. You need a [Cloudflare Worker](CLOUDFLARE.md) (the same one that hosts
+your public pages), updated to this version. It has one page, `https://<your-worker>/oauth-relay/47821/api/social/<network>/callback`,
+which passes the network's answer to `http://localhost:47821/…` on **the visitor's own computer** and can never send anyone anywhere
+else. Then:
+
+1. In Shoutfetti, **Settings, Desktop app, Sign-in return page**, enter `https://<your-worker>/oauth-relay/47821` and save (the server restarts).
+2. The cards now show `https://<your-worker>/oauth-relay/47821/api/social/<network>/callback`. Register that.
+
+A custom address such as `shoutfetti://` is accepted by none of these networks for this kind of sign-in, so the app uses the loopback
+address or the relay. `shoutfetti://` links still exist, but they only bring the window forward.
+
+> **How well this is checked.** The rules above come from each network's developer documentation, read in December 2026. Google's and
+> LinkedIn's pages were read directly. X, Meta and TikTok's pages could not be opened by the tool that checked them, so those rows rest on
+> search summaries of the official pages, and **Facebook, Instagram, Threads, TikTok, LinkedIn and Pinterest have not been tried with a real
+> account from the desktop app**. If a network refuses an address, use the relay. The full notes are in the repository's task notes.
+
+### Networks that need https
+
+See the relay steps above. The relay's address and port must match the app's (47821 unless that port was busy: the app tells you in Settings).
+
+## Passkey sign-in
+
+Windows (WebView2) can use passkeys in the app window. On a Mac, an app window usually cannot use a passkey for `localhost`, so the
+sign-in screen has **Use your web browser for the passkey**: the app opens a one-time page in your default browser, you use your passkey
+there, and the app window is signed in. The browser itself is never left signed in, and the link works once for five minutes.
+
+## How it is kept safe
+
+- The server listens on `127.0.0.1` only. The shell starts it with a random secret that exists only in memory (a new one each launch).
+- Every request needs that secret, as an `HttpOnly; SameSite=Strict` cookie the window gets once or as the shell's own header. A web page in
+  your browser cannot read or send it.
+- The `Host` must be exactly the server's own name and port, which defeats DNS rebinding. A browser request that says it came from another
+  site is refused, and anything that changes data must also come from the app's own address.
+- The two exceptions for a normal browser are a network's sign-in return (it needs the single-use `state` made when the login started and
+  shows no way in) and the passkey page (one-time code, sign-in only).
+- The window can show only the local server (and its own start page). Every other link opens in your default browser; only `http`, `https`
+  and `mailto` are opened. It never loads code from anywhere else.
+- Tauri permissions: ten commands of the app's own and nothing from Tauri's standard set: read the app's info, set launch at login, open a web
+  link, show the data or log folder, check for updates, set the relay address, and read, write or delete **one** keychain entry named `vault-unlock`.
+- Content-Security-Policy is set by the server on every page (`default-src 'self'`, no framing) and by the app on its start page.
+- The server stops cleanly when you choose **Quit** (it is asked to close its database first), and also stops by itself if the app is killed.
+- **Encryption at rest and the keychain.** Your data folder is a plain folder the app owns: the encryption work keeps its files and unlock
+  screen in it, and the app already has the optional place to remember an unlock on this computer (the macOS Keychain or Windows
+  Credential Manager, entry `vault-unlock`). Nothing is remembered there unless the unlock screen asks you.
+
+## Updates
+
+The app checks for updates a few seconds after it opens and then daily, downloads a signed update and uses it the next time you open the
+app. The check is against `latest.json` on the GitHub release and only an update signed with the project's updater key is accepted. In an
+unsigned build, updates are off and Settings says so.
+
+## For the maintainer: building and releasing
+
+Local build on a Mac (Apple silicon) or Windows:
+
+```sh
+npm install
+npm run desktop:build      # stages Node and the server, then builds the installers in desktop/src-tauri/target/release/bundle
+npm run desktop:smoke      # checks the staged server's doors, clean stop and restart on the same data
+```
+
+The `desktop` workflow does the same on a macOS Apple silicon runner and a Windows runner on every pull request that touches it, runs the
+shell's tests, and on a `v*` tag attaches the installers, `SHA256SUMS.txt` and `latest.json` to a **draft** release. Nothing is
+published for you.
+
+**What you must provide (repository secrets).** Without them the build still works and is unsigned.
+
+| Secret | What it is | Where it comes from |
+|---|---|---|
+| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD` | Your **Developer ID Application** certificate exported as `.p12`, base64, and its password | Apple Developer account, Certificates |
+| `APPLE_SIGNING_IDENTITY` | e.g. `Developer ID Application: Your Name (TEAMID)` | `security find-identity -v -p codesigning` |
+| `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | Apple ID, an **app-specific password**, and the Team ID, for notarization | appleid.apple.com, Apple Developer |
+| `WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD` | A code-signing certificate as `.pfx`, base64, and its password | A certificate authority (an EV or standard code-signing cert) |
+| `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The updater's private key | `cargo tauri signer generate -w ~/.tauri/shoutfetti.key` |
+| `TAURI_UPDATER_PUBKEY` | The matching **public** key text | Printed by the same command |
+
+Keep the updater's private key somewhere safe: lose it and installed apps can no longer be updated. The macOS build signs every native
+library the app carries before signing the app, with Hardened Runtime and the entitlements in `desktop/src-tauri/entitlements.plist`
+(JIT for Node, library loading for sharp, and the camera).
+
+**How well this is tested.** See the task notes for the release in the repository's changelog; the installers have been built and launched on
+macOS Apple silicon. Windows is built and its server and shell tests run by the workflow on a Windows runner, and has not been run on a real Windows desktop.

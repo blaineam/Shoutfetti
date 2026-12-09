@@ -84,7 +84,28 @@ Not built yet: support tickets and automatic birthday or reorder messages. See t
   <img alt="The flyer studio" src="docs/images/flyer-editor-light.png">
 </picture>
 
-## Set it up
+## Install the desktop app
+
+**This is the main way to use Shoutfetti.** Download the installer for your computer from the
+[latest release](https://github.com/blaineam/Shoutfetti/releases/latest), open it, and sign in:
+
+- **Mac** (Apple silicon): `Shoutfetti_<version>_aarch64.dmg`. Drag Shoutfetti to Applications.
+- **Windows** (64-bit): `Shoutfetti_<version>_x64-setup.exe`, or the `.msi`.
+
+No Terminal, no Docker, no Node. The first time it opens it walks you through creating your
+passkey and then through logging in to each of your services. It keeps running in the menu bar
+(Mac) or tray (Windows) when you close the window, can start when you sign in to your computer, and
+updates itself. Your data stays in your computer's own app-data folder. Nothing is sent anywhere
+for statistics. A post that comes due while the computer is off or asleep shows as **Missed**, and
+one press moves it to the next open time.
+
+All about it, including which sign-in return address to register at each network, what is
+signed and what is not, and how it is kept safe: **[Desktop app](docs/DESKTOP.md)**.
+
+## Set it up on a server or NAS (advanced)
+
+The rest of this section is for an always-on server, a NAS or Docker. It is the same Shoutfetti,
+run another way, and the desktop app does not change it.
 
 Copy this one line into Terminal (Mac or Linux) and press Return:
 

@@ -1,5 +1,7 @@
 # Installing
 
+> **Most people should [install the desktop app](DESKTOP.md)** instead: download it, open it, and it runs on your computer with no Terminal, Docker or Node. This page is the **advanced instance** path: Terminal, Docker, a NAS or a server.
+
 > **New here?** The [step-by-step guide](guide/01-start-here.md) covers installing in plain words, one short step at a time: [this part](guide/02-install.md). This page is the full reference.
 
 ## One line
@@ -195,6 +197,8 @@ Set as environment variables.
 | `SHOUTFETTI_ORIGIN` | `http://localhost:<port>` | The address people type. Must be `https://` unless localhost. |
 | `SHOUTFETTI_PORT` | `8787` | Port to listen on. |
 | `SHOUTFETTI_EDGE_URL` | none | The address of your [Cloudflare Worker](CLOUDFLARE.md), when the public pages live there. Needs `edge.key` in the data folder. Setup saves it in `config.json`. |
+| `SHOUTFETTI_REDIRECT_BASE` | the address above | An `https://` address (with a path, if you like) that networks send people back to after they sign in, when they will not take your own address. The desktop app's relay page uses it ([Desktop app](DESKTOP.md#networks-that-need-https)). |
+| `SHOUTFETTI_DESKTOP_TOKEN` | not set | Set only by the desktop app, which starts the server with a secret that only its own window has. Do not set it yourself ([Desktop app](DESKTOP.md#how-it-is-kept-safe)). |
 | `SHOUTFETTI_HOST` | `127.0.0.1` | Interface to listen on. The default is this computer only. |
 | `SHOUTFETTI_DATA` | `~/.shoutfetti` | Database and keys. |
 | `SHOUTFETTI_BACKUPS` | `backups` in the data folder | Where backups go: another drive or synced folder is better. |

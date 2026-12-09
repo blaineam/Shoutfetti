@@ -5,6 +5,8 @@ description: Install Shoutfetti with one line in Terminal, then answer a few que
 
 # Install
 
+> **The easy way:** download the Shoutfetti desktop app for your Mac or Windows computer from the [latest release](https://github.com/blaineam/Shoutfetti/releases/latest), open it, and skip the rest of this page. This page is the advanced way, for a server, a NAS or Terminal.
+
 You will paste one line into Terminal. Setup then asks a few questions and does the rest. It never uses `sudo` and never texts, emails or posts anything.
 
 > **How well this is tested.** The app is tested on macOS. Setup's questions and commands are tested against a pretend computer, and its "this computer only" choice has been run for real. Setup has never created a real Cloudflare tunnel or deployed a real Worker. Those steps follow Cloudflare's own instructions.

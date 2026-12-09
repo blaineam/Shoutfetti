@@ -11,6 +11,28 @@
 - **Honest limits** are in the new guide page and in `docs/COMPLIANCE.md`: data in memory while unlocked, what was already sent to carriers and providers, metadata, swap, and old plaintext blocks and snapshots on copy-on-write filesystems.
 - Moves between computers (`.sfmove`) work from and into encrypted installs without leaving plaintext on the data disk. Temporary decrypted copies live in memory (`/scratch` tmpfs in Docker) and are overwritten after use. `admin` commands ask for the passphrase. New guide page, OPERATIONS and COMPLIANCE updates. 17 tests, including a scan of the whole data folder, WAL included, for planted markers, tampering, a crash at three points of the move, range-request playback, lock/unlock, the paused publisher and the overdue notice. Guided setup on a personal computer still starts unprotected (with the banner), Docker and `serve` ask for a passphrase first.
 
+### Desktop app (macOS Apple silicon and Windows x64)
+- **Shoutfetti now runs as a Tauri desktop app**, the main way to use it: download, open, sign in. No Terminal, Docker or Node. The
+  server runs on the person's own computer as a managed child process (a bundled, checksum-verified Node 24 plus the server's own code,
+  so `node:sqlite`, sharp's native library and the Docker image's exact runtime are the ones used), bound to 127.0.0.1 on a fixed port,
+  with the data in the system's per-user app-data folder. The Docker and NAS deployment is unchanged and is now called the advanced
+  instance. See [docs/DESKTOP.md](docs/DESKTOP.md).
+- **Only the app's own window can talk to the local server.** The shell starts it with a random per-launch secret; every request needs it
+  (as an HttpOnly, SameSite=Strict cookie or the shell's header), the Host must be the server's own name and port (DNS rebinding), and a
+  browser request marked cross-site is refused. A network's sign-in return and the passkey page in the default browser are the only
+  doors for a normal browser, each with its own single-use check. Tauri's permissions are limited to ten commands of the shell's own.
+- **Passkeys in the person's own browser.** macOS app windows usually cannot use a passkey for `localhost`, so sign-in and first-run
+  passkey creation can be done in the default browser; the app window collects the session from it, and the browser is never signed in.
+- **Sign-in return addresses per network**, shown on each card: `127.0.0.1` for X, this computer for YouTube and Pinterest, development
+  mode only for Facebook and Instagram, and an https **relay page on the Cloudflare Worker** (`/oauth-relay/<port>/…`, only ever
+  forwards to localhost) for Threads, TikTok and LinkedIn. New setting `SHOUTFETTI_REDIRECT_BASE`.
+- **Background**: tray or menu-bar icon, closing the window keeps it running, optional launch at login, the computer is kept awake only
+  from ten minutes before a post is due until five minutes after, and notifications for missed posts and a locked app. Single
+  instance, `shoutfetti://` links that only bring the window forward, links open in the default browser, clean Quit, crash and server logs
+  in the app-data folder, no telemetry. Menus and notifications in all nine languages.
+- **Updates and releases**: Tauri updater with signed manifests on GitHub Releases. The `desktop` workflow builds both installers on a
+  tag, attaches them with `SHA256SUMS.txt` and `latest.json` to a draft release, and signs and notarizes only when its secrets exist.
+
 ## 1.0.0 (2026-12-09)
 
 The first release. Shoutfetti is a marketing dashboard for one small business: texts, email, social posting, flyers and labels,
