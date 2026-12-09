@@ -13,6 +13,7 @@ import { UserError } from '../normalize.ts';
 import type { SecretBox } from '../secrets.ts';
 import { addSocialMedia, deleteSocialMedia, getSocialMedia, listSocialMedia, mediaDir } from './media.ts';
 import { cancelOutside, outsideFile, outsidePosts, prepareEdit } from './outside.ts';
+import { applyMove, refreshMove, startFinish, startPreview } from './move.ts';
 import * as posts from './posts.ts';
 import { checkInstagram, directAccounts, directToken, disconnectInstagram, disconnectMeta, finishInstagramLogin, finishLogin, markReconnect, metaClient, saveInstagramApp, saveMetaApp, startInstagramLogin, startLogin } from './meta-accounts.ts';
 import { connectHaven, disconnectHaven, refreshHaven } from './haven-accounts.ts';
@@ -334,6 +335,26 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
     const who = need(c, 'send');
     await cancelOutside(db, box, config, id(c), who.actor);
     return c.json({ ok: true });
+  });
+  app.get('/api/social/move', (c) => {
+    need(c, 'read');
+    return c.json(refreshMove(db));
+  });
+  app.post('/api/social/move/preview', async (c) => {
+    const who = need(c, 'edit');
+    const input = await body<{ madeForKids?: boolean; accountMap?: Record<string, number> }>(c);
+    return c.json(startPreview(db, box, config, { madeForKids: input.madeForKids === true, accountMap: input.accountMap ?? {} }, who.actor, clock()));
+  });
+  app.post('/api/social/move/apply', async (c) => {
+    const who = need(c, 'send');
+    const input = await body<{ digest?: string }>(c);
+    return c.json(applyMove(db, String(input.digest ?? ''), who.actor, clock()));
+  });
+  app.post('/api/social/move/finish', async (c) => {
+    const who = need(c, 'send');
+    const input = await body<{ cancel?: boolean }>(c);
+    if (input.cancel !== true) throw new UserError(msg('Say that the originals in SmartPost may be cancelled.'));
+    return c.json(startFinish(db, box, config, who.actor));
   });
   app.post('/api/social/posts/:id/unschedule', (c) => c.json(posts.unschedule(db, id(c), need(c, 'send').actor)));
   app.post('/api/social/check', async (c) => {

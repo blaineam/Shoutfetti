@@ -6,6 +6,11 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 (one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
 been run against the real Twilio or an email provider.
 
+### Move every post out of SmartPost
+- **Added (owner's request, 2026-12-08):** a card under **Accounts**, and `/api/social/move`, that moves everything scheduled in SmartPost into the accounts connected directly, so SmartPost is no longer needed. Three steps, none automatic: **check** (reads SmartPost, copies the files, matches each account, runs the usual checks; nothing scheduled or cancelled), **schedule** (exactly the list that was looked at, by digest), and **cancel in SmartPost** (only posts whose copy is scheduled here; irreversible, so it asks).
+- Handles both posts made in SmartPost itself and the ones Shoutfetti sent there, which keep all their own settings. A PNG for Instagram becomes a JPEG; a missing YouTube title is made from the first sentence and the app's name; a tall video of 3 minutes or less becomes a Short; made-for-kids defaults to No and says so. Posts that cannot move say why and stay in SmartPost. The X charge (1.5 cents, 20 with a link) is totalled first. Looking again never copies a post twice.
+- SmartPost's per-account settings are now kept when its list is read, where it reports them. 35 phrases in nine languages; tests in `test/move.test.ts`; documented in [docs/SOCIAL.md](docs/SOCIAL.md#moving-everything-out-of-smartpost).
+
 ### YouTube: the "not audited" warning goes once a video has gone public
 - **Found 2026-12-08 on a real account:** a direct YouTube post went public at its time, but Shoutfetti still warned that a project that has not been audited keeps videos private, because the warning was fixed text shown for every project.
 - **Now it learns.** When a video is seen public at its time, Shoutfetti notes that the Google project is audited: the warning on the plan and the "Important" line on the YouTube card are replaced by "A video went public at its time, so Google has audited this app." A video held private never undoes an audit that was seen, and nothing is assumed before the first one. Three phrases changed, in nine languages; tests added.

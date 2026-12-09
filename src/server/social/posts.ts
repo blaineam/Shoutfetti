@@ -127,6 +127,17 @@ const requireLive = (db: DB) => {
   if (!socialIsLive(db)) throw new UserError(msg('Social posting is off. Connect SmartPost and switch it on under Social, or save a draft.'), 409);
 };
 
+/** Schedules one already-approved post at once, through the same checks as a person's would get. Returns its number. */
+export function scheduleCopy(db: DB, draft: SocialDraft, actor: string, at: number): number {
+  requireLive(db);
+  const found = check(db, draft, at);
+  if (found.problems.length) throw new UserError(found.problems.map((p) => p.message).join('; '), 409);
+  if (waiting(db, rowKey(db, draft))) throw new UserError(msg('Already scheduled'), 409);
+  const id = insert(db, draft, 'queued', actor);
+  audit(db, actor, 'social.schedule', 'moved from SmartPost');
+  return id;
+}
+
 export interface BulkRow {
   row: number;
   draft: SocialDraft;

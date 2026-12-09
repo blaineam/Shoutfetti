@@ -149,6 +149,41 @@ SmartPost may keep one post for each account. Posts with the same words, time an
 are shown as one, and each is edited or cancelled separately. SmartPost's drafts are not in its
 API.
 
+### Moving everything out of SmartPost
+
+Once Facebook, Instagram, X or YouTube are connected directly, **Accounts** has a card, **Move your
+SmartPost posts into Shoutfetti**, that retires SmartPost without losing anything scheduled. It works
+in three steps, each one on its own button:
+
+1. **Check what can move** reads what SmartPost holds and, for every post still ahead, copies its
+   files into your library (a PNG for Instagram becomes a JPEG), picks the matching account that is
+   connected directly, and runs the same checks as a new post. **Nothing is scheduled and nothing is
+   cancelled.** The list shows each post's accounts, YouTube title, problems and warnings, and the
+   X charge. Published, failed and past posts are left alone and counted. The same goes for posts
+   *you made here* that are waiting in SmartPost: they are pointed at the direct accounts with all
+   their settings.
+2. **Schedule** makes the copies, exactly the list you looked at (a changed list must be looked at
+   again). They are ordinary Shoutfetti posts, held here until their time.
+3. **Cancel in SmartPost** cancels each original, **only** where its copy is scheduled here and
+   accepted. This cannot be undone, so it asks first.
+
+Looking again never makes a second copy; it keeps what was already moved. A post that cannot move
+(no matching direct account, several that could match, a time under 5 minutes away, a post SmartPost
+has already partly published) says why and stays in SmartPost.
+
+What SmartPost does not tell Shoutfetti has to be chosen: if a post's YouTube title is not reported
+it is made from the first sentence and the app's name, a tall video of 3 minutes or less is made a
+Short, and every video is marked **not** made for kids unless the request says otherwise
+(`"madeForKids": true`). Check the list before you schedule. Two accounts of one kind are matched by
+name; say which one with `"accountMap": {"<SmartPost account number>": <direct account number>}`.
+
+X bills each post: about 1.5 cents, or 20 cents when the words contain a link. The list adds this up
+before anything is scheduled. Instagram and X posts are made by Shoutfetti at their time, so the
+computer must be on then.
+
+From a script: `GET /api/social/move`, `POST /api/social/move/preview`, `POST /api/social/move/apply`
+with the `digest` from the list, and `POST /api/social/move/finish` with `{"cancel": true}`.
+
 ### Editing one
 
 Open a post that has not gone out and press **Edit post**. Shoutfetti copies its files into your
