@@ -75,6 +75,10 @@ async function app(): Promise<void> {
     for (const file of readdirSync(prebuilds)) if (file.endsWith('.node') && file !== keep) rmSync(join(prebuilds, file));
     if (!existsSync(join(prebuilds, keep))) throw new Error(`The database package has no library for ${keep}.`);
   }
+  // The same for packages built for musl (Alpine) systems, wherever they ended up.
+  for (const entry of readdirSync(join(dir, 'node_modules'), { recursive: true, encoding: 'utf8' })) {
+    if (/musl/i.test(entry.split(/[\\/]/).pop() ?? '') && existsSync(join(dir, 'node_modules', entry))) rmSync(join(dir, 'node_modules', entry), { recursive: true, force: true });
+  }
   // A packaged app is one version at a time; the tests, docs and maps are not carried.
   rmSync(join(dir, 'package-lock.json'), { force: true });
 }

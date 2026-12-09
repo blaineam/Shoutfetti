@@ -108,6 +108,14 @@ jobs:
           Remove-Item $path
           "WINDOWS_THUMBPRINT=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Append
 
+      - name: Linux, drop any library built for musl (the AppImage tool cannot resolve their libc)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          find desktop/stage/app desktop/src-tauri/binaries -type f 2>/dev/null | while read -r f; do
+            if file "$f" | grep -q ELF && readelf -d "$f" 2>/dev/null | grep -qi musl; then echo "removing $f"; rm -f "$f"; fi
+          done
+
       - name: Build the installers
         working-directory: desktop
         shell: bash
