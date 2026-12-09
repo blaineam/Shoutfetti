@@ -1829,6 +1829,7 @@
   "YouTube needs a title.": "YouTube에는 제목이 필요해요.",
   "YouTube needs one video.": "YouTube에는 동영상 하나가 필요해요.",
   "YouTube needs the time to be at least 15 minutes ahead, to leave time for the upload.": "업로드할 시간을 남겨 두기 위해 YouTube는 예정 시간이 최소 15분 이후여야 합니다.",
+  "YouTube needs to be connected again before Shoutfetti can take a video back. Press “Connect again with Google” under YouTube.": "Shoutfetti가 동영상을 회수하려면 YouTube를 다시 연결해야 합니다. YouTube의 “Google로 다시 연결”을 누르세요.",
   "YouTube no longer has this video.": "YouTube에 이 동영상이 더 이상 없습니다.",
   "YouTube refused the video.": "YouTube가 동영상을 거부했습니다.",
   "YouTube refused the video: {reason}": "YouTube가 동영상을 거부했습니다: {reason}",

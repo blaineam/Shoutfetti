@@ -1829,6 +1829,7 @@
   "YouTube needs a title.": "YouTubeにはタイトルが必要です。",
   "YouTube needs one video.": "YouTubeには動画が1本必要です。",
   "YouTube needs the time to be at least 15 minutes ahead, to leave time for the upload.": "アップロードの時間を確保するため、YouTubeでは予定時刻を15分以上先にしてください。",
+  "YouTube needs to be connected again before Shoutfetti can take a video back. Press “Connect again with Google” under YouTube.": "Shoutfettiが動画を取り下げられるように、YouTubeを再接続してください。YouTubeの“Googleで再接続”を押してください。",
   "YouTube no longer has this video.": "YouTubeにこの動画はもうありません。",
   "YouTube refused the video.": "YouTubeが動画を拒否しました。",
   "YouTube refused the video: {reason}": "YouTubeが動画を拒否しました：{reason}",

@@ -1829,6 +1829,7 @@
   "YouTube needs a title.": "YouTube 需要标题。",
   "YouTube needs one video.": "YouTube 需要一个视频。",
   "YouTube needs the time to be at least 15 minutes ahead, to leave time for the upload.": "为留出上传时间，YouTube 要求预定时间至少在 15 分钟之后。",
+  "YouTube needs to be connected again before Shoutfetti can take a video back. Press “Connect again with Google” under YouTube.": "需要重新连接 YouTube，Shoutfetti 才能撤回视频。请在 YouTube 下点击“用 Google 重新连接”。",
   "YouTube no longer has this video.": "YouTube 上已没有此视频。",
   "YouTube refused the video.": "YouTube 拒绝了该视频。",
   "YouTube refused the video: {reason}": "YouTube 拒绝了该视频：{reason}",

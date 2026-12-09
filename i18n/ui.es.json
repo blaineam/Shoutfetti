@@ -1829,6 +1829,7 @@
   "YouTube needs a title.": "YouTube necesita un título.",
   "YouTube needs one video.": "YouTube necesita un video.",
   "YouTube needs the time to be at least 15 minutes ahead, to leave time for the upload.": "YouTube necesita que la hora sea al menos 15 minutos posterior, para dejar tiempo a la subida.",
+  "YouTube needs to be connected again before Shoutfetti can take a video back. Press “Connect again with Google” under YouTube.": "Hay que volver a conectar YouTube para que Shoutfetti pueda retirar un video. Pulsa «Conectar de nuevo con Google» en YouTube.",
   "YouTube no longer has this video.": "YouTube ya no tiene este vídeo.",
   "YouTube refused the video.": "YouTube rechazó el vídeo.",
   "YouTube refused the video: {reason}": "YouTube rechazó el vídeo: {reason}",

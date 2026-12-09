@@ -9,7 +9,9 @@ import { SocialError } from './smartpost.ts';
 
 type Json = Record<string, any>;
 
-export const YOUTUBE_SCOPES = 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly';
+// Taking a video back (moving or cancelling a post) needs more than uploading, so this is the full "manage" scope.
+// It also covers uploading and reading. A sign-in made with the older, narrower pair cannot take a video back.
+export const YOUTUBE_SCOPES = 'https://www.googleapis.com/auth/youtube';
 
 export interface GoogleTokens {
   access: string;
@@ -26,6 +28,9 @@ function outcomeOf(status: number, data: Json | null): { outcome: SocialError['o
   if (status === 401 || data?.error === 'invalid_grant') return { outcome: 'auth', message: msg('Google no longer accepts this sign-in. Connect YouTube again. If your Google app is still in Testing, its sign-in ends after 7 days.') };
   if (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded') return { outcome: 'busy', message: msg('YouTube’s daily limit for uploads is used up. Shoutfetti will try again later.') };
   if (status === 429 || reason === 'rateLimitExceeded') return { outcome: 'busy', message: msg('YouTube’s limit is reached. Shoutfetti will wait.') };
+  if (status === 403 && (reason === 'insufficientPermissions' || /insufficient authentication scopes/i.test(detail))) {
+    return { outcome: 'rejected', message: msg('YouTube needs to be connected again before Shoutfetti can take a video back. Press “Connect again with Google” under YouTube.') };
+  }
   if (status === 403) return { outcome: 'rejected', message: answered };
   if (status >= 500) return { outcome: 'unknown', message: answered };
   return { outcome: 'rejected', message: answered };

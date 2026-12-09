@@ -37,7 +37,7 @@ Choose this if you want your own connection to YouTube and are willing to apply 
 1. Go to **console.cloud.google.com** and sign in. Create a **new project**.
 2. Open **APIs & Services, then Library**. Search for **YouTube Data API v3** and **Enable** it.
 3. Open **OAuth consent screen** (it may be called **Google Auth platform**). Choose **External**. Give the app a name and your email.
-4. Add the scopes **`youtube.upload`** and **`youtube.readonly`**.
+4. Add the scope **`youtube`** ("Manage your YouTube account"). It covers uploading, and it is what lets Shoutfetti take a video back when you move or cancel a post. If you connected before, with `youtube.upload` and `youtube.readonly`, add this scope and press **Connect again** under YouTube once: until then, a post that has a video waiting on YouTube cannot be moved or cancelled.
 5. **Publish the app.** While it says **Testing**, **Google ends the sign-in after 7 days**, and Shoutfetti must be connected again each week. Switch it to **In production**. You may see a warning that the app is unverified. That is expected for an app only you use.
 
 ## Step 2: Make the sign-in keys

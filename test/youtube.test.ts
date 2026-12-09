@@ -222,6 +222,22 @@ test('cancelling takes the scheduled video off YouTube, and disconnecting holds 
   assert.equal(getPost(w.db, 2).state, 'held');
 });
 
+test('a sign-in too narrow to take a video back says to connect again, and changes nothing', async (t) => {
+  const w = await world(t);
+  const video = await w.tall();
+  w.schedule(w.draft({ media: [video.id] }));
+  await w.settle(3);
+  assert.equal(w.yt.state.videos.size, 1, 'the video is waiting on YouTube');
+  w.yt.faults.push({ on: '/youtube/v3/videos', status: 403, reason: 'insufficientPermissions', message: 'Request had insufficient authentication scopes.' });
+  await assert.rejects(cancelPost(w.db, 1, null, 't', { box: w.box, config: w.config }), /connected again before Shoutfetti can take a video back/);
+  assert.notEqual(getPost(w.db, 1).state, 'cancelled', 'not cancelled while the video is still out there');
+  assert.equal(w.yt.state.videos.size, 1);
+  // Once the sign-in is fresh, cancelling works.
+  await cancelPost(w.db, 1, null, 't', { box: w.box, config: w.config });
+  assert.equal(getPost(w.db, 1).state, 'cancelled');
+  assert.equal(w.yt.state.videos.size, 0);
+});
+
 test('only a signed-in passkey session may change the app or sign in, and the way back is checked by its state', async (t) => {
   const { createApp } = await import('../src/server/app.ts');
   const w = await world(t, { live: false });
