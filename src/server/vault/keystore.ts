@@ -19,11 +19,15 @@ export interface Kdf { alg: 'argon2id'; m: number; t: number; p: number }
 /** 128 MiB, 4 passes, 4 lanes: about a third of a second on a modern computer, and costly to try millions of guesses on. */
 export const DEFAULT_KDF: Kdf = { alg: 'argon2id', m: 131072, t: 4, p: 4 };
 
-export type SlotKind = 'passphrase' | 'recovery' | 'keyfile';
+export type SlotKind = 'passphrase' | 'recovery' | 'keyfile' | 'passkey';
+/** What a passkey is asked to sign into its PRF: the same for every passkey, so any enrolled one opens the vault. Not secret. */
+export const PRF_SALT = createHash('sha256').update('shoutfetti/vault/prf/v1').digest();
 export interface Slot {
   kind: SlotKind;
   /** Argon2 salt, for a passphrase. */
   salt?: string;
+  /** The passkey's credential id, for a passkey slot. Not secret. */
+  id?: string;
   kdf?: Kdf;
   nonce: string;
   /** The DEK, sealed. */
@@ -83,6 +87,7 @@ export async function passphraseSlot(passphrase: string, dek: Buffer, kdf: Kdf):
 
 const highEntropy = (secret: Buffer, kind: SlotKind) => Buffer.from(hkdfSync('sha256', secret, Buffer.alloc(0), `shoutfetti/${kind}/v1`, 32));
 export const recoverySlot = (recovery: Buffer, dek: Buffer): Slot => wrap('recovery', highEntropy(recovery, 'recovery'), dek, {});
+export const passkeySlot = (id: string, prf: Buffer, dek: Buffer): Slot => wrap('passkey', highEntropy(prf, 'passkey'), dek, { id });
 export const keyfileSlot = (file: Buffer, dek: Buffer): Slot => wrap('keyfile', highEntropy(createHash('sha256').update(file).digest(), 'keyfile'), dek, {});
 
 // ---- Recovery keys are shown as 13 groups of 4 letters and digits (Crockford base32, no I, L, O or U), 256 bits. ----
@@ -105,7 +110,7 @@ export function parseRecoveryKey(text: string): Buffer {
 }
 export const newRecoveryKey = () => randomBytes(32);
 
-export type Secret = { passphrase: string } | { recovery: string } | { keyfile: Buffer };
+export type Secret = { passphrase: string } | { recovery: string } | { keyfile: Buffer } | { prf: Buffer; credentialId: string };
 
 /** The DEK, if the secret opens any slot. Slots are tried in turn, and the passphrase's cost is only paid for a passphrase. */
 export async function openKeystore(store: Keystore, secret: Secret): Promise<Buffer> {
@@ -116,6 +121,11 @@ export async function openKeystore(store: Keystore, secret: Secret): Promise<Buf
       } catch (error) {
         if (!(error instanceof WrongSecret)) throw error;
       }
+    }
+  } else if ('prf' in secret) {
+    const key = highEntropy(secret.prf, 'passkey');
+    for (const slot of store.slots.filter((x) => x.kind === 'passkey' && x.id === secret.credentialId)) {
+      try { return unwrap(slot, key); } catch { /* next */ }
     }
   } else if ('recovery' in secret) {
     const key = highEntropy(parseRecoveryKey(secret.recovery), 'recovery');

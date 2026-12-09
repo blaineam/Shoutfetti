@@ -11,6 +11,7 @@ export interface VaultStatus {
   autolockMinutes: number;
   unlockAtStart: boolean;
   hasKeyfile: boolean;
+  passkeys: string[];
   nextDue: number | null;
 }
 
@@ -98,6 +99,32 @@ export function Protection({ status, reload }: { status: VaultStatus | null; rel
             </select>
           </label>
           <p className="muted">{t('Locking stops scheduled posts, texts and email until you unlock again.')}</p>
+          <h3>{t('Unlock with a passkey')}</h3>
+          <p className="muted">{status.passkeys.length
+            ? t('{count} passkey(s) can unlock your data with one tap. Add each passkey you use, on each device.', { count: status.passkeys.length })
+            : t('Unlock with one tap (Touch ID or your phone) instead of typing the passphrase. The passphrase and recovery key keep working.')}</p>
+          <p className="row">
+            <button disabled={busy || !window.PublicKeyCredential} onClick={() => run(async () => {
+              const bytes = (text: string) => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(text.length / 4) * 4, '=')), (c) => c.charCodeAt(0));
+              const base64url = (buf: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+              const salt = await api<{ salt: string }>('/api/vault/passkey-salt');
+              const got = await navigator.credentials.get({ publicKey: {
+                challenge: crypto.getRandomValues(new Uint8Array(32)), userVerification: 'required',
+                extensions: { prf: { eval: { first: bytes(salt.salt) } } },
+              } as PublicKeyCredentialRequestOptions }) as PublicKeyCredential | null;
+              const prf = (got?.getClientExtensionResults() as { prf?: { results?: { first?: ArrayBuffer } } } | undefined)?.prf?.results?.first;
+              if (!got || !prf) throw new Error(t('This browser or passkey cannot unlock your data. Use your passphrase instead.'));
+              await api('/api/vault/passkey', 'POST', { credentialId: got.id, prf: base64url(prf) });
+              setMessage(t('That passkey can now unlock your data.'));
+              reload();
+            })}>{t('Add a passkey for unlocking')}</button>
+            {status.passkeys.length > 0 && (
+              <button disabled={busy} onClick={() => run(async () => {
+                for (const id of status.passkeys) await api(`/api/vault/passkey/${encodeURIComponent(id)}`, 'DELETE');
+                reload();
+              })}>{t('Turn off passkey unlock')}</button>
+            )}
+          </p>
           <h3>{t('Change the passphrase')}</h3>
           <label>{t('Current passphrase')}<input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} /></label>
           <label>{t('New passphrase')}<input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} /></label>

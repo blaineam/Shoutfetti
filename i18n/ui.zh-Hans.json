@@ -2322,5 +2322,17 @@
   "Your data is encrypted. Enter your passphrase to open it. Scheduled posts and messages wait until you do.": "您的数据已加密。请输入密码短语来打开。在您输入之前，定时发布的帖子和消息会一直等待。",
   "Your data is not encrypted.": "您的数据未加密。",
   "Your data is not encrypted: anyone who copies this computer’s disk can read it.": "您的数据未加密：任何人只要复制这台电脑的磁盘，就能读取。",
-  "Your recovery key": "您的恢复密钥"
+  "Your recovery key": "您的恢复密钥",
+  "Add a passkey for unlocking": "添加用于解锁的通行密钥",
+  "No passkey is set up to unlock this. Use your passphrase.": "尚未设置用于解锁的通行密钥。请使用您的口令。",
+  "That passkey can now unlock your data.": "该通行密钥现在可以解锁您的数据。",
+  "That passkey is not registered here.": "该通行密钥未在此处注册。",
+  "This browser or passkey cannot unlock your data. Use your passphrase instead.": "此浏览器或通行密钥无法解锁您的数据。请改用您的口令。",
+  "This passkey cannot unlock your data. Use your passphrase instead.": "此通行密钥无法解锁您的数据。请改用您的口令。",
+  "Turn off passkey unlock": "关闭通行密钥解锁",
+  "Unlock with a passkey": "使用通行密钥解锁",
+  "Unlock with one tap (Touch ID or your phone) instead of typing the passphrase. The passphrase and recovery key keep working.": "轻点一下（触控 ID 或您的手机）即可解锁，无需输入口令。口令和恢复密钥仍然有效。",
+  "Unlock with passkey": "使用通行密钥解锁",
+  "Your data is encrypted. Tap your passkey to open it. Scheduled posts and messages wait until you do.": "您的数据已加密。轻点您的通行密钥即可打开。预定的帖子和消息将等待，直到您解锁。",
+  "{count} passkey(s) can unlock your data with one tap. Add each passkey you use, on each device.": "{count} 个通行密钥可以轻点一下解锁您的数据。请在每台设备上添加您使用的每个通行密钥。"
 }

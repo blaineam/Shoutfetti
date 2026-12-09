@@ -7,7 +7,7 @@ import { DB_FILE } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import {
   checkPassphrase, DEFAULT_KDF, formatRecoveryKey, type Kdf, type Keystore, keyfileSlot, KEYSTORE_FILE, MIN_PASSPHRASE, newDek, newRecoveryKey,
-  openKeystore, passphraseSlot, readKeystore, recoverySlot, type Secret, subkey, WrongSecret, writeKeystore,
+  openKeystore, passkeySlot, passphraseSlot, readKeystore, recoverySlot, type Secret, subkey, WrongSecret, writeKeystore,
 } from './keystore.ts';
 import { setFileKey } from './storage.ts';
 
@@ -172,6 +172,23 @@ export class Vault {
     const next = { ...store, ...change };
     if (next.autolockMinutes === store.autolockMinutes && next.nextDue === store.nextDue) return;
     writeKeystore(this.dataDir, next);
+  }
+
+  /** Lets this passkey open the vault. Needs the vault open, so a signed-in session on a running app is enough. */
+  addPasskey(id: string, prf: Buffer): void {
+    const store = this.store();
+    if (!store || !this.#dek) throw new UserError(msg('Shoutfetti is locked. Unlock it first.'), 423);
+    writeKeystore(this.dataDir, { ...store, slots: [...store.slots.filter((s) => !(s.kind === 'passkey' && s.id === id)), passkeySlot(id, prf, this.#dek)] });
+  }
+
+  removePasskey(id: string): void {
+    const store = this.store();
+    if (!store || !store.slots.some((s) => s.kind === 'passkey' && s.id === id)) return;
+    writeKeystore(this.dataDir, { ...store, slots: store.slots.filter((s) => !(s.kind === 'passkey' && s.id === id)) });
+  }
+
+  passkeyIds(): string[] {
+    return (this.store()?.slots ?? []).filter((s) => s.kind === 'passkey').map((s) => s.id!);
   }
 
   hasKeyfile(): boolean {

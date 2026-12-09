@@ -2322,5 +2322,17 @@
   "Your data is encrypted. Enter your passphrase to open it. Scheduled posts and messages wait until you do.": "データは暗号化されています。開くにはパスフレーズを入力してください。入力するまで、予約した投稿やメッセージは待機します。",
   "Your data is not encrypted.": "データは暗号化されていません。",
   "Your data is not encrypted: anyone who copies this computer’s disk can read it.": "データは暗号化されていません。このコンピュータのディスクをコピーした人なら誰でも読み取れます。",
-  "Your recovery key": "あなたの復旧キー"
+  "Your recovery key": "あなたの復旧キー",
+  "Add a passkey for unlocking": "ロック解除用のパスキーを追加",
+  "No passkey is set up to unlock this. Use your passphrase.": "ロック解除用のパスキーが設定されていません。パスフレーズを使用してください。",
+  "That passkey can now unlock your data.": "このパスキーでデータのロックを解除できるようになりました。",
+  "That passkey is not registered here.": "このパスキーはここに登録されていません。",
+  "This browser or passkey cannot unlock your data. Use your passphrase instead.": "このブラウザまたはパスキーではデータのロックを解除できません。代わりにパスフレーズを使用してください。",
+  "This passkey cannot unlock your data. Use your passphrase instead.": "このパスキーではデータのロックを解除できません。代わりにパスフレーズを使用してください。",
+  "Turn off passkey unlock": "パスキーによるロック解除をオフにする",
+  "Unlock with a passkey": "パスキーでロック解除",
+  "Unlock with one tap (Touch ID or your phone) instead of typing the passphrase. The passphrase and recovery key keep working.": "パスフレーズを入力する代わりに、ワンタップ（Touch IDまたはスマートフォン）でロックを解除します。パスフレーズと復旧キーも引き続き使えます。",
+  "Unlock with passkey": "パスキーでロック解除",
+  "Your data is encrypted. Tap your passkey to open it. Scheduled posts and messages wait until you do.": "データは暗号化されています。パスキーをタップして開いてください。予約投稿やメッセージは、解除するまで待機します。",
+  "{count} passkey(s) can unlock your data with one tap. Add each passkey you use, on each device.": "{count} 個のパスキーでワンタップでデータのロックを解除できます。使用するパスキーを、各デバイスで追加してください。"
 }

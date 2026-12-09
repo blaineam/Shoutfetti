@@ -2322,5 +2322,17 @@
   "Your data is encrypted. Enter your passphrase to open it. Scheduled posts and messages wait until you do.": "Tus datos están cifrados. Escribe tu frase de contraseña para abrirlos. Las publicaciones y mensajes programados esperan hasta que lo hagas.",
   "Your data is not encrypted.": "Tus datos no están cifrados.",
   "Your data is not encrypted: anyone who copies this computer’s disk can read it.": "Tus datos no están cifrados: cualquiera que copie el disco de este ordenador puede leerlos.",
-  "Your recovery key": "Tu clave de recuperación"
+  "Your recovery key": "Tu clave de recuperación",
+  "Add a passkey for unlocking": "Añadir una llave de acceso para desbloquear",
+  "No passkey is set up to unlock this. Use your passphrase.": "No hay ninguna llave de acceso configurada para desbloquear. Usa tu frase de contraseña.",
+  "That passkey can now unlock your data.": "Esa llave de acceso ya puede desbloquear tus datos.",
+  "That passkey is not registered here.": "Esa llave de acceso no está registrada aquí.",
+  "This browser or passkey cannot unlock your data. Use your passphrase instead.": "Este navegador o esta llave de acceso no puede desbloquear tus datos. Usa tu frase de contraseña.",
+  "This passkey cannot unlock your data. Use your passphrase instead.": "Esta llave de acceso no puede desbloquear tus datos. Usa tu frase de contraseña.",
+  "Turn off passkey unlock": "Desactivar el desbloqueo con llave de acceso",
+  "Unlock with a passkey": "Desbloquear con una llave de acceso",
+  "Unlock with one tap (Touch ID or your phone) instead of typing the passphrase. The passphrase and recovery key keep working.": "Desbloquea con un toque (Touch ID o tu teléfono) en lugar de escribir la frase de contraseña. La frase de contraseña y la clave de recuperación siguen funcionando.",
+  "Unlock with passkey": "Desbloquear con llave de acceso",
+  "Your data is encrypted. Tap your passkey to open it. Scheduled posts and messages wait until you do.": "Tus datos están cifrados. Toca tu llave de acceso para abrirlos. Las publicaciones y los mensajes programados esperan hasta que lo hagas.",
+  "{count} passkey(s) can unlock your data with one tap. Add each passkey you use, on each device.": "{count} llave(s) de acceso pueden desbloquear tus datos con un toque. Añade cada llave de acceso que uses, en cada dispositivo."
 }

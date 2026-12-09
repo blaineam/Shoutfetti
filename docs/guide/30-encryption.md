@@ -61,6 +61,18 @@ If waiting for you is not acceptable, you can have the secret supplied from outs
 
 Under **Settings › Data protection** you can have Shoutfetti lock after it has gone unused for a while, or press **Lock now**. Locking stops everything that reads data, so scheduled sending stops with it. The default is never.
 
+## One tap with your passkey
+
+You do not have to type the passphrase day to day. In **Settings › Data protection › Unlock with a passkey**, add the passkey you already use to sign in. After that the lock page has a single button: tap it, approve with Touch ID (or your phone), and the data opens **and** you are signed in. It works from a phone too, because passkeys sync through iCloud Keychain or Google Password Manager.
+
+- It uses the WebAuthn PRF extension: the passkey produces a secret that only it can produce, and that secret opens its own slot in `keystore.json`. Nothing that opens the data is stored. Shoutfetti sees the secret for the instant it unlocks and then forgets it.
+- Add every passkey you use, on each device. Each one opens the data on its own. Removing a passkey removes its slot.
+- Not every browser or security key supports PRF. If yours does not, the page says so and you use the passphrase. The passphrase and the recovery key never stop working, so losing every passkey costs you only a trip to the recovery key.
+- It stays unlocked while the app runs. Closing the browser or switching device does not lock it: the unlock is held by the server, not the browser. A restart or auto-lock locks it again, and one tap opens it.
+- The passkey is bound to the address it was made for. Use the same address (for example `https://shoutfetti.fort.wemiller.com`) to unlock. The tailnet address is a different origin and would need its own passkey and HTTPS.
+- **Scheduled posts need nothing more.** While unlocked the publisher keeps going with no prompts. After a reboot it waits for your tap. Posts that come due meanwhile are held as missed, and you get the notice if you set one up.
+- The tradeoff, stated plainly: a passkey is convenient because it never has to be remembered, and a stolen, unlocked phone that is signed in to Touch ID could unlock the data. That is the same exposure as signing in to the app with it today. If you want stricter, remove the passkey slots and unlock only with the passphrase.
+
 ## What is protected
 
 - The whole database: contacts, consent history, messages and inbox, chats, flyers, photos, fonts, drafts, scheduled posts, settings, the audit log, saved logins. The database file, its write-ahead log and its journal are encrypted page by page (SQLite3 Multiple Ciphers, ChaCha20-Poly1305), so searching and sorting work as before and any change to the file is detected.

@@ -2322,5 +2322,17 @@
   "Your data is encrypted. Enter your passphrase to open it. Scheduled posts and messages wait until you do.": "Vos données sont chiffrées. Saisissez votre phrase secrète pour les ouvrir. Les publications et messages programmés attendent que vous le fassiez.",
   "Your data is not encrypted.": "Vos données ne sont pas chiffrées.",
   "Your data is not encrypted: anyone who copies this computer’s disk can read it.": "Vos données ne sont pas chiffrées : toute personne qui copie le disque de cet ordinateur peut les lire.",
-  "Your recovery key": "Votre clé de récupération"
+  "Your recovery key": "Votre clé de récupération",
+  "Add a passkey for unlocking": "Ajouter une clé d’accès pour déverrouiller",
+  "No passkey is set up to unlock this. Use your passphrase.": "Aucune clé d’accès n’est configurée pour déverrouiller. Utilisez votre phrase secrète.",
+  "That passkey can now unlock your data.": "Cette clé d’accès peut maintenant déverrouiller vos données.",
+  "That passkey is not registered here.": "Cette clé d’accès n’est pas enregistrée ici.",
+  "This browser or passkey cannot unlock your data. Use your passphrase instead.": "Ce navigateur ou cette clé d’accès ne peut pas déverrouiller vos données. Utilisez plutôt votre phrase secrète.",
+  "This passkey cannot unlock your data. Use your passphrase instead.": "Cette clé d’accès ne peut pas déverrouiller vos données. Utilisez plutôt votre phrase secrète.",
+  "Turn off passkey unlock": "Désactiver le déverrouillage par clé d’accès",
+  "Unlock with a passkey": "Déverrouiller avec une clé d’accès",
+  "Unlock with one tap (Touch ID or your phone) instead of typing the passphrase. The passphrase and recovery key keep working.": "Déverrouillez d’un geste (Touch ID ou votre téléphone) au lieu de saisir la phrase secrète. La phrase secrète et la clé de récupération continuent de fonctionner.",
+  "Unlock with passkey": "Déverrouiller avec une clé d’accès",
+  "Your data is encrypted. Tap your passkey to open it. Scheduled posts and messages wait until you do.": "Vos données sont chiffrées. Touchez votre clé d’accès pour les ouvrir. Les publications et messages programmés attendent que vous le fassiez.",
+  "{count} passkey(s) can unlock your data with one tap. Add each passkey you use, on each device.": "{count} clé(s) d’accès peuvent déverrouiller vos données d’un geste. Ajoutez chaque clé d’accès que vous utilisez, sur chaque appareil."
 }

@@ -2322,5 +2322,17 @@
   "Your data is encrypted. Enter your passphrase to open it. Scheduled posts and messages wait until you do.": "Seus dados estão criptografados. Digite sua frase secreta para abri-los. Posts e mensagens agendados esperam até você fazer isso.",
   "Your data is not encrypted.": "Seus dados não estão criptografados.",
   "Your data is not encrypted: anyone who copies this computer’s disk can read it.": "Seus dados não estão criptografados: qualquer pessoa que copie o disco deste computador pode lê-los.",
-  "Your recovery key": "Sua chave de recuperação"
+  "Your recovery key": "Sua chave de recuperação",
+  "Add a passkey for unlocking": "Adicionar uma passkey para desbloquear",
+  "No passkey is set up to unlock this. Use your passphrase.": "Nenhuma passkey está configurada para desbloquear. Use sua frase secreta.",
+  "That passkey can now unlock your data.": "Essa passkey agora pode desbloquear seus dados.",
+  "That passkey is not registered here.": "Essa passkey não está registrada aqui.",
+  "This browser or passkey cannot unlock your data. Use your passphrase instead.": "Este navegador ou esta passkey não pode desbloquear seus dados. Use sua frase secreta.",
+  "This passkey cannot unlock your data. Use your passphrase instead.": "Esta passkey não pode desbloquear seus dados. Use sua frase secreta.",
+  "Turn off passkey unlock": "Desativar o desbloqueio por passkey",
+  "Unlock with a passkey": "Desbloquear com uma passkey",
+  "Unlock with one tap (Touch ID or your phone) instead of typing the passphrase. The passphrase and recovery key keep working.": "Desbloqueie com um toque (Touch ID ou seu telefone) em vez de digitar a frase secreta. A frase secreta e a chave de recuperação continuam funcionando.",
+  "Unlock with passkey": "Desbloquear com passkey",
+  "Your data is encrypted. Tap your passkey to open it. Scheduled posts and messages wait until you do.": "Seus dados estão criptografados. Toque na sua passkey para abri-los. Publicações e mensagens agendadas aguardam até você fazer isso.",
+  "{count} passkey(s) can unlock your data with one tap. Add each passkey you use, on each device.": "{count} passkey(s) podem desbloquear seus dados com um toque. Adicione cada passkey que você usa, em cada dispositivo."
 }

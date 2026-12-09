@@ -11,6 +11,7 @@ import { applyBulk, BULK_KINDS, type BulkKind, exportContacts, previewBulk, resu
 import * as campaigns from './campaigns.ts';
 import * as schedules from './schedules.ts';
 import { HOLIDAYS, holidayOn, parseRule, upcoming as upcomingTimes } from '../shared/schedule.ts';
+import { PRF_SALT } from './vault/keystore.ts';
 import type { Config } from './config.ts';
 import { consentHistory, createContact, deleteContact, editContact, getContact, listContacts, setConsent } from './contacts.ts';
 import type { DB } from './db.ts';
@@ -242,6 +243,27 @@ export function createApp(
     await vault?.removeKeyfile((await body<{ passphrase?: string }>(c)).passphrase ?? '');
     return c.json({ ok: true });
   });
+  // A passkey that can unlock the data. The browser derives a secret from the passkey (WebAuthn PRF) and sends it here over the
+  // signed-in session; it wraps the key and is then forgotten.
+  app.get('/api/vault/passkey-salt', (c) => {
+    needSession(c);
+    return c.json({ salt: PRF_SALT.toString('base64url') });
+  });
+  app.post('/api/vault/passkey', async (c) => {
+    const who = needSession(c);
+    const input = await body<{ credentialId?: string; prf?: string }>(c);
+    const prf = Buffer.from(String(input.prf ?? ''), 'base64url');
+    if (prf.length !== 32) throw new UserError(msg('This passkey cannot unlock your data. Use your passphrase instead.'));
+    if (!db.prepare('SELECT 1 FROM passkeys WHERE id = ?').get(String(input.credentialId))) throw new UserError(msg('That passkey is not registered here.'), 404);
+    vault?.addPasskey(String(input.credentialId), prf);
+    void who;
+    return c.json({ ok: true });
+  });
+  app.delete('/api/vault/passkey/:id', (c) => {
+    needSession(c);
+    vault?.removePasskey(c.req.param('id'));
+    return c.json({ ok: true });
+  });
   app.post('/api/vault/autolock', async (c) => {
     needSession(c);
     vault?.setAutolock(Number((await body<{ minutes?: number }>(c)).minutes) || 0);
@@ -250,6 +272,7 @@ export function createApp(
   app.delete('/api/passkeys/:id', (c) => {
     needSession(c);
     auth.removePasskey(db, c.req.param('id'));
+    vault?.removePasskey(c.req.param('id'));
     return c.json({ ok: true });
   });
   app.post('/api/sessions/revoke-others', (c) => {

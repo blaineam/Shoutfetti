@@ -28,6 +28,7 @@ function words(language: Language): Record<string, string> {
     skipWarning: say(msg('Without encryption, anyone who copies this computer’s disk can read your contacts, messages and files. Continue anyway?')),
     resume: say(msg('Finish protecting')),
     failed: say(msg('That did not work.')),
+    passkeyUnsupported: say(msg('This browser or passkey cannot unlock your data. Use your passphrase instead.')),
   };
 }
 
@@ -37,7 +38,7 @@ export function lockPage({ state, language, status }: { state: State; language: 
   const say = (key: string) => escape(trUi(language, key));
   const w = words(language);
   const titles: Record<string, [string, string]> = {
-    locked: [msg('Shoutfetti is locked'), msg('Your data is encrypted. Enter your passphrase to open it. Scheduled posts and messages wait until you do.')],
+    locked: [msg('Shoutfetti is locked'), status.passkeys.length ? msg('Your data is encrypted. Tap your passkey to open it. Scheduled posts and messages wait until you do.') : msg('Your data is encrypted. Enter your passphrase to open it. Scheduled posts and messages wait until you do.')],
     fresh: [msg('Protect your data'), msg('Choose a passphrase. Everything Shoutfetti stores is encrypted with a key that only this passphrase (or your recovery key) can open. It is never kept on this computer.')],
     interrupted: [msg('Protecting your data was interrupted'), msg('Enter your passphrase to finish. Nothing was lost.')],
     migrating: [msg('Protecting your data'), msg('Shoutfetti is encrypting everything it stores and checking each piece. This can take a few minutes. Leave this page open.')],
@@ -45,6 +46,7 @@ export function lockPage({ state, language, status }: { state: State; language: 
   const [title, lead] = titles[state] ?? titles.locked!;
   const overdue = status.nextDue !== null && status.nextDue <= Date.now();
   const form = state === 'locked' ? `
+    ${status.passkeys.length ? `<button type="button" id="passkey">${say(msg('Unlock with passkey'))}</button>` : ''}
     <form id="unlock" autocomplete="off">
       <label id="l-pass">${say(msg('Passphrase'))}<input type="password" id="pass" autocomplete="current-password" autofocus></label>
       <label id="l-rec" hidden>${say(msg('Recovery key'))}<input type="text" id="rec" autocomplete="off" spellcheck="false"></label>
@@ -97,6 +99,20 @@ const busy=(on)=>{const b=$('go');if(b){b.disabled=on;}};
 if(state==='locked'){
   let keyfile=null,useRec=false;
   $('toggle').onclick=(e)=>{e.preventDefault();useRec=!useRec;$('l-pass').hidden=useRec;$('l-rec').hidden=!useRec;$('toggle').textContent=useRec?W.usePassphrase:W.recoveryKey;};
+  const b64=(buf)=>{let s='';new Uint8Array(buf).forEach(x=>s+=String.fromCharCode(x));return btoa(s).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'')};
+  const unb64=(t)=>{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const s=atob(t);const a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a};
+  const pk=$('passkey');
+  const tap=async()=>{err('');pk.disabled=true;try{
+    const o=await (await fetch('/api/vault/passkey/options')).json();
+    if(!o.challenge)throw new Error(o.error||W.failed);
+    const c=await navigator.credentials.get({publicKey:{challenge:unb64(o.challenge),rpId:o.rpId,userVerification:'required',allowCredentials:o.credentialIds.map(id=>({type:'public-key',id:unb64(id)})),extensions:{prf:{eval:{first:unb64(o.salt)}}}}});
+    const prf=c.getClientExtensionResults().prf?.results?.first;
+    if(!prf)throw new Error(W.passkeyUnsupported);
+    const r=c.response;
+    await post('/api/vault/unlock',{passkey:{credentialId:c.id,prf:b64(prf),response:{id:c.id,rawId:c.id,type:'public-key',clientExtensionResults:{},response:{clientDataJSON:b64(r.clientDataJSON),authenticatorData:b64(r.authenticatorData),signature:b64(r.signature),userHandle:r.userHandle?b64(r.userHandle):undefined}}}});
+    location.reload();
+  }catch(x){if(x.name!=='NotAllowedError')err(x.message);pk.disabled=false}};
+  if(pk){pk.onclick=tap;if(window.PublicKeyCredential)tap();else pk.hidden=true;}
   $('file').onclick=(e)=>{e.preventDefault();$('keyfile').click();};
   $('keyfile').onchange=async()=>{const f=$('keyfile').files[0];if(!f)return;const buf=new Uint8Array(await f.arrayBuffer());let s='';buf.forEach(b=>s+=String.fromCharCode(b));keyfile=btoa(s);$('unlock').requestSubmit();};
   $('unlock').onsubmit=async(e)=>{e.preventDefault();err('');busy(true);try{

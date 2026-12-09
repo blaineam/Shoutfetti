@@ -31,7 +31,7 @@ import { PhoneWaker } from './texting/phone-wake.ts';
 import { makeContext } from './texting/status.ts';
 import { begin, createFresh, type Progress, run as encryptRun } from './vault/encrypt.ts';
 import { type Keys, PENDING_KEYSTORE, type Vault } from './vault/vault.ts';
-import { KEYSTORE_FILE, type Secret } from './vault/keystore.ts';
+import { KEYSTORE_FILE, PRF_SALT, type Secret } from './vault/keystore.ts';
 import { lockPage, lockScript } from './vault/lockpage.ts';
 import { type Notice } from './vault/notice.ts';
 import { setFileKey, wipeScratch } from './vault/storage.ts';
@@ -49,6 +49,8 @@ export interface VaultStatus {
   autolockMinutes: number;
   unlockAtStart: boolean;
   hasKeyfile: boolean;
+  /** Passkeys that can open the vault (credential ids, not secret). */
+  passkeys: string[];
   /** When something is waiting to be sent, so a locked screen can say so. */
   nextDue: number | null;
 }
@@ -63,6 +65,8 @@ export interface Controls {
   addKeyfile(passphrase: string): Promise<string>;
   removeKeyfile(passphrase: string): Promise<void>;
   setAutolock(minutes: number): void;
+  addPasskey(credentialId: string, prf: Buffer): void;
+  removePasskey(credentialId: string): void;
 }
 
 export interface Options {
@@ -108,6 +112,7 @@ export class Runtime {
   #lastNoticeAt = 0;
   #lastNoticeDue: number | null = null;
   #announced = false;
+  #passkeyChallenges = new Map<string, number>();
   #busy = false;
   readonly outer: Hono;
 
@@ -351,7 +356,7 @@ export class Runtime {
       state: this.state, encrypted: this.vault.mode === 'encrypted' || this.state === 'unlocked' || this.state === 'locked',
       progress: this.progress, error: this.error, autolockMinutes: store?.autolockMinutes ?? 0,
       unlockAtStart: !!(this.env.SHOUTFETTI_PASSPHRASE || this.env.SHOUTFETTI_PASSPHRASE_FILE || this.env.SHOUTFETTI_KEYFILE),
-      hasKeyfile: this.vault.hasKeyfile(), nextDue: store?.nextDue ?? null,
+      hasKeyfile: this.vault.hasKeyfile(), passkeys: this.vault.passkeyIds(), nextDue: store?.nextDue ?? null,
     };
   }
 
@@ -364,6 +369,8 @@ export class Runtime {
       newRecovery: (passphrase) => this.vault.newRecovery(passphrase),
       addKeyfile: async (passphrase) => (await this.vault.addKeyfile(passphrase)).toString('base64'),
       removeKeyfile: (passphrase) => this.vault.removeKeyfile(passphrase),
+      addPasskey: (id, prf) => this.vault.addPasskey(id, prf),
+      removePasskey: (id) => this.vault.removePasskey(id),
       setAutolock: (minutes) => this.vault.update({ autolockMinutes: Math.max(0, Math.min(1440, Math.round(minutes))) }),
     };
   }
@@ -465,9 +472,43 @@ export class Runtime {
     app.get('/healthz', (c) => (this.services ? this.services.app.fetch(c.req.raw) : c.json({ ok: true, state: this.state })));
     app.get('/api/vault/status', (c) => c.json({ ...this.status(), language: fromAcceptHeader(c.req.header('accept-language') ?? '') }));
     app.get('/api/vault/lock.js', (c) => c.body(lockScript(), 200, { 'Content-Type': 'text/javascript; charset=utf-8' }));
+    // One tap: the passkey's answer proves who it is and derives the secret that opens the vault. Once open, the same answer signs in.
+    app.get('/api/vault/passkey/options', (c) => {
+      if (this.state !== 'locked') throw new UserError(msg('Nothing is waiting to be unlocked.'), 409);
+      const ids = this.vault.passkeyIds();
+      if (!ids.length) throw new UserError(msg('No passkey is set up to unlock this. Use your passphrase.'), 404);
+      const challenge = randomBytes(32).toString('base64url');
+      this.#passkeyChallenges.set(challenge, this.clock() + 5 * 60_000);
+      for (const [key, until] of this.#passkeyChallenges) if (until < this.clock()) this.#passkeyChallenges.delete(key);
+      return c.json({ challenge, rpId: new URL(this.base.origin).hostname, credentialIds: ids, salt: PRF_SALT.toString('base64url') });
+    });
     app.post('/api/vault/unlock', async (c) => {
       sameSite(c);
-      const input = await json<{ passphrase?: string; recovery?: string; keyfile?: string }>(c);
+      const input = await json<{ passphrase?: string; recovery?: string; keyfile?: string; passkey?: { credentialId: string; prf: string; response: { response?: { clientDataJSON?: string } } } }>(c);
+      if (input.passkey) {
+        const { credentialId, prf, response } = input.passkey;
+        let challenge = '';
+        try { challenge = JSON.parse(Buffer.from(String(response?.response?.clientDataJSON), 'base64url').toString()).challenge; } catch { /* checked next */ }
+        const until = this.#passkeyChallenges.get(challenge);
+        this.#passkeyChallenges.delete(challenge);
+        if (!until || until < this.clock()) throw new UserError(msg('That took too long. Try again.'), 403);
+        const secret = Buffer.from(String(prf), 'base64url');
+        if (secret.length !== 32) throw new UserError(msg('This passkey cannot unlock your data. Use your passphrase instead.'));
+        await this.unlock({ prf: secret, credentialId: String(credentialId) });
+        // The same tap signs in. If it cannot (a passkey that was removed since), the vault is still open and sign-in is asked for.
+        const services = this.services;
+        if (services) {
+          const row = services.db.prepare('INSERT INTO challenges (id, challenge, kind, grant_hash, expires_at) VALUES (?, ?, ?, ?, ?) RETURNING id')
+            .get(randomBytes(16).toString('hex'), challenge, 'login', null, Date.now() + 60_000);
+          const answer = await services.app.fetch(new Request(new URL('/api/auth/login/verify', c.req.url), {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', origin: this.base.origin, host: c.req.header('host') ?? new URL(this.base.origin).host },
+            body: JSON.stringify({ challengeId: row!.id, response }),
+          }));
+          if (answer.ok) return answer;
+        }
+        return c.json({ ok: true, signedIn: false });
+      }
       const secret: Secret | null = input.passphrase ? { passphrase: input.passphrase }
         : input.recovery ? { recovery: input.recovery } : input.keyfile ? { keyfile: Buffer.from(input.keyfile, 'base64') } : null;
       if (!secret) throw new UserError(msg('Enter your passphrase.'));

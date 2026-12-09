@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomBytes, sign as signData } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -672,4 +672,67 @@ test('a move out of a protected install carries the real data, and a move into o
   assert.deepEqual(await readEncrypted(join(mediaDir(b), names[0]!), second.rt.vault.keys().files), picture);
   assert.deepEqual(leaks([b, SCRATCH], ['MARKERCONTACT', 'twilio-token-secret']), []);
   assert.ok(!existsSync(join(b, 'secrets.key')) && !existsSync(join(b, 'secrets.key.pending')));
+});
+
+test('a passkey opens the data with one tap: its secret opens only its own slot, a challenge works once, and a wrong secret opens nothing', async (t) => {
+  const dir = folder(t);
+  const { rt } = runtime(t, dir);
+  await rt.start();
+  await call(rt, '/api/vault/setup', { method: 'POST', json: { passphrase: PASS, code: rt.freshCode } });
+  assert.equal(rt.state, 'unlocked');
+  const prf = Buffer.alloc(32, 7);
+  rt.controls().addPasskey('cred-one', prf);
+  assert.deepEqual(rt.status().passkeys, ['cred-one']);
+  // The keystore holds only a wrapped key and the credential id: the secret is nowhere on disk.
+  assert.ok(!readFileSync(join(dir, 'keystore.json'), 'utf8').includes(prf.toString('base64')));
+
+  await rt.lock();
+  assert.equal((await call(rt, '/api/vault/passkey/options')).status, 200);
+  const tap = async (secret: Buffer, id = 'cred-one', challenge?: string) => {
+    const options = (await (await call(rt, '/api/vault/passkey/options')).json()) as { challenge: string; credentialIds: string[]; rpId: string };
+    assert.deepEqual(options.credentialIds, ['cred-one']);
+    const clientDataJSON = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge: challenge ?? options.challenge, origin: HOST })).toString('base64url');
+    return call(rt, '/api/vault/unlock', { method: 'POST', json: { passkey: { credentialId: id, prf: secret.toString('base64url'), response: { id, response: { clientDataJSON } } } } });
+  };
+  assert.equal((await tap(Buffer.alloc(32, 8))).status, 403, 'a wrong secret opens nothing');
+  assert.equal((await tap(prf, 'cred-one', 'never-issued')).status, 403, 'a challenge that was never issued is refused');
+  assert.equal((await tap(prf, 'cred-two')).status, 403, 'another credential has no slot');
+  assert.equal(rt.state, 'locked');
+  assert.equal((await tap(prf)).status, 200);
+  assert.equal(rt.state, 'unlocked');
+  assert.equal((await call(rt, '/api/auth/status')).status, 200);
+
+  // Removing the passkey removes its slot; the passphrase still works.
+  rt.controls().removePasskey('cred-one');
+  assert.deepEqual(rt.status().passkeys, []);
+  await rt.lock();
+  assert.equal((await call(rt, '/api/vault/passkey/options')).status, 404);
+  assert.equal((await call(rt, '/api/vault/unlock', { method: 'POST', json: { passphrase: PASS } })).status, 200);
+});
+
+test('one tap opens the data and signs in: a real passkey assertion is verified after the unlock', async (t) => {
+  const dir = folder(t);
+  const { rt } = runtime(t, dir);
+  await rt.start();
+  await call(rt, '/api/vault/setup', { method: 'POST', json: { passphrase: PASS, code: rt.freshCode } });
+  // A software passkey: an ES256 key, registered the way the app stores one.
+  const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const jwk = publicKey.export({ format: 'jwk' }) as { x: string; y: string };
+  const cose = Buffer.concat([Buffer.from('a50102032620012158', 'hex'), Buffer.from([0x20]), Buffer.from(jwk.x, 'base64url'), Buffer.from('225820', 'hex'), Buffer.from(jwk.y, 'base64url')]);
+  const id = Buffer.from('software-passkey').toString('base64url');
+  rt.services!.db.prepare('INSERT INTO passkeys (id, public_key, counter, transports, label, created_at) VALUES (?,?,?,?,?,?)').run(id, cose, 0, '[]', 'test', Date.now());
+  rt.controls().addPasskey(id, Buffer.alloc(32, 9));
+  await rt.lock();
+
+  const options = (await (await call(rt, '/api/vault/passkey/options')).json()) as { challenge: string; rpId: string };
+  const clientData = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge: options.challenge, origin: HOST }));
+  const authData = Buffer.concat([createHash('sha256').update(options.rpId).digest(), Buffer.from([0x05]), Buffer.from([0, 0, 0, 1])]);
+  const signature = signData('sha256', Buffer.concat([authData, createHash('sha256').update(clientData).digest()]), privateKey);
+  const answer = await call(rt, '/api/vault/unlock', { method: 'POST', json: { passkey: { credentialId: id, prf: Buffer.alloc(32, 9).toString('base64url'), response: {
+    id, rawId: id, type: 'public-key', clientExtensionResults: {},
+    response: { clientDataJSON: clientData.toString('base64url'), authenticatorData: authData.toString('base64url'), signature: signature.toString('base64url') },
+  } } } });
+  assert.equal(answer.status, 200);
+  assert.equal(rt.state, 'unlocked');
+  assert.match(answer.headers.get('set-cookie') ?? '', /shoutfetti=/, 'the same tap signs in');
 });

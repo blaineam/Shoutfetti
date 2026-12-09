@@ -2322,5 +2322,17 @@
   "Your data is encrypted. Enter your passphrase to open it. Scheduled posts and messages wait until you do.": "Ihre Daten sind verschlüsselt. Geben Sie Ihre Passphrase ein, um sie zu öffnen. Geplante Beiträge und Nachrichten warten, bis Sie das tun.",
   "Your data is not encrypted.": "Ihre Daten sind nicht verschlüsselt.",
   "Your data is not encrypted: anyone who copies this computer’s disk can read it.": "Ihre Daten sind nicht verschlüsselt: Jeder, der die Festplatte dieses Computers kopiert, kann sie lesen.",
-  "Your recovery key": "Ihr Wiederherstellungsschlüssel"
+  "Your recovery key": "Ihr Wiederherstellungsschlüssel",
+  "Add a passkey for unlocking": "Passkey zum Entsperren hinzufügen",
+  "No passkey is set up to unlock this. Use your passphrase.": "Hier ist kein Passkey zum Entsperren eingerichtet. Verwenden Sie Ihre Passphrase.",
+  "That passkey can now unlock your data.": "Dieser Passkey kann Ihre Daten jetzt entsperren.",
+  "That passkey is not registered here.": "Dieser Passkey ist hier nicht registriert.",
+  "This browser or passkey cannot unlock your data. Use your passphrase instead.": "Dieser Browser oder Passkey kann Ihre Daten nicht entsperren. Verwenden Sie stattdessen Ihre Passphrase.",
+  "This passkey cannot unlock your data. Use your passphrase instead.": "Dieser Passkey kann Ihre Daten nicht entsperren. Verwenden Sie stattdessen Ihre Passphrase.",
+  "Turn off passkey unlock": "Entsperren per Passkey ausschalten",
+  "Unlock with a passkey": "Mit einem Passkey entsperren",
+  "Unlock with one tap (Touch ID or your phone) instead of typing the passphrase. The passphrase and recovery key keep working.": "Entsperren Sie mit einem Fingertipp (Touch ID oder Ihr Telefon), statt die Passphrase einzutippen. Passphrase und Wiederherstellungsschlüssel funktionieren weiterhin.",
+  "Unlock with passkey": "Mit Passkey entsperren",
+  "Your data is encrypted. Tap your passkey to open it. Scheduled posts and messages wait until you do.": "Ihre Daten sind verschlüsselt. Tippen Sie auf Ihren Passkey, um sie zu öffnen. Geplante Beiträge und Nachrichten warten, bis Sie es tun.",
+  "{count} passkey(s) can unlock your data with one tap. Add each passkey you use, on each device.": "{count} Passkey(s) können Ihre Daten mit einem Fingertipp entsperren. Fügen Sie jeden Passkey hinzu, den Sie verwenden, auf jedem Gerät."
 }

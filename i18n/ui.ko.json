@@ -2322,5 +2322,17 @@
   "Your data is encrypted. Enter your passphrase to open it. Scheduled posts and messages wait until you do.": "데이터가 암호화되어 있습니다. 열려면 암호 문구를 입력하세요. 입력하기 전까지 예약된 게시물과 메시지는 대기합니다.",
   "Your data is not encrypted.": "데이터가 암호화되어 있지 않습니다.",
   "Your data is not encrypted: anyone who copies this computer’s disk can read it.": "데이터가 암호화되어 있지 않습니다. 이 컴퓨터의 디스크를 복사하는 누구나 읽을 수 있습니다.",
-  "Your recovery key": "내 복구 키"
+  "Your recovery key": "내 복구 키",
+  "Add a passkey for unlocking": "잠금 해제용 패스키 추가",
+  "No passkey is set up to unlock this. Use your passphrase.": "잠금 해제용 패스키가 설정되어 있지 않습니다. 암호 문구를 사용하세요.",
+  "That passkey can now unlock your data.": "이제 이 패스키로 데이터 잠금을 해제할 수 있습니다.",
+  "That passkey is not registered here.": "이 패스키는 여기에 등록되어 있지 않습니다.",
+  "This browser or passkey cannot unlock your data. Use your passphrase instead.": "이 브라우저 또는 패스키로는 데이터 잠금을 해제할 수 없습니다. 대신 암호 문구를 사용하세요.",
+  "This passkey cannot unlock your data. Use your passphrase instead.": "이 패스키로는 데이터 잠금을 해제할 수 없습니다. 대신 암호 문구를 사용하세요.",
+  "Turn off passkey unlock": "패스키 잠금 해제 끄기",
+  "Unlock with a passkey": "패스키로 잠금 해제",
+  "Unlock with one tap (Touch ID or your phone) instead of typing the passphrase. The passphrase and recovery key keep working.": "암호 문구를 입력하는 대신 한 번의 탭(Touch ID 또는 휴대폰)으로 잠금을 해제하세요. 암호 문구와 복구 키도 계속 사용할 수 있습니다.",
+  "Unlock with passkey": "패스키로 잠금 해제",
+  "Your data is encrypted. Tap your passkey to open it. Scheduled posts and messages wait until you do.": "데이터가 암호화되어 있습니다. 패스키를 탭하여 여세요. 예약된 게시물과 메시지는 잠금을 해제할 때까지 대기합니다.",
+  "{count} passkey(s) can unlock your data with one tap. Add each passkey you use, on each device.": "{count}개의 패스키로 한 번의 탭으로 데이터 잠금을 해제할 수 있습니다. 사용하는 패스키를 각 기기에서 추가하세요."
 }

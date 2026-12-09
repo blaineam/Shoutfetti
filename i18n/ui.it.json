@@ -2322,5 +2322,17 @@
   "Your data is encrypted. Enter your passphrase to open it. Scheduled posts and messages wait until you do.": "I tuoi dati sono cifrati. Inserisci la tua passphrase per aprirli. I post e i messaggi programmati attendono finché non lo fai.",
   "Your data is not encrypted.": "I tuoi dati non sono cifrati.",
   "Your data is not encrypted: anyone who copies this computer’s disk can read it.": "I tuoi dati non sono cifrati: chiunque copi il disco di questo computer può leggerli.",
-  "Your recovery key": "La tua chiave di recupero"
+  "Your recovery key": "La tua chiave di recupero",
+  "Add a passkey for unlocking": "Aggiungi una passkey per sbloccare",
+  "No passkey is set up to unlock this. Use your passphrase.": "Nessuna passkey è configurata per sbloccare. Usa la tua passphrase.",
+  "That passkey can now unlock your data.": "Questa passkey ora può sbloccare i tuoi dati.",
+  "That passkey is not registered here.": "Questa passkey non è registrata qui.",
+  "This browser or passkey cannot unlock your data. Use your passphrase instead.": "Questo browser o questa passkey non può sbloccare i tuoi dati. Usa invece la tua passphrase.",
+  "This passkey cannot unlock your data. Use your passphrase instead.": "Questa passkey non può sbloccare i tuoi dati. Usa invece la tua passphrase.",
+  "Turn off passkey unlock": "Disattiva lo sblocco con passkey",
+  "Unlock with a passkey": "Sblocca con una passkey",
+  "Unlock with one tap (Touch ID or your phone) instead of typing the passphrase. The passphrase and recovery key keep working.": "Sblocca con un tocco (Touch ID o il telefono) invece di digitare la passphrase. La passphrase e la chiave di recupero continuano a funzionare.",
+  "Unlock with passkey": "Sblocca con passkey",
+  "Your data is encrypted. Tap your passkey to open it. Scheduled posts and messages wait until you do.": "I tuoi dati sono cifrati. Tocca la tua passkey per aprirli. I post e i messaggi programmati aspettano finché non lo fai.",
+  "{count} passkey(s) can unlock your data with one tap. Add each passkey you use, on each device.": "{count} passkey possono sbloccare i tuoi dati con un tocco. Aggiungi ogni passkey che usi, su ogni dispositivo."
 }
