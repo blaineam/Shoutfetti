@@ -97,7 +97,7 @@ passkey and then through logging in to each of your services. It keeps running i
 (Mac) or tray (Windows) when you close the window, can start when you sign in to your computer, and
 updates itself. Your data stays in your computer's own app-data folder. Nothing is sent anywhere
 for statistics. A post that comes due while the computer is off or asleep shows as **Missed**, and
-one press moves it to the next open time.
+one press moves it to the next open time. **Used the Terminal install before?** The app moves it in by itself the first time it opens.
 
 All about it, including which sign-in return address to register at each network, what is
 signed and what is not, and how it is kept safe: **[Desktop app](docs/DESKTOP.md)**.

@@ -17,5 +17,11 @@
   "update_body": "Shoutfetti {version} se descargó y se usará la próxima vez que abras la app.",
   "update_off": "Las actualizaciones no están configuradas en esta compilación.",
   "crashed_title": "Shoutfetti se detuvo",
-  "crashed_body": "El servidor de Shoutfetti se detuvo de forma inesperada y se reinició. Si sigue ocurriendo, mira la carpeta de registros."
+  "crashed_body": "El servidor de Shoutfetti se detuvo de forma inesperada y se reinició. Si sigue ocurriendo, mira la carpeta de registros.",
+  "imported_title": "Tu Shoutfetti anterior se ha traspasado",
+  "imported_body": "Todo lo de tu instalación de Terminal está ahora en esta app y el servicio anterior en segundo plano se desactivó. {passkey}",
+  "import_blocked_title": "Shoutfetti aún no pudo hacerse cargo",
+  "import_blocked_body": "Tu Shoutfetti anterior sigue en marcha. Ciérralo con “npm run stop” y abre esta app de nuevo. No se cambió nada.",
+  "passkey_reset": "Tu llave de acceso era de otra dirección, así que crea una nueva al iniciar sesión.",
+  "passkey_kept": "Tu llave de acceso sigue funcionando."
 }

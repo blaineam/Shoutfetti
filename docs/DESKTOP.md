@@ -13,6 +13,16 @@ computer. This is the main way to use Shoutfetti. A server, a NAS or Docker is t
 If a release is not signed yet, your computer warns you the first time: on a Mac, right-click the app and choose Open; on Windows,
 choose More info, then Run anyway. Each download has its checksum in `SHA256SUMS.txt` on the release page.
 
+## Moving from a Terminal install
+
+If you ran Shoutfetti the older way (`npm start`, data in `~/.shoutfetti`), **the app takes over by itself the first time it opens**:
+
+1. It switches off the old background service (and its tunnel service) so two copies never post the same thing. If that copy cannot be stopped, the app changes nothing, tells you, and tries again the next time it opens. Quit the old one with `npm run stop`.
+2. It copies your data (database, keys, backups, pictures, Cloudflare Worker settings) into the app's own folder. The old folder is left as it was, with a `MOVED-TO-DESKTOP.txt` note. Delete it when you are happy.
+3. A passkey belongs to the address it was made for. If your old one was for a real domain, it cannot be used at `localhost`, so you create a new passkey the first time you sign in (everything else stays). A passkey made for `localhost` keeps working.
+
+Your public pages stay wherever they were: on a Cloudflare Worker they carry on, and a tunnel that pointed at the old copy has nothing to reach now. Another data folder is not found by itself: set `SHOUTFETTI_LEGACY_DATA` to it before the first launch.
+
 ## What runs on your computer
 
 Shoutfetti starts a small server **on your computer only** (`127.0.0.1`, port **47821**, the next free port if that one is taken) and
@@ -142,5 +152,6 @@ Keep the updater's private key somewhere safe: lose it and installed apps can no
 library the app carries before signing the app, with Hardened Runtime and the entitlements in `desktop/src-tauri/entitlements.plist`
 (JIT for Node, library loading for sharp, and the camera).
 
-**How well this is tested.** See the task notes for the release in the repository's changelog; the installers have been built and launched on
-macOS Apple silicon. Windows is built and its server and shell tests run by the workflow on a Windows runner, and has not been run on a real Windows desktop.
+**How well this is tested.** The macOS app was built and launched on Apple silicon: it starts its server, answers only its own window, keeps
+its data across quit and relaunch, and stops its server on Quit. Passkeys inside the macOS window, notarization, auto-update and a real Windows
+desktop have **not** been tried. Windows is built, and its server and shell tests run, by the workflow on a Windows runner.

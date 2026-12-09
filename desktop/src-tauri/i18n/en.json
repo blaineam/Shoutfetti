@@ -17,5 +17,11 @@
   "update_body": "Shoutfetti {version} was downloaded and will be used the next time you open the app.",
   "update_off": "Updates are not set up in this build.",
   "crashed_title": "Shoutfetti stopped",
-  "crashed_body": "Shoutfetti’s server stopped unexpectedly and was started again. If this keeps happening, see the log folder."
+  "crashed_body": "Shoutfetti’s server stopped unexpectedly and was started again. If this keeps happening, see the log folder.",
+  "imported_title": "Your earlier Shoutfetti was moved in",
+  "imported_body": "Everything from your Terminal install is now in this app, and the old background service was switched off. {passkey}",
+  "import_blocked_title": "Shoutfetti could not take over yet",
+  "import_blocked_body": "Your earlier Shoutfetti is still running. Quit it with “npm run stop”, then open this app again. Nothing was changed.",
+  "passkey_reset": "Your passkey was for another address, so create a new one when you sign in.",
+  "passkey_kept": "Your passkey still works."
 }

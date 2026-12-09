@@ -17,5 +17,11 @@
   "update_body": "已下载 Shoutfetti {version}，下次打开应用时将使用。",
   "update_off": "此版本未设置更新。",
   "crashed_title": "Shoutfetti 已停止",
-  "crashed_body": "Shoutfetti 的服务器意外停止并已重新启动。如果反复出现，请查看日志文件夹。"
+  "crashed_body": "Shoutfetti 的服务器意外停止并已重新启动。如果反复出现，请查看日志文件夹。",
+  "imported_title": "已接管您之前的 Shoutfetti",
+  "imported_body": "您终端安装中的全部内容现已在此应用中，旧的后台服务已关闭。{passkey}",
+  "import_blocked_title": "Shoutfetti 暂时无法接管",
+  "import_blocked_body": "您之前的 Shoutfetti 仍在运行。请用“npm run stop”退出它，然后重新打开此应用。未做任何更改。",
+  "passkey_reset": "您的通行密钥属于另一个地址，请在登录时创建新的。",
+  "passkey_kept": "您的通行密钥仍然可用。"
 }

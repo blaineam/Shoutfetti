@@ -30,6 +30,8 @@
   from ten minutes before a post is due until five minutes after, and notifications for missed posts and a locked app. Single
   instance, `shoutfetti://` links that only bring the window forward, links open in the default browser, clean Quit, crash and server logs
   in the app-data folder, no telemetry. Menus and notifications in all nine languages.
+- **Takes over a Terminal install by itself**: on first launch it stops the old background service, copies `~/.shoutfetti` into the app's
+  folder (leaving the old one with a note), and, if the old passkey was for another address, asks for a new one at first sign-in.
 - **Updates and releases**: Tauri updater with signed manifests on GitHub Releases. The `desktop` workflow builds both installers on a
   tag, attaches them with `SHA256SUMS.txt` and `latest.json` to a draft release, and signs and notarizes only when its secrets exist.
 

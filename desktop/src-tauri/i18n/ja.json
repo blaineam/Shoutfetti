@@ -17,5 +17,11 @@
   "update_body": "Shoutfetti {version} をダウンロードしました。次にアプリを開くときに使われます。",
   "update_off": "このビルドではアップデートは設定されていません。",
   "crashed_title": "Shoutfettiが停止しました",
-  "crashed_body": "Shoutfettiのサーバーが予期せず停止し、再起動しました。繰り返す場合はログフォルダを確認してください。"
+  "crashed_body": "Shoutfettiのサーバーが予期せず停止し、再起動しました。繰り返す場合はログフォルダを確認してください。",
+  "imported_title": "以前のShoutfettiを引き継ぎました",
+  "imported_body": "ターミナル版のデータはすべてこのアプリに移り、以前のバックグラウンドサービスは停止しました。{passkey}",
+  "import_blocked_title": "Shoutfettiはまだ引き継げません",
+  "import_blocked_body": "以前のShoutfettiがまだ動作しています。「npm run stop」で終了してから、このアプリをもう一度開いてください。何も変更されていません。",
+  "passkey_reset": "パスキーは別のアドレス用だったため、サインイン時に新しく作成してください。",
+  "passkey_kept": "パスキーはそのまま使えます。"
 }

@@ -17,5 +17,11 @@
   "update_body": "Shoutfetti {version} a été téléchargé et sera utilisé à la prochaine ouverture de l’app.",
   "update_off": "Les mises à jour ne sont pas configurées dans cette version.",
   "crashed_title": "Shoutfetti s’est arrêté",
-  "crashed_body": "Le serveur de Shoutfetti s’est arrêté de façon inattendue et a été relancé. Si cela se répète, consultez le dossier des journaux."
+  "crashed_body": "Le serveur de Shoutfetti s’est arrêté de façon inattendue et a été relancé. Si cela se répète, consultez le dossier des journaux.",
+  "imported_title": "Votre ancien Shoutfetti a été repris",
+  "imported_body": "Tout ce qui était dans votre installation Terminal est maintenant dans cette app, et l’ancien service en arrière-plan a été désactivé. {passkey}",
+  "import_blocked_title": "Shoutfetti n’a pas encore pu reprendre",
+  "import_blocked_body": "Votre ancien Shoutfetti tourne encore. Arrêtez-le avec « npm run stop », puis rouvrez cette app. Rien n’a été modifié.",
+  "passkey_reset": "Votre clé d’accès était liée à une autre adresse : créez-en une nouvelle à la connexion.",
+  "passkey_kept": "Votre clé d’accès fonctionne toujours."
 }

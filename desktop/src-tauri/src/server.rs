@@ -199,6 +199,11 @@ fn show(app: &AppHandle, state: &App) {
 /// Starts the server, shows it, and starts it again if it stops by itself.
 pub fn supervise(app: AppHandle, state: Arc<App>) {
     std::thread::spawn(move || {
+        if take_over_earlier_install(&app, &state) {
+            // Starting now would make an empty copy and hide the earlier data, so it waits for the next launch.
+            fail(&app);
+            return;
+        }
         let child_slot: Arc<Mutex<Option<u32>>> = Arc::new(Mutex::new(None));
         let mut quick_failures = 0;
         let mut first = true;
@@ -258,6 +263,41 @@ pub fn supervise(app: AppHandle, state: Arc<App>) {
             std::thread::sleep(Duration::from_secs(1 + quick_failures as u64 * 2));
         }
     });
+}
+
+/// If a Terminal install of Shoutfetti left data behind, it is copied in (and its background service switched off) before the first start.
+fn take_over_earlier_install(app: &AppHandle, state: &Arc<App>) -> bool {
+    let Ok(resources) = app.path().resource_dir().map(|r| r.join("app")) else { return false };
+    let output = Command::new(node_path())
+        .args(["--disable-warning=ExperimentalWarning", "src/server/desktop-import.ts"])
+        .current_dir(&resources)
+        .env("PATH", std::env::var("PATH").unwrap_or_default())
+        .env("HOME", std::env::var("HOME").unwrap_or_default())
+        .env("USERPROFILE", std::env::var("USERPROFILE").unwrap_or_default())
+        .env("SystemRoot", std::env::var("SystemRoot").unwrap_or_default())
+        .env("SHOUTFETTI_DATA", &state.data_dir)
+        .stdin(Stdio::null())
+        .output();
+    let Ok(output) = output else { return false };
+    for line in String::from_utf8_lossy(&output.stderr).lines() {
+        append("shell.log", &format!("{} import: {line}", stamp()));
+    }
+    let last = String::from_utf8_lossy(&output.stdout).lines().last().unwrap_or("").to_string();
+    let Ok(result) = serde_json::from_str::<serde_json::Value>(&last) else { return false };
+    use tauri_plugin_notification::NotificationExt;
+    let w = &state.words;
+    match result["state"].as_str() {
+        Some("imported") => {
+            let passkey = w.get(if result["passkeysReset"].as_bool() == Some(true) { "passkey_reset" } else { "passkey_kept" }, &[]);
+            let _ = app.notification().builder().title(w.get("imported_title", &[])).body(w.get("imported_body", &[("passkey", &passkey)])).show();
+        }
+        Some("blocked") => {
+            let _ = app.notification().builder().title(w.get("import_blocked_title", &[])).body(w.get("import_blocked_body", &[])).show();
+            return true;
+        }
+        _ => {}
+    }
+    false
 }
 
 static CHILD: Mutex<Option<Child>> = Mutex::new(None);

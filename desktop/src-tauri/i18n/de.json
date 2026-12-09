@@ -17,5 +17,11 @@
   "update_body": "Shoutfetti {version} wurde geladen und wird beim nächsten Öffnen der App verwendet.",
   "update_off": "Updates sind in diesem Build nicht eingerichtet.",
   "crashed_title": "Shoutfetti wurde angehalten",
-  "crashed_body": "Der Server von Shoutfetti wurde unerwartet beendet und neu gestartet. Wenn das öfter passiert, sehen Sie im Protokollordner nach."
+  "crashed_body": "Der Server von Shoutfetti wurde unerwartet beendet und neu gestartet. Wenn das öfter passiert, sehen Sie im Protokollordner nach.",
+  "imported_title": "Ihr früheres Shoutfetti wurde übernommen",
+  "imported_body": "Alles aus Ihrer Terminal-Installation ist jetzt in dieser App, und der alte Hintergrunddienst wurde abgeschaltet. {passkey}",
+  "import_blocked_title": "Shoutfetti konnte noch nichts übernehmen",
+  "import_blocked_body": "Ihr früheres Shoutfetti läuft noch. Beenden Sie es mit „npm run stop“ und öffnen Sie diese App erneut. Es wurde nichts geändert.",
+  "passkey_reset": "Ihr Passkey gehörte zu einer anderen Adresse. Erstellen Sie bei der Anmeldung einen neuen.",
+  "passkey_kept": "Ihr Passkey funktioniert weiterhin."
 }

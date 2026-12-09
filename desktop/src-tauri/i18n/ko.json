@@ -17,5 +17,11 @@
   "update_body": "Shoutfetti {version}을(를) 다운로드했으며 다음에 앱을 열 때 사용됩니다.",
   "update_off": "이 빌드에는 업데이트가 설정되어 있지 않습니다.",
   "crashed_title": "Shoutfetti가 중지되었습니다",
-  "crashed_body": "Shoutfetti 서버가 예기치 않게 중지되어 다시 시작되었습니다. 계속되면 로그 폴더를 확인하세요."
+  "crashed_body": "Shoutfetti 서버가 예기치 않게 중지되어 다시 시작되었습니다. 계속되면 로그 폴더를 확인하세요.",
+  "imported_title": "이전 Shoutfetti를 가져왔습니다",
+  "imported_body": "터미널 설치의 모든 내용이 이 앱으로 옮겨졌고 이전 백그라운드 서비스는 꺼졌습니다. {passkey}",
+  "import_blocked_title": "Shoutfetti가 아직 이어받지 못했습니다",
+  "import_blocked_body": "이전 Shoutfetti가 아직 실행 중입니다. “npm run stop”으로 종료한 뒤 이 앱을 다시 여세요. 변경된 것은 없습니다.",
+  "passkey_reset": "패스키가 다른 주소용이었으므로 로그인할 때 새로 만드세요.",
+  "passkey_kept": "패스키는 그대로 사용할 수 있습니다."
 }

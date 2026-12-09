@@ -434,8 +434,12 @@ pub fn run() {
 
     app.run(|handle, event| match event {
         RunEvent::ExitRequested { api, code, .. } => {
+            // Quit from the Dock, the menu bar or the system: stop the server cleanly first, then leave.
             if code.is_none() {
                 api.prevent_exit();
+                if let Some(state) = handle.try_state::<Shared>() {
+                    quit(handle, &state);
+                }
             }
         }
         #[cfg(target_os = "macos")]
