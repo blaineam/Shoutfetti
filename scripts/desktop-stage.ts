@@ -5,7 +5,7 @@
 // native library next to its package. Node's single-executable bundles cannot carry that library, and rewriting the server to a
 // bundler's runtime would put the reliable path (the same Node the Docker image uses) at risk. The cost is about 100 MB.
 import { createHash } from 'node:crypto';
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 
@@ -67,6 +67,14 @@ async function app(): Promise<void> {
   cpSync(join(root, 'web', 'dist'), join(dir, 'web', 'dist'), { recursive: true });
   // Only what the server needs, built for this system. The server's own source finds the web app at ../../web/dist.
   run('npm', ['ci', '--omit=dev', '--no-audit', '--no-fund'], dir, { ...process.env, npm_config_cache: join(stage, '.npm-cache') });
+  // The database package ships a native library for every system. Only this system's is carried: the others are dead weight, and the
+  // Linux AppImage tool refuses the musl ones (it cannot find their libc).
+  const prebuilds = join(dir, 'node_modules', 'better-sqlite3-multiple-ciphers', 'prebuilds');
+  if (existsSync(prebuilds)) {
+    const keep = `${process.platform}-${arch}.node`;
+    for (const file of readdirSync(prebuilds)) if (file.endsWith('.node') && file !== keep) rmSync(join(prebuilds, file));
+    if (!existsSync(join(prebuilds, keep))) throw new Error(`The database package has no library for ${keep}.`);
+  }
   // A packaged app is one version at a time; the tests, docs and maps are not carried.
   rmSync(join(dir, 'package-lock.json'), { force: true });
 }
