@@ -112,6 +112,10 @@ jobs:
         working-directory: desktop
         shell: bash
         run: |
+          # A secret that is not set arrives as an empty variable, and the bundler takes an empty one for a real one.
+          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD; do
+            [ -z "${!v}" ] && unset "$v"
+          done
           CONFIG='{}'
           if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$TAURI_UPDATER_PUBKEY" ]; then
             CONFIG=$(node -e 'console.log(JSON.stringify({bundle:{createUpdaterArtifacts:true},plugins:{updater:{pubkey:process.env.TAURI_UPDATER_PUBKEY}}}))')
@@ -121,7 +125,7 @@ jobs:
           fi
           case "$RUNNER_OS" in macOS) BUNDLES=app,dmg ;; Linux) BUNDLES=appimage,deb,rpm ;; *) BUNDLES=nsis,msi ;; esac
           export NO_STRIP=true APPIMAGE_EXTRACT_AND_RUN=1
-          cargo tauri build --bundles "$BUNDLES" --config "$CONFIG"
+          cargo tauri build --verbose --bundles "$BUNDLES" --config "$CONFIG"
 
       - name: Launch the installed app without a screen, and check it serves the UI
         if: runner.os == 'Linux'
