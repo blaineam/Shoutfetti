@@ -11,6 +11,8 @@ export async function startFakeX() {
   const calls: Array<{ method: string; path: string; fields: Record<string, string>; json: any; files: Array<{ name: string; size: number }>; auth: string }> = [];
   const faults: XFault[] = [];
   const state = {
+    /** Who the next sign-in is: the default user, or another account. */
+    user: FAKE_X.user as { id: string; username: string; name: string },
     /** The challenge each code was issued with, so the verifier can be checked. */
     codes: new Map<string, string>(),
     /** The access tokens that work, and the refresh tokens that work. */
@@ -95,7 +97,7 @@ export async function startFakeX() {
     }
 
     if (!auth.startsWith('Bearer ') || !state.access.has(auth.slice(7))) return send(401, { title: 'Unauthorized' });
-    if (url.pathname === '/2/users/me') return send(200, { data: FAKE_X.user });
+    if (url.pathname === '/2/users/me') return send(200, { data: state.user });
     if (url.pathname === '/2/media/upload' && request.method === 'POST') {
       const id = `m${++counter}`;
       state.media.set(id, { bytes: files[0]?.size ?? 0, appended: 0, category: fields.media_category ?? '', processing: 0 });

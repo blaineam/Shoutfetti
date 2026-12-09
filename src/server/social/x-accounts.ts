@@ -7,6 +7,7 @@ import type { Config } from '../config.ts';
 import { audit, type DB } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import type { SecretBox } from '../secrets.ts';
+import { accountsOf, holdPostsFor, pickAccount, updateAccount, upsertAccount } from './multi.ts';
 import { read, write } from './settings.ts';
 import { SocialError } from './smartpost.ts';
 import { pkce, X, type XTokens } from './x.ts';
@@ -34,19 +35,21 @@ export const xClient = (config: Config): X => (config.xApi === 'https://api.x.co
 export const xRedirectUri = (config: Config) => `${config.origin}/api/social/x/callback`;
 
 const app = (db: DB) => read<App | null>(db, 'xApp', null);
-export const xAccount = (db: DB) => read<Account | null>(db, 'xAccount', null);
+export const xAccounts = (db: DB) => accountsOf<Account>(db, 'xAccount');
+/** One account by id, or the first. */
+export const xAccount = (db: DB, id?: number) => pickAccount(xAccounts(db), id);
 
 /** What the rest of the app sees: never a token. */
-export const xAsAccounts = (db: DB): SocialAccount[] => {
-  const a = xAccount(db);
-  return a ? [{ id: a.id, source: 'x', name: `@${a.username}`, accountType: 'X', platform: 'x', canPublish: !a.needsReactivation, needsReactivation: a.needsReactivation }] : [];
-};
+export const xAsAccounts = (db: DB): SocialAccount[] =>
+  xAccounts(db).map((a) => ({ id: a.id, source: 'x', name: `@${a.username}`, accountType: 'X', platform: 'x', canPublish: !a.needsReactivation, needsReactivation: a.needsReactivation }));
 
 export function xStatus(db: DB, config: Config) {
   const saved = app(db);
-  const account = xAccount(db);
+  const list = xAccounts(db);
+  const account = list[0];
   return {
-    appSaved: Boolean(saved), clientId: saved?.clientId ?? '', connected: Boolean(account), username: account?.username ?? '',
+    appSaved: Boolean(saved), clientId: saved?.clientId ?? '', connected: list.length > 0, username: account?.username ?? '',
+    accounts: list.map((a) => ({ id: a.id, name: `@${a.username}` })),
     redirectUri: xRedirectUri(config), problem: read(db, 'xProblem', ''),
   };
 }
@@ -86,12 +89,13 @@ export async function finishXLogin(db: DB, box: SecretBox, config: Config, code:
   if (!saved) throw new UserError(msg('Enter your X app’s details first.'), 409);
   if (!/^[\x21-\x7e]{4,1000}$/.test(code)) throw new UserError(msg('X did not send a sign-in code.'), 400);
   const x = xClient(config);
+  let me: { id: string; username: string };
   try {
     const tokens = await x.token(saved.clientId, box.open(saved.sealedSecret), {
       grant_type: 'authorization_code', code, redirect_uri: xRedirectUri(config), code_verifier: pending.verifier,
     }, at);
-    const me = await x.me(tokens.access);
-    write(db, 'xAccount', {
+    me = await x.me(tokens.access);
+    upsertAccount<Account>(db, 'xAccount', {
       id: DIRECT_BASE * 2 + Number(BigInt(me.id.replace(/\D/g, '') || '0') % 900_000_000_000n), userId: me.id, username: me.username,
       sealedAccess: box.seal(tokens.access), sealedRefresh: box.seal(tokens.refresh), expiresAt: tokens.expiresAt, needsReactivation: false,
     } satisfies Account);
@@ -100,43 +104,39 @@ export async function finishXLogin(db: DB, box: SecretBox, config: Config, code:
   }
   write(db, 'xProblem', '');
   audit(db, actor, 'social.x.connect');
-  return xAccount(db)!.username;
+  return me.username;
 }
 
 /**
  * A working access token. Renewing gives a new refresh token and ends the old one, so the new one is saved before anything
  * else happens. Throws a SocialError of the 'auth' kind when X no longer accepts the sign-in.
  */
-export async function xToken(db: DB, box: SecretBox, config: Config, at: number): Promise<{ token: string; userId: string; username: string }> {
-  const account = xAccount(db);
+export async function xToken(db: DB, box: SecretBox, config: Config, at: number, accountId?: number): Promise<{ token: string; userId: string; username: string }> {
+  const account = xAccount(db, accountId);
   const saved = app(db);
   if (!account || !saved) throw new SocialError(msg('This account is no longer connected.'), 'rejected');
   if (account.expiresAt - at > RENEW_BEFORE_MS) return { token: box.open(account.sealedAccess), userId: account.userId, username: account.username };
   const tokens: XTokens = await xClient(config).token(saved.clientId, box.open(saved.sealedSecret), {
     grant_type: 'refresh_token', refresh_token: box.open(account.sealedRefresh),
   }, at);
-  write(db, 'xAccount', { ...account, sealedAccess: box.seal(tokens.access), sealedRefresh: box.seal(tokens.refresh), expiresAt: tokens.expiresAt });
+  updateAccount<Account>(db, 'xAccount', account.id, (a) => ({ ...a, sealedAccess: box.seal(tokens.access), sealedRefresh: box.seal(tokens.refresh), expiresAt: tokens.expiresAt }));
   return { token: tokens.access, userId: account.userId, username: account.username };
 }
 
-export function markXReconnect(db: DB): void {
-  const account = xAccount(db);
+export function markXReconnect(db: DB, accountId?: number): void {
+  const account = xAccount(db, accountId);
   if (account && !account.needsReactivation) {
-    write(db, 'xAccount', { ...account, needsReactivation: true });
+    updateAccount<Account>(db, 'xAccount', account.id, (a) => ({ ...a, needsReactivation: true }));
     write(db, 'xProblem', msg('X no longer accepts this sign-in. Connect X again.'));
   }
 }
 
-export function disconnectX(db: DB, actor: string): void {
-  const id = xAccount(db)?.id;
-  db.prepare("DELETE FROM social WHERE key IN ('xApp','xAccount','xState','xProblem')").run();
-  // Anything waiting here for X is held, so nothing is posted later without a fresh yes.
-  if (id) {
-    for (const post of db.prepare("SELECT id, destinations FROM social_posts WHERE source = 'direct' AND state IN ('queued','uploading')").all()) {
-      if ((JSON.parse(String(post.destinations)) as Array<{ accountId: number }>).some((d) => d.accountId === id)) {
-        db.prepare("UPDATE social_posts SET state = 'held', note = ? WHERE id = ?").run(msg('X was disconnected.'), post.id as number);
-      }
-    }
-  }
+/** One account when `accountId` is given (the app's keys stay), otherwise everything about X. */
+export function disconnectX(db: DB, actor: string, accountId?: number): void {
+  const all = xAccounts(db);
+  const gone = accountId === undefined ? all.map((a) => a.id) : all.filter((a) => a.id === accountId).map((a) => a.id);
+  if (accountId === undefined) db.prepare("DELETE FROM social WHERE key IN ('xApp','xAccount','xAccounts','xState','xProblem')").run();
+  else write(db, 'xAccounts', all.filter((a) => a.id !== accountId));
+  holdPostsFor(db, gone, msg('X was disconnected.'));
   audit(db, actor, 'social.x.disconnect');
 }

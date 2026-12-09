@@ -11,6 +11,8 @@ export async function startFakeYoutube() {
   const calls: Array<{ method: string; path: string; fields: Record<string, string>; json: any; headers: Record<string, string> }> = [];
   const faults: YtFault[] = [];
   const state = {
+    /** Which channel the sign-in belongs to. */
+    channel: FAKE_YT.channel as { id: string; title: string },
     now: Date.now(),
     codes: new Map<string, string>(),
     access: new Set<string>(),
@@ -88,7 +90,7 @@ export async function startFakeYoutube() {
 
     const auth = String(request.headers.authorization ?? '');
     if (!auth.startsWith('Bearer ') || !state.access.has(auth.slice(7))) return fail(401, 'authError', 'Invalid Credentials');
-    if (url.pathname === '/youtube/v3/channels') return send(200, { items: [{ id: FAKE_YT.channel.id, snippet: { title: FAKE_YT.channel.title } }] });
+    if (url.pathname === '/youtube/v3/channels') return send(200, { items: [{ id: state.channel.id, snippet: { title: state.channel.title } }] });
 
     if (url.pathname === '/upload/youtube/v3/videos' && request.method === 'POST') {
       const session = `s${++counter}`;

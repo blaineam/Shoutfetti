@@ -45,6 +45,10 @@ Until your app is approved, TikTok only lets a few **test users** use it. Add yo
 
 In Shoutfetti, under **TikTok, directly**, enter the **client key** and **client secret**. Tick which permissions your app has: **drafts**, **direct**, or both. Only tick what TikTok has approved, or the login will fail. Press **Save app details**, then **Log in with TikTok**, and allow what it asks.
 
+### More than one TikTok account
+
+The app is shared. Log in to the other TikTok account in your browser, come back to Shoutfetti, and press **Add another account**. Each account appears by name when you choose where to post, and has its own **Disconnect**. Logging in to one that is already connected reconnects it. In TikTok's sandbox, only accounts you added as testers can connect.
+
 ## Step 4: Post
 
 Open **New post**, pick your TikTok account, add **one video**, and write the caption. Under the account, choose **How to post it**.
@@ -63,7 +67,7 @@ Review and schedule as for any post. **Switch posting on** under **Social, then 
 ## If something does not work
 
 - **"TikTok has not audited this app."** A direct post needs the audit, and a private TikTok account. Choose **Only me**, or send it to drafts, or use SmartPost for TikTok.
-- **"TikTok no longer accepts this sign-in."** The login lasts a day and is renewed by itself, and the renewal lasts a year. If it fails, you removed the app's access or its permissions changed. Press **Connect again with TikTok**.
+- **"TikTok no longer accepts this sign-in."** The login lasts a day and is renewed by itself, and the renewal lasts a year. If it fails, you removed the app's access or its permissions changed. Press **Add another account** and log in to the same one again.
 - **"TikTok does not offer that choice of who can watch."** Your account does not allow that choice right now. Pick another.
 - **The login page shows an error about scope.** You ticked a permission your app has not been given. Untick it, save, and log in again.
 - **"TikTok says this account has posted too much."** Try again tomorrow.

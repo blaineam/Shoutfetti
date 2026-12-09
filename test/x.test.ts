@@ -17,7 +17,7 @@ import { applyPosts, cancelPost, cleanDraft, getPost, planPosts } from '../src/s
 import { Publisher } from '../src/server/social/publisher.ts';
 import { checkPost } from '../src/server/social/rules.ts';
 import { accounts, setSocialLive, socialStatus } from '../src/server/social/settings.ts';
-import { disconnectX, finishXLogin, saveXApp, startXLogin, xAccount } from '../src/server/social/x-accounts.ts';
+import { disconnectX, finishXLogin, saveXApp, startXLogin, xAccount, xStatus } from '../src/server/social/x-accounts.ts';
 import type { SocialDraft } from '../src/shared/social.ts';
 
 const MINUTE = 60_000;
@@ -212,4 +212,41 @@ test('the app’s details are checked, the secret is kept when blank, and only a
   const response = await call('GET', '/api/social/x/callback?code=c&state=forged');
   assert.equal(response.status, 200);
   assert.match(socialStatus(w.db, w.config).x.problem, /too old or was not started/);
+});
+
+test('a second X account can be added, posts go out as the one chosen, and each disconnects on its own', async (t) => {
+  const w = await world(t);
+  w.x.state.user = { id: '777', username: 'second_account', name: 'Second' };
+  await w.login('second-code');
+  const list = accounts(w.db).filter((a) => a.platform === 'x');
+  assert.deepEqual(list.map((a) => a.name), ['@fernbakery', '@second_account']);
+  assert.notEqual(list[0]!.id, list[1]!.id);
+  assert.equal(xStatus(w.db, w.config).accounts.length, 2);
+  // Signing in to one that is already here reconnects it, it does not add a second copy.
+  await w.login('again-code');
+  assert.equal(accounts(w.db).filter((a) => a.platform === 'x').length, 2);
+  // A post to the second account is made with the second account's sign-in.
+  const at = w.clock() + 2 * HOUR;
+  w.schedule(w.draft({ scheduledAt: at, destinations: [{ accountId: list[1]!.id }] }));
+  await w.settle(3);
+  w.set(at + 1000);
+  await w.settle(4);
+  assert.equal(w.x.state.tweets.length, 1);
+  assert.equal(getPost(w.db, 1).results[0]!.accountId, list[1]!.id);
+  assert.match(getPost(w.db, 1).results[0]!.url, /second_account/);
+  // Disconnecting one keeps the other and the app's keys.
+  disconnectX(w.db, 't', list[1]!.id);
+  assert.deepEqual(accounts(w.db).filter((a) => a.platform === 'x').map((a) => a.name), ['@fernbakery']);
+  assert.equal(xStatus(w.db, w.config).appSaved, true);
+  disconnectX(w.db, 't');
+  assert.equal(accounts(w.db).filter((a) => a.platform === 'x').length, 0);
+});
+
+test('an account saved by the first version, one under one key, is still there', async (t) => {
+  const w = await world(t, { live: false });
+  const only = w.db.prepare("SELECT value FROM social WHERE key = 'xAccounts'").get()!;
+  w.db.prepare("DELETE FROM social WHERE key = 'xAccounts'").run();
+  w.db.prepare("INSERT INTO social (key, value) VALUES ('xAccount', ?)").run(JSON.stringify(JSON.parse(String(only.value))[0]));
+  assert.deepEqual(accounts(w.db).filter((a) => a.platform === 'x').map((a) => a.name), ['@fernbakery']);
+  assert.equal(w.db.prepare("SELECT 1 FROM social WHERE key = 'xAccount'").get(), undefined, 'moved to the new place');
 });

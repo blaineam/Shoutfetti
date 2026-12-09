@@ -284,3 +284,23 @@ test('only a signed-in passkey session may change the app or sign in, and the wa
   assert.equal((await call('GET', '/api/social/youtube/callback?code=c&state=forged')).status, 200);
   assert.match(socialStatus(w.db, w.config).youtube.problem, /too old or was not started/);
 });
+
+test('a second channel can be added, the video goes to the one chosen, and each disconnects on its own', async (t) => {
+  const w = await world(t);
+  w.yt.state.channel = { id: 'UCsecondchan02', title: 'Second Channel' };
+  await w.login('second-code');
+  const list = accounts(w.db).filter((a) => a.platform === 'youtube');
+  assert.deepEqual(list.map((a) => a.name), ['Fern Bakery', 'Second Channel']);
+  assert.equal(youtubeStatus(w.db, w.config).accounts.length, 2);
+  const video = await w.tall();
+  const at = w.clock() + 2 * HOUR;
+  w.schedule(w.draft({ media: [video.id], scheduledAt: at, destinations: [{ accountId: list[1]!.id, youTubeTitle: 'Second', youTubeMadeForKids: false }] }));
+  await w.settle(2);
+  w.set(at + 1000);
+  await w.settle(4, 31_000);
+  assert.equal(getPost(w.db, 1).state, 'published');
+  assert.equal(getPost(w.db, 1).results[0]!.accountId, list[1]!.id);
+  disconnectYoutube(w.db, 't', list[1]!.id);
+  assert.deepEqual(accounts(w.db).filter((a) => a.platform === 'youtube').map((a) => a.name), ['Fern Bakery']);
+  assert.equal(youtubeStatus(w.db, w.config).appSaved, true);
+});

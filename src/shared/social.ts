@@ -189,11 +189,11 @@ export interface SocialStatus {
     instagram: { appSaved: boolean; appId: string; connected: number; redirectUri: string; problem: string };
   };
   /** X (Twitter), connected straight to X. Each post costs money, billed by X. */
-  x: { appSaved: boolean; clientId: string; connected: boolean; username: string; redirectUri: string; problem: string };
+  x: { accounts: Array<{ id: number; name: string }>; appSaved: boolean; clientId: string; connected: boolean; username: string; redirectUri: string; problem: string };
   /** Haven, through an agent running as one of the owner's own Haven devices. Each circle is an account. */
   haven: { connected: boolean; url: string; device: string; circles: number; problem: string };
   /** TikTok, connected straight to TikTok. Until TikTok audits the app, direct posts can only be private. */
-  tiktok: { appSaved: boolean; clientKey: string; direct: boolean; drafts: boolean; connected: boolean; name: string; redirectUri: string; problem: string; canDirect: boolean; canDraft: boolean };
+  tiktok: { accounts: Array<{ id: number; name: string }>; appSaved: boolean; clientKey: string; direct: boolean; drafts: boolean; connected: boolean; name: string; redirectUri: string; problem: string; canDirect: boolean; canDraft: boolean };
   /** YouTube, connected straight to Google. Uploads stay private until Google has audited the app. */
-  youtube: { appSaved: boolean; clientId: string; connected: boolean; channel: string; redirectUri: string; problem: string; audited: boolean };
+  youtube: { accounts: Array<{ id: number; name: string }>; appSaved: boolean; clientId: string; connected: boolean; channel: string; redirectUri: string; problem: string; audited: boolean };
 }

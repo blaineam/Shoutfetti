@@ -37,17 +37,18 @@ export function YouTubeConnect({ status, reload }: { status: SocialStatus; reloa
           <button type="button" className="primary" disabled={busy || !youtube.appSaved} onClick={() => void act(async () => {
             const { url } = await api<{ url: string }>('/api/social/youtube/login', 'POST', {});
             location.assign(url);
-          })}>{youtube.connected ? t('Connect again with Google') : t('Log in with Google')}</button>
+          })}>{youtube.connected ? t('Add another account') : t('Log in with Google')}</button>
         </p>
       </form>
-      {youtube.connected && (
-        <p className="row">
-          <span className="muted">{t('Connected to {channel}.', { channel: youtube.channel })}</span>
+      {youtube.accounts.map((a) => (
+        <p className="row" key={a.id}>
+          <span className="muted">{t('Connected to {channel}.', { channel: a.name })}</span>
           <button className="danger" disabled={busy} onClick={() => {
-            if (confirm(t('Disconnect YouTube? Posts waiting here are held. Videos already uploaded stay scheduled on YouTube.'))) void act(() => api('/api/social/youtube', 'DELETE'));
+            if (confirm(t('Disconnect YouTube? Posts waiting here are held. Videos already uploaded stay scheduled on YouTube.'))) void act(() => api(`/api/social/youtube?account=${a.id}`, 'DELETE'));
           }}>{t('Disconnect')}</button>
         </p>
-      )}
+      ))}
+      <p className="muted">{t('To add another {platform} account, switch to it in {platform} first, then press Add another account. Signing in to one that is already here just reconnects it.', { platform: 'Google' })}</p>
     </div>
   );
 }

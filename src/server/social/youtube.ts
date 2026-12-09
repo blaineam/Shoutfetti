@@ -70,7 +70,7 @@ export class YouTube {
       response_type: 'code', client_id: clientId, redirect_uri: redirectUri, scope: YOUTUBE_SCOPES, state,
       code_challenge: challenge, code_challenge_method: 'S256',
       // Offline access, and the consent screen every time, so Google sends a refresh token.
-      access_type: 'offline', prompt: 'consent',
+      access_type: 'offline', prompt: 'consent select_account',
     }).toString();
     return url.toString();
   }

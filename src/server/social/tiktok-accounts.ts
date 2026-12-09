@@ -6,6 +6,7 @@ import type { Config } from '../config.ts';
 import { audit, type DB } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import type { SecretBox } from '../secrets.ts';
+import { accountsOf, holdPostsFor, pickAccount, updateAccount, upsertAccount } from './multi.ts';
 import { read, write } from './settings.ts';
 import { SocialError } from './smartpost.ts';
 import { TikTok } from './tiktok.ts';
@@ -37,17 +38,19 @@ export const tiktokClient = (config: Config): TikTok =>
 export const tiktokRedirectUri = (config: Config) => `${config.origin}/api/social/tiktok/callback`;
 
 const app = (db: DB) => read<App | null>(db, 'tiktokApp', null);
-export const tiktokAccount = (db: DB) => read<Account | null>(db, 'tiktokAccount', null);
+export const tiktokAccounts = (db: DB) => accountsOf<Account>(db, 'tiktokAccount');
+/** One account by id, or the first. */
+export const tiktokAccount = (db: DB, id?: number) => pickAccount(tiktokAccounts(db), id);
 
-export const tiktokAsAccounts = (db: DB): SocialAccount[] => {
-  const a = tiktokAccount(db);
-  return a ? [{ id: a.id, source: 'tiktok', name: a.name, accountType: 'TikTok', platform: 'tiktok', canPublish: !a.needsReactivation, needsReactivation: a.needsReactivation }] : [];
-};
+export const tiktokAsAccounts = (db: DB): SocialAccount[] =>
+  tiktokAccounts(db).map((a) => ({ id: a.id, source: 'tiktok', name: a.name, accountType: 'TikTok', platform: 'tiktok', canPublish: !a.needsReactivation, needsReactivation: a.needsReactivation }));
 
 export function tiktokStatus(db: DB, config: Config) {
   const saved = app(db);
-  const account = tiktokAccount(db);
+  const list = tiktokAccounts(db);
+  const account = list[0];
   return {
+    accounts: list.map((a) => ({ id: a.id, name: a.name })),
     appSaved: Boolean(saved), clientKey: saved?.clientKey ?? '', direct: saved?.direct ?? false, drafts: saved?.drafts ?? true,
     connected: Boolean(account), name: account?.name ?? '', redirectUri: tiktokRedirectUri(config), problem: read(db, 'tiktokProblem', ''),
     /** What the sign-in was actually given, which may be less than was asked for. */
@@ -91,11 +94,12 @@ export async function finishTiktokLogin(db: DB, box: SecretBox, config: Config, 
   if (!saved) throw new UserError(msg('Enter your TikTok app’s details first.'), 409);
   if (!/^[\x21-\x7e]{4,2000}$/.test(code)) throw new UserError(msg('TikTok did not send a sign-in code.'), 400);
   const tiktok = tiktokClient(config);
+  let me: { openId: string; name: string };
   try {
     const tokens = await tiktok.token(saved.clientKey, box.open(saved.sealedSecret), { grant_type: 'authorization_code', code, redirect_uri: tiktokRedirectUri(config) }, at);
-    const me = await tiktok.me(tokens.access);
+    me = await tiktok.me(tokens.access);
     const digest = createHash('sha256').update(me.openId).digest();
-    write(db, 'tiktokAccount', {
+    upsertAccount<Account>(db, 'tiktokAccount', {
       id: DIRECT_BASE * 4 + Number(digest.readUIntBE(0, 6) % 900_000_000_000), openId: me.openId, name: me.name,
       sealedAccess: box.seal(tokens.access), sealedRefresh: box.seal(tokens.refresh), expiresAt: tokens.expiresAt, scope: tokens.scope, needsReactivation: false,
     } satisfies Account);
@@ -104,37 +108,34 @@ export async function finishTiktokLogin(db: DB, box: SecretBox, config: Config, 
   }
   write(db, 'tiktokProblem', '');
   audit(db, actor, 'social.tiktok.connect');
-  return tiktokAccount(db)!.name;
+  return me.name;
 }
 
 /** A working access token. Renewing gives a new refresh token, which is saved before anything else happens. */
-export async function tiktokToken(db: DB, box: SecretBox, config: Config, at: number): Promise<string> {
-  const account = tiktokAccount(db);
+export async function tiktokToken(db: DB, box: SecretBox, config: Config, at: number, accountId?: number): Promise<string> {
+  const account = tiktokAccount(db, accountId);
   const saved = app(db);
   if (!account || !saved) throw new SocialError(msg('This account is no longer connected.'), 'rejected');
   if (account.expiresAt - at > RENEW_BEFORE_MS) return box.open(account.sealedAccess);
   const tokens = await tiktokClient(config).token(saved.clientKey, box.open(saved.sealedSecret), { grant_type: 'refresh_token', refresh_token: box.open(account.sealedRefresh) }, at);
-  write(db, 'tiktokAccount', { ...account, sealedAccess: box.seal(tokens.access), sealedRefresh: box.seal(tokens.refresh), expiresAt: tokens.expiresAt, scope: tokens.scope || account.scope });
+  updateAccount<Account>(db, 'tiktokAccount', account.id, (a) => ({ ...a, sealedAccess: box.seal(tokens.access), sealedRefresh: box.seal(tokens.refresh), expiresAt: tokens.expiresAt, scope: tokens.scope || a.scope }));
   return tokens.access;
 }
 
-export function markTiktokReconnect(db: DB): void {
-  const account = tiktokAccount(db);
+export function markTiktokReconnect(db: DB, accountId?: number): void {
+  const account = tiktokAccount(db, accountId);
   if (account && !account.needsReactivation) {
-    write(db, 'tiktokAccount', { ...account, needsReactivation: true });
+    updateAccount<Account>(db, 'tiktokAccount', account.id, (a) => ({ ...a, needsReactivation: true }));
     write(db, 'tiktokProblem', msg('TikTok no longer accepts this sign-in. Connect TikTok again.'));
   }
 }
 
-export function disconnectTiktok(db: DB, actor: string): void {
-  const id = tiktokAccount(db)?.id;
-  db.prepare("DELETE FROM social WHERE key IN ('tiktokApp','tiktokAccount','tiktokState','tiktokProblem')").run();
-  if (id) {
-    for (const post of db.prepare("SELECT id, destinations FROM social_posts WHERE source = 'direct' AND state IN ('queued','uploading')").all()) {
-      if ((JSON.parse(String(post.destinations)) as Array<{ accountId: number }>).some((d) => d.accountId === id)) {
-        db.prepare("UPDATE social_posts SET state = 'held', note = ? WHERE id = ?").run(msg('TikTok was disconnected.'), post.id as number);
-      }
-    }
-  }
+/** One account when `accountId` is given (the app's keys stay), otherwise everything about TikTok. */
+export function disconnectTiktok(db: DB, actor: string, accountId?: number): void {
+  const all = tiktokAccounts(db);
+  const gone = accountId === undefined ? all.map((a) => a.id) : all.filter((a) => a.id === accountId).map((a) => a.id);
+  if (accountId === undefined) db.prepare("DELETE FROM social WHERE key IN ('tiktokApp','tiktokAccount','tiktokAccounts','tiktokState','tiktokProblem')").run();
+  else write(db, 'tiktokAccounts', all.filter((a) => a.id !== accountId));
+  holdPostsFor(db, gone, msg('TikTok was disconnected.'));
   audit(db, actor, 'social.tiktok.disconnect');
 }

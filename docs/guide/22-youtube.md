@@ -51,6 +51,10 @@ Choose this if you want your own connection to YouTube and are willing to apply 
 
 In Shoutfetti, under **YouTube, directly**, enter the **Google client ID** and **Google client secret**, press **Save app details**, then **Log in with Google**. Choose your Google account and the channel, and allow what it asks. If Google warns the app is unverified, choose **Advanced**, then continue. You come back to Shoutfetti and your channel appears under **Your accounts**, marked **direct**.
 
+### More than one channel
+
+The Google app is shared, so you do not make another. Press **Add another account**, and in Google's account list choose the other Google account (or the other channel you manage). Each channel appears by its name when you choose where to post, and has its own **Disconnect**. If your channels live under one Google account, the sign-in lists them for you to pick. Signing in to one that is already connected reconnects it.
+
 ## Step 4: Ask Google for the audit
 
 Without this, videos stay private. Search for **YouTube API Services audit and quota extension form**, and fill it in as a small business posting its own videos with its own app. Say how you use the API: to upload your own business's videos on a schedule. Google replies by email.
@@ -73,7 +77,7 @@ Open **New post**, pick your channel, and add **one video**. Fill in the **video
 ## If something does not work
 
 - **"YouTube kept the video private."** Google has not audited your project. See Step 4, or use SmartPost for YouTube.
-- **"Google no longer accepts this sign-in."** The app was still in Testing, so the sign-in ended after 7 days, or you removed its access. Switch the app to In production, then press **Connect again with Google**.
+- **"Google no longer accepts this sign-in."** The app was still in Testing, so the sign-in ended after 7 days, or you removed its access. Switch the app to In production, then press **Add another account** and sign in to the same one again.
 - **"This Google account has no YouTube channel."** Make a channel on YouTube first.
 - **The daily limit.** Shoutfetti waits and tries again later. Asking Google for a higher limit is part of the audit form.
 - **A Short is not shown as a Short.** It must be square or tall, and 3 minutes or less. Check it in YouTube Studio.

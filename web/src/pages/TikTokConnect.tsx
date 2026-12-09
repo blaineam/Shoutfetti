@@ -36,17 +36,18 @@ export function TikTokConnect({ status, reload }: { status: SocialStatus; reload
           <button type="button" className="primary" disabled={busy || !tiktok.appSaved} onClick={() => void act(async () => {
             const { url } = await api<{ url: string }>('/api/social/tiktok/login', 'POST', {});
             location.assign(url);
-          })}>{tiktok.connected ? t('Connect again with TikTok') : t('Log in with TikTok')}</button>
+          })}>{tiktok.connected ? t('Add another account') : t('Log in with TikTok')}</button>
         </p>
       </form>
-      {tiktok.connected && (
-        <p className="row">
-          <span className="muted">{t('Connected as {name}.', { name: tiktok.name })}</span>
+      {tiktok.accounts.map((a) => (
+        <p className="row" key={a.id}>
+          <span className="muted">{t('Connected as {name}.', { name: a.name })}</span>
           <button className="danger" disabled={busy} onClick={() => {
-            if (confirm(t('Disconnect TikTok? Posts waiting here are held.'))) void act(() => api('/api/social/tiktok', 'DELETE'));
+            if (confirm(t('Disconnect TikTok? Posts waiting here are held.'))) void act(() => api(`/api/social/tiktok?account=${a.id}`, 'DELETE'));
           }}>{t('Disconnect')}</button>
         </p>
-      )}
+      ))}
+      <p className="muted">{t('To add another {platform} account, switch to it in {platform} first, then press Add another account. Signing in to one that is already here just reconnects it.', { platform: 'TikTok' })}</p>
     </div>
   );
 }

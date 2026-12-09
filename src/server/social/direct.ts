@@ -165,11 +165,11 @@ export class DirectPublisher {
     }
     try {
       if (account.platform === 'x') {
-        await this.#x(row, await xToken(db, box, config, now));
+        await this.#x(row, await xToken(db, box, config, now, accountId));
         return;
       }
       if (account.platform === 'youtube') {
-        await this.#youtube(row, await youtubeToken(db, box, config, now));
+        await this.#youtube(row, await youtubeToken(db, box, config, now, accountId));
         return;
       }
       if (account.platform === 'haven') {
@@ -177,7 +177,7 @@ export class DirectPublisher {
         return;
       }
       if (account.platform === 'tiktok') {
-        await this.#tiktok(row, await tiktokToken(db, box, config, now));
+        await this.#tiktok(row, await tiktokToken(db, box, config, now, accountId));
         return;
       }
       const found = await accountToken(db, box, config, accountId, now);
@@ -198,9 +198,9 @@ export class DirectPublisher {
     if (!current || current.state === 'published' || current.state === 'failed') return;
     if (error.outcome === 'auth') {
       const platform = accounts(db).find((a) => a.id === accountId)?.platform;
-      if (platform === 'x') markXReconnect(db);
-      else if (platform === 'youtube') markYoutubeReconnect(db);
-      else if (platform === 'tiktok') markTiktokReconnect(db);
+      if (platform === 'x') markXReconnect(db, accountId);
+      else if (platform === 'youtube') markYoutubeReconnect(db, accountId);
+      else if (platform === 'tiktok') markTiktokReconnect(db, accountId);
       else if (platform === 'haven') markHavenReconnect(db);
       else markReconnect(db, accountId);
       return this.#fail(post, accountId, error.message);

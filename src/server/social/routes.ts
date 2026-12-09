@@ -188,7 +188,7 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
     return backTo(c, back);
   });
   app.delete('/api/social/x', (c) => {
-    disconnectX(db, needSession(c).actor);
+    disconnectX(db, needSession(c).actor, Number(c.req.query('account')) || undefined);
     return c.json(status());
   });
 
@@ -217,7 +217,7 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
     return backTo(c, back);
   });
   app.delete('/api/social/youtube', (c) => {
-    disconnectYoutube(db, needSession(c).actor);
+    disconnectYoutube(db, needSession(c).actor, Number(c.req.query('account')) || undefined);
     return c.json(status());
   });
 
@@ -246,7 +246,7 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
     return backTo(c, back);
   });
   app.delete('/api/social/tiktok', (c) => {
-    disconnectTiktok(db, needSession(c).actor);
+    disconnectTiktok(db, needSession(c).actor, Number(c.req.query('account')) || undefined);
     return c.json(status());
   });
 

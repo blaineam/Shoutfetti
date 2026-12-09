@@ -34,17 +34,18 @@ export function XConnect({ status, reload }: { status: SocialStatus; reload: () 
           <button type="button" className="primary" disabled={busy || !x.appSaved} onClick={() => void act(async () => {
             const { url } = await api<{ url: string }>('/api/social/x/login', 'POST', {});
             location.assign(url);
-          })}>{x.connected ? t('Connect again with X') : t('Log in with X')}</button>
+          })}>{x.connected ? t('Add another account') : t('Log in with X')}</button>
         </p>
       </form>
-      {x.connected && (
-        <p className="row">
-          <span className="muted">{t('Connected as @{username}.', { username: x.username })}</span>
+      {x.accounts.map((a) => (
+        <p className="row" key={a.id}>
+          <span className="muted">{t('Connected as @{username}.', { username: a.name.replace(/^@/, '') })}</span>
           <button className="danger" disabled={busy} onClick={() => {
-            if (confirm(t('Disconnect X? Posts waiting here are held.'))) void act(() => api('/api/social/x', 'DELETE'));
+            if (confirm(t('Disconnect X? Posts waiting here are held.'))) void act(() => api(`/api/social/x?account=${a.id}`, 'DELETE'));
           }}>{t('Disconnect')}</button>
         </p>
-      )}
+      ))}
+      <p className="muted">{t('To add another {platform} account, switch to it in {platform} first, then press Add another account. Signing in to one that is already here just reconnects it.', { platform: 'X' })}</p>
     </div>
   );
 }

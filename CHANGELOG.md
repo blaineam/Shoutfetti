@@ -6,6 +6,11 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 (one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
 been run against the real Twilio or an email provider.
 
+### More than one account on X, YouTube and TikTok
+- **New (owner's request, 2026-12-08):** connect several accounts on each platform, like Facebook and Instagram already allowed. The developer app's keys are shared, so nothing new is set up: on the connection page press **Add another account** and sign in as the other one. Each account is listed by name, picked by name when posting, and disconnects on its own without touching the others or the app's keys. Signing in to one that is already connected reconnects it instead of adding a copy.
+- **Safe for what is already saved:** the single account saved by earlier versions is moved to the new list the first time it is read. A sign-in that stops working marks only that account for reconnecting, and posts to one account never use another's sign-in. YouTube's Google sign-in now opens its account chooser.
+- Guides for X, YouTube and TikTok explain adding another account. Two phrases, nine languages. Tests for X and YouTube (add, post as the chosen one, reconnect, disconnect one) and for the old single-account format.
+
 ### Move every post out of SmartPost
 - **Added (owner's request, 2026-12-08):** a card under **Accounts**, and `/api/social/move`, that moves everything scheduled in SmartPost into the accounts connected directly, so SmartPost is no longer needed. Three steps, none automatic: **check** (reads SmartPost, copies the files, matches each account, runs the usual checks; nothing scheduled or cancelled), **schedule** (exactly the list that was looked at, by digest), and **cancel in SmartPost** (only posts whose copy is scheduled here; irreversible, so it asks).
 - Handles both posts made in SmartPost itself and the ones Shoutfetti sent there, which keep all their own settings. A PNG for Instagram becomes a JPEG; a missing YouTube title is made from the first sentence and the app's name; a tall video of 3 minutes or less becomes a Short; made-for-kids defaults to No and says so. Posts that cannot move say why and stay in SmartPost. The X charge (1.5 cents, 20 with a link) is totalled first. Looking again never copies a post twice.
