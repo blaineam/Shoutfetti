@@ -14,7 +14,7 @@ import type { SecretBox } from '../secrets.ts';
 import { addSocialMedia, deleteSocialMedia, getSocialMedia, listSocialMedia, mediaDir } from './media.ts';
 import { cancelOutside, outsideFile, outsidePosts, prepareEdit } from './outside.ts';
 import * as posts from './posts.ts';
-import { disconnectMeta, finishLogin, metaClient, saveMetaApp, startLogin, directAccounts, directToken, markReconnect } from './meta-accounts.ts';
+import { checkInstagram, directAccounts, directToken, disconnectInstagram, disconnectMeta, finishInstagramLogin, finishLogin, markReconnect, metaClient, saveInstagramApp, saveMetaApp, startInstagramLogin, startLogin } from './meta-accounts.ts';
 import { connectHaven, disconnectHaven, refreshHaven } from './haven-accounts.ts';
 import { disconnectTiktok, finishTiktokLogin, saveTiktokApp, startTiktokLogin } from './tiktok-accounts.ts';
 import { disconnectYoutube, finishYoutubeLogin, saveYoutubeApp, startYoutubeLogin } from './youtube-accounts.ts';
@@ -125,6 +125,40 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
   });
   app.delete('/api/social/meta', (c) => {
     disconnectMeta(db, needSession(c).actor);
+    return c.json(status());
+  });
+
+  // Instagram, signed in to directly with an Instagram app of the owner's own. No Facebook Page is needed.
+  app.put('/api/social/instagram/app', async (c) => {
+    const who = needSession(c);
+    saveInstagramApp(db, box, await body(c), who.actor);
+    return c.json(status());
+  });
+  app.post('/api/social/instagram/login', (c) => {
+    needSession(c);
+    return c.json({ url: startInstagramLogin(db, config, clock()) });
+  });
+  // Like the Facebook way back: protected by the single-use state, because no sign-in cookie comes with it.
+  app.get('/api/social/instagram/callback', async (c) => {
+    const back = `${config.origin}/#/social/connection`;
+    if (c.req.query('error')) {
+      write(db, 'metaIgProblem', msg('Instagram did not give permission, so nothing was connected.'));
+      return backTo(c, back);
+    }
+    try {
+      await finishInstagramLogin(db, box, config, String(c.req.query('code') ?? ''), String(c.req.query('state') ?? ''), clock(), 'instagram');
+    } catch (error) {
+      write(db, 'metaIgProblem', (error as Error).message);
+    }
+    return backTo(c, back);
+  });
+  app.post('/api/social/instagram/check', async (c) => {
+    need(c, 'edit');
+    await checkInstagram(db, box, config, clock());
+    return c.json(status());
+  });
+  app.delete('/api/social/instagram', (c) => {
+    disconnectInstagram(db, needSession(c).actor);
     return c.json(status());
   });
 

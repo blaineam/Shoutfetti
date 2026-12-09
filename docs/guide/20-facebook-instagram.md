@@ -60,6 +60,24 @@ If you are not the person who made the app, add yourself first: in the Meta app,
 
 Because only you and the people you gave roles use the app, Meta should not need to review it. If Meta asks for a review or for business verification, stop and tell us what it asked for.
 
+## Instagram without a Facebook Page
+
+The steps above find an Instagram account only through a Facebook Page it is linked to. If your Instagram professional account has no Page, or you would rather not link one, sign in to Instagram directly. It is the same kind of sign-in SmartPost uses.
+
+This uses the **Instagram** product of the same Meta app, which has its own app ID and secret (they are not the Meta app's).
+
+1. In your Meta app, open **Instagram**, then **API setup with Instagram login**. Copy the **Instagram app ID** and show and copy the **Instagram app secret**.
+2. On the same screen, under **Set up Instagram business login**, add the address Shoutfetti shows in **Social, then Connection, then Instagram, directly** as a **Valid OAuth redirect URI**. It ends in `/api/social/instagram/callback`. It must match exactly. Save.
+3. While the Meta app is in Development mode, the Instagram account must be a **tester**. In the Meta app open **App roles, then Roles**, add the Instagram account as an **Instagram Tester**, then accept the invitation in the Instagram app (Settings, then Website permissions, then Tester invitations).
+4. In Shoutfetti, under **Instagram, directly**, enter the app ID and secret, press **Save app details**, then **Log in with Instagram**, and allow what it asks.
+
+The account shows up under **Your accounts**, marked **direct**, and posts the same way as one found through a Page: pictures, several pictures, video as a Reel, and Stories.
+
+- **It lasts 60 days and renews itself.** Shoutfetti renews the sign-in when it has two weeks left, each time it posts or when you press **Check again**. If Shoutfetti is off for the whole 60 days, press **Connect again with Instagram**.
+- If the same account is also reachable through a Page, the direct sign-in is the one used, and it is listed once.
+- **Disconnect** under Instagram removes only this sign-in. The Facebook connection above stays, and the other way round.
+- Not tried against a real Meta app yet: Instagram Login's screens and answers were written from Meta's documentation. If one differs, trust the screen, and tell us.
+
 ## Step 6: Post
 
 Open **New post**. Under **Where to post**, pick your Facebook Page and Instagram account. Write the words, add a picture or video, choose a time, and press **Review and schedule**.

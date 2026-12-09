@@ -2,6 +2,7 @@
 // Written from Meta's documentation, and tried only against a stand-in so far.
 //   https://developers.facebook.com/docs/pages-api/posts
 //   https://developers.facebook.com/docs/instagram-platform/content-publishing
+//   https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login
 import { openAsBlob } from 'node:fs';
 import { msg } from '../../shared/i18n/core.ts';
 import { SocialError } from './smartpost.ts';
@@ -17,6 +18,15 @@ export interface MetaPage {
   /** A Page's own token. It does not expire when it came from a long-lived sign-in. */
   token: string;
   instagram: { id: string; username: string } | null;
+}
+
+/** An Instagram account signed in to directly ("Instagram Login"): no Facebook Page is involved. */
+export interface InstagramLogin {
+  id: string;
+  username: string;
+  token: string;
+  /** When the token stops working unless it is refreshed, in milliseconds. */
+  expiresAt: number;
 }
 
 /** What Meta's error numbers mean: refused, busy for now, a sign-in problem, or unclear. */
@@ -44,10 +54,19 @@ export class Meta {
   /** Instagram's resumable upload address, used for Reels. */
   uploadBase: string;
 
-  constructor(base = 'https://graph.facebook.com', videoBase = 'https://graph-video.facebook.com', uploadBase = 'https://rupload.facebook.com') {
+  /** Where people say yes to Instagram Login, and where its first code is exchanged. */
+  loginBase: string;
+  tokenBase: string;
+
+  constructor(
+    base = 'https://graph.facebook.com', videoBase = 'https://graph-video.facebook.com', uploadBase = 'https://rupload.facebook.com',
+    loginBase = 'https://www.instagram.com', tokenBase = 'https://api.instagram.com',
+  ) {
     this.base = base;
     this.videoBase = videoBase;
     this.uploadBase = uploadBase;
+    this.loginBase = loginBase;
+    this.tokenBase = tokenBase;
   }
 
   async #call(method: string, url: URL, token: string | null, body?: URLSearchParams | FormData | Blob, timeout = 30_000, headers: Record<string, string> = {}): Promise<Json> {
@@ -66,7 +85,9 @@ export class Meta {
       throw new SocialError(msg('Meta could not be reached.'), 'unknown');
     }
     if (response.ok && data && !data.error) return data;
-    const found = outcomeOf(response.status, data?.error);
+    // The code exchange at Instagram answers with a flat error rather than an error object.
+    const flat = typeof data?.error_message === 'string' ? { message: data.error_message, code: Number(data.code ?? 0) } : undefined;
+    const found = outcomeOf(response.status, data?.error ?? flat);
     throw new SocialError(found.message, found.outcome, response.status);
   }
 
@@ -124,6 +145,58 @@ export class Meta {
       url = typeof next === 'string' && new URL(next).origin === new URL(this.base).origin ? new URL(next) : null;
     }
     return found;
+  }
+
+  // ---- Signing in as an Instagram account, with no Facebook Page ---------------------------------
+
+  /** The address people are sent to, to say yes. Only an Instagram professional account can. */
+  instagramLoginUrl(appId: string, redirectUri: string, state: string): string {
+    const url = new URL('/oauth/authorize', this.loginBase);
+    url.search = new URLSearchParams({
+      client_id: appId, redirect_uri: redirectUri, state, response_type: 'code',
+      scope: 'instagram_business_basic,instagram_business_content_publish',
+    }).toString();
+    return url.toString();
+  }
+
+  /** The code becomes a short sign-in, then one that lasts 60 days, then the account's name is read. */
+  async instagramSignIn(appId: string, secret: string, redirectUri: string, code: string, now: number): Promise<InstagramLogin> {
+    const first = await this.#call('POST', new URL('/oauth/access_token', this.tokenBase), null, new URLSearchParams({
+      client_id: appId, client_secret: secret, grant_type: 'authorization_code', redirect_uri: redirectUri, code,
+    }));
+    // Instagram has answered both with the fields at the top and with them inside a list.
+    const grant: Json = Array.isArray(first.data) ? (first.data[0] ?? {}) : first;
+    if (typeof grant.access_token !== 'string') throw new SocialError(msg('Meta sent an unexpected answer.'), 'unknown');
+    const long = await this.#call('GET', this.#plain('access_token', { grant_type: 'ig_exchange_token', client_secret: secret }), grant.access_token);
+    return this.#instagramAccount(long, now);
+  }
+
+  /** Keeps a token that lasts 60 days going for another 60. */
+  async instagramRefresh(token: string, now: number): Promise<{ token: string; expiresAt: number }> {
+    const data = await this.#call('GET', this.#plain('refresh_access_token', { grant_type: 'ig_refresh_token' }), token);
+    if (typeof data.access_token !== 'string') throw new SocialError(msg('Meta sent an unexpected answer.'), 'unknown');
+    return { token: data.access_token, expiresAt: now + (Number(data.expires_in) || 60 * 86_400) * 1000 };
+  }
+
+  /** Who a sign-in belongs to; also a cheap look that it still works. */
+  async instagramMe(token: string): Promise<{ id: string; username: string }> {
+    const data = await this.#call('GET', this.#url('me', { fields: 'user_id,username' }), token);
+    const id = String(data.user_id ?? data.id ?? '');
+    if (!/^\d+$/.test(id)) throw new SocialError(msg('Meta sent an unexpected answer.'), 'unknown');
+    return { id, username: String(data.username ?? id) };
+  }
+
+  async #instagramAccount(long: Json, now: number): Promise<InstagramLogin> {
+    if (typeof long.access_token !== 'string') throw new SocialError(msg('Meta sent an unexpected answer.'), 'unknown');
+    const who = await this.instagramMe(long.access_token);
+    return { ...who, token: long.access_token, expiresAt: now + (Number(long.expires_in) || 60 * 86_400) * 1000 };
+  }
+
+  /** An address with no version in it, which is how Instagram's sign-in calls are made. */
+  #plain(path: string, params: Record<string, string> = {}): URL {
+    const url = new URL(`/${path}`, this.base);
+    for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+    return url;
   }
 
   /** A cheap look that the Page token still works. */

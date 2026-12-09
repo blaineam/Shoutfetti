@@ -16,7 +16,7 @@ import type { SecretBox } from '../secrets.ts';
 import { audit } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import { fetchPublic, publicName, publish } from '../texting/public-media.ts';
-import { directToken, markReconnect, metaClient } from './meta-accounts.ts';
+import { accountToken, directToken, instagramClient, markReconnect, metaClient } from './meta-accounts.ts';
 import { markXReconnect, xClient, xToken } from './x-accounts.ts';
 import { havenFor, markHavenReconnect } from './haven-accounts.ts';
 import { markTiktokReconnect, tiktokClient, tiktokToken } from './tiktok-accounts.ts';
@@ -54,11 +54,14 @@ const wordsFor = (content: string, destination: Dest) => (destination.caption?.t
 export class DirectPublisher {
   ctx: SocialContext;
   meta: Meta;
+  /** For an Instagram account signed in to directly, which is served from another host. */
+  instagram: Meta;
   #busy = false;
 
   constructor(ctx: SocialContext) {
     this.ctx = ctx;
     this.meta = metaClient(ctx.config);
+    this.instagram = instagramClient(ctx.config);
     // Asked, and no answer seen: it may be posted, so it is never asked again.
     const stuck = ctx.db.prepare("SELECT post_id, account_id FROM social_direct WHERE state = 'publishing'").all();
     for (const row of stuck) {
@@ -182,10 +185,10 @@ export class DirectPublisher {
         await this.#tiktok(row, await tiktokToken(db, box, config, now));
         return;
       }
-      const found = directToken(db, box, accountId);
+      const found = await accountToken(db, box, config, accountId, now);
       if (!found) return this.#fail(post, accountId, msg('This account is no longer connected.'));
       if (found.account.platform === 'facebook') await this.#facebook(row, found.account.pageId, found.token);
-      else await this.#instagram(row, found.account.igId, found.token);
+      else await this.#instagram(row, found.account.igId, found.token, found.account.login === 'instagram' ? this.instagram : this.meta);
     } catch (error) {
       this.#problem(row, error instanceof SocialError ? error : new SocialError(msg('Unexpected problem'), 'unknown'));
     }
@@ -444,34 +447,34 @@ export class DirectPublisher {
     return `${config.publicOrigin}/m/${name}`;
   }
 
-  async #instagram(row: Row, igId: string, token: string): Promise<void> {
+  async #instagram(row: Row, igId: string, token: string, client: Meta): Promise<void> {
     const { clock } = this.ctx;
     const when = Number(row.scheduled_at);
-    if (row.state === 'ready') return this.#instagramPublish(row, igId, token);
+    if (row.state === 'ready') return this.#instagramPublish(row, igId, token, client);
     const destination = (JSON.parse(row.destinations) as Dest[]).find((d) => d.accountId === Number(row.account_id))!;
     const words = wordsFor(String(row.content), destination);
     const files = this.#files(row);
     let container: string;
     if (destination.isStory) {
-      container = await this.meta.instagramStory(igId, token, files[0]!.kind === 'video' ? files[0]! : { imageUrl: await this.#pictureUrl(files[0]!) });
+      container = await client.instagramStory(igId, token, files[0]!.kind === 'video' ? files[0]! : { imageUrl: await this.#pictureUrl(files[0]!) });
     } else if (files[0]!.kind === 'video') {
-      container = await this.meta.instagramReel(igId, token, files[0]!, words);
+      container = await client.instagramReel(igId, token, files[0]!, words);
     } else if (files.length === 1) {
-      container = await this.meta.instagramImage(igId, token, { imageUrl: await this.#pictureUrl(files[0]!), caption: words });
+      container = await client.instagramImage(igId, token, { imageUrl: await this.#pictureUrl(files[0]!), caption: words });
     } else {
       const children: string[] = [];
-      for (const file of files) children.push(await this.meta.instagramImage(igId, token, { imageUrl: await this.#pictureUrl(file), carouselItem: true }));
-      container = await this.meta.instagramCarousel(igId, token, children, words);
+      for (const file of files) children.push(await client.instagramImage(igId, token, { imageUrl: await this.#pictureUrl(file), carouselItem: true }));
+      container = await client.instagramCarousel(igId, token, children, words);
     }
     // Ready is only a place waiting, so making it twice after a crash does no harm.
     this.#set(row, { state: 'ready', container, due_at: Math.max(when, clock()), tries: 0 });
     this.#settle(Number(row.post_id));
   }
 
-  async #instagramPublish(row: Row, igId: string, token: string): Promise<void> {
+  async #instagramPublish(row: Row, igId: string, token: string, client: Meta): Promise<void> {
     const { db, clock } = this.ctx;
     const container = String(row.container);
-    const status = await this.meta.instagramStatus(container, token);
+    const status = await client.instagramStatus(container, token);
     if (status === 'failed') return this.#fail(Number(row.post_id), Number(row.account_id), msg('Instagram could not process the picture or video.'));
     if (status === 'working') {
       // Videos take a while: look again soon.
@@ -480,8 +483,8 @@ export class DirectPublisher {
     }
     if (!socialIsLive(db)) return;
     this.#set(row, { state: 'publishing' });
-    const media = await this.meta.instagramPublish(igId, token, container);
-    const url = await this.meta.instagramLink(media, token).catch(() => '');
+    const media = await client.instagramPublish(igId, token, container);
+    const url = await client.instagramLink(media, token).catch(() => '');
     this.#set(row, { state: 'published', remote_id: media, url });
     this.#settle(Number(row.post_id));
   }

@@ -144,7 +144,11 @@ export interface SocialStatus {
   /** Drafts are scheduled by themselves as room opens in SmartPost. */
   autoFill: boolean;
   /** Facebook and Instagram connected straight to Meta. */
-  meta: { appSaved: boolean; appId: string; connected: number; redirectUri: string; problem: string };
+  meta: {
+    appSaved: boolean; appId: string; connected: number; redirectUri: string; problem: string;
+    /** Instagram signed in to directly, with no Facebook Page. Has its own app ID and secret. */
+    instagram: { appSaved: boolean; appId: string; connected: number; redirectUri: string; problem: string };
+  };
   /** X (Twitter), connected straight to X. Each post costs money, billed by X. */
   x: { appSaved: boolean; clientId: string; connected: boolean; username: string; redirectUri: string; problem: string };
   /** Haven, through an agent running as one of the owner's own Haven devices. Each circle is an account. */

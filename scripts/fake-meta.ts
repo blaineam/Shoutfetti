@@ -5,6 +5,10 @@ import { createServer, type IncomingMessage } from 'node:http';
 export const FAKE_META = { appId: '1234567890', appSecret: 'a'.repeat(32), code: 'good-code', user: 'USER-LONG-TOKEN' };
 export const PAGE = { id: '1001', name: 'Fern Bakery', token: 'PAGE-TOKEN-1001', ig: { id: '17841400000001', username: 'fernbakery' } };
 
+/** An Instagram professional account signed in to directly, with no Facebook Page. Its app is separate from the Meta app. */
+export const FAKE_INSTAGRAM = { appId: '9876543210', appSecret: 'b'.repeat(32), code: 'ig-good-code', short: 'IG-SHORT', long: 'IG-LONG-TOKEN', renewed: 'IG-RENEWED-TOKEN' };
+export const IG_USER = { id: '17841400000002', username: 'appsbyblaine' };
+
 export type MetaFault = { on: string; status: number; code?: number; message?: string } | { on: string; drop: true };
 
 export async function startFakeMeta() {
@@ -25,6 +29,10 @@ export async function startFakeMeta() {
     videoUploads: new Map<string, number>(),
     /** Answers a video Story's start with an upload address that is not Meta's. */
     foreignUpload: false,
+    /** The token the directly signed-in Instagram account accepts now. Renewing swaps it. */
+    igToken: FAKE_INSTAGRAM.long,
+    /** The number of days Instagram says the long sign-in lasts. */
+    igExpiresIn: 5_184_000,
     pages: [PAGE] as Array<typeof PAGE | { id: string; name: string; token: string; ig: null }>,
   };
 
@@ -70,6 +78,30 @@ export async function startFakeMeta() {
     if (path.endsWith('/dialog/oauth')) {
       response.writeHead(302, { location: `${fields.redirect_uri}?code=${FAKE_META.code}&state=${fields.state}` });
       return response.end();
+    }
+    // Instagram Login: its own sign-in page, its own code exchange, its own long sign-in and its own renewal.
+    if (path === '/oauth/authorize') {
+      if (fields.client_id !== FAKE_INSTAGRAM.appId) return fail(400, 100, 'Invalid app');
+      response.writeHead(302, { location: `${fields.redirect_uri}?code=${FAKE_INSTAGRAM.code}%23_&state=${fields.state}` });
+      return response.end();
+    }
+    if (path === '/oauth/access_token' && fields.client_id === FAKE_INSTAGRAM.appId) {
+      if (fields.client_secret !== FAKE_INSTAGRAM.appSecret) return json(400, { error_type: 'OAuthException', code: 400, error_message: 'Invalid client_secret' });
+      if (fields.code !== FAKE_INSTAGRAM.code) return json(400, { error_type: 'OAuthException', code: 400, error_message: 'Invalid authorization code' });
+      return json(200, { access_token: FAKE_INSTAGRAM.short, user_id: Number(IG_USER.id), permissions: 'instagram_business_basic,instagram_business_content_publish' });
+    }
+    if (path === '/access_token' && fields.grant_type === 'ig_exchange_token') {
+      if (fields.client_secret !== FAKE_INSTAGRAM.appSecret || auth !== FAKE_INSTAGRAM.short) return fail(400, 190);
+      return json(200, { access_token: FAKE_INSTAGRAM.long, token_type: 'bearer', expires_in: state.igExpiresIn });
+    }
+    if (path === '/refresh_access_token') {
+      if (auth !== state.igToken) return fail(400, 190);
+      state.igToken = FAKE_INSTAGRAM.renewed;
+      return json(200, { access_token: FAKE_INSTAGRAM.renewed, token_type: 'bearer', expires_in: 5_184_000 });
+    }
+    if (path === '/me') {
+      if (auth !== state.igToken) return fail(401, 190);
+      return json(200, { user_id: IG_USER.id, username: IG_USER.username, id: IG_USER.id });
     }
     if (path === '/oauth/access_token') {
       if (fields.client_id !== FAKE_META.appId || fields.client_secret !== FAKE_META.appSecret) return fail(400, 101, 'Invalid app');
@@ -132,7 +164,11 @@ export async function startFakeMeta() {
         return json(200, { id });
       }
     }
-    const ig = state.pages.find((p) => p.ig && path.startsWith(`/${p.ig.id}/`));
+    const owners = [
+      ...state.pages.flatMap((p) => (p.ig ? [{ id: p.ig.id, token: p.token }] : [])),
+      { id: IG_USER.id, token: state.igToken },
+    ];
+    const ig = owners.find((o) => path.startsWith(`/${o.id}/`));
     if (ig) {
       if (auth !== ig.token) return fail(401, 190);
       if (path.endsWith('/media')) {
@@ -144,7 +180,7 @@ export async function startFakeMeta() {
         const container = state.containers.get(fields.creation_id ?? '');
         if (!container) return fail(400, 100, 'No such container');
         const id = `m${++counter}`;
-        state.published.push({ ig: ig.ig!.id, container: fields.creation_id!, id });
+        state.published.push({ ig: ig.id, container: fields.creation_id!, id });
         return json(200, { id });
       }
     }
