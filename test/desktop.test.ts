@@ -113,3 +113,14 @@ test('the status counts missed posts and finds the next due time', () => {
   assert.throws(() => loadConfig({ SHOUTFETTI_DATA: '/tmp/x', SHOUTFETTI_REDIRECT_BASE: 'http://desk.example.com' }), /https/);
   assert.equal(loadConfig({ SHOUTFETTI_DATA: '/tmp/x' }).redirectBase, 'http://localhost:8787');
 });
+
+test('the Worker passes a network sign-in on to localhost and nowhere else', async () => {
+  const { relay } = await import('../edge/relay.ts');
+  const ok = relay(new Request('https://desk.example.com/oauth-relay/47821/api/social/tiktok/callback?code=a&state=b'))!;
+  assert.equal(ok.status, 302);
+  assert.equal(ok.headers.get('location'), 'http://localhost:47821/api/social/tiktok/callback?code=a&state=b');
+  assert.equal(relay(new Request('https://desk.example.com/oauth-relay/80/api/social/tiktok/callback'))!.status, 400);
+  assert.equal(relay(new Request('https://desk.example.com/oauth-relay/47821/api/social/tiktok/callback', { method: 'POST' }))!.status, 400);
+  assert.equal(relay(new Request('https://desk.example.com/oauth-relay/47821/evil')), null);
+  assert.equal(relay(new Request('https://desk.example.com/oauth-relay/47821/api/social/..%2f..%2fx/callback')), null);
+});

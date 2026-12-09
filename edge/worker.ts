@@ -25,6 +25,7 @@ import { ICON_SVG } from './icon.ts';
 import { fromAcceptHeader, isLanguage, type Language } from '../src/shared/i18n/core.ts';
 import { actOnUnsubscribe } from './mailer.ts';
 import { phoneRequest } from './phone.ts';
+import { relay } from './relay.ts';
 import { actOnTwilio, runSender, SENDER_SCHEMA, SENDER_UPGRADES, senderRequest } from './sender.ts';
 
 
@@ -479,6 +480,8 @@ export default {
   },
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
+      const relayed = relay(request);
+      if (relayed) return relayed;
       await prepared(env);
       const now = Date.now();
       if (new URL(request.url).pathname.startsWith('/_edge/')) {
