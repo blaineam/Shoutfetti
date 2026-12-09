@@ -19,7 +19,10 @@ export function YouTubeConnect({ status, reload }: { status: SocialStatus; reloa
       <h2>{t('YouTube, directly')}</h2>
       <ErrorNote>{error}</ErrorNote>
       {youtube.problem && <div className="notice bad">{tm(youtube.problem)}</div>}
-      <p className="muted">{t('Upload videos and Shorts to your channel without SmartPost, using a Google Cloud app of your own. YouTube publishes each video at its time, even if this computer is off. Important: until Google audits your app, YouTube keeps every upload private. Read the YouTube guide first.')}</p>
+      <p className="muted">{t('Upload videos and Shorts to your channel without SmartPost, using a Google Cloud app of your own. YouTube publishes each video at its time, even if this computer is off.')}</p>
+      <p className="muted">{youtube.audited
+        ? t('A video went public at its time, so Google has audited this app.')
+        : t('Important: until Google audits your app, YouTube keeps every upload private. Read the YouTube guide first.')}</p>
       <form onSubmit={(e) => {
         e.preventDefault();
         void act(async () => { await api('/api/social/youtube/app', 'PUT', form); setForm({ ...form, clientSecret: '' }); });

@@ -20,7 +20,7 @@ import { accountToken, directToken, instagramClient, markReconnect, metaClient }
 import { markXReconnect, xClient, xToken } from './x-accounts.ts';
 import { havenFor, markHavenReconnect } from './haven-accounts.ts';
 import { markTiktokReconnect, tiktokClient, tiktokToken } from './tiktok-accounts.ts';
-import { markYoutubeReconnect, youtubeClient, youtubeToken } from './youtube-accounts.ts';
+import { markYoutubeReconnect, noteYoutubeAudit, youtubeClient, youtubeToken } from './youtube-accounts.ts';
 import type { Meta } from './meta.ts';
 import { getSocialMedia, mediaDir } from './media.ts';
 import { getPost } from './posts.ts';
@@ -298,11 +298,13 @@ export class DirectPublisher {
       const status = await youtube.status(token, String(row.remote_id));
       const short = (JSON.parse(row.destinations) as Dest[]).find((d) => d.accountId === Number(row.account_id))?.youTubeShort;
       if (status.privacy === 'public') {
+        noteYoutubeAudit(this.ctx.db, 'passed');
         this.#set(row, { state: 'published', url: short ? `https://www.youtube.com/shorts/${row.remote_id}` : `https://youtu.be/${row.remote_id}` });
       } else if (status.upload === 'rejected' || status.upload === 'failed') {
         this.#set(row, { state: 'failed', error: (status.failure ? msg('YouTube refused the video: {reason}', { reason: status.failure }) : msg('YouTube refused the video.')) });
       } else if (clock() - when > 30 * MINUTE) {
         // Still private well after its time: the usual reason is a Google project that has not been audited.
+        noteYoutubeAudit(this.ctx.db, 'private');
         this.#set(row, { state: 'failed', error: msg('YouTube kept the video private. Videos from a Google project that has not been audited stay private. See the YouTube guide.') });
       } else {
         this.#set(row, { due_at: clock() + 5 * MINUTE });

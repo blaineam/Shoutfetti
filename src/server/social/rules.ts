@@ -115,7 +115,8 @@ export function checkPost(draft: SocialDraft, accounts: SocialAccount[], media: 
         // The category has a sensible default when posting directly; YouTube itself insists on the made-for-kids answer.
         if (typeof destination.youTubeMadeForKids !== 'boolean') bad(msg('Say whether this video is made for kids.'));
         if (draft.scheduledAt < at + 15 * 60 * 1000) bad(msg('YouTube needs the time to be at least 15 minutes ahead, to leave time for the upload.'));
-        warn(msg('YouTube keeps videos from a Google project that has not been audited private, whatever the time says. See the YouTube guide.'), account.id);
+        // Said until a video has been seen to go public at its time, which is how an audited project shows itself.
+        if (!account.audited) warn(msg('YouTube keeps videos from a Google project that has not been audited private, whatever the time says. See the YouTube guide.'), account.id);
         const clip = videos[0];
         if (clip) {
           const tall = clip.width <= clip.height;

@@ -6,6 +6,10 @@ Built 2026-11-30. Not yet released. Social had a first run against the real Smar
 (one video scheduled and cancelled; see [docs/SOCIAL.md](docs/SOCIAL.md#first-live-test)). It has never
 been run against the real Twilio or an email provider.
 
+### YouTube: the "not audited" warning goes once a video has gone public
+- **Found 2026-12-08 on a real account:** a direct YouTube post went public at its time, but Shoutfetti still warned that a project that has not been audited keeps videos private, because the warning was fixed text shown for every project.
+- **Now it learns.** When a video is seen public at its time, Shoutfetti notes that the Google project is audited: the warning on the plan and the "Important" line on the YouTube card are replaced by "A video went public at its time, so Google has audited this app." A video held private never undoes an audit that was seen, and nothing is assumed before the first one. Three phrases changed, in nine languages; tests added.
+
 ### YouTube: taking a video back (optional, off by default)
 - **Found 2026-12-08 on a real account:** moving or cancelling a post whose video was already uploaded to YouTube failed with "insufficient authentication scopes", because `youtube.upload` and `youtube.readonly` cannot delete a video. Deleting needs Google's wider `youtube` scope.
 - **That wider scope is optional and off by default** (owner's choice: no re-approval unless wanted). New switch under Social, Connection, YouTube: **Let Shoutfetti take videos back**. When on, the next Google sign-in asks for `youtube`; connect again once. When off, nothing changes for existing sign-ins, and a post with a waiting video still cannot be moved or cancelled, now with a message that says why and what to do. Guide updated. Tests: the sign-in asks for the narrow scopes by default and the wide one only when on; the message when taking back is refused; only a passkey session can change the switch.

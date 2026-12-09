@@ -36,11 +36,21 @@ export const youtubeRedirectUri = (config: Config) => `${config.origin}/api/soci
 const app = (db: DB) => read<App | null>(db, 'youtubeApp', null);
 /** Off unless the owner turns it on: asking Google for the wider permission that lets a waiting video be taken back. */
 export const youtubeTakeBack = (db: DB) => read<boolean>(db, 'youtubeTakeBack', false);
+/**
+ * What has been seen of Google's audit of the owner's project. Unaudited projects have every upload kept private,
+ * so a video that goes public at its time shows the project is audited. Nothing is assumed before then.
+ */
+export const youtubeAudit = (db: DB) => read<'unknown' | 'passed' | 'private'>(db, 'youtubeAudit', 'unknown');
+export function noteYoutubeAudit(db: DB, seen: 'passed' | 'private'): void {
+  const before = youtubeAudit(db);
+  // One video held private later does not undo a project that has been seen to publish.
+  if (before !== seen && !(before === 'passed' && seen === 'private')) write(db, 'youtubeAudit', seen);
+}
 export const youtubeAccount = (db: DB) => read<Account | null>(db, 'youtubeAccount', null);
 
 export const youtubeAsAccounts = (db: DB): SocialAccount[] => {
   const a = youtubeAccount(db);
-  return a ? [{ id: a.id, source: 'youtube', name: a.title, accountType: 'YouTube', platform: 'youtube', canPublish: !a.needsReactivation, needsReactivation: a.needsReactivation }] : [];
+  return a ? [{ id: a.id, source: 'youtube', name: a.title, accountType: 'YouTube', platform: 'youtube', canPublish: !a.needsReactivation, needsReactivation: a.needsReactivation, audited: youtubeAudit(db) === 'passed' }] : [];
 };
 
 export function youtubeStatus(db: DB, config: Config) {
@@ -48,7 +58,7 @@ export function youtubeStatus(db: DB, config: Config) {
   const account = youtubeAccount(db);
   return {
     appSaved: Boolean(saved), clientId: saved?.clientId ?? '', connected: Boolean(account), channel: account?.title ?? '',
-    redirectUri: youtubeRedirectUri(config), problem: read(db, 'youtubeProblem', ''), takeBack: youtubeTakeBack(db),
+    redirectUri: youtubeRedirectUri(config), problem: read(db, 'youtubeProblem', ''), takeBack: youtubeTakeBack(db), audited: youtubeAudit(db) === 'passed',
   };
 }
 

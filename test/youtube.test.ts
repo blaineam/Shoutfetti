@@ -16,7 +16,7 @@ import { applyPosts, cancelPost, cleanDraft, getPost, planPosts } from '../src/s
 import { Publisher } from '../src/server/social/publisher.ts';
 import { checkPost } from '../src/server/social/rules.ts';
 import { accounts, setSocialLive, socialStatus } from '../src/server/social/settings.ts';
-import { disconnectYoutube, finishYoutubeLogin, saveYoutubeApp, setYoutubeTakeBack, startYoutubeLogin, youtubeAccount, youtubeStatus } from '../src/server/social/youtube-accounts.ts';
+import { disconnectYoutube, finishYoutubeLogin, saveYoutubeApp, noteYoutubeAudit, setYoutubeTakeBack, startYoutubeLogin, youtubeAccount, youtubeStatus } from '../src/server/social/youtube-accounts.ts';
 import type { SocialDraft } from '../src/shared/social.ts';
 
 const MINUTE = 60_000;
@@ -163,6 +163,33 @@ test('a Google project that has not been audited keeps the video private, and th
   const post = getPost(w.db, 1);
   assert.equal(post.state, 'failed');
   assert.match(post.results[0]!.error, /kept the video private/);
+});
+
+test('the unaudited warning is said until a video has gone public at its time, then no more', async (t) => {
+  const w = await world(t);
+  const video = await w.tall();
+  const warned = () => planPosts(w.db, [{ row: 1, draft: w.draft({ media: [video.id] }) }], 't', w.clock()).rows[0]!.warnings.some((m) => /has not been audited/.test(m));
+  assert.equal(warned(), true, 'nothing is assumed at first');
+  assert.equal(youtubeStatus(w.db, w.config).audited, false);
+  const at = w.clock() + 2 * HOUR;
+  w.schedule(w.draft({ media: [video.id], scheduledAt: at }));
+  await w.settle(3);
+  w.set(at + 4 * MINUTE);
+  await w.settle(3);
+  assert.equal(getPost(w.db, 1).state, 'published');
+  assert.equal(youtubeStatus(w.db, w.config).audited, true, 'a video that went public shows the project is audited');
+  assert.equal(accounts(w.db).find((a) => a.platform === 'youtube')!.audited, true);
+  assert.equal(warned(), false, 'so the warning goes');
+});
+
+test('a video held private does not undo an audit that has been seen, but does keep the warning when none has', async (t) => {
+  const w = await world(t);
+  noteYoutubeAudit(w.db, 'passed');
+  noteYoutubeAudit(w.db, 'private');
+  assert.equal(youtubeStatus(w.db, w.config).audited, true);
+  const fresh = await world(t);
+  noteYoutubeAudit(fresh.db, 'private');
+  assert.equal(youtubeStatus(fresh.db, fresh.config).audited, false);
 });
 
 test('the Google sign-in is renewed by itself, and one that has ended asks to connect again', async (t) => {
