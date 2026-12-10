@@ -7,12 +7,12 @@ computer. This is the main way to use Shoutfetti. A server, a NAS or Docker is t
 
 1. Open the [latest release](https://github.com/blaineam/Shoutfetti/releases/latest).
 2. **Mac:** download the `.dmg`, open it, drag **Shoutfetti** to **Applications**. **Windows:** download `…_x64-setup.exe` (or the `.msi`) and run it.
-   **Linux:** download the `.AppImage` (any distribution: `chmod +x` it and run it; it updates itself), or the `.deb` (Debian, Ubuntu, Mint: `sudo apt install ./Shoutfetti_…_amd64.deb`) or the `.rpm` (Fedora, openSUSE: `sudo dnf install ./Shoutfetti-….rpm`). Pick `amd64`/`x86_64` or `arm64`/`aarch64` to match your computer.
+   **Linux:** download the `.AppImage` (any distribution: `chmod +x` it and run it), or the `.deb` (Debian, Ubuntu, Mint: `sudo apt install ./Shoutfetti_…_amd64.deb`) or the `.rpm` (Fedora, openSUSE: `sudo dnf install ./Shoutfetti-….rpm`). Pick `amd64`/`x86_64` or `arm64`/`aarch64` to match your computer.
 3. Open Shoutfetti. The first time, it asks you to create a passkey (Touch ID, Windows Hello or a security key) and shows recovery codes. Print or save them.
 4. The setup guide then walks you through your business, contacts and **logging in to each service**.
 
-If a release is not signed yet, your computer warns you the first time: on a Mac, right-click the app and choose Open; on Windows,
-choose More info, then Run anyway. Each download has its checksum in `SHA256SUMS.txt` on the release page.
+The installers are not signed (version 1.1.0), so your computer warns you the first time: on a Mac, open System Settings, Privacy & Security and choose Open Anyway; on Windows,
+choose More info, then Run anyway; on Linux, `chmod +x` the AppImage. Each download has its checksum in `SHA256SUMS.txt` on the release page.
 
 ## Linux
 
@@ -30,7 +30,7 @@ sudo dnf install webkit2gtk4.1 gtk3 libappindicator-gtk3 gnome-keyring          
 - **Remembered unlock** (optional) uses the Secret Service (GNOME Keyring or KWallet through libsecret). If none is running the app says so and simply asks for the passphrase each time.
 - **Awake while a post is due** uses `systemd-inhibit`. Without systemd nothing is held, and a post due while the computer sleeps shows as Missed.
 - **One window** (a second launch brings the first forward), and `shoutfetti://` links work through the `.desktop` file (the AppImage registers itself at first run).
-- **Updates:** the AppImage updates itself. The `.deb` and `.rpm` do not: download the new package.
+- **Updates:** none of the Linux packages update themselves in this version. Download the new release and install it again.
 
 ## Moving from a Terminal install
 
@@ -139,9 +139,7 @@ there, and the app window is signed in. The browser itself is never left signed 
 
 ## Updates
 
-The app checks for updates a few seconds after it opens and then daily, downloads a signed update and uses it the next time you open the
-app. The check is against `latest.json` on the GitHub release and only an update signed with the project's updater key is accepted. In an
-unsigned build, updates are off and Settings says so.
+This version does not update itself. Nothing checks for a newer release: to update, download the next release from the GitHub releases page and install it over the old one (your data is kept). Settings says that updates are off.
 
 ## For the maintainer: building and releasing
 
@@ -173,5 +171,5 @@ library the app carries before signing the app, with Hardened Runtime and the en
 (JIT for Node, library loading for sharp, and the camera).
 
 **How well this is tested.** The macOS app was built and launched on Apple silicon: it starts its server, answers only its own window, keeps
-its data across quit and relaunch, and stops its server on Quit. Passkeys inside the macOS window, notarization, auto-update and a real Windows
+its data across quit and relaunch, and stops its server on Quit. Passkeys inside the macOS window, notarization and a real Windows
 desktop have **not** been tried. Windows and Linux are built, and their server and shell tests run, by the workflow on their own runners; on Linux it also installs the `.deb` and launches the app under a virtual display to check the server starts and serves the UI. None of those workflow runs has happened yet, and Linux has not been run on a real desktop.
