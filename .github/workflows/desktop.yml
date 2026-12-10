@@ -141,27 +141,8 @@ jobs:
         run: |
           sudo apt-get install -y ./desktop/src-tauri/target/release/bundle/deb/*.deb
           export HOME="$RUNNER_TEMP/home"; mkdir -p "$HOME"
-          xvfb-run -a dbus-run-session -- bash -c '
-            shoutfetti-desktop > "$RUNNER_TEMP/app.log" 2>&1 &
-            for i in $(seq 1 60); do
-              # The server is whichever process carries the per-launch secret (the node binary's name varies; this shell's own command line matches any pattern).
-              PID=""; for p in $(pgrep -f "server/index"); do tr "\0" "\n" < /proc/$p/environ 2>/dev/null | grep -q "^SHOUTFETTI_DESKTOP_TOKEN=" && PID=$p && break; done
-              [ -n "$PID" ] && break; sleep 1
-            done
-            [ -n "$PID" ] || { echo "the server did not start"; ps -eo pid,comm,args | head -40; cat "$RUNNER_TEMP/app.log"; exit 1; }
-            TOKEN=$(tr "\0" "\n" < /proc/$PID/environ | sed -n "s/^SHOUTFETTI_DESKTOP_TOKEN=//p")
-            for i in $(seq 1 60); do
-              curl -fsS -H "x-shoutfetti-app: $TOKEN" http://localhost:47821/healthz >/dev/null 2>&1 && break; sleep 1
-            done
-            curl -fsS -H "x-shoutfetti-app: $TOKEN" http://localhost:47821/healthz
-            echo; echo "without the secret:"; test "$(curl -s -o /dev/null -w "%{http_code}" http://localhost:47821/)" = 403
-            curl -sS -H "x-shoutfetti-app: $TOKEN" -H "Accept: text/html" http://localhost:47821/ | grep -qiE "root|passphrase|locked"
-            echo "the UI is served"
-            # Quit the way the system does: the server must stop cleanly with the app.
-            pkill -TERM -f "^shoutfetti-desktop" || true
-            sleep 3
-            ! kill -0 "$PID" 2>/dev/null
-          '
+          cp scripts/desktop-linux-launch.sh "$RUNNER_TEMP/launch.sh"
+          xvfb-run -a dbus-run-session -- bash "$RUNNER_TEMP/launch.sh"
 
       - name: Collect what was built
         shell: bash
