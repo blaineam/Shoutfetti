@@ -144,9 +144,11 @@ jobs:
           xvfb-run -a dbus-run-session -- bash -c '
             shoutfetti-desktop > "$RUNNER_TEMP/app.log" 2>&1 &
             for i in $(seq 1 60); do
-              PID=$(pgrep -x shoutfetti-node | head -1); [ -n "$PID" ] && break; sleep 1
+              # The server is whichever process carries the per-launch secret (the node binary's name varies; this shell's own command line matches any pattern).
+              PID=""; for p in $(pgrep -f "server/index"); do tr "\0" "\n" < /proc/$p/environ 2>/dev/null | grep -q "^SHOUTFETTI_DESKTOP_TOKEN=" && PID=$p && break; done
+              [ -n "$PID" ] && break; sleep 1
             done
-            [ -n "$PID" ] || { echo "the server did not start"; cat "$RUNNER_TEMP/app.log"; exit 1; }
+            [ -n "$PID" ] || { echo "the server did not start"; ps -eo pid,comm,args | head -40; cat "$RUNNER_TEMP/app.log"; exit 1; }
             TOKEN=$(tr "\0" "\n" < /proc/$PID/environ | sed -n "s/^SHOUTFETTI_DESKTOP_TOKEN=//p")
             for i in $(seq 1 60); do
               curl -fsS -H "x-shoutfetti-app: $TOKEN" http://localhost:47821/healthz >/dev/null 2>&1 && break; sleep 1
@@ -158,7 +160,7 @@ jobs:
             # Quit the way the system does: the server must stop cleanly with the app.
             pkill -TERM -f "^shoutfetti-desktop" || true
             sleep 3
-            ! pgrep -x shoutfetti-node >/dev/null
+            ! kill -0 "$PID" 2>/dev/null
           '
 
       - name: Collect what was built
