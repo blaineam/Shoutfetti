@@ -14,10 +14,10 @@ function random(seed: number) {
   };
 }
 
-type Scatter = 'confetti' | 'snow' | 'hearts' | 'petals' | 'leaves' | 'sparkles' | 'dots' | 'balloons' | 'stars' | 'flowers' | 'bubbles' | 'football' | 'soccer' | 'basketball';
+type Scatter = 'confetti' | 'snow' | 'hearts' | 'petals' | 'leaves' | 'sparkles' | 'dots' | 'balloons' | 'stars' | 'flowers' | 'bubbles' | 'football' | 'soccer' | 'basketball' | 'dice';
 
 const COUNTS: Record<Scatter, number> = {
-  confetti: 150, snow: 120, hearts: 55, petals: 80, leaves: 60, sparkles: 55, dots: 90, balloons: 16, stars: 55, flowers: 45, bubbles: 60, football: 34, soccer: 34, basketball: 34,
+  confetti: 150, snow: 120, hearts: 55, petals: 80, leaves: 60, sparkles: 55, dots: 90, balloons: 16, stars: 55, flowers: 45, bubbles: 60, football: 34, soccer: 34, basketball: 34, dice: 34,
 };
 
 const SHAPES: Record<Scatter, (r: number, color: string, next: () => number) => string> = {
@@ -38,12 +38,35 @@ const SHAPES: Record<Scatter, (r: number, color: string, next: () => number) => 
   // A leather football: an oval with two stripes and laces.
   football: (r, c) =>
     `<g transform="scale(${r / 10})"><ellipse rx="15" ry="9" fill="${c}"/><path d="M-9 -7.4Q-11 0 -9 7.4M9 -7.4Q11 0 9 7.4" stroke="#ffffff" stroke-width="1.4" fill="none" opacity="0.9"/><path d="M-5 0H5M-3 -2.4V2.4M0 -2.4V2.4M3 -2.4V2.4" stroke="#ffffff" stroke-width="1.1" opacity="0.9"/></g>`,
-  // A soccer ball: white with dark patches, outlined in the color.
-  soccer: (r, c) =>
-    `<g transform="scale(${r / 10})"><circle r="10.5" fill="#ffffff" stroke="${c}" stroke-width="1.4"/><path d="M0 -4.2L4 -1.3L2.4 3.4H-2.4L-4 -1.3Z" fill="${c}"/><path d="M0 -4.2V-9.6M4 -1.3L9 -3M2.4 3.4L5.6 8M-2.4 3.4L-5.6 8M-4 -1.3L-9 -3" stroke="${c}" stroke-width="1.2" fill="none"/></g>`,
+  // A soccer ball: white, a dark pentagon in the middle, five more around the edge, and the seams joining them.
+  soccer: (r, c) => {
+    const pent = (cx: number, cy: number, radius: number, turn: number) =>
+      `M${[0, 1, 2, 3, 4].map((i) => `${(cx + radius * Math.cos(((turn + i * 72) * Math.PI) / 180)).toFixed(2)} ${(cy + radius * Math.sin(((turn + i * 72) * Math.PI) / 180)).toFixed(2)}`).join('L')}Z`;
+    const edge = [0, 1, 2, 3, 4].map((i) => {
+      const a = ((-90 + i * 72) * Math.PI) / 180;
+      return { x: 8.1 * Math.cos(a), y: 8.1 * Math.sin(a), a: -90 + i * 72 };
+    });
+    return `<g transform="scale(${r / 10})"><circle r="10.5" fill="#ffffff" stroke="${c}" stroke-width="1.3"/>`
+      + `<path d="${pent(0, 0, 3.7, -90)}" fill="${c}"/>`
+      + edge.map((e) => `<path d="${pent(e.x, e.y, 2.9, e.a + 180)}" fill="${c}"/>`).join('')
+      + `<path d="${[0, 1, 2, 3, 4].map((i) => {
+        const a = ((-90 + i * 72) * Math.PI) / 180;
+        const b = ((-90 + 36 + i * 72) * Math.PI) / 180;
+        return `M${(3.7 * Math.cos(a)).toFixed(2)} ${(3.7 * Math.sin(a)).toFixed(2)}L${(5.6 * Math.cos(a)).toFixed(2)} ${(5.6 * Math.sin(a)).toFixed(2)}M${(8.1 * Math.cos(a) - 0).toFixed(2)} ${(8.1 * Math.sin(a)).toFixed(2)}L${(7.2 * Math.cos(b)).toFixed(2)} ${(7.2 * Math.sin(b)).toFixed(2)}`;
+      }).join('')}" stroke="${c}" stroke-width="0.9" fill="none" stroke-linecap="round"/></g>`;
+  },
   // A basketball: a round ball with the curved seams.
   basketball: (r, c) =>
     `<g transform="scale(${r / 10})"><circle r="10.5" fill="${c}"/><g stroke="#000000" stroke-opacity="0.55" stroke-width="1.1" fill="none"><path d="M-10.5 0H10.5M0 -10.5V10.5"/><path d="M-7.4 -7.4Q-3.2 0 -7.4 7.4M7.4 -7.4Q3.2 0 7.4 7.4"/></g></g>`,
+  // A die: a rounded square showing one to six pips.
+  dice: (r, c, next) => {
+    const spots: Record<number, Array<[number, number]>> = {
+      1: [[0, 0]], 2: [[-4.6, -4.6], [4.6, 4.6]], 3: [[-4.6, -4.6], [0, 0], [4.6, 4.6]], 4: [[-4.6, -4.6], [4.6, -4.6], [-4.6, 4.6], [4.6, 4.6]],
+      5: [[-4.6, -4.6], [4.6, -4.6], [0, 0], [-4.6, 4.6], [4.6, 4.6]], 6: [[-4.6, -5], [4.6, -5], [-4.6, 0], [4.6, 0], [-4.6, 5], [4.6, 5]],
+    };
+    const face = 1 + Math.floor(next() * 6);
+    return `<g transform="scale(${r / 10})"><rect x="-10" y="-10" width="20" height="20" rx="4" fill="${c}"/><rect x="-10" y="-10" width="20" height="20" rx="4" fill="none" stroke="#000000" stroke-opacity="0.18" stroke-width="1"/>${spots[face]!.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.9" fill="#ffffff"/>`).join('')}</g>`;
+  },
   balloons: (r, c) =>
     `<g transform="scale(${r / 10})"><ellipse rx="10" ry="12.5" fill="${c}"/><path d="M-2 12L2 12L0 15Z" fill="${c}"/><path d="M0 15Q5 24 -1 33" stroke="${c}" stroke-width="0.8" fill="none"/></g>`,
 };
@@ -272,7 +295,7 @@ export function decorationSvg(kind: Decoration, colors: string[], seed: number, 
     const y = next() * height;
     const edge = Math.max(Math.abs(x / width - 0.5), Math.abs(y / height - 0.5)) * 2;
     if (next() > edge ** 5) continue;
-    const r = (scatter === 'balloons' ? 28 + next() * 26 : ['football', 'soccer', 'basketball'].includes(scatter) ? 26 + next() * 20 : 7 + next() * 13) * k;
+    const r = (scatter === 'balloons' ? 28 + next() * 26 : ['football', 'soccer', 'basketball', 'dice'].includes(scatter) ? 26 + next() * 20 : 7 + next() * 13) * k;
     const angle = scatter === 'balloons' ? next() * 30 - 15 : next() * 360;
     const color = colors[Math.floor(next() * colors.length)]!;
     out.push(

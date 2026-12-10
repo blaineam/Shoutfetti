@@ -59,7 +59,7 @@ export const DECORATIONS = {
   stars: msg('Stars'), flowers: msg('Flowers'), bubbles: msg('Bubbles'),
   fireworks: msg('Fireworks'), palms: msg('Palm trees'), tropical: msg('Tropical'), summer: msg('Summer'),
   beach: msg('Beach'), mountains: msg('Mountains'), camping: msg('Camping'), forest: msg('Forest'),
-  football: msg('Football'), soccer: msg('Soccer'), basketball: msg('Basketball'),
+  football: msg('Football'), soccer: msg('Soccer'), basketball: msg('Basketball'), dice: msg('Dice'),
 } as const;
 export type Decoration = keyof typeof DECORATIONS;
 

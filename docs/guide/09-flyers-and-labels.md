@@ -53,7 +53,7 @@ Select some words and choose **Outline** to draw a line around every letter (goo
 
 ## Background decoration
 
-Under **Background**, pick a **Decoration**. Besides confetti, hearts, stars and the like, there are scenes that sit along the edges and bottom and leave the middle clear for your words: **Fireworks, Palm trees, Tropical, Summer, Beach, Mountains, Camping and Forest**, and sports balls for **Football, Soccer and Basketball**. They use the decoration colors you choose (**Use my colors** fills them in), and **Shuffle decoration** draws a new arrangement.
+Under **Background**, pick a **Decoration**. Besides confetti, hearts, stars and the like, there are scenes that sit along the edges and bottom and leave the middle clear for your words: **Fireworks, Palm trees, Tropical, Summer, Beach, Mountains, Camping and Forest**, sports balls for **Football, Soccer and Basketball**, and **Dice**. They use the decoration colors you choose (**Use my colors** fills them in), and **Shuffle decoration** draws a new arrangement.
 
 ## Colors
 
