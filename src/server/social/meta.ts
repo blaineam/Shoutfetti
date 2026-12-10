@@ -42,6 +42,11 @@ function outcomeOf(status: number, error: Json | undefined): { outcome: SocialEr
   }
   // 4, 17, 32, 613: too many requests. 368: Meta has paused this account's posting for now.
   if ([4, 17, 32, 613].includes(code) || status === 429) return { outcome: 'busy', message: msg('Meta’s limit is reached. Shoutfetti will wait.') };
+  // Instagram fetches the picture itself, and sometimes cannot reach it for a moment (a restart, a slow link). Nothing was posted, so asking again later is safe.
+  const subcode = Number(error?.error_subcode ?? 0);
+  if (code === 9004 || subcode === 2207052 || subcode === 2207003 || /could not be fetched|timed out/i.test(detail)) {
+    return { outcome: 'unknown', message: msg('Instagram could not fetch the picture just now. Shoutfetti will try again.') };
+  }
   if (code === 2 || code === 1 || status >= 500) return { outcome: 'unknown', message: answered };
   if (status >= 400) return { outcome: 'rejected', message: answered };
   return { outcome: 'unknown', message: answered };
