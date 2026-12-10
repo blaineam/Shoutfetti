@@ -236,6 +236,13 @@ try {
   await page.keyboard.press('Backspace');
   await page.waitForTimeout(700);
   assert.equal((await words.innerText()).replaceAll('\u200b', '').trim(), 'Thank You So Very Much no', 'deleting in the flyer words box works');
+  // A browser that drops typed letters (seen in Safari) still gets them: an announced letter that never arrived is put in by hand.
+  await words.click();
+  await words.evaluate((el) => {
+    el.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: '!', bubbles: true, cancelable: false }));
+  });
+  await page.waitForTimeout(150);
+  assert.ok((await words.innerText()).replaceAll('\u200b', '').includes('!'), 'a letter the browser dropped is typed in by hand');
   await page.getByRole('button', { name: '+ Words' }).click();
   const fresh = page.getByRole('textbox', { name: 'Message' });
   await fresh.click();

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Typing in the flyer Words box in Safari
+- **Fixed (owner report, 2026-12-09):** in Safari the Words box on the flyer editor let you delete text but dropped typed letters, so existing words could not be edited and new ones could not be typed. A typed letter the browser announces but never inserts is now put in by hand shortly after, which makes typing work in every browser. Where typing already works nothing changes, and accents and Chinese or Japanese input are left to the browser. Same box is used for messages and email subjects, so they are fixed too. Browser test added.
+
 ### Encryption at rest
 - **New (owner's request, 2026-12-09):** everything Shoutfetti stores can be encrypted with a key that is **not on the disk**, so a copy of the disk, the data folder, a Docker volume or a backup cannot be read. The database, its write-ahead log and journal (SQLite3 Multiple Ciphers, ChaCha20-Poly1305 per page, so search and sorting work and tampering is detected), social pictures and videos (chunked ChaCha20-Poly1305, so videos still play and seek), backups, and the keys that used to be files (`secrets.key`, `backup.key`, `edge.key`, now rows inside the encrypted database).
 - **Keys:** a random data key wrapped by an Argon2id key from the owner's passphrase, a printable recovery key, and optionally a key file. Changing the passphrase or making a new recovery key only re-wraps the key. `keystore.json` holds nothing that opens anything on its own.

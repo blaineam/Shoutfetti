@@ -92,6 +92,9 @@ export function ChipEditor({ initial, customFields, onChange, label = 'Message',
   const caret: MutableRefObject<Range | null> = useRef(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const changed = () => onChange(read(box.current!));
+  const pending = useRef<string | null>(null);
+  /** The latest version of the by-hand typing, for the listener set up once at mount. */
+  const typedByHand = useRef<(text: string) => void>(() => {});
 
   // The browser owns this box's contents; it is filled once. Remount with a new key to replace it.
   useEffect(() => {
@@ -104,7 +107,23 @@ export function ChipEditor({ initial, customFields, onChange, label = 'Message',
       if (selection?.rangeCount && box.current?.contains(selection.anchorNode)) caret.current = selection.getRangeAt(0).cloneRange();
     };
     document.addEventListener('selectionchange', remember);
-    return () => document.removeEventListener('selectionchange', remember);
+    // React's own "beforeinput" is not the browser's, so this listens to the browser's directly.
+    const announced = (e: Event) => {
+      const native = e as InputEvent;
+      // Typed letters only: not deletions, not line breaks, and never mid-composition (accents, Chinese, Japanese).
+      if (native.inputType !== 'insertText' || !native.data || native.isComposing) return;
+      const text = native.data.replace(/[\r\n]/g, '');
+      if (!text) return;
+      pending.current = text;
+      setTimeout(() => {
+        if (pending.current !== text) return;
+        pending.current = null;
+        typedByHand.current(text);
+      }, 30);
+    };
+    const el = box.current!;
+    el.addEventListener('beforeinput', announced);
+    return () => { document.removeEventListener('selectionchange', remember); el.removeEventListener('beforeinput', announced); };
   }, []);
 
   const insertNode = (node: Node) => {
@@ -120,6 +139,32 @@ export function ChipEditor({ initial, customFields, onChange, label = 'Message',
     caret.current = caretAfter(node);
     changed();
   };
+
+  /**
+   * Some browsers (seen in Safari) accept deleting in this box but drop typed letters. A letter that was announced by
+   * "beforeinput" and never became an "input" is put in by hand, so typing always works. Where typing already works this does nothing.
+   */
+  const typeIn = (text: string) => {
+    const selection = getSelection();
+    let range = selection?.rangeCount && box.current!.contains(selection.anchorNode) ? selection.getRangeAt(0) : caret.current;
+    if (!range || !box.current!.contains(range.startContainer)) {
+      range = document.createRange();
+      range.selectNodeContents(box.current!);
+      range.collapse(false);
+    }
+    range.deleteContents();
+    const node = document.createTextNode(text);
+    range.insertNode(node);
+    const after = document.createRange();
+    after.setStart(node, text.length);
+    after.collapse(true);
+    selection?.removeAllRanges();
+    selection?.addRange(after);
+    caret.current = after.cloneRange();
+    pad(box.current!);
+    changed();
+  };
+  typedByHand.current = typeIn;
 
   const save = (chip: Chip) => {
     const element = chipElement(chip);
@@ -163,7 +208,7 @@ export function ChipEditor({ initial, customFields, onChange, label = 'Message',
       <div
         ref={box} className={`editor${singleLine ? ' one-line' : ''}`} contentEditable suppressContentEditableWarning role="textbox"
         spellCheck={false} autoCorrect="off" autoCapitalize="off" {...{ writingsuggestions: 'false' }} aria-multiline={!singleLine} aria-label={label} data-placeholder={singleLine ? t('Type your subject here') : t('Type your message here')}
-        onInput={() => { pad(box.current!); changed(); }}
+        onInput={() => { pending.current = null; pad(box.current!); changed(); }}
         onClick={(e) => {
           if (open(e.target)) return;
           // Tapping empty space in the box (not on any text) puts the cursor at the end, so typing always works.
