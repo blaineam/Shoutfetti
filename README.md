@@ -9,7 +9,7 @@ person, from your own computer.
   <img alt="The Home page: shortcuts, counts, upcoming posts and birthdays" src="docs/images/home-light.png">
 </picture>
 
-> **Status: 1.0.0.** Texting, email and posting to Facebook, Instagram, X, YouTube and SmartPost have been
+> **Status: 1.1.0.** Texting, email and posting to Facebook, Instagram, X, YouTube and SmartPost have been
 > tried by the owner with real accounts (see [what was tried](docs/SOCIAL.md#first-live-test)). TikTok,
 > Bluesky, LinkedIn, Pinterest and Threads are **beta**: built from each network's documentation and a
 > pretend server, not yet tried on a real account. Everything is off until you switch it on. Read the

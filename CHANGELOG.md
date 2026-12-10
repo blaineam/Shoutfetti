@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.1.0 (2026-12-10)
+
+The desktop app, encryption at rest, direct publishing to more networks with several accounts each, and a big flyer update. Download the app from the release page; Docker stays as the advanced way to run it.
+
 ### Flyers: outline and shadow, live preview, themed decorations, half-page print
 - **Text outline and shadow (owner's request, 2026-12-09).** Words can have a colored outline and a soft shadow, each with its own size. Drawn in the one renderer, so previews, downloads, texts and posts all match. Optional fields, so every saved flyer draws exactly as before; validated like every other color (plain hex only, sizes kept in range).
 - **Live feedback while dragging or sliding.** The picture used to redraw only after you stopped moving (each change restarted the wait, so it never fired mid-drag). It now redraws steadily, one request at a time, showing only the newest answer, and the flyer itself changes as you drag. An item that has moved or been resized shows a cut-out of the last picture at its new place until the new one arrives, so you no longer guess where it will land. Releasing the size slider is not needed to see the result.
