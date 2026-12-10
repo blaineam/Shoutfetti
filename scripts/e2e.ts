@@ -315,7 +315,7 @@ try {
   await saved.saveAs(file1);
   assert.equal((await sharp(file1).metadata()).width, 1080);
   await page.setViewportSize({ width: 375, height: 812 });
-  const sideways = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  const sideways: number = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(sideways <= 0, `flyer editor scrolls sideways by ${sideways}px`);
   await page.getByRole('button', { name: 'Add your own font' }).or(page.getByText('Add your own font')).first().scrollIntoViewIfNeeded();
   const inView = await art.boundingBox();
@@ -505,7 +505,7 @@ try {
   visitor.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
   await visitor.goto(`${url}/join`);
   await visitor.screenshot({ path: join(shots, 'phone-signup.png'), fullPage: true });
-  assert.ok((await visitor.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, 'sign-up page fits a phone');
+  assert.ok((await visitor.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0, 'sign-up page fits a phone');
   await visitor.getByLabel('Mobile number').fill('(202) 555-0133');
   await visitor.getByLabel(/^First name/).fill('Robin');
   await visitor.getByRole('checkbox', { name: /recurring marketing text messages/ }).check();
@@ -857,7 +857,7 @@ try {
     // Pictures far down a long list wait until scrolled to; ask for them all.
     await page.evaluate(() => { for (const i of document.images) i.loading = 'eager'; });
     await page.waitForFunction(() => [...document.querySelectorAll('main img')].every((i) => (i as HTMLImageElement).naturalWidth > 0));
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    const overflow: number = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 0, `${name} scrolls sideways on a phone by ${overflow}px`);
     await page.screenshot({ path: join(shots, `phone-${name.toLowerCase()}.png`) });
   }
@@ -1087,7 +1087,7 @@ try {
     const words: Record<string, string> = code === 'en' ? {} : JSON.parse(readFileSync(join(root, 'i18n', `ui.${code}.json`), 'utf8'));
     const check = async (where: string) => {
       await page!.waitForLoadState('networkidle');
-      const overflow = await page!.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      const overflow: number = await page!.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (overflow > 0) tooWide.push(`${code} ${where}: ${overflow}px`);
       // Any visible text that is an English phrase with a different translation was not translated.
       const shown = await page!.evaluate(() => {
@@ -1134,7 +1134,7 @@ try {
       }
     }
     await visitor.goto(`${url}/join?lang=${code}`);
-    assert.ok((await visitor.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, `${code} sign-up page fits`);
+    assert.ok((await visitor.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0, `${code} sign-up page fits`);
     if (code === 'ja') await visitor.screenshot({ path: join(shots, 'ja-signup.png'), fullPage: true });
   }
   assert.deepEqual([...new Set(leftovers)].slice(0, 30), [], `still in English:\n${[...new Set(leftovers)].join('\n')}`);

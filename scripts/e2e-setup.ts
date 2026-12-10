@@ -109,7 +109,7 @@ try {
   const unreadable: string[] = [];
   const look = async (name: string) => {
     await page!.waitForLoadState('networkidle');
-    const sideways = await page!.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    const sideways: number = await page!.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(sideways <= 0, `${name} scrolls sideways by ${sideways}px`);
     for (const scheme of ['dark', 'light'] as const) {
       await page!.emulateMedia({ colorScheme: scheme });
@@ -228,7 +228,7 @@ try {
       await page.reload();
       await page.locator('.wizard h1').waitFor();
       await page.waitForLoadState('networkidle');
-      const sideways = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      const sideways: number = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       assert.ok(sideways <= 0, `${language} ${name} scrolls sideways by ${sideways}px`);
       const shown = await page.evaluate(() => {
         const texts: string[] = [];
