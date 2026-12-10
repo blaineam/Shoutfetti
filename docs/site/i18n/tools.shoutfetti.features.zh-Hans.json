@@ -33,7 +33,7 @@
   "customers-can-also-text.51344c": "客户也可以给你的号码发送 JOIN。回复 Y 或 YES 同样有效,和 Twilio 自己的示例一样。",
   "data-on-your-computer.8f8094": "数据在你的电脑上",
   "deutsch.a6a770": "Deutsch",
-  "download-it-open-it.675a9f": "下载,打开,登录。不用 Terminal、Docker 或 Node。它可在搭载 Apple silicon 的 Mac、Windows 和 Linux 上运行,常驻在托盘或菜单栏里,还可以在你登录时自动启动。它只在帖子到期前十分钟到到期后五分钟之间让电脑保持唤醒。服务器或 NAS 仍然可用,作为进阶方式。",
+  "download-it-open-it.60d027": "下载、打开、登录。不需要 Terminal、Docker 或 Node。它可以在搭载 Apple silicon 的 Mac、Windows 和 Linux 上运行,常驻在托盘或菜单栏中,还可以在你登录时自动启动。它只会在帖子到期前十分钟到到期后五分钟之间让电脑保持唤醒。安装程序还没有签名,所以你的电脑第一次会弹出警告,而且这个版本不会自动更新。服务器或 NAS 仍然可以作为进阶方式使用。",
   "each-network-s-card.571e20": "每个网络的卡片都会列出每个值要去哪里获取、哪些功能马上就能用,以及哪些需要先得到该网络的批准。",
   "email.84add5": "邮件",
   "encrypt-the-database-pictures.593df2": "用一把不在磁盘上的密钥,对数据库、图片、视频和备份加密。重启后它处于锁定状态,你可以用口令解锁,或用通行密钥轻点一下解锁。锁定期间到期的帖子会被标记为错过,绝不会补发。它无法保护解锁时内存中打开的内容,也无法保护已经发给运营商的内容。",
