@@ -15,7 +15,7 @@ import { loadConfig } from '../src/server/config.ts';
 import { createContact, listContacts, seedOptIn } from '../src/server/contacts.ts';
 import { openDb } from '../src/server/db.ts';
 import { flyerTemplates } from '../src/server/flyer-templates.ts';
-import { cleanDoc, deleteFlyer, flyerImage, previewDoc, saveFlyer, saveStyleKit } from '../src/server/flyers.ts';
+import { cleanDoc, deleteFlyer, flyerImage, flyerPng, previewDoc, saveFlyer, saveStyleKit } from '../src/server/flyers.ts';
 import { fontChain, listFonts } from '../src/server/fonts.ts';
 import { layoutText } from '../src/server/layout.ts';
 import { addFont, addPhoto, deleteMedia } from '../src/server/media.ts';
@@ -257,6 +257,25 @@ test('text outline and shadow are checked, drawn, and left out when not asked fo
   assert.throws(() => cleanDoc(db, styled));
   Object.assign(styled.elements.find((e) => e.id === title.id)!, { outline: '#ffffff', outlineWidth: 999 });
   assert.equal((cleanDoc(db, styled).elements.find((e) => e.id === title.id) as TextElement).outlineWidth, 60, 'sizes are kept within range');
+});
+
+test('a thicker outline covers more of the page, measured in pixels', async () => {
+  const db = fresh();
+  const base = template('thank-you');
+  const title = base.elements.find((e) => e.type === 'text') as TextElement;
+  // Count pixels that are exactly the outline color, so only the outline is measured.
+  const covered = async (width: number) => {
+    const doc = structuredClone(base);
+    Object.assign(doc.elements.find((e) => e.id === title.id)!, { outline: '#00ff00', outlineWidth: width });
+    const { data } = await sharp(await flyerPng(db, cleanDoc(db, doc), null, 'share')).raw().toBuffer({ resolveWithObject: true });
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] === 0 && data[i + 1] === 255 && data[i + 2] === 0) n++;
+    return n;
+  };
+  const thin = await covered(2);
+  const thick = await covered(20);
+  assert.ok(thin > 0, 'even a thin outline is visible');
+  assert.ok(thick > thin * 3, `a thick outline shows much more (${thin} vs ${thick})`);
 });
 
 test('a half-page flyer has a two-per-sheet print, and other sizes do not', async () => {

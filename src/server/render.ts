@@ -72,7 +72,7 @@ const inner = (e: TextElement) => {
 const round = (n: number) => Math.round(n * 100) / 100;
 
 /** Draws laid-out words as shapes, starting at a point, in a box of a given width. */
-export function drawLayout(layout: Layout, left: number, top: number, width: number, align: TextElement['align'], color: string, paint = `fill="${color}"`): string {
+export function drawLayout(layout: Layout, left: number, top: number, width: number, align: TextElement['align'], color: string, paint = `fill="${color}"`, strokePx = 0): string {
   let out = `<g ${paint}>`;
   for (const line of layout.lines) {
     const spare = width - line.width;
@@ -81,7 +81,9 @@ export function drawLayout(layout: Layout, left: number, top: number, width: num
       const path = glyph.path.toSVG();
       if (!path) continue;
       // Font outlines point upward; the page points downward.
-      out += `<path transform="translate(${round(start + x)} ${round(top + line.baseline + y)}) scale(${scale} ${-scale})" d="${path}"/>`;
+      // The stroke lives inside the glyph's scaled space, so it is divided by the scale to come out as page pixels.
+      const stroke = strokePx ? ` stroke-width="${round(strokePx / scale)}"` : '';
+      out += `<path transform="translate(${round(start + x)} ${round(top + line.baseline + y)}) scale(${scale} ${-scale})"${stroke} d="${path}"/>`;
     }
   }
   return `${out}</g>`;
@@ -94,16 +96,16 @@ function textSvg(element: TextElement, layout: Layout, index: number, defs: stri
   const panel = element.panel
     ? `<rect x="${element.x}" y="${element.y}" width="${element.w}" height="${element.h}" rx="${Math.min(36, element.h / 2)}" fill="${element.panel}"/>`
     : '';
-  const draw = (paint?: string) => drawLayout(layout, left, top, box.w, element.align, element.color, paint);
+  const draw = (paint?: string, strokePx = 0) => drawLayout(layout, left, top, box.w, element.align, element.color, paint, strokePx);
   // A shadow is the same letters in another color, moved down and right and blurred; an outline is drawn behind the fill so the letters keep their shape.
   if (element.shadow && element.shadowSize) {
     defs.push(`<filter id="blur${index}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${round(element.shadowSize * 0.45)}"/></filter>`);
   }
   const shadow = element.shadow && element.shadowSize
-    ? `<g filter="url(#blur${index})" transform="translate(${round(element.shadowSize * 0.5)} ${round(element.shadowSize * 0.6)})" opacity="0.8">${draw(`fill="${element.shadow}" stroke="${element.shadow}" stroke-width="${round(element.outline && element.outlineWidth ? element.outlineWidth * 2 : 0)}" stroke-linejoin="round"`)}</g>`
+    ? `<g filter="url(#blur${index})" transform="translate(${round(element.shadowSize * 0.5)} ${round(element.shadowSize * 0.6)})" opacity="0.8">${draw(`fill="${element.shadow}" stroke="${element.shadow}" stroke-linejoin="round"`, element.outline && element.outlineWidth ? element.outlineWidth * 2 : 0)}</g>`
     : '';
   const outline = element.outline && element.outlineWidth
-    ? draw(`fill="${element.outline}" stroke="${element.outline}" stroke-width="${round(element.outlineWidth * 2)}" stroke-linejoin="round"`)
+    ? draw(`fill="${element.outline}" stroke="${element.outline}" stroke-linejoin="round"`, element.outlineWidth * 2)
     : '';
   return panel + shadow + outline + draw();
 }
