@@ -149,7 +149,7 @@ jobs:
         run: |
           mkdir -p out
           B=desktop/src-tauri/target/release/bundle
-          find "$B" -type f \( -name '*.dmg' -o -name '*.msi' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*-setup.exe' -o -name '*.sig' -o -name '*.app.tar.gz' -o -name '*.nsis.zip' -o -name '*.msi.zip' \) -exec cp {} out/ \;
+          find "$B" -path '*/appimage/tools' -prune -o -type f \( -name '*.dmg' -o -name '*.msi' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*-setup.exe' -o -name '*.sig' -o -name '*.app.tar.gz' -o -name '*.nsis.zip' -o -name '*.msi.zip' \) -exec cp {} out/ \;
           ls -la out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
