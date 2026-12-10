@@ -19,6 +19,7 @@ export const FORMATS = {
   square: { width: 1080, height: 1080, group: 'post', label: msg('Post, square'), note: msg('Works nearly everywhere.') },
   story: { width: 1080, height: 1920, group: 'post', label: msg('Story or reel (9:16)'), note: msg('Keep words away from the top and bottom, where buttons cover them.'), safe: { x: 0.06, y: 0.12, w: 0.88, h: 0.72 } },
   wide: { width: 1920, height: 1080, group: 'post', label: msg('Wide picture (16:9)'), note: msg('Video covers and link pictures.') },
+  half: { width: 825, height: 1275, group: 'print', label: msg('Print, half page'), note: msg('5.5 by 8.5 inches. “Two per sheet” puts two copies on one landscape letter page, ready to cut in half.') },
   letter: { width: 1275, height: 1650, group: 'print', label: msg('Print, letter paper'), note: msg('8.5 by 11 inches. Use “Print or large” for the sharpest copy.') },
   profile: { width: 1080, height: 1080, group: 'profile', label: msg('Profile picture'), note: msg('Every network crops it to a circle, so the corners are cut off.'), safe: { x: 0, y: 0, w: 1, h: 1, round: true } },
   'cover-facebook': { width: 1640, height: 624, group: 'cover', label: msg('Facebook cover'), note: msg('Phones show less of the sides than computers.'), safe: { x: 0.11, y: 0.06, w: 0.78, h: 0.88 } },
@@ -56,6 +57,9 @@ export const DECORATIONS = {
   none: msg('None'), confetti: msg('Confetti'), snow: msg('Snow'), hearts: msg('Hearts'), petals: msg('Petals'),
   leaves: msg('Leaves'), sparkles: msg('Sparkles'), dots: msg('Dots'), balloons: msg('Balloons'),
   stars: msg('Stars'), flowers: msg('Flowers'), bubbles: msg('Bubbles'),
+  fireworks: msg('Fireworks'), palms: msg('Palm trees'), tropical: msg('Tropical'), summer: msg('Summer'),
+  beach: msg('Beach'), mountains: msg('Mountains'), camping: msg('Camping'), forest: msg('Forest'),
+  football: msg('Football'), soccer: msg('Soccer'), basketball: msg('Basketball'),
 } as const;
 export type Decoration = keyof typeof DECORATIONS;
 
@@ -64,6 +68,8 @@ export const SIZES = {
   mms: { label: msg('Text message') },
   share: { label: msg('Social post') },
   large: { label: msg('Print or large') },
+  /** Two copies of a half-page flyer side by side on one landscape letter page. */
+  sheet: { label: msg('Two per sheet') },
 } as const;
 export type SizeName = keyof typeof SIZES;
 
@@ -93,6 +99,14 @@ export interface TextElement extends Box {
   uppercase: boolean;
   /** A rounded panel behind the text, or '' for none. */
   panel: string;
+  /** A line around each letter, in this color; '' or missing for none. */
+  outline?: string;
+  /** How thick the outline is, in page pixels. */
+  outlineWidth?: number;
+  /** A soft shadow under the letters, in this color; '' or missing for none. */
+  shadow?: string;
+  /** How far the shadow falls and spreads, in page pixels. */
+  shadowSize?: number;
 }
 
 export interface PhotoElement extends Box {
@@ -227,7 +241,13 @@ export function resizeDoc(doc: FlyerDoc, to: FormatKey): FlyerDoc {
     format: to,
     elements: doc.elements.map((e): FlyerElement => {
       const box = { x: r2(e.x * s + offsetX), y: r2(e.y * s + offsetY), w: r2(e.w * s), h: r2(e.h * s) };
-      if (e.type === 'text') return { ...e, ...box, size: Math.max(12, Math.min(400, Math.round(e.size * s))) };
+      if (e.type === 'text') {
+        return {
+          ...e, ...box, size: Math.max(12, Math.min(400, Math.round(e.size * s))),
+          ...(e.outlineWidth ? { outlineWidth: Math.max(1, Math.round(e.outlineWidth * s)) } : {}),
+          ...(e.shadowSize ? { shadowSize: Math.max(1, Math.round(e.shadowSize * s)) } : {}),
+        };
+      }
       return { ...e, ...box, radius: r2(e.radius * s), ...('border' in e && e.border ? { border: r2(e.border * s) } : {}) };
     }),
   };

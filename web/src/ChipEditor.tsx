@@ -211,15 +211,21 @@ export function ChipEditor({ initial, customFields, onChange, label = 'Message',
         onInput={() => { pending.current = null; pad(box.current!); changed(); }}
         onClick={(e) => {
           if (open(e.target)) return;
-          // Tapping empty space in the box (not on any text) puts the cursor at the end, so typing always works.
-          if (e.target === box.current) {
-            const range = document.createRange();
-            range.selectNodeContents(box.current!);
-            range.collapse(false);
-            getSelection()?.removeAllRanges();
-            getSelection()?.addRange(range);
-            box.current!.focus();
-          }
+          // The browser puts the cursor where you clicked on text. Only a click on empty space (below the last
+          // line, or when the cursor did not land in the box at all) sends it to the end, so typing always works.
+          // (Text is not an element, so a click on words reports the box itself as its target.)
+          if (e.target !== box.current) return;
+          const selection = getSelection();
+          const landed = selection?.rangeCount && box.current!.contains(selection.anchorNode);
+          const all = document.createRange();
+          all.selectNodeContents(box.current!);
+          const lines = all.getClientRects();
+          const lastBottom = lines.length ? Math.max(...[...lines].map((r) => r.bottom)) : -Infinity;
+          if (landed && e.clientY <= lastBottom) return;
+          all.collapse(false);
+          selection?.removeAllRanges();
+          selection?.addRange(all);
+          box.current!.focus();
         }}
         onKeyDown={(e) => {
           if ((e.key === 'Enter' || e.key === ' ') && open(e.target)) e.preventDefault();

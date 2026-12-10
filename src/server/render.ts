@@ -72,8 +72,8 @@ const inner = (e: TextElement) => {
 const round = (n: number) => Math.round(n * 100) / 100;
 
 /** Draws laid-out words as shapes, starting at a point, in a box of a given width. */
-export function drawLayout(layout: Layout, left: number, top: number, width: number, align: TextElement['align'], color: string): string {
-  let out = `<g fill="${color}">`;
+export function drawLayout(layout: Layout, left: number, top: number, width: number, align: TextElement['align'], color: string, paint = `fill="${color}"`): string {
+  let out = `<g ${paint}>`;
   for (const line of layout.lines) {
     const spare = width - line.width;
     const start = left + (align === 'left' ? 0 : align === 'right' ? spare : spare / 2);
@@ -87,14 +87,25 @@ export function drawLayout(layout: Layout, left: number, top: number, width: num
   return `${out}</g>`;
 }
 
-function textSvg(element: TextElement, layout: Layout): string {
+function textSvg(element: TextElement, layout: Layout, index: number, defs: string[]): string {
   const box = inner(element);
   const left = element.x + (element.w - box.w) / 2;
   const top = element.y + (element.h - box.h) / 2;
   const panel = element.panel
     ? `<rect x="${element.x}" y="${element.y}" width="${element.w}" height="${element.h}" rx="${Math.min(36, element.h / 2)}" fill="${element.panel}"/>`
     : '';
-  return panel + drawLayout(layout, left, top, box.w, element.align, element.color);
+  const draw = (paint?: string) => drawLayout(layout, left, top, box.w, element.align, element.color, paint);
+  // A shadow is the same letters in another color, moved down and right and blurred; an outline is drawn behind the fill so the letters keep their shape.
+  if (element.shadow && element.shadowSize) {
+    defs.push(`<filter id="blur${index}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${round(element.shadowSize * 0.45)}"/></filter>`);
+  }
+  const shadow = element.shadow && element.shadowSize
+    ? `<g filter="url(#blur${index})" transform="translate(${round(element.shadowSize * 0.5)} ${round(element.shadowSize * 0.6)})" opacity="0.8">${draw(`fill="${element.shadow}" stroke="${element.shadow}" stroke-width="${round(element.outline && element.outlineWidth ? element.outlineWidth * 2 : 0)}" stroke-linejoin="round"`)}</g>`
+    : '';
+  const outline = element.outline && element.outlineWidth
+    ? draw(`fill="${element.outline}" stroke="${element.outline}" stroke-width="${round(element.outlineWidth * 2)}" stroke-linejoin="round"`)
+    : '';
+  return panel + shadow + outline + draw();
 }
 
 async function photoData(db: DB, id: number, width: number, height: number): Promise<string> {
@@ -158,7 +169,7 @@ async function pageSvg(db: DB, doc: FlyerDoc, prepared: Prepared, scale: number)
       }
     } else {
       const layout = prepared.texts.get(element.id);
-      if (layout) body.push(turned(element, textSvg(element, layout)));
+      if (layout) body.push(turned(element, textSvg(element, layout, index, defs)));
     }
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(page.width * scale)}" height="${Math.round(page.height * scale)}" viewBox="0 0 ${page.width} ${page.height}"><defs>${defs.join('')}</defs>${body.join('')}</svg>`;
@@ -177,11 +188,28 @@ export async function drawFlyerPng(db: DB, doc: FlyerDoc, prepared: Prepared, si
   return sharp(Buffer.from(svg), { unlimited: true }).png({ compressionLevel: 9 }).toBuffer();
 }
 
+/** Two copies side by side on one landscape letter page (11 by 8.5 inches at 300 dots per inch), with a faint line to cut along. */
+async function twoUp(page: Buffer): Promise<Buffer> {
+  const { width = 0, height = 0 } = await sharp(page).metadata();
+  const sheet = { width: 3300, height: 2550 };
+  const fitted = await sharp(page).resize({ width: sheet.width / 2, height: sheet.height, fit: 'inside' }).toBuffer();
+  const meta = await sharp(fitted).metadata();
+  const w = meta.width ?? width;
+  const h = meta.height ?? height;
+  const top = Math.round((sheet.height - h) / 2);
+  const left = Math.round((sheet.width / 2 - w) / 2);
+  const cut = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${sheet.width}" height="${sheet.height}"><line x1="${sheet.width / 2}" y1="0" x2="${sheet.width / 2}" y2="${sheet.height}" stroke="#bbbbbb" stroke-width="2" stroke-dasharray="14 14"/></svg>`);
+  return sharp({ create: { ...sheet, channels: 3, background: '#ffffff' } })
+    .composite([{ input: fitted, left, top }, { input: fitted, left: left + sheet.width / 2, top }, { input: cut }])
+    .jpeg({ quality: 90, mozjpeg: true }).toBuffer();
+}
+
 export async function drawFlyer(db: DB, doc: FlyerDoc, prepared: Prepared, size: SizeName): Promise<Buffer> {
   const svg = await pageSvg(db, doc, prepared, outputScale(size, pageOf(doc)));
   if (size === 'preview') return toJpeg(svg, 80);
   if (size === 'share') return toJpeg(svg, 92);
   if (size === 'large') return toJpeg(svg, 90);
+  if (size === 'sheet') return twoUp(await toJpeg(svg, 92));
   const width = Math.round(pageOf(doc).width * outputScale(size, pageOf(doc)));
   for (const [quality, scale] of [[85, 1], [75, 1], [65, 1], [65, 0.83], [55, 0.75], [50, 0.67]] as const) {
     const image = await toJpeg(svg, quality, scale === 1 ? undefined : Math.round(width * scale));

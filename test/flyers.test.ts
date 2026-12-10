@@ -214,3 +214,57 @@ test('flyer API: permissions, upload limits and refusing to export a broken flye
   assert.equal((await call(`/api/flyers/${flyer.id}/image.jpg?size=huge`, reader)).status, 400);
   assert.equal((await call(`/api/flyers/${flyer.id}/image.jpg`, {})).status, 401);
 });
+
+test('every decoration draws something, and the same seed draws the same thing', async () => {
+  const { DECORATIONS } = await import('../src/shared/flyer.ts');
+  const { decorationSvg } = await import('../src/server/decorations.ts');
+  const colors = ['#ef4444', '#16a34a', '#2563eb', '#f59e0b'];
+  for (const kind of Object.keys(DECORATIONS).filter((k) => k !== 'none') as Array<keyof typeof DECORATIONS>) {
+    const art = decorationSvg(kind, colors, 7);
+    assert.ok(art.length > 200, `${kind} drew nothing`);
+    assert.equal(art, decorationSvg(kind, colors, 7), `${kind} is not repeatable`);
+    assert.ok(!/NaN|undefined|Infinity/.test(art), `${kind} has a bad number`);
+    // Wide banners and small squares too.
+    for (const page of [{ width: 3000, height: 1000 }, { width: 825, height: 1275 }]) {
+      assert.ok(!/NaN|undefined|Infinity/.test(decorationSvg(kind, colors, 3, page)), `${kind} on ${page.width}x${page.height}`);
+    }
+  }
+  for (const kind of ['football', 'soccer', 'basketball', 'fireworks', 'palms', 'beach', 'mountains', 'camping'] as const) {
+    assert.ok(Object.hasOwn(DECORATIONS, kind), kind);
+  }
+});
+
+test('text outline and shadow are checked, drawn, and left out when not asked for', async () => {
+  const db = fresh();
+  const base = template('thank-you');
+  const title = base.elements.find((e) => e.type === 'text') as TextElement;
+  const plain = await flyerImage(db, base, null, 'preview');
+  const styled = structuredClone(base);
+  Object.assign(styled.elements.find((e) => e.id === title.id)!, { outline: '#ffffff', outlineWidth: 8, shadow: '#000000', shadowSize: 12 });
+  const clean = cleanDoc(db, styled);
+  const cleaned = clean.elements.find((e) => e.id === title.id) as TextElement;
+  assert.equal(cleaned.outline, '#ffffff');
+  assert.equal(cleaned.outlineWidth, 8);
+  assert.equal(cleaned.shadow, '#000000');
+  assert.equal(cleaned.shadowSize, 12);
+  assert.notDeepEqual(await flyerImage(db, clean, null, 'preview'), plain, 'the styled flyer looks different');
+  // Nothing extra is stored when they are off.
+  Object.assign(styled.elements.find((e) => e.id === title.id)!, { outline: '', shadow: '' });
+  const off = cleanDoc(db, styled).elements.find((e) => e.id === title.id) as TextElement;
+  assert.ok(!('outline' in off) && !('shadow' in off));
+  // Only plain colors, and sensible sizes, are accepted.
+  Object.assign(styled.elements.find((e) => e.id === title.id)!, { outline: 'red"/><script>', outlineWidth: 5 });
+  assert.throws(() => cleanDoc(db, styled));
+  Object.assign(styled.elements.find((e) => e.id === title.id)!, { outline: '#ffffff', outlineWidth: 999 });
+  assert.equal((cleanDoc(db, styled).elements.find((e) => e.id === title.id) as TextElement).outlineWidth, 60, 'sizes are kept within range');
+});
+
+test('a half-page flyer has a two-per-sheet print, and other sizes do not', async () => {
+  const { FORMATS, resizeDoc } = await import('../src/shared/flyer.ts');
+  assert.deepEqual([FORMATS.half.width, FORMATS.half.height], [825, 1275], '5.5 by 8.5 inches at 150 dots per inch');
+  const db = fresh();
+  const half = resizeDoc(template('thank-you'), 'half');
+  const sheet = await sharp(await flyerImage(db, half, null, 'sheet')).metadata();
+  assert.deepEqual([sheet.width, sheet.height], [3300, 2550], 'a landscape letter page at 300 dots per inch');
+  await assert.rejects(() => flyerImage(db, template('thank-you'), null, 'sheet'), /half-page/);
+});

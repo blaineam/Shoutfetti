@@ -73,6 +73,8 @@ export function cleanDoc(db: DB, input: unknown): FlyerDoc {
       parts: e.parts as Part[], font: e.font, bold: Boolean(e.bold),
       size: number(e.size, 12, 400, msg('text size')), color: color(e.color, msg('text color')),
       align: e.align, uppercase: Boolean(e.uppercase), panel: color(e.panel, msg('panel color'), true),
+      ...(e.outline ? { outline: color(e.outline, msg('outline color')), outlineWidth: number(e.outlineWidth ?? 6, 1, 60, msg('outline width')) } : {}),
+      ...(e.shadow ? { shadow: color(e.shadow, msg('shadow color')), shadowSize: number(e.shadowSize ?? 8, 1, 80, msg('shadow size')) } : {}),
     };
   });
   return {
@@ -157,6 +159,7 @@ export async function previewDoc(db: DB, doc: unknown, contactId: number | null)
 
 export async function flyerImage(db: DB, doc: FlyerDoc, contactId: number | null, size: SizeName): Promise<Buffer> {
   if (!Object.hasOwn(SIZES, size)) throw new UserError(msg('Unknown size.'));
+  if (size === 'sheet' && doc.format !== 'half') throw new UserError(msg('Two per sheet is for half-page flyers.'));
   const prepared = prepareFlyer(db, doc, valuesFor(db, contactId), flyerLanguage(db, contactId));
   if (size !== 'preview' && prepared.problems.length) {
     throw new UserError(msg('This flyer is not ready: {join}', { join: prepared.problems.map((p) => p.message).join('; ') }), 422);
@@ -166,7 +169,7 @@ export async function flyerImage(db: DB, doc: FlyerDoc, contactId: number | null
 
 /** The picture as a PNG, so a frame keeps its see-through middle. */
 export async function flyerPng(db: DB, doc: FlyerDoc, contactId: number | null, size: SizeName): Promise<Buffer> {
-  if (!Object.hasOwn(SIZES, size)) throw new UserError(msg('Unknown size.'));
+  if (!Object.hasOwn(SIZES, size) || size === 'sheet') throw new UserError(msg('Unknown size.'));
   const prepared = prepareFlyer(db, doc, valuesFor(db, contactId), flyerLanguage(db, contactId));
   if (size !== 'preview' && prepared.problems.length) {
     throw new UserError(msg('This flyer is not ready: {join}', { join: prepared.problems.map((p) => p.message).join('; ') }), 422);

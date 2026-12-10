@@ -8,8 +8,10 @@ interface Drag {
   mode: 'move' | 'size';
   startX: number;
   startY: number;
-  dx: number;
-  dy: number;
+  /** The item as it was when the drag began; every move is worked out from it. */
+  base: FlyerElement;
+  /** False until the pointer has really moved, so a plain click never nudges anything. */
+  active: boolean;
 }
 
 export function moved(e: FlyerElement, mode: Drag['mode'], dx: number, dy: number, PAGE: { width: number; height: number }): FlyerElement {
@@ -20,8 +22,23 @@ export function moved(e: FlyerElement, mode: Drag['mode'], dx: number, dy: numbe
     : { ...e, w: clamp(e.w + dx, 60, PAGE.width), h: clamp(e.h + dy, 40, PAGE.height) };
 }
 
-export function FlyerCanvas({ doc, image, busy, selected, bad, guides, label, onSelect, onChange }: {
-  doc: FlyerDoc; image: string; guides: boolean; busy: boolean; selected: string | null; bad: Set<string>;
+/**
+ * While a new picture is being drawn, an item that has moved or been resized shows a cut-out of the last
+ * picture, so it is seen where it is going rather than guessed at until the drawing catches up.
+ */
+function ghost(now: FlyerElement, was: FlyerElement | undefined, image: string, PAGE: { width: number; height: number }) {
+  if (!was || !image || now.rotate || was.rotate) return {};
+  if (was.x === now.x && was.y === now.y && was.w === now.w && was.h === now.h) return {};
+  const at = (position: number, span: number, page: number) => (page === span ? 0 : (position / (page - span)) * 100);
+  return {
+    backgroundImage: `url("${image}")`, backgroundRepeat: 'no-repeat',
+    backgroundSize: `${(PAGE.width / was.w) * 100}% ${(PAGE.height / was.h) * 100}%`,
+    backgroundPosition: `${at(was.x, was.w, PAGE.width)}% ${at(was.y, was.h, PAGE.height)}%`,
+  };
+}
+
+export function FlyerCanvas({ doc, image, shown, busy, selected, bad, guides, label, onSelect, onChange }: {
+  doc: FlyerDoc; image: string; /** The flyer as it was when the picture was drawn. */ shown?: FlyerDoc; guides: boolean; busy: boolean; selected: string | null; bad: Set<string>;
   label: (e: FlyerElement) => string; onSelect: (id: string | null) => void; onChange: (e: FlyerElement) => void;
 }) {
   const page = useRef<HTMLDivElement>(null);
@@ -35,18 +52,21 @@ export function FlyerCanvas({ doc, image, busy, selected, bad, guides, label, on
     if (event.pointerType === 'touch' && selected !== element.id) return;
     onSelect(element.id);
     event.currentTarget.setPointerCapture(event.pointerId);
-    setDrag({ id: element.id, mode, startX: event.clientX, startY: event.clientY, dx: 0, dy: 0 });
+    setDrag({ id: element.id, mode, startX: event.clientX, startY: event.clientY, base: element, active: false });
   };
   const move = (event: PointerEvent) => {
     if (!drag) return;
     const scale = PAGE.width / page.current!.clientWidth;
-    setDrag({ ...drag, dx: (event.clientX - drag.startX) * scale, dy: (event.clientY - drag.startY) * scale });
+    const dx = (event.clientX - drag.startX) * scale;
+    const dy = (event.clientY - drag.startY) * scale;
+    if (!drag.active) {
+      if (Math.hypot(dx, dy) <= 4) return;
+      setDrag({ ...drag, active: true });
+    }
+    // The flyer changes as the pointer moves; the picture catches up a moment later.
+    onChange(moved(drag.base, drag.mode, dx, dy, PAGE));
   };
-  const end = () => {
-    const element = doc.elements.find((e) => e.id === drag?.id);
-    if (drag && element && Math.hypot(drag.dx, drag.dy) > 4) onChange(moved(element, drag.mode, drag.dx, drag.dy, PAGE));
-    setDrag(null);
-  };
+  const end = () => setDrag(null);
 
   return (
     <div
@@ -60,16 +80,17 @@ export function FlyerCanvas({ doc, image, busy, selected, bad, guides, label, on
         />
       )}
       {doc.elements.map((original) => {
-        const element = drag?.id === original.id ? moved(original, drag.mode, drag.dx, drag.dy, PAGE) : original;
+        const element = original;
         const isSelected = selected === element.id;
         return (
           <div
             key={element.id} role="button" tabIndex={0} aria-label={t('{label}. Arrow keys move it.', { label: label(element) })} aria-pressed={isSelected}
-            className={`box${isSelected ? ' selected' : ''}${bad.has(element.id) ? ' bad' : ''}${drag?.id === element.id ? ' dragging' : ''}`}
+            className={`box${isSelected ? ' selected' : ''}${bad.has(element.id) ? ' bad' : ''}${drag?.active && drag.id === element.id ? ' dragging' : ''}`}
             style={{
               left: `${(element.x / PAGE.width) * 100}%`, top: `${(element.y / PAGE.height) * 100}%`,
               width: `${(element.w / PAGE.width) * 100}%`, height: `${(element.h / PAGE.height) * 100}%`,
               ...(element.rotate ? { transform: `rotate(${element.rotate}deg)` } : {}),
+              ...(busy ? ghost(element, shown?.elements.find((e) => e.id === element.id), image, PAGE) : {}),
             }}
             onPointerDown={(e) => start(e, original, 'move')} onPointerMove={move} onPointerUp={end} onPointerCancel={() => setDrag(null)}
             onClick={(e) => { e.stopPropagation(); onSelect(element.id); }}

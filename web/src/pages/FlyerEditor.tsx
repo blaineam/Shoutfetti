@@ -34,7 +34,7 @@ export function FlyerEditor({ initial, kit, customFields, contacts, fonts, reloa
   const [saved, setSaved] = useState(initial.id ? JSON.stringify([initial.name, initial.doc]) : '');
   const [selected, setSelected] = useState<string | null>(null);
   const [contactId, setContactId] = useState(0);
-  const [preview, setPreview] = useState<{ image: string; problems: FlyerProblem[]; key: string } | null>(null);
+  const [preview, setPreview] = useState<{ image: string; problems: FlyerProblem[]; key: string; doc: FlyerDoc } | null>(null);
   const [guides, setGuides] = useState(true);
   const page = pageOf(doc);
   const clear = Boolean(doc.background.transparent);
@@ -53,16 +53,31 @@ export function FlyerEditor({ initial, kit, customFields, contacts, fonts, reloa
   useUnsaved(dirty);
 
   const previewKey = JSON.stringify([doc, contactId]);
-  useEffect(() => {
-    let current = true;
-    const timer = setTimeout(() => {
-      api<{ image: string; problems: FlyerProblem[] }>('/api/flyer-preview', 'POST', { doc, contactId: contactId || null }).then(
-        (p) => { if (current) { setPreview({ ...p, key: previewKey }); setPreviewError(''); } },
-        (e) => { if (current) setPreviewError(message(e)); },
-      );
-    }, 250);
-    return () => { current = false; clearTimeout(timer); };
-  }, [previewKey]);
+  // The picture is redrawn steadily while something is being dragged or slid (not only once it stops), one request at a
+  // time, and only the newest answer is shown.
+  const wanted = useRef({ doc, contactId, key: previewKey });
+  wanted.current = { doc, contactId, key: previewKey };
+  const drawing = useRef({ timer: 0, busy: false, sentAt: 0, asked: 0, shown: 0, gone: false });
+  const redraw = () => {
+    const d = drawing.current;
+    if (d.timer || d.busy || d.gone) return;
+    d.timer = window.setTimeout(() => {
+      d.timer = 0;
+      const { doc: sent, contactId: who, key } = wanted.current;
+      const n = ++d.asked;
+      d.busy = true;
+      d.sentAt = Date.now();
+      api<{ image: string; problems: FlyerProblem[] }>('/api/flyer-preview', 'POST', { doc: sent, contactId: who || null }).then(
+        (p) => { if (!d.gone && n > d.shown) { d.shown = n; setPreview({ ...p, key, doc: sent }); setPreviewError(''); } },
+        (e) => { if (!d.gone && n > d.shown) setPreviewError(message(e)); },
+      ).finally(() => {
+        d.busy = false;
+        if (!d.gone && wanted.current.key !== key) redraw();
+      });
+    }, Math.max(50, 250 - (Date.now() - d.sentAt)));
+  };
+  useEffect(() => { drawing.current.gone = false; redraw(); }, [previewKey]);
+  useEffect(() => () => { drawing.current.gone = true; clearTimeout(drawing.current.timer); drawing.current.timer = 0; }, []);
 
   /** Quick repeats of the same kind of change (typing, a slider) undo together. */
   const change = (tag: string, next: (d: FlyerDoc) => FlyerDoc) => {
@@ -136,7 +151,7 @@ export function FlyerEditor({ initial, kit, customFields, contacts, fonts, reloa
       <div className="studio">
         <div>
           <FlyerCanvas
-            doc={doc} guides={guides} image={preview?.image ?? ''} busy={stale} selected={selected} bad={new Set(problems.map((p) => p.elementId))}
+            doc={doc} guides={guides} image={preview?.image ?? ''} shown={preview?.doc} busy={stale} selected={selected} bad={new Set(problems.map((p) => p.elementId))}
             label={describe} onSelect={setSelected} onChange={(e) => replace(e, `move-${e.id}`)}
           />
           <label>{t('Preview as')}<select value={contactId} onChange={(e) => setContactId(Number(e.target.value))}>
@@ -232,6 +247,18 @@ export function FlyerEditor({ initial, kit, customFields, contacts, fonts, reloa
                   <p className="muted">{t('Long words shrink a little to fit. If they still do not fit, that person is skipped until you fix it.')}</p>
                   <ColorPicker label={t('Text color')} value={element.color} kit={kit} used={used} behind={element.panel || (doc.background.mediaId || clear ? undefined : doc.background.color)} onChange={(color) => replace({ ...element, color }, `color-${element.id}`)} />
                   <ColorPicker label={t('Panel behind')} allowNone value={element.panel} kit={kit} used={used} behind={element.panel ? element.color : undefined} onChange={(panel) => replace({ ...element, panel }, `panel-${element.id}`)} />
+                  <ColorPicker label={t('Outline')} allowNone value={element.outline ?? ''} kit={kit} used={used} onChange={(outline) => replace({ ...element, outline, outlineWidth: element.outlineWidth ?? 6 }, `outline-${element.id}`)} />
+                  {element.outline && (
+                    <label>{t('Outline thickness: {size}', { size: element.outlineWidth ?? 6 })}
+                      <input type="range" min={1} max={30} step={1} value={element.outlineWidth ?? 6} onChange={(e) => replace({ ...element, outlineWidth: Number(e.target.value) }, `outline-size-${element.id}`)} />
+                    </label>
+                  )}
+                  <ColorPicker label={t('Shadow')} allowNone value={element.shadow ?? ''} kit={kit} used={used} onChange={(shadow) => replace({ ...element, shadow, shadowSize: element.shadowSize ?? 10 }, `shadow-${element.id}`)} />
+                  {element.shadow && (
+                    <label>{t('Shadow size: {size}', { size: element.shadowSize ?? 10 })}
+                      <input type="range" min={1} max={40} step={1} value={element.shadowSize ?? 10} onChange={(e) => replace({ ...element, shadowSize: Number(e.target.value) }, `shadow-size-${element.id}`)} />
+                    </label>
+                  )}
                 </>
               )}
               {element.type === 'photo' && <p><button onClick={() => setPicking(element.id)}>{element.mediaId ? t('Change photo') : t('Choose photo')}</button></p>}
@@ -315,7 +342,7 @@ export function FlyerEditor({ initial, kit, customFields, contacts, fonts, reloa
               <p className="muted">{t('{width} × {height} pixels. “Print or large” is twice as big.', { width: page.width, height: page.height })}</p>
             )}
             <p className="row">
-              {(['share', 'large', 'mms'] as const).filter((size) => !(clear && size === 'mms')).map((size) => (
+              {(['share', 'large', 'mms', 'sheet'] as const).filter((size) => !(clear && (size === 'mms' || size === 'sheet')) && (size !== 'sheet' || doc.format === 'half')).map((size) => (
                 <button key={size} disabled={busy || dirty || !id || stale || problems.length > 0} onClick={() => downloadImage(size, clear)}>{t(SIZES[size].label)}{clear ? ' (PNG)' : ''}</button>
               ))}
             </p>

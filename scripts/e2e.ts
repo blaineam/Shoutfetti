@@ -255,6 +255,33 @@ try {
   await page.keyboard.type('!', { delay: 60 });
   await page.waitForTimeout(500);
   assert.equal((await fresh.innerText()).replaceAll('\u200b', '').trim(), 'Brand new!', 'typing still works after the page refreshes its status');
+  // Clicking on words puts the cursor there (not always at the end), and clicking below them still lands at the end.
+  await words.fill('First line of words');
+  await words.click({ position: { x: 14, y: 14 } });
+  await page.keyboard.type('X');
+  await page.waitForTimeout(300);
+  assert.ok((await words.innerText()).replaceAll('\u200b', '').startsWith('X') || (await words.innerText()).replaceAll('\u200b', '').startsWith('FX'), 'a click on the first word puts the cursor there');
+  // Outline and shadow draw on the picture, and the picture follows a slider while it is still held.
+  const plainWords = await picture();
+  await page.getByRole('group', { name: 'Outline' }).getByRole('button', { name: /None/ }).click();
+  await page.getByRole('group', { name: 'Outline' }).locator('.swatch').first().click();
+  await page.getByLabel(/^Outline thickness/).waitFor();
+  await changedFrom(plainWords);
+  const shadowBefore = await picture();
+  await page.getByRole('group', { name: 'Shadow' }).getByRole('button', { name: /None/ }).click();
+  await page.getByRole('group', { name: 'Shadow' }).locator('.swatch').first().click();
+  await page.getByLabel(/^Shadow size/).waitFor();
+  await changedFrom(shadowBefore);
+  const sizeSlider = page.getByLabel(/^Largest size/);
+  const slid = await picture();
+  const slider = (await sizeSlider.boundingBox())!;
+  await page.mouse.move(slider.x + slider.width * 0.3, slider.y + slider.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(slider.x + slider.width * 0.6, slider.y + slider.height / 2, { steps: 12 });
+  // The mouse button is still down: the picture must already have followed.
+  await changedFrom(slid);
+  await page.mouse.up();
+  await page.getByText('Ready for this person').waitFor();
   await words.fill('Thank you '.repeat(40));
   await page.getByText(/does not fit its box/).waitFor();
   assert.ok(await button('Social post').isDisabled());

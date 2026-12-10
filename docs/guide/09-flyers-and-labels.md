@@ -26,7 +26,9 @@ Every design is made for every size, so a post, a story, a profile picture and a
 | Posts and stories | Tall (4:5), square, story or reel (9:16), wide (16:9) |
 | Profile pictures | One size, round on every network |
 | Covers and banners | Facebook, X, LinkedIn, YouTube, Bluesky, Pinterest |
-| Print | Letter paper |
+| Print | Letter paper, or **half page** (5.5 × 8.5 inches) |
+
+**Half page, two per sheet.** Choose the half-page size, finish the flyer, then press **Two per sheet**. You get one landscape letter page (11 × 8.5 inches, 300 dots per inch) with two copies side by side and a faint dashed line down the middle. Print it at **Actual size**, cut along the line, and you have two flyers from every sheet. It is offered only for half-page flyers, and not for see-through (frame) pictures.
 
 Networks change their sizes now and then. For profile pictures and covers, **Show what stays visible** darkens the parts phones cut off. Keep words and faces inside it.
 
@@ -36,12 +38,22 @@ Networks change their sizes now and then. For profile pictures and covers, **Sho
 - **+ Words**, **+ Photo**, **+ Color box** and **+ Ring** add things.
 - **Turn** tilts an item. **Duplicate item** copies it.
 - **Undo** takes back your last change.
+- While you drag an item or slide a slider, the picture keeps up as you go, and a moving item shows where it is heading. You do not have to let go to see the result.
+- Click words in the **Words** box to put the cursor right there.
 - Tap empty space to change the background.
 - **Preview as** shows the flyer the way one of your contacts would see it.
 
 ![The flyer studio](../images/flyer-editor-light.png)
 
 If a red box says something **does not fit**, or a font **cannot draw** a character (emoji, for example), shorten the words, make the box bigger, or remove that character.
+
+## Text outline and shadow
+
+Select some words and choose **Outline** to draw a line around every letter (good for white words on a photo), or **Shadow** to drop a soft shadow behind them. Each has a color and a size slider. Leave them on **None** for plain words.
+
+## Background decoration
+
+Under **Background**, pick a **Decoration**. Besides confetti, hearts, stars and the like, there are scenes that sit along the edges and bottom and leave the middle clear for your words: **Fireworks, Palm trees, Tropical, Summer, Beach, Mountains, Camping and Forest**, and sports balls for **Football, Soccer and Basketball**. They use the decoration colors you choose (**Use my colors** fills them in), and **Shuffle decoration** draws a new arrangement.
 
 ## Colors
 
