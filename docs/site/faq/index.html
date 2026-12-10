@@ -72,13 +72,25 @@
           <div class="faq-item" id="ready">
             <button class="faq-question"><span data-i18n="is-shoutfetti-ready-to.7fbd86">Is Shoutfetti ready to use?</span><span class="faq-icon">▼</span></button>
             <div class="faq-answer">
-              <p data-i18n="it-is-an-early.1bcb99">It is version 1.0.0. Texting, email and social posting to Facebook, Instagram, X, YouTube and SmartPost have been run against real accounts. TikTok, Bluesky, LinkedIn, Pinterest and Threads are built and tested against practice versions only, and LinkedIn, Pinterest and Threads are marked Beta. Everything stays off until you switch it on, and your first real messages should go to your own phone.</p>
+              <p data-i18n="it-is-version-1.3894e3">It is version 1.1.0. Texting, email and social posting to Facebook, Instagram, X, YouTube and SmartPost have been run against real accounts. The desktop app is new: it has been run on a Mac with Apple silicon, and the Windows and Linux builds have not yet been tried on a real desktop. TikTok, Bluesky, LinkedIn, Pinterest and Threads are built and tested against practice versions only, and LinkedIn, Pinterest and Threads are marked Beta. Everything stays off until you switch it on, and your first real messages should go to your own phone.</p>
             </div>
           </div>
           <div class="faq-item">
             <button class="faq-question"><span data-i18n="do-i-need-to.4eadc8">Do I need to be technical?</span><span class="faq-icon">▼</span></button>
             <div class="faq-answer">
-              <p data-i18n="no-you-paste-one.bfe732">No. You paste one line into Terminal, answer a few questions, and use a web page after that. The guide uses short steps and explains every new word.</p>
+              <p data-i18n="no-download-the-app.a2aded">No. Download the app, open it and make a passkey. There is no Terminal, Docker or Node to deal with. The guide uses short steps and explains every new word. Running it on a server or a NAS is there if you want it, and that part uses Terminal.</p>
+            </div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-question"><span data-i18n="do-i-need-docker.07714a">Do I need Docker or a Terminal?</span><span class="faq-icon">▼</span></button>
+            <div class="faq-answer">
+              <p data-i18n="no-the-desktop-app.112d7e">No. The desktop app needs neither, and no Node either. Download it for your Mac, Windows or Linux computer, open it and sign in. Docker, a NAS or Terminal are only for the advanced way of running Shoutfetti all day on a server.</p>
+            </div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-question"><span data-i18n="will-my-computer-warn.c34c26">Will my computer warn me when I open the app?</span><span class="faq-icon">▼</span></button>
+            <div class="faq-answer">
+              <p data-i18n="it-may-if-the.e8a12e">It may. If the build you downloaded is not signed yet, your computer warns you the first time. On a Mac, right-click the app and choose Open. On Windows, choose More info, then Run anyway. Each download has its checksum in SHA256SUMS.txt on the release page, so you can check it first.</p>
             </div>
           </div>
           <div class="faq-item">
@@ -90,43 +102,43 @@
           <div class="faq-item">
             <button class="faq-question"><span data-i18n="does-it-cost-anything.16cb13">Does it cost anything?</span><span class="faq-icon">▼</span></button>
             <div class="faq-answer">
-              <p data-i18n-html="shoutfetti-is-free-and.d41a36">Shoutfetti is free and open source. The services you connect charge their own rates: Twilio or Telnyx for texts (or nothing, from your own iPhone), your email service, and SmartPost for social posts, or X, which bills each post, when you post to it directly. Cloudflare's free plan is enough for the public pages. <a href="../pricing/">See what it costs</a>.</p>
+              <p data-i18n-html="shoutfetti-is-free-and.83d5ce">Shoutfetti is free and open source. The services you connect charge their own rates: Twilio or Telnyx for texts (or nothing, from your own iPhone), your email service, and X, which bills each post, when you post to it directly. SmartPost costs money only if you choose it for social posts. Cloudflare's free plan is enough for the public pages. <a href="../pricing/">See what it costs</a>.</p>
             </div>
           </div>
           <div class="faq-item">
             <button class="faq-question"><span data-i18n="what-do-i-need.715c78">What do I need to start?</span><span class="faq-icon">▼</span></button>
             <div class="faq-answer">
-              <p data-i18n="a-mac-it-can.2dcb1a">A Mac (it can sleep once a Cloudflare Worker sends your texts and email), a free Cloudflare account for your public pages, and a Twilio or Telnyx account if you want to text, or just your own iPhone. Email needs an email service, and social posting needs a SmartPost account or an app of your own for each network. You do not need all of them on day one.</p>
+              <p data-i18n="a-computer-to-run.d32131">A computer to run the app: a Mac with Apple silicon, a 64-bit Windows PC, or Linux on an Intel/AMD or ARM chip. It can sleep once a Cloudflare Worker sends your texts and email, though Instagram, X and YouTube posts are sent by the app, so it should be on then. Add a free Cloudflare account for your public pages, a Twilio or Telnyx account if you want to text (or just your own iPhone), and an email service if you want to send email. For social posting you need an app of your own for each network, or a SmartPost account. You do not need all of them on day one.</p>
             </div>
           </div>
           <div class="faq-item">
             <button class="faq-question"><span data-i18n="how-long-does-setup.87eb21">How long does setup take?</span><span class="faq-icon">▼</span></button>
             <div class="faq-answer">
-              <p data-i18n="rough-guesses-not-timed.5b52a7">Rough guesses, not timed with real accounts: under an hour to install and set up your public pages, an evening for the texting registration form, and about five business days for the review. You can do everything else while you wait.</p>
+              <p data-i18n="rough-guesses-not-timed.f70c59">Rough guesses, not timed with real accounts: a few minutes to download and open the app, under an hour to set up your public pages, an evening for the texting registration form, and about five business days for the review. You can do everything else while you wait.</p>
             </div>
           </div>
           <div class="faq-item">
             <button class="faq-question"><span data-i18n="where-is-my-data.383158">Where is my data?</span><span class="faq-icon">▼</span></button>
             <div class="faq-answer">
-              <p  data-i18n="on-your-own-computer.a8532b">On your own computer, in a folder you can back up. There is no tracking. If you use a Cloudflare Worker for your public pages, sign-ups and replies pass through Cloudflare for a few seconds until your computer collects them. If you let the Worker send your texts or email, only each approved batch waits there, sealed, until it is sent.</p>
+              <p  data-i18n="on-your-own-computer.47bcba">On your own computer, in a folder you can back up. There is no tracking. You can also encrypt the database, pictures and backups with a key that is not on the disk. If you use a Cloudflare Worker for your public pages, sign-ups and replies pass through Cloudflare for a few seconds until your computer collects them. If you let the Worker send your texts or email, only each approved batch waits there, sealed, until it is sent.</p>
             </div>
           </div>
           <div class="faq-item">
             <button class="faq-question"><span data-i18n="does-my-computer-have.f085c0">Does my computer have to stay on?</span><span class="faq-icon">▼</span></button>
             <div class="faq-answer">
-              <p  data-i18n="to-write-and-approve.fd5ed6">To write and approve a send and to look at History, yes: the computer has to be on. Sending is different. If you let a Cloudflare Worker send for you, it sends each approved text and email on schedule while the computer sleeps. Without that option nothing is sent until the computer is back. The Worker also keeps your sign-up page up and catches STOP replies while the computer is off, and posts already scheduled in SmartPost still publish with it off. Bounce and spam reports and unsubscribes sent by replying wait for the computer.</p>
+              <p  data-i18n="to-write-and-approve.1ed98f">To write and approve a send and to look at History, yes: the computer has to be on. Sending is different. If you let a Cloudflare Worker send for you, it sends each approved text and email on schedule while the computer sleeps. Without that option nothing is sent until the computer is back. The Worker also keeps your sign-up page up and catches STOP replies while the computer is off, and posts already scheduled in SmartPost still publish with it off. Bounce and spam reports and unsubscribes sent by replying wait for the computer. Posts to Instagram, X and YouTube are sent by Shoutfetti at their time, so it has to be running then. A post that misses its time is never sent late: it waits for you to reschedule it. If you turn on encryption, Shoutfetti starts locked after a restart and sends nothing until you unlock it.</p>
             </div>
           </div>
           <div class="faq-item">
             <button class="faq-question"><span data-i18n="which-computers-work.c76685">Which computers work?</span><span class="faq-icon">▼</span></button>
             <div class="faq-answer">
-              <p data-i18n="a-mac-is-the.4f3ccf">A Mac is the tested choice. Linux has a service but has never run on a real Linux computer, and Windows is untested.</p>
+              <p data-i18n="the-desktop-app-runs.608efb">The desktop app runs on a Mac with Apple silicon, on 64-bit Windows, and on Linux (Intel/AMD and ARM, as an AppImage, a .deb or an .rpm). Intel Macs are not supported. The Mac app is the one that has been run on a real computer. The Windows and Linux apps are built and tested by an automated build, and have not yet been tried on a real desktop.</p>
             </div>
           </div>
           <div class="faq-item">
             <button class="faq-question"><span data-i18n="can-i-use-it.f36857">Can I use it on my phone?</span><span class="faq-icon">▼</span></button>
             <div class="faq-answer">
-              <p data-i18n="you-can-open-shoutfetti.02b348">You can open Shoutfetti in a phone's browser, on the same address you use on the computer, and the layout is made for phones. It has been checked in Chrome at phone widths but not on a real iPhone or iPad, and your computer still has to be running it.</p>
+              <p data-i18n="the-desktop-app-answers.672fab">The desktop app answers only its own window, so a phone cannot open it. If you run Shoutfetti on a server or a NAS, you can open it in a phone's browser and the layout is made for phones. That has been checked in Chrome at phone widths but not on a real iPhone or iPad.</p>
             </div>
           </div>
           <div class="faq-item">
@@ -225,7 +237,19 @@
           <div class="faq-item">
             <button class="faq-question"><span data-i18n="does-shoutfetti-post-to.3dcb45">Does Shoutfetti post to my accounts directly?</span><span class="faq-icon">▼</span></button>
             <div class="faq-answer">
-              <p data-i18n="not-on-its-own.b9c2eb">Not on its own, unless you connect the network. By default it hands each post to SmartPost, which publishes it, so you need a SmartPost account. Or connect Facebook, Instagram, X, YouTube or TikTok directly, with a free app of your own for each, and Shoutfetti publishes the post itself.</p>
+              <p data-i18n="yes-once-you-connect.d851a5">Yes, once you connect the network. Connect Facebook, Instagram, X, YouTube or TikTok with a free app of your own for each, and Shoutfetti publishes the post itself. You can connect more than one account on a network. Bluesky takes an app password, and LinkedIn, Pinterest and Threads work in Beta. SmartPost is optional: it still works, and it never affects a direct post.</p>
+            </div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-question"><span data-i18n="what-if-a-post.aa9cc2">What if a post misses its time?</span><span class="faq-icon">▼</span></button>
+            <div class="faq-answer">
+              <p data-i18n="shoutfetti-does-not-send.f35a53">Shoutfetti does not send it late. If the computer was off, asleep, locked or could not send within 25 minutes, the post waits under Missed posts on Home and Social, with the reason. Press Reschedule to move it to the next open time, or Reschedule all missed.</p>
+            </div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-question"><span data-i18n="does-youtube-publish-while.c40c23">Does YouTube publish while my computer is off?</span><span class="faq-icon">▼</span></button>
+            <div class="faq-answer">
+              <p data-i18n="no-shoutfetti-holds-the.5499b2">No. Shoutfetti holds the video until the time and then uploads it as a public video, so it has to be running then. Google may keep a video private until it has audited your app, and Shoutfetti tells you if that happens.</p>
             </div>
           </div>
           <div class="faq-item">
@@ -249,6 +273,12 @@
             <button class="faq-question"><span data-i18n="what-if-i-lose.81de4c">What if I lose my passkey?</span><span class="faq-icon">▼</span></button>
             <div class="faq-answer">
               <p data-i18n="use-a-recovery-code.cd1ff5">Use a recovery code. Save your recovery codes when you first set up.</p>
+            </div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-question"><span data-i18n="can-i-encrypt-my.e4c7f0">Can I encrypt my data?</span><span class="faq-icon">▼</span></button>
+            <div class="faq-answer">
+              <p data-i18n="yes-shoutfetti-can-encrypt.5a2497">Yes. Shoutfetti can encrypt the database, pictures, videos and backups with a key that is not stored on the disk, so a copy of the disk or a backup cannot be read. After a restart it starts locked and sends nothing until you unlock it, with a passphrase or with one tap of your passkey. It cannot protect what is in memory while it is unlocked, or what was already sent to carriers and services.</p>
             </div>
           </div>
           <div class="faq-item">
