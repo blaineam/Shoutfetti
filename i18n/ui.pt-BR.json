@@ -2383,5 +2383,7 @@
   "shadow color": "cor da sombra",
   "shadow size": "tamanho da sombra",
   "Dice": "Dados",
-  "Instagram could not fetch the picture just now. Shoutfetti will try again.": "O Instagram não conseguiu buscar a imagem agora. O Shoutfetti vai tentar de novo."
+  "Instagram could not fetch the picture just now. Shoutfetti will try again.": "O Instagram não conseguiu buscar a imagem agora. O Shoutfetti vai tentar de novo.",
+  "Only a post with accounts that failed can be tried again.": "Só é possível tentar de novo uma publicação com contas que falharam.",
+  "Try the failed accounts again": "Tentar de novo as contas que falharam"
 }

@@ -2383,5 +2383,7 @@
   "shadow color": "Schattenfarbe",
   "shadow size": "Schattengröße",
   "Dice": "Würfel",
-  "Instagram could not fetch the picture just now. Shoutfetti will try again.": "Instagram konnte das Bild gerade nicht abrufen. Shoutfetti versucht es erneut."
+  "Instagram could not fetch the picture just now. Shoutfetti will try again.": "Instagram konnte das Bild gerade nicht abrufen. Shoutfetti versucht es erneut.",
+  "Only a post with accounts that failed can be tried again.": "Nur ein Beitrag mit fehlgeschlagenen Konten kann erneut versucht werden.",
+  "Try the failed accounts again": "Fehlgeschlagene Konten erneut versuchen"
 }

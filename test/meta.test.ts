@@ -14,7 +14,7 @@ import { openDb } from '../src/server/db.ts';
 import { SecretBox } from '../src/server/secrets.ts';
 import { addSocialMedia, getSocialMedia } from '../src/server/social/media.ts';
 import { directAccounts, disconnectMeta, finishLogin, saveMetaApp, startLogin } from '../src/server/social/meta-accounts.ts';
-import { applyPosts, cancelPost, cleanDraft, getPost, planPosts, reschedule } from '../src/server/social/posts.ts';
+import { applyPosts, cancelPost, cleanDraft, getPost, planPosts, reschedule, retryFailed } from '../src/server/social/posts.ts';
 import { Publisher } from '../src/server/social/publisher.ts';
 import { hasFfmpeg } from '../src/server/social/convert.ts';
 import { checkPost } from '../src/server/social/rules.ts';
@@ -164,6 +164,43 @@ test('pictures and video go to Facebook as files, with the words on the post', a
   const clip = w.meta.calls.find((c) => c.path.endsWith('/videos'))!;
   assert.equal(clip.fields.description, 'Clip');
   assert.ok(clip.files[0]!.size > 1000);
+});
+
+test('a failed account can be tried again, and the ones that went out are left alone', async (t) => {
+  const w = await world(t);
+  const picture = await w.add(await w.jpeg(), 'pic.jpg');
+  const at = w.clock() + 8 * MINUTE;
+  w.schedule(w.draft({ destinations: [{ accountId: w.fb.id }, { accountId: w.ig.id }], media: [picture.id], scheduledAt: at }));
+  w.set(at - 9 * MINUTE + 1);
+  await w.settle(3);
+  w.meta.faults.push({ on: '/media_publish', status: 400, code: 100 });
+  w.set(at + 1000);
+  await w.settle(8);
+  assert.equal(getPost(w.db, 1).state, 'partial');
+  const facebookPosts = () => w.meta.calls.filter((c) => c.path.endsWith('/photos') || c.path.endsWith('/feed')).length;
+  const before = facebookPosts();
+  assert.throws(() => retryFailed(w.db, 99, 't', w.clock()), /not found|No post|exist/i);
+  retryFailed(w.db, 1, 't', w.clock());
+  assert.equal(getPost(w.db, 1).state, 'scheduled');
+  await w.settle(12, 5000);
+  const after = getPost(w.db, 1);
+  assert.equal(after.state, 'published');
+  assert.equal(facebookPosts(), before, 'Facebook is not posted to again');
+  assert.throws(() => retryFailed(w.db, 1, 't', w.clock()), /Only a post with accounts that failed/);
+});
+
+test('when Instagram cannot fetch the picture for a moment, it asks again rather than giving up', async (t) => {
+  const w = await world(t);
+  const picture = await w.add(await w.jpeg(), 'pic.jpg');
+  const at = w.clock() + 2 * HOUR;
+  w.schedule(w.draft({ destinations: [{ accountId: w.ig.id }], media: [picture.id], scheduledAt: at }));
+  w.meta.faults.push({ on: '/media', status: 400, code: 9004, message: 'The media could not be fetched from this URI' });
+  w.set(at - 9 * MINUTE);
+  await w.settle(3);
+  assert.notEqual(getPost(w.db, 1).state, 'failed', 'one failed fetch does not end it');
+  w.set(at + 1000);
+  await w.settle(12, 60_000);
+  assert.equal(getPost(w.db, 1).state, 'published');
 });
 
 test('Instagram is made ready ahead of time and published at the time, once', async (t) => {

@@ -7,7 +7,7 @@ import { UserError } from '../normalize.ts';
 import { applyPlan, digestOf, savePlan } from '../plans.ts';
 import type { Config } from '../config.ts';
 import type { SecretBox } from '../secrets.ts';
-import { withdraw } from './direct.ts';
+import { settlePost, withdraw } from './direct.ts';
 import { getSocialMedia } from './media.ts';
 import { dropOutsideItem, outsideItem } from './outside.ts';
 import { retarget } from './retarget.ts';
@@ -429,6 +429,22 @@ export function resolvePost(db: DB, id: number, action: 'found' | 'retry' | 'dro
  * It keeps its time when that is still ahead, otherwise it takes the next open one. If X would refuse the words it is saved as a
  * draft instead, with the real length, so the person can shorten them.
  */
+/** Asks again for the accounts of a direct post that failed, leaving the ones that went out alone. */
+export function retryFailed(db: DB, id: number, actor: string, at: number): SocialPost {
+  const post = getPost(db, id);
+  if (!['failed', 'partial'].includes(post.state)) throw new UserError(msg('Only a post with accounts that failed can be tried again.'), 409);
+  const failed = db.prepare("SELECT account_id FROM social_direct WHERE post_id = ? AND state = 'failed'").all(id);
+  if (!failed.length) throw new UserError(msg('Only a post with accounts that failed can be tried again.'), 409);
+  transaction(db, () => {
+    // Nothing is live for a failed account, so it starts over. A time long past would be refused as too late, so it moves to now.
+    db.prepare("UPDATE social_direct SET state = 'pending', error = '', tries = 0, due_at = ?, remote_id = '', container = '' WHERE post_id = ? AND state = 'failed'").run(at, id);
+    db.prepare("UPDATE social_posts SET state = 'scheduled', note = '', scheduled_at = MAX(scheduled_at, ?) WHERE id = ?").run(at, id);
+  });
+  settlePost(db, id);
+  audit(db, actor, 'social.retry', `id ${id}`);
+  return getPost(db, id);
+}
+
 export function sendThroughOwn(db: DB, id: number, actor: string, at: number): { action: 'scheduled' | 'draft'; postId: number; note: string } {
   const post = getPost(db, id);
   const row = db.prepare('SELECT source FROM social_posts WHERE id = ?').get(id);

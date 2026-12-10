@@ -2383,5 +2383,7 @@
   "shadow color": "阴影颜色",
   "shadow size": "阴影大小",
   "Dice": "骰子",
-  "Instagram could not fetch the picture just now. Shoutfetti will try again.": "Instagram 暂时无法获取这张图片。Shoutfetti 会再试一次。"
+  "Instagram could not fetch the picture just now. Shoutfetti will try again.": "Instagram 暂时无法获取这张图片。Shoutfetti 会再试一次。",
+  "Only a post with accounts that failed can be tried again.": "只有包含失败账号的帖子才能重试。",
+  "Try the failed accounts again": "重试失败的账号"
 }

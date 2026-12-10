@@ -2383,5 +2383,7 @@
   "shadow color": "影の色",
   "shadow size": "影の大きさ",
   "Dice": "サイコロ",
-  "Instagram could not fetch the picture just now. Shoutfetti will try again.": "Instagram が今は画像を取得できませんでした。Shoutfetti がもう一度試します。"
+  "Instagram could not fetch the picture just now. Shoutfetti will try again.": "Instagram が今は画像を取得できませんでした。Shoutfetti がもう一度試します。",
+  "Only a post with accounts that failed can be tried again.": "失敗したアカウントがある投稿だけ、もう一度試せます。",
+  "Try the failed accounts again": "失敗したアカウントをもう一度試す"
 }

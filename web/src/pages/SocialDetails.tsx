@@ -18,6 +18,7 @@ export function PostDetails({ post, accounts, media, onClose, onChanged, onEdit 
     && post.destinations.every((d) => !isDirectAccount(d.accountId)) && accounts.some((a) => isDirectAccount(a.id));
   const files = post.media.flatMap((id) => media.find((m) => m.id === id) ?? []);
   const movable = post.state === 'scheduled' || post.state === 'queued' || post.state === 'held';
+  const retryable = ['failed', 'partial'].includes(post.state) && post.results.some((r) => r.status === 'failed' && isDirectAccount(r.accountId));
   const finished = ['published', 'partial', 'failed', 'cancelled'].includes(post.state);
   const act = (work: () => Promise<unknown>, close = false) => run(async () => {
     await work();
@@ -93,6 +94,9 @@ export function PostDetails({ post, accounts, media, onClose, onChanged, onEdit 
       )}
       <p className="row">
         {post.state === 'draft' && <button className="primary" onClick={() => onEdit(fromPost(post, post.id))}>{t('Edit draft')}</button>}
+        {retryable && (
+          <button className="primary" disabled={busy} onClick={() => void act(() => api(`/api/social/posts/${post.id}/retry`, 'POST', {}), true)}>{t('Try the failed accounts again')}</button>
+        )}
         {finished && <button onClick={() => onEdit(fromPost(post, null))}>{t('Use again as a new draft')}</button>}
         {post.state === 'draft' && (
           <button className="danger" disabled={busy} onClick={() => {

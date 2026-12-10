@@ -392,6 +392,7 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
     const who = need(c, 'send');
     return c.json(posts.sendThroughOwn(db, id(c), who.actor, clock()));
   });
+  app.post('/api/social/posts/:id/retry', (c) => c.json(posts.retryFailed(db, id(c), need(c, 'send').actor, clock())));
   app.get('/api/social/youtube/waiting', (c) => {
     need(c, 'read');
     return c.json(waitingVideos(db));

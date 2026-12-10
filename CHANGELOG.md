@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added: a "Try the failed accounts again" button on a post where some accounts failed. It asks again for only those accounts and leaves the ones that went out alone.
+
 - Fixed: the text outline thickness slider had almost no effect, because the outline was drawn about twenty times too thin. It now matches the number shown, and a test counts the outline's pixels to keep it that way.
 
 ## 1.1.0 (2026-12-10)

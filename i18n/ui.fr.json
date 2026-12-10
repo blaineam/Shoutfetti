@@ -2383,5 +2383,7 @@
   "shadow color": "couleur de l’ombre",
   "shadow size": "taille de l’ombre",
   "Dice": "Dés",
-  "Instagram could not fetch the picture just now. Shoutfetti will try again.": "Instagram n’a pas pu récupérer l’image à l’instant. Shoutfetti va réessayer."
+  "Instagram could not fetch the picture just now. Shoutfetti will try again.": "Instagram n’a pas pu récupérer l’image à l’instant. Shoutfetti va réessayer.",
+  "Only a post with accounts that failed can be tried again.": "Seule une publication dont des comptes ont échoué peut être réessayée.",
+  "Try the failed accounts again": "Réessayer les comptes en échec"
 }
