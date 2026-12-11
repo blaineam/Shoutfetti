@@ -156,14 +156,16 @@ test('plan and billing: every state reads honestly, shows no fake buttons, and c
 
 test('plan and billing: when billing is open only the allowed actions are buttons', () => {
   const html = ui.planOpen();
-  assert.match(html, /Update payment method<\/button>/);
-  assert.match(html, /Cancel at the end of the period<\/button>/);
-  assert.doesNotMatch(html, /Resume plan/, 'resume is not allowed on an active plan');
-  assert.match(html, /Starter, \$5\.99 a month<\/button>/);
+  assert.match(html, /Manage subscription<\/button>/);
+  assert.doesNotMatch(html, /Cancel at the end of the period|Resume plan|Change plan/, 'changes happen in the provider portal');
+  assert.doesNotMatch(html, /Starter, \$5\.99 a month/, 'plan buttons are only for a first checkout');
   assert.match(html, /X allowance/);
   assert.match(html, /A post with a link counts as 14\./);
   assert.doesNotMatch(html, /Available when billing opens/);
   assert.match(ui.planStore(), /Manage in the App Store/);
+  assert.match(ui.planOver(), /over this plan’s storage; uploads are paused/);
+  assert.match(ui.planFirst(), /Starter, \$5\.99 a month<\/button>/);
+  assert.doesNotMatch(ui.planFirst(), /Manage subscription/);
   const comp = ui.planComp();
   assert.doesNotMatch(comp, /<button/, 'a plan with nothing to pay has no buttons');
   assert.match(comp, /nothing to pay/);

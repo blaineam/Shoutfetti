@@ -33,7 +33,7 @@ function line(plan: PlanView): string {
   return states[plan.state];
 }
 
-export type PlanAction = { kind: 'checkout' | 'change'; plan: string; period: 'monthly' | 'yearly' } | { kind: 'portal' | 'cancel' | 'resume' };
+export type PlanAction = { kind: 'checkout'; plan: string; period: 'monthly' | 'yearly' } | { kind: 'portal' };
 
 export function PlanPanel({ plan, act = () => undefined, busy = false, error = '' }: { plan: PlanView; act?: (action: PlanAction) => void; busy?: boolean; error?: string }) {
   const changes: Array<[string, boolean]> = plan.state === 'store' ? [] : [
@@ -74,6 +74,7 @@ export function PlanPanel({ plan, act = () => undefined, busy = false, error = '
             </ul>
           </>
         )}
+        {plan.overQuota && <div className="notice warn" role="status">{t('You are over this plan’s storage; uploads are paused until you free space or export. Nothing is deleted.')}</div>}
         <ErrorNote>{error}</ErrorNote>
         {!plan.billingOpen && <p className="muted">{t('Billing is not set up yet, so nothing is charged. You can leave at any time and take your data with you.')}</p>}
       </Section>
@@ -91,32 +92,25 @@ export function PlanPanel({ plan, act = () => undefined, busy = false, error = '
   );
 }
 
-/** Only the actions the control plane says it will accept now. */
+/** Choosing a first plan happens here; changing, cancelling, resuming and the payment method all happen in the provider's own portal. */
 function Buttons({ plan, act, busy }: { plan: PlanView; act: (action: PlanAction) => void; busy: boolean }) {
   const can = plan.can!;
-  const choose = can.checkout || can.change;
-  const kind = can.checkout ? 'checkout' : 'change';
   return (
     <>
-      {choose && (plan.offers ?? []).length > 0 && (
+      {can.checkout && (plan.offers ?? []).length > 0 && (
         <>
-          <h3>{can.checkout ? t('Choose a plan') : t('Change plan')}</h3>
+          <h3>{t('Choose a plan')}</h3>
           <div className="row">
             {(plan.offers ?? []).flatMap((o) => (['monthly', 'yearly'] as const).map((period) => {
-              const current = o.key === plan.key && period === plan.period;
               const label = period === 'monthly'
                 ? t('{plan}, {price} a month', { plan: t(NAMES[o.key] ?? o.key), price: price(o.monthlyCents) })
                 : t('{plan}, {price} a year', { plan: t(NAMES[o.key] ?? o.key), price: price(o.yearlyCents) });
-              return <button key={`${o.key}-${period}`} disabled={busy || current} onClick={() => act({ kind, plan: o.key, period })}>{label}</button>;
+              return <button key={`${o.key}-${period}`} disabled={busy} onClick={() => act({ kind: 'checkout', plan: o.key, period })}>{label}</button>;
             }))}
           </div>
         </>
       )}
-      <div className="row">
-        {can.portal && <button disabled={busy} onClick={() => act({ kind: 'portal' })}>{t('Update payment method')}</button>}
-        {can.cancel && <button className="danger" disabled={busy} onClick={() => { if (confirm(t('Cancel at the end of the period? You keep your plan until then.'))) act({ kind: 'cancel' }); }}>{t('Cancel at the end of the period')}</button>}
-        {can.resume && <button className="primary" disabled={busy} onClick={() => act({ kind: 'resume' })}>{t('Resume plan')}</button>}
-      </div>
+      {can.portal && <p><button className="primary" disabled={busy} onClick={() => act({ kind: 'portal' })}>{t('Manage subscription')}</button></p>}
     </>
   );
 }

@@ -22,7 +22,9 @@ export interface PlanView {
   billingOpen: boolean;
   offers?: Array<{ key: string; monthlyCents: number; yearlyCents: number }>;
   /** Which actions the control plane will accept now. Only these are shown as buttons. */
-  can?: { checkout: boolean; change: boolean; cancel: boolean; resume: boolean; portal: boolean };
+  can?: { checkout: boolean; portal: boolean };
+  /** A change made in the provider's portal left stored data over the new plan's storage. */
+  overQuota?: boolean;
   notes?: { optional: string; ending: string };
 }
 
@@ -42,7 +44,7 @@ export const PLAN_FIXTURES: Record<PlanState, PlanView> = {
 
 /** Billing open, on a paid plan, with every action allowed: for testing the buttons. */
 export const PLAN_OPEN_FIXTURE: PlanView = {
-  ...PLAN_FIXTURES.active, billingOpen: true, can: { checkout: false, change: true, cancel: true, resume: false, portal: true },
+  ...PLAN_FIXTURES.active, billingOpen: true, can: { checkout: false, portal: true },
   offers: [{ key: 'starter', monthlyCents: 599, yearlyCents: 5999 }, { key: 'pooled-social', monthlyCents: 1299, yearlyCents: 12999 }],
   usage: [...PLAN_FIXTURES.active.usage, { label: 'x:posts', unit: 'posts', used: 30, limit: 100 }],
 };

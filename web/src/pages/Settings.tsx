@@ -144,7 +144,7 @@ function PlanAndBilling() {
     return () => clearInterval(timer);
   }, [plan.reload]);
   const act = (action: PlanAction) => void run(async () => {
-    const body = 'plan' in action ? { plan: action.plan, period: action.period } : {};
+    const body = action.kind === 'checkout' ? { plan: action.plan, period: action.period } : {};
     const result = await api<{ url?: string }>(`/cp/api/plan/${action.kind}`, 'POST', body);
     if (result.url) location.assign(result.url);
     else await plan.reload();

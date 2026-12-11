@@ -2649,7 +2649,6 @@
   "Your plan is managed in the App Store or Google Play.": "Tu plan se gestiona en la App Store o en Google Play.",
   "The payment provider could not do that right now. Nothing was changed. Try again in a few minutes.": "El proveedor de pagos no pudo hacerlo ahora. No se cambió nada. Inténtalo de nuevo en unos minutos.",
   "A post with a link counts as 14.": "Una publicación con enlace cuenta como 14.",
-  "Cancel at the end of the period? You keep your plan until then.": "¿Cancelar al final del periodo? Conservas tu plan hasta entonces.",
   "Choose a plan": "Elige un plan",
   "Manage in the {store}": "Gestionar en {store}",
   "This plan has nothing to pay.": "Este plan no tiene nada que pagar.",
@@ -2657,5 +2656,7 @@
   "YouTube uploads": "Subidas a YouTube",
   "{network} posts": "Publicaciones en {network}",
   "{plan}, {price} a month": "{plan}, {price} al mes",
-  "{plan}, {price} a year": "{plan}, {price} al año"
+  "{plan}, {price} a year": "{plan}, {price} al año",
+  "Manage subscription": "Gestionar suscripción",
+  "You are over this plan’s storage; uploads are paused until you free space or export. Nothing is deleted.": "Superas el almacenamiento de este plan; las subidas están en pausa hasta que liberes espacio o exportes. No se borra nada."
 }

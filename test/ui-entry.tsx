@@ -42,5 +42,7 @@ export function planScreens(): Record<string, string> {
 }
 
 export const planOpen = (): string => renderToStaticMarkup(<PlanPanel plan={PLAN_OPEN_FIXTURE} />);
-export const planStore = (): string => renderToStaticMarkup(<PlanPanel plan={{ ...PLAN_FIXTURES.store, manageUrl: 'https://apps.apple.com/account/subscriptions', billingOpen: true, can: { checkout: false, change: false, cancel: false, resume: false, portal: false } }} />);
+export const planStore = (): string => renderToStaticMarkup(<PlanPanel plan={{ ...PLAN_FIXTURES.store, manageUrl: 'https://apps.apple.com/account/subscriptions', billingOpen: true, can: { checkout: false, portal: false } }} />);
 export const planComp = (): string => renderToStaticMarkup(<PlanPanel plan={{ ...PLAN_OPEN_FIXTURE, complimentary: true }} />);
+export const planOver = (): string => renderToStaticMarkup(<PlanPanel plan={{ ...PLAN_OPEN_FIXTURE, overQuota: true }} />);
+export const planFirst = (): string => renderToStaticMarkup(<PlanPanel plan={{ ...PLAN_OPEN_FIXTURE, key: 'trial', state: 'trial', can: { checkout: true, portal: false } }} />);

@@ -2649,7 +2649,6 @@
   "Your plan is managed in the App Store or Google Play.": "요금제는 App Store 또는 Google Play에서 관리됩니다.",
   "The payment provider could not do that right now. Nothing was changed. Try again in a few minutes.": "결제 제공업체가 지금은 처리하지 못했습니다. 아무것도 변경되지 않았습니다. 몇 분 후 다시 시도하세요.",
   "A post with a link counts as 14.": "링크가 있는 게시물은 14로 계산됩니다.",
-  "Cancel at the end of the period? You keep your plan until then.": "이용 기간이 끝나면 해지할까요? 그때까지는 플랜을 계속 쓸 수 있습니다.",
   "Choose a plan": "플랜 선택",
   "Manage in the {store}": "{store}에서 관리",
   "This plan has nothing to pay.": "이 플랜은 결제할 금액이 없습니다.",
@@ -2657,5 +2656,7 @@
   "YouTube uploads": "YouTube 업로드",
   "{network} posts": "{network} 게시물",
   "{plan}, {price} a month": "{plan}, 월 {price}",
-  "{plan}, {price} a year": "{plan}, 연 {price}"
+  "{plan}, {price} a year": "{plan}, 연 {price}",
+  "Manage subscription": "구독 관리",
+  "You are over this plan’s storage; uploads are paused until you free space or export. Nothing is deleted.": "이 플랜의 저장 공간을 초과했습니다. 공간을 확보하거나 내보낼 때까지 업로드가 일시 중지됩니다. 삭제되는 것은 없습니다."
 }
