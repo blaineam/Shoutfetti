@@ -43,6 +43,8 @@ export function createControlPlane(cp: ControlPlane) {
   });
   app.use('*', async (c, next) => {
     await next();
+    const p = new URL(c.req.url).pathname;
+    if (p === '/api/vault/lock.js' || p === '/api/vault/setup') console.log(`CONTROL PLANE: ${c.req.method} ${p} -> ${c.res.status}`);
     if (c.res.status >= 500) console.error(`CONTROL PLANE: ${c.res.status} for ${c.req.method} ${new URL(c.req.url).pathname}`);
   });
   app.use('*', async (c, next) => {

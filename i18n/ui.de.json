@@ -2460,5 +2460,6 @@
   "This is not end-to-end encryption. While you are signed in and unlocked the service handles your data, so a person who runs it could in principle capture it then. Read what that means before you sign up.": "Das ist keine Ende-zu-Ende-Verschlüsselung. Solange du angemeldet und entsperrt bist, verarbeitet der Dienst deine Daten; wer ihn betreibt, könnte sie dann grundsätzlich mitlesen. Lies vor der Anmeldung, was das bedeutet.",
   "Your contacts, messages, flyers and posts in one private workspace.": "Deine Kontakte, Nachrichten, Flyer und Beiträge in einem privaten Arbeitsbereich.",
   "Your email": "Deine E-Mail",
-  "Your workspace could not start. Wait a minute and try again. If it keeps happening, contact the operator.": "Dein Arbeitsbereich konnte nicht starten. Warte eine Minute und versuche es erneut. Falls es bleibt, wende dich an den Betreiber."
+  "Your workspace could not start. Wait a minute and try again. If it keeps happening, contact the operator.": "Dein Arbeitsbereich konnte nicht starten. Warte eine Minute und versuche es erneut. Falls es bleibt, wende dich an den Betreiber.",
+  "This page could not finish loading. Reload it. If it happens again, turn off content blockers for this site and contact the operator.": "Diese Seite konnte nicht fertig laden. Lade sie neu. Falls es wieder passiert, schalte Inhaltsblocker für diese Seite aus und wende dich an den Betreiber."
 }

@@ -2460,5 +2460,6 @@
   "This is not end-to-end encryption. While you are signed in and unlocked the service handles your data, so a person who runs it could in principle capture it then. Read what that means before you sign up.": "종단 간 암호화가 아닙니다. 로그인하고 잠금을 푼 동안에는 서비스가 데이터를 처리하므로, 운영하는 사람이 원칙적으로 그때 가져갈 수 있습니다. 가입하기 전에 그 의미를 읽어 보세요.",
   "Your contacts, messages, flyers and posts in one private workspace.": "연락처, 메시지, 전단, 게시물을 하나의 비공개 작업 공간에.",
   "Your email": "이메일",
-  "Your workspace could not start. Wait a minute and try again. If it keeps happening, contact the operator.": "작업 공간을 시작하지 못했습니다. 1분 기다렸다가 다시 시도하세요. 계속되면 운영자에게 문의하세요."
+  "Your workspace could not start. Wait a minute and try again. If it keeps happening, contact the operator.": "작업 공간을 시작하지 못했습니다. 1분 기다렸다가 다시 시도하세요. 계속되면 운영자에게 문의하세요.",
+  "This page could not finish loading. Reload it. If it happens again, turn off content blockers for this site and contact the operator.": "이 페이지를 끝까지 불러오지 못했습니다. 새로고침하세요. 다시 생기면 이 사이트의 콘텐츠 차단기를 끄고 운영자에게 문의하세요."
 }

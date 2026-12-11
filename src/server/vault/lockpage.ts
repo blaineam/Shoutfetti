@@ -90,21 +90,23 @@ button:disabled{opacity:.55;cursor:default}.links{font-size:.88rem;text-align:ce
 .warn{background:#ffe6e0;color:#7a1a05;padding:.7rem .9rem;border-radius:.7rem;font-size:.92rem}
 .err{color:var(--bad);min-height:1.3em;font-size:.92rem;font-weight:600}.bar{height:.6rem;background:var(--line);border-radius:1rem;overflow:hidden}.bar div{height:100%;width:0;background:var(--accent);transition:width .4s}
 .steps{display:flex;gap:.4rem;list-style:none;padding:0;margin:0 0 1.2rem;font-size:.78rem;color:var(--mute)}.steps li{flex:1;border-top:4px solid var(--line);padding-top:.35rem}.steps li.done{border-color:var(--accent);color:var(--ink)}.steps li.now{border-color:var(--accent);color:var(--ink);font-weight:700}
+#nojs{visibility:hidden;margin:0;height:0;overflow:hidden}body:not([data-ready]) #nojs{animation:nojs 0s 4s forwards}@keyframes nojs{to{visibility:visible;height:auto;margin:.6rem 0}}
 pre{font-size:1.1rem;line-height:1.6;white-space:pre-wrap;word-break:break-all;background:var(--soft);padding:1rem;border-radius:.7rem;user-select:all;border:1px dashed var(--accent)}
 .check{display:flex;gap:.6rem;align-items:flex-start;font-weight:400}.check input{margin-top:.3rem;width:1.15rem;height:1.15rem;accent-color:var(--accent)}
 </style></head><body data-state="${state}"${managed ? ' data-managed="1"' : ''}><main>
 ${steps}<h1>${escape(trUi(language, title))}</h1><p>${escape(trUi(language, lead))}</p>${notice}${error}
-${form}<p class="err" id="err" role="alert"></p><div id="after"></div>
+${form}<p class="err" id="err" role="alert"></p><p class="err" id="nojs">${say(msg('This page could not finish loading. Reload it. If it happens again, turn off content blockers for this site and contact the operator.'))}</p><div id="after"></div>
 <script type="application/json" id="words">${JSON.stringify(w).replace(/</g, '\\u003c')}</script>
 <script src="/api/vault/lock.js"></script></main></body></html>`;
 }
 
 /** The page's script. Served from the app's own address, which the page's security policy allows. */
 export function lockScript(): string {
-  return `(()=>{
+  return `(()=>{try{
 const W=JSON.parse(document.getElementById('words').textContent);
 const $=(id)=>document.getElementById(id);
 const state=document.body.dataset.state;
+document.body.dataset.ready='1';
 const err=(t)=>{$('err').textContent=t||''};
 const post=async(url,body)=>{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||W.failed);return j};
 const busy=(on)=>{const b=$('go');if(b){b.disabled=on;}};
@@ -153,5 +155,6 @@ if(state==='locked'){
     const p=s.progress;if(p){const pct=p.phase==='done'?100:Math.min(99,Math.round(100*p.done/Math.max(1,p.total)));document.querySelector('.bar div').style.width=pct+'%';}
   }catch{}setTimeout(tick,1500)};tick();
 }
+}catch(x){document.body.dataset.ready='1';const e=document.getElementById('err');if(e)e.textContent=String(x&&x.message||x)}
 })();`;
 }
