@@ -23,6 +23,8 @@ export interface Running {
 export interface PoolHooks {
   /** The workspace's own public address, if it has one: it becomes the address its public pages and links use. */
   publicOrigin(id: number): string | null;
+  /** Whether the operator has explicitly allowed texting for this workspace. Off unless set. */
+  texting(id: number): boolean;
   /** What the workspace said about its next scheduled work, so the control plane can wake it later. */
   due(id: number, dueAt: number | null): void;
 }
@@ -95,7 +97,7 @@ export class WorkerPool {
     const [command, ...args] = this.#config.workerCommand;
     const child = spawn(command!, args, { env, stdio: ['pipe', 'pipe', 'inherit'] });
     const hello = JSON.stringify({
-      id, name, secret: secret.toString('base64'),
+      id, name, secret: secret.toString('base64'), texting: this.#hooks.texting(id),
       keys: { database: keys.database.toString('base64'), files: keys.files.toString('base64'), secrets: keys.secrets.toString('base64') },
     });
     for (const key of [keys.database, keys.files, keys.secrets]) key.fill(0);

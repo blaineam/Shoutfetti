@@ -27,6 +27,8 @@ export interface MigrationHelpers {
   needSessionOrSetupCode: (c: Context<any>) => string;
   body: <T>(c: Context<any>) => Promise<T>;
   clock: () => number;
+  /** The service owns this workspace's keys (managed edition). */
+  managed?: boolean;
 }
 
 const DOWNLOAD_VALID_MS = 2 * 60 * 1000;
@@ -138,7 +140,7 @@ export function migrationRoutes(app: Hono<any>, db: DB, config: Config, box: Sec
     const id = String(input.stageId ?? '');
     const stage = stages.get(id);
     if (!stage) throw new UserError(msg('That file is no longer open here. Open it again.'), 404);
-    const result = applyMigration(db, box, config.dataDir, config.backupDir, config.origin, stage.staged, { keepWorker: input.keepWorker === true, media: input.media !== false }, actor);
+    const result = applyMigration(db, box, config.dataDir, config.backupDir, config.origin, stage.staged, { keepWorker: input.keepWorker === true, media: input.media !== false, managed: h.managed === true }, actor);
     stages.delete(id);
     // The backup's folder is this computer's business, not the page's.
     const { backup, ...shown } = result;

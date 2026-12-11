@@ -149,6 +149,10 @@ export class ControlPlane {
     return row ? `https://${String(row.hostname)}` : null;
   }
 
+  textingOf(id: number): boolean {
+    return Number(this.db.prepare('SELECT texting FROM cp_workspaces WHERE id = ?').get(id)?.texting ?? 0) === 1;
+  }
+
   adminOfSession(token: string | undefined): string | null {
     if (!token) return null;
     const row = this.db.prepare("SELECT admin_email FROM cp_sessions WHERE hash = ? AND kind = 'admin' AND expires_at > ?").get(hash(token), this.clock());
@@ -211,6 +215,15 @@ export class ControlPlane {
     await this.pool.stop(id);
   }
 
+  /** Texting is off for every workspace. Only the operator can switch it on for one, with a reason, and it is audited. Restarts the process. */
+  async setTexting(id: number, enabled: boolean, reason: string, actor: string): Promise<void> {
+    this.#must(id);
+    if (!reason.trim()) throw new UserError(msg('Give a reason.'));
+    this.db.prepare('UPDATE cp_workspaces SET texting = ? WHERE id = ?').run(enabled ? 1 : 0, id);
+    audit(this.db, actor, enabled ? 'texting.enable' : 'texting.disable', id, reason);
+    await this.pool.stop(id);
+  }
+
   resume(id: number, actor: string): void {
     const ws = this.#must(id);
     if (ws.status !== 'suspended') throw new UserError(msg('That workspace is not suspended.'), 409);
@@ -255,7 +268,7 @@ export class ControlPlane {
       const ws = workspaceOf(r);
       const plan = this.meter.planOf(ws.id);
       return {
-        id: ws.id, email: String(r.email), name: ws.name, status: ws.status, createdAt: ws.createdAt, lastSeen: ws.lastSeen, running: this.pool.isRunning(ws.id),
+        id: ws.id, email: String(r.email), name: ws.name, status: ws.status, createdAt: ws.createdAt, lastSeen: ws.lastSeen, running: this.pool.isRunning(ws.id), texting: ws.texting,
         plan: plan?.key ?? null,
         storageBytes: this.meter.used(ws.id, 'storageBytes'),
         pooledPosts: this.meter.used(ws.id, 'pooledPosts'),

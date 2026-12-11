@@ -131,6 +131,16 @@ and test a restore.
   record (start at `p=none`, then tighten); use the provider's own instructions for the exact values. Until a sender is set, `SHOUTFETTI_CP_MAIL_STUB=log` prints sign-in links for
   operator addresses only, never for customers.
 
+## Importing a self-hosted install
+
+A signed-in customer can use the normal "Restore from a move file" screen (the same code as [Move to another instance](guide/28-move-to-another-instance.md)).
+In a managed workspace it differs in four ways: no plaintext backup or `backup.key` is written, every sealed value is opened with the old key (the GCM tag proves it
+was the right one) and sealed again under the workspace secrets key, the old key is not kept, and the Cloudflare Worker is not carried. Contacts, settings, schedules,
+social posts and tokens, and media survive; texting, email and posting arrive switched off. `npm run sample:move` makes an invented move file for rehearsal and
+`npm run cutover:import` drives the same web calls from a terminal. The operator can switch texting on for one workspace with a reason (audited); it stays off for everyone else.
+
+The full runbook (rehearsal, swap, rollback, pre-flight) is [MANAGED-CUTOVER.md](MANAGED-CUTOVER.md).
+
 ## What is not built (stated plainly)
 
 - **Passkeys for control-plane sign-in**; today it is the emailed link.

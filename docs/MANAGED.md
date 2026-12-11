@@ -100,6 +100,22 @@ Does **not** protect:
 Operator access must be an explicit written policy (who can open a workspace, why, logged), not a convenience. That policy is a
 decision for the owner (see the report that came with this change).
 
+## Dogfooding: moving the owner's own instance in (accepted trade-off)
+
+The owner's self-hosted install uses the **passphrase vault**: the owner holds the only key, and the server holds nothing that opens the data.
+When that install is imported into a managed workspace (see [the cutover runbook](MANAGED-CUTOVER.md)), this changes, and it should be said plainly:
+
+- The data is **re-encrypted under keys derived from the operator master key**, not the owner's passphrase. The passphrase of the move file
+  is used once, to read the file, and is not kept.
+- Because the operator is also the owner, the operator can technically read that workspace. For other customers the same is true of every
+  managed workspace (see above). For the dogfood workspace it is **accepted** as the price of running one service instead of two.
+- Sealed credentials (texting, email, social tokens) are opened with the old key and sealed again under the workspace secrets key. The old key
+  is not stored. The Cloudflare Worker from the old install is not carried over, and passkeys are not carried (the owner signs in by the emailed link).
+- **Self-hosting with the passphrase vault stays available and unchanged** for everyone who wants a copy only they can open. Nothing in
+  the managed edition weakens it.
+- Texting is off for every managed workspace by default. The operator can switch it on for one workspace, with a written reason, which is
+  audited (`POST /cp/admin/api/workspaces/:id/texting`). The customer default stays off.
+
 ## Request routing
 
 Built: see [the control plane](MANAGED-CONTROLPLANE.md). One process per workspace (this document's reason: the media file key is process-wide),

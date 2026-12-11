@@ -40,16 +40,18 @@ export function openCpDb(root: string, master: Buffer): DB {
   db.check();
   db.exec('PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA busy_timeout = 5000; PRAGMA temp_store = MEMORY; PRAGMA journal_mode = WAL;');
   db.exec(SCHEMA);
+  // Added after the first release: whether the operator has explicitly switched texting on for this workspace (default off).
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('cp_workspaces') WHERE name = 'texting'").get()) db.exec('ALTER TABLE cp_workspaces ADD COLUMN texting INTEGER NOT NULL DEFAULT 0');
   chmodSync(path, 0o600);
   return db;
 }
 
-export interface Workspace { id: number; accountId: number; name: string; status: 'active' | 'suspended' | 'deleted'; createdAt: number; nextDue: number | null; lastSeen: number | null }
+export interface Workspace { id: number; accountId: number; name: string; status: 'active' | 'suspended' | 'deleted'; createdAt: number; nextDue: number | null; lastSeen: number | null; texting: boolean }
 export interface Account { id: number; email: string; createdAt: number; language: string }
 
 export const workspaceOf = (r: Record<string, unknown>): Workspace => ({
   id: Number(r.id), accountId: Number(r.account_id), name: String(r.name), status: r.status as Workspace['status'],
-  createdAt: Number(r.created_at), nextDue: r.next_due === null ? null : Number(r.next_due), lastSeen: r.last_seen === null ? null : Number(r.last_seen),
+  createdAt: Number(r.created_at), nextDue: r.next_due === null ? null : Number(r.next_due), lastSeen: r.last_seen === null ? null : Number(r.last_seen), texting: Number(r.texting) === 1,
 });
 
 export function audit(db: DB, actor: string, action: string, workspaceId: number | null, detail = ''): void {

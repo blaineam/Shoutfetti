@@ -27,7 +27,7 @@ import { createBackup, prepareRestored, readCarriedFrom } from './backup.ts';
 import { readEdgeKey } from './config.ts';
 import { mediaDir } from './social/media.ts';
 import { UserError } from './normalize.ts';
-import type { SecretBox } from './secrets.ts';
+import { SecretBox } from './secrets.ts';
 import { msg } from '../shared/i18n/core.ts';
 
 const MAGIC = Buffer.from('SFMV1');
@@ -400,6 +400,8 @@ export interface ApplyOptions {
   /** Use the Cloudflare Worker the file came from. Needs a restart to take effect. */
   keepWorker: boolean;
   media: boolean;
+  /** Managed edition: no backup of the (new) workspace first, and every login in the file is re-sealed under the workspace's own key. */
+  managed?: boolean;
 }
 
 export interface Applied {
@@ -421,7 +423,8 @@ const columnsOf = (db: DB, schema: string, table: string): string[] =>
  * What this instance had is backed up first.
  */
 export function applyMigration(db: DB, box: SecretBox, dataDir: string, backupDir: string, origin: string, staged: Staged, options: ApplyOptions, actor: string): Applied {
-  const backup = createBackup(db, dataDir, backupDir, encrypting() ? readKeystore(dataDir) : null);
+  // A managed workspace has no keystore, and its operator backs it up; a plain backup key beside the data is exactly what to avoid.
+  const backup = options.managed ? '' : createBackup(db, dataDir, backupDir, encrypting() ? readKeystore(dataDir) : null);
   const stagedPath = join(staged.plain, 'shoutfetti.db');
   const newKey = readFileSync(join(staged.plain, 'secrets.key'), 'utf8').trim();
   const pending = join(dataDir, 'secrets.key.pending');
@@ -443,7 +446,7 @@ export function applyMigration(db: DB, box: SecretBox, dataDir: string, backupDi
 
   // The new key waits beside the old one, and the database says it is coming, so a stop half way is finished or undone at the next start.
   // On a protected install the key goes into the encrypted database in the same transaction as the data, so there is no half-way state.
-  if (!encrypting()) writeFileSync(pending, `${newKey}\n`, { mode: 0o600 });
+  if (!encrypting() && !options.managed) writeFileSync(pending, `${newKey}\n`, { mode: 0o600 });
   db.exec('PRAGMA foreign_keys = OFF');
   db.prepare("ATTACH DATABASE ? AS incoming KEY ''").run(stagedPath);
   try {
@@ -464,7 +467,8 @@ export function applyMigration(db: DB, box: SecretBox, dataDir: string, backupDi
         db.exec('INSERT INTO main.sqlite_sequence SELECT * FROM incoming.sqlite_sequence');
       }
       if (db.prepare('PRAGMA main.foreign_key_check').all().length) throw new UserError(msg('The data in that file is not consistent, so nothing was changed.'));
-      if (encrypting()) db.prepare("INSERT OR REPLACE INTO vault_secrets (name, value) VALUES ('secrets.key', ?)").run(newKey);
+      if (options.managed) resealAll(db, new SecretBox(Buffer.from(newKey, 'hex')), box);
+      else if (encrypting()) db.prepare("INSERT OR REPLACE INTO vault_secrets (name, value) VALUES ('secrets.key', ?)").run(newKey);
       else db.prepare("INSERT INTO texting (key, value) VALUES ('migrationKey', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(marker);
     });
   } catch (error) {
@@ -474,7 +478,7 @@ export function applyMigration(db: DB, box: SecretBox, dataDir: string, backupDi
     db.exec('DETACH DATABASE incoming');
     db.exec('PRAGMA foreign_keys = ON');
   }
-  if (encrypting()) box.replaceKey(Buffer.from(newKey, 'hex'));
+  if (options.managed) { /* already re-sealed under this workspace's own key */ } else if (encrypting()) box.replaceKey(Buffer.from(newKey, 'hex'));
   else finishKey(dataDir, db, box);
 
   let mediaCopied = 0;
@@ -490,7 +494,7 @@ export function applyMigration(db: DB, box: SecretBox, dataDir: string, backupDi
     }
   }
   let restartNeeded = false;
-  if (options.keepWorker && staged.hasWorker) {
+  if (options.keepWorker && staged.hasWorker && !options.managed) {
     const url = (JSON.parse(readFileSync(join(staged.plain, 'edge.json'), 'utf8')) as { url?: string }).url;
     if (url && /^https:\/\/[^/\s]+$/.test(url)) {
       const edgeKey = readFileSync(join(staged.plain, 'edge.key'), 'utf8').trim();
@@ -509,6 +513,50 @@ export function applyMigration(db: DB, box: SecretBox, dataDir: string, backupDi
     counts: staged.counts, backup, restartNeeded, keptOptOuts, mediaCopied,
     newPhoneCode: !(options.keepWorker && staged.hasWorker) && staged.manifest.origin !== origin,
   };
+}
+
+/**
+ * Every login the file holds was sealed with the OLD install's key. This opens each one (the authentication tag proves it was that key's)
+ * and seals it again under `to`, wherever it sits: as a column, or inside a JSON value. One pass over every table, in the caller's transaction.
+ */
+export function resealAll(db: DB, from: SecretBox, to: SecretBox): number {
+  let count = 0;
+  const walk = (value: unknown): unknown => {
+    if (typeof value === 'string') {
+      const plain = from.tryOpen(value);
+      if (plain === null) return value;
+      count++;
+      return to.seal(plain);
+    }
+    if (Array.isArray(value)) return value.map(walk);
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, walk(v)]));
+    return value;
+  };
+  const tables = db.prepare("SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all().map((r) => String(r.name));
+  for (const table of tables) {
+    if (KEEP.has(table)) continue;
+    const cols = columnsOf(db, 'main', table);
+    for (const col of cols) {
+      const rows = db.prepare(`SELECT rowid AS r, "${col}" AS v FROM main."${table}" WHERE typeof("${col}") = 'text' AND length("${col}") >= 40`).all();
+      for (const row of rows) {
+        const text = String(row.v);
+        let next: string | null = null;
+        if (text.startsWith('{') || text.startsWith('[') || text.startsWith('"')) {
+          try {
+            const before = count;
+            const changed = JSON.stringify(walk(JSON.parse(text)));
+            if (count !== before) next = changed;
+          } catch { /* not JSON: tried as a plain value below */ }
+        }
+        if (next === null) {
+          const plain = from.tryOpen(text);
+          if (plain !== null) { count++; next = to.seal(plain); }
+        }
+        if (next !== null) db.prepare(`UPDATE main."${table}" SET "${col}" = ? WHERE rowid = ?`).run(next, row.r as number);
+      }
+    }
+  }
+  return count;
 }
 
 /**

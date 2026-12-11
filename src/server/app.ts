@@ -896,7 +896,7 @@ export function createApp(
 
   socialRoutes(app, db, config, box, { need, needSession, body, clock: socialClock });
   migrationRoutes(app, db, config, box, {
-    needSession, body, clock: socialClock,
+    needSession, body, clock: socialClock, managed: vault?.managed === true,
     // A fresh instance has nobody signed in yet; its first-time setup code is what lets a move start there.
     needSessionOrSetupCode: (c) => {
       const who = c.get('who');

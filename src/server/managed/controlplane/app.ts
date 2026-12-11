@@ -16,7 +16,7 @@ import { ADMIN_SESSION_MS, type ControlPlane, rateLimiter, type Tenant } from '.
 
 const HOP = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade', 'host', 'content-length']);
 /** Uploads count against the plan's storage before they are forwarded. */
-const UPLOADS = new Set(['/api/media', '/api/social/media']);
+const UPLOADS = new Set(['/api/media', '/api/social/media', '/api/migration/upload']);
 const CSP = "default-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 export function createControlPlane(cp: ControlPlane) {
@@ -81,7 +81,7 @@ export function createControlPlane(cp: ControlPlane) {
   });
   r.customer('get', '/cp/api/me', (c, t) => c.json({
     email: t.account.email, workspace: { name: t.workspace.name, status: t.workspace.status }, plan: cp.meter.planOf(t.workspace.id)?.key ?? null,
-    storageBytes: cp.meter.used(t.workspace.id, 'storageBytes'), texting: false,
+    storageBytes: cp.meter.used(t.workspace.id, 'storageBytes'), texting: t.workspace.texting,
   }));
   r.customer('post', '/cp/api/tokens', async (c, t) => c.json({ token: cp.createToken(t, (await json<{ name?: unknown }>(c)).name) }, 201));
   r.customer('get', '/cp/api/tokens', (c, t) => c.json(cp.listTokens(t)));
@@ -120,6 +120,11 @@ export function createControlPlane(cp: ControlPlane) {
     const id = Number(c.req.param('id'));
     if (!Number.isSafeInteger(id)) throw new UserError(msg('Confirm the workspace.'));
     cp.comp(id, String(body.plan ?? ''), String(body.reason ?? ''), who);
+    return c.json({ ok: true });
+  });
+  r.admin('post', '/cp/admin/api/workspaces/:id/texting', async (c, who) => {
+    const body = await json<{ enabled?: unknown; reason?: unknown }>(c);
+    await cp.setTexting(Number(c.req.param('id')), body.enabled === true, String(body.reason ?? ''), who);
     return c.json({ ok: true });
   });
   r.admin('post', '/cp/admin/api/workspaces/:id/host', async (c, who) => {

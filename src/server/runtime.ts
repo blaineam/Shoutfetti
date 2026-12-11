@@ -58,6 +58,8 @@ export interface VaultStatus {
 
 /** What the signed-in parts of the app are given, so they can change the vault. */
 export interface Controls {
+  /** True in a managed workspace: its keys belong to the service, so a moved-in install is re-sealed under them. */
+  managed?: boolean;
   status(): VaultStatus;
   protect(passphrase: string): Promise<{ recoveryKey: string }>;
   lock(): Promise<void>;
@@ -82,7 +84,7 @@ export interface Options {
    * Managed edition only: this process IS one workspace. Its keys come from the control plane (never typed in, never on disk), so it
    * starts unlocked and cannot be locked, protected or re-keyed from inside. Self-hosted installs never set this.
    */
-  managed?: { keys: Keys; id: number; name: string };
+  managed?: { keys: Keys; id: number; name: string; texting?: boolean };
 }
 
 interface Services {
@@ -198,7 +200,9 @@ export class Runtime {
       // This workspace's own file, under its own workspace id and the managed policy (texting off). Its credentials are sealed with
       // the key the control plane derived for it, not one stored in the file.
       this.#raw = db;
-      db = createWorkspace(db, managed.id, managed.name, MANAGED_POLICY);
+      // Inside its own file a workspace is always workspace 1, like a self-hosted install, so a moved-in install and a restored copy line up.
+      // The file, the key and the process are what keep tenants apart (docs/MANAGED.md); `managed.id` names it to the control plane only.
+      db = createWorkspace(db, 1, managed.name, managed.texting ? { texting: true } : MANAGED_POLICY);
       box = new SecretBox(managed.keys.secrets);
     } else if (keys) {
       // Keys that used to be files beside the data live inside it now. A new one (from "npm run setup") is taken in and its file wiped.
@@ -399,6 +403,7 @@ export class Runtime {
     if (this.#managed) {
       const refuse = () => { throw new UserError(msg('The service looks after this for you.'), 403); };
       return {
+        managed: true,
         status: () => this.status(), protect: refuse, lock: async () => undefined, changePassphrase: refuse, newRecovery: refuse,
         addKeyfile: refuse, removeKeyfile: refuse, setAutolock: refuse, addPasskey: refuse, removePasskey: refuse,
       };

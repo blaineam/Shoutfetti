@@ -217,7 +217,7 @@ test('operator view: only an operator, only metadata, every action audited', asy
   assert.equal(redeemed.status, 200);
   const rows = await (await h.req('/cp/admin/api/overview', { jar: op })).json() as Array<Record<string, unknown>>;
   assert.equal(rows.length, 1);
-  assert.deepEqual(Object.keys(rows[0]!).sort(), ['createdAt', 'email', 'id', 'lastSeen', 'name', 'plan', 'pooledPosts', 'running', 'status', 'storageBytes']);
+  assert.deepEqual(Object.keys(rows[0]!).sort(), ['createdAt', 'email', 'id', 'lastSeen', 'name', 'plan', 'pooledPosts', 'running', 'status', 'storageBytes', 'texting']);
   assert.ok(!JSON.stringify(rows).includes('Al'));
   // Destructive actions need the id typed again.
   assert.equal((await h.req('/cp/admin/api/workspaces/1/suspend', { method: 'POST', jar: op, body: {} })).status, 400);
@@ -341,4 +341,53 @@ test('the mail stub prints a link for an operator and never for a customer; the 
   assert.equal(trial.priceCents, null);
   assert.equal(trial.quota.pooledPosts, undefined);
   assert.ok(trial.quota.storageBytes! > 0);
+});
+
+test('an owner imports a self-hosted move file through the proxy, and it survives a restart of the workspace', async (t) => {
+  const { mkdtempSync, rmSync: rm } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { pipeline } = await import('node:stream/promises');
+  const { Readable } = await import('node:stream');
+  const { createContact } = await import('../src/server/contacts.ts');
+  const { exportMigration } = await import('../src/server/migration.ts');
+  const { SecretBox } = await import('../src/server/secrets.ts');
+  const { saveCredentials } = await import('../src/server/texting/settings.ts');
+  const { saveSettings } = await import('../src/server/settings.ts');
+  const home = mkdtempSync(join(tmpdir(), 'sf-old-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const old = openDb(home);
+  saveSettings(old, { businessName: 'Sunny Side' }, 't');
+  createContact(old, { firstName: 'Ana', email: 'ana@example.com' }, 't');
+  saveCredentials(old, SecretBox.fromDataDir(home), { accountSid: `AC${'a'.repeat(32)}`, authToken: 'twilio-token-secret', number: '+12025550100' }, 't');
+  const chunks: Buffer[] = [];
+  await pipeline(exportMigration(old, home, 'https://old.example', 'a long passphrase for tests', false).stream, async (source) => { for await (const c of source) chunks.push(Buffer.from(c)); });
+  old.close();
+  const bundle = Buffer.concat(chunks);
+
+  const h = await harness(t);
+  const jar = await h.signUp('owner@example.com');
+  const up = await h.web.fetch(new Request(`http://cp.localhost:8800/api/migration/upload`, {
+    method: 'POST', headers: { host: 'cp.localhost:8800', origin: ORIGIN, cookie: jar.cookie, 'content-length': String(bundle.length), 'content-type': 'application/octet-stream' },
+    body: Readable.toWeb(Readable.from([bundle])) as unknown as ReadableStream, duplex: 'half',
+  } as RequestInit));
+  assert.equal(up.status, 201, await up.clone().text());
+  const { uploadId } = await up.json() as { uploadId: string };
+  const wrong = await h.req('/api/migration/open', { method: 'POST', jar, body: { uploadId, passphrase: 'not the passphrase at all' } });
+  assert.ok(wrong.status >= 400);
+  const open = await h.req('/api/migration/open', { method: 'POST', jar, body: { uploadId, passphrase: 'a long passphrase for tests' } });
+  assert.equal(open.status, 200, await open.clone().text());
+  const { stageId } = await open.json() as { stageId: string };
+  const done = await h.req('/api/migration/apply', { method: 'POST', jar, body: { stageId, confirm: true, keepWorker: true } });
+  assert.equal(done.status, 200, await done.clone().text());
+  // A restart of the workspace process (new process, same keys from the master key) still opens everything.
+  await h.pool.stop(1);
+  const people = await (await h.req('/api/contacts', { jar })).json() as Array<{ firstName: string }>;
+  assert.deepEqual(people.map((c) => c.firstName), ['Ana']);
+  assert.equal(((await (await h.req('/api/settings', { jar })).json()) as { businessName: string }).businessName, 'Sunny Side');
+  // Still off for texting; the operator can switch it on for one workspace, with a reason, and it is recorded.
+  assert.equal(((await (await h.req('/cp/api/me', { jar })).json()) as { texting: boolean }).texting, false);
+  await h.cp.setTexting(1, true, 'owner dogfooding', 'op@example.com');
+  assert.equal(((await (await h.req('/cp/api/me', { jar })).json()) as { texting: boolean }).texting, true);
+  assert.ok(h.cp.auditLog().some((e) => (e as { action: string }).action === 'texting.enable'));
+  await assert.rejects(() => h.cp.setTexting(1, false, ' ', 'op@example.com'));
 });

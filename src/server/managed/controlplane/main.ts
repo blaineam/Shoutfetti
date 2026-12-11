@@ -32,6 +32,7 @@ export async function startControlPlane(env: NodeJS.ProcessEnv = process.env) {
   const meter = new UsageMeter(db);
   const pool: WorkerPool = new WorkerPool(config, keys, {
     publicOrigin: (id) => cp.publicOriginOf(id),
+    texting: (id) => cp.textingOf(id),
     due: (id, dueAt) => void db.prepare('UPDATE cp_workspaces SET next_due = ? WHERE id = ?').run(dueAt, id),
   });
   const cp: ControlPlane = new ControlPlane({ db, meter, config, store, pool, mailer: config.smtp ? new SmtpMailer(config.smtp) : config.mailStub ? new LogMailer(config.operators) : new NoMailer() });

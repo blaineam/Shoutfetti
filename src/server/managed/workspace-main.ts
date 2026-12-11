@@ -10,7 +10,7 @@ import { scratchDir } from '../vault/storage.ts';
 import { dataDirFrom } from '../config.ts';
 import { makeGate } from './gate.ts';
 
-interface Hello { id: number; name: string; secret: string; keys: { database: string; files: string; secrets: string } }
+interface Hello { id: number; name: string; texting?: boolean; secret: string; keys: { database: string; files: string; secrets: string } }
 
 const lines = createInterface({ input: process.stdin });
 const first: string = await new Promise((resolve, reject) => {
@@ -25,7 +25,7 @@ if (!Number.isSafeInteger(hello.id) || hello.id < 1 || keys.database.length !== 
 const dataDir = dataDirFrom(process.env);
 scratchDir();
 const vault = new Vault(dataDir);
-const runtime = new Runtime({ vault, managed: { keys, id: hello.id, name: hello.name }, log: () => undefined });
+const runtime = new Runtime({ vault, managed: { keys, id: hello.id, name: hello.name, texting: hello.texting === true }, log: () => undefined });
 await runtime.start();
 const secure = runtime.base.origin.startsWith('https:');
 const gate = makeGate({

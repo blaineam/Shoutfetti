@@ -43,6 +43,7 @@ export async function harness(t: TestContext, extra: Record<string, string> = {}
   const mail = new Mailbox();
   const pool: WorkerPool = new WorkerPool(config, keys, {
     publicOrigin: (id) => cp.publicOriginOf(id),
+    texting: (id) => cp.textingOf(id),
     due: (id, dueAt) => void db.prepare('UPDATE cp_workspaces SET next_due = ? WHERE id = ?').run(dueAt, id),
   }, { clock: () => clock });
   const cp: ControlPlane = new ControlPlane({ db, meter, config, store, pool, mailer: mail });
