@@ -8,9 +8,12 @@ import { DB, now } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import { msg } from '../../shared/i18n/core.ts';
 
-/** What can be metered. Add a metric only when it costs us something per unit. */
-export type Metric = 'pooledPosts' | 'pooledMediaBytes' | 'storageBytes';
-export const METRICS: readonly Metric[] = ['pooledPosts', 'pooledMediaBytes', 'storageBytes'];
+/**
+ * What can be metered. Add a metric only when it costs us something per unit. `pooledPosts:<network>` (for example
+ * `pooledPosts:meta`) meters one network's shared Shoutfetti app on its own, so switching a shared app on later is a new plan quota,
+ * not a migration: the usage table keys on text.
+ */
+export type Metric = 'pooledPosts' | `pooledPosts:${string}` | 'pooledMediaBytes' | 'storageBytes';
 
 export interface Plan {
   key: string;
@@ -21,7 +24,7 @@ export interface Plan {
 }
 
 /** Our cost for one unit, in cents, set from real invoices. A metric that costs us nothing is 0. X posts are never pooled (customer-supplied). */
-export type UnitCosts = Record<Metric, number>;
+export type UnitCosts = Partial<Record<Metric, number>>;
 
 /** Quotas only. Prices stay null until the owner confirms them; do not put guessed prices here. */
 export const DEFAULT_PLANS: readonly Plan[] = Object.freeze([
@@ -31,13 +34,15 @@ export const DEFAULT_PLANS: readonly Plan[] = Object.freeze([
 
 /** Worst-case monthly cost of a plan in cents (every quota fully used). */
 export function worstCaseCents(plan: Plan, costs: UnitCosts): number {
-  return METRICS.reduce((sum, m) => sum + (plan.quota[m] ?? 0) * costs[m], 0);
+  return (Object.keys(plan.quota) as Metric[]).reduce((sum, m) => sum + (plan.quota[m] ?? 0) * (costs[m] ?? 0), 0);
 }
 
 /** Why a plan cannot be sold, or nothing. `minMargin` is the share of the price that must remain after worst-case cost. */
 export function planProblems(plan: Plan, costs: UnitCosts, fixedCents: number, minMargin = 0.3): string[] {
   const out: string[] = [];
   if (plan.priceCents === null) return ['no confirmed price'];
+  // A quota with no known unit cost cannot be proven profitable, so it is refused rather than assumed free.
+  for (const m of Object.keys(plan.quota) as Metric[]) if (costs[m] === undefined) out.push(`no unit cost for ${m}`);
   if (!Number.isInteger(plan.priceCents) || plan.priceCents <= 0) out.push('price must be a positive whole number of cents');
   const cost = worstCaseCents(plan, costs) + fixedCents;
   if (plan.priceCents > 0 && cost > plan.priceCents * (1 - minMargin)) {

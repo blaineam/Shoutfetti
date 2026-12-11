@@ -62,3 +62,14 @@ test('storage is a ceiling, not monthly, and deleting gives it back', () => {
   m.release(1, 'storageBytes', 500_000_000);
   m.consume(1, 'storageBytes', 200_000_000);
 });
+
+test('a shared app for one network is its own quota, with no migration, and a quota without a known cost is refused', () => {
+  const plan: Plan = { key: 'meta', priceCents: 5000, quota: { 'pooledPosts:meta': 50 } };
+  assert.deepEqual(planProblems(plan, { ...COSTS, 'pooledPosts:meta': 1 }, 0), []);
+  assert.deepEqual(planProblems(plan, COSTS, 0), ['no unit cost for pooledPosts:meta']);
+  const m = new UsageMeter(new DB(':memory:'), [plan], () => Date.UTC(2027, 0, 15));
+  m.assign(1, 'meta');
+  m.consume(1, 'pooledPosts:meta', 50);
+  assert.throws(() => m.consume(1, 'pooledPosts:meta'), QuotaExceeded);
+  assert.throws(() => m.consume(1, 'pooledPosts:x'), QuotaExceeded);
+});
