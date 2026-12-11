@@ -64,11 +64,17 @@ sit well below Starter. The workspace, the lock, email, flyers, contacts and eve
 **Included.** Storage only: 2 GB (the same as Starter; 1 GB is possible if the control plane prefers a lower ceiling). No shared-app allowance
 at all: networks connect only through the customer's own apps. Texting stays off. The same lock and the same export.
 
-**Price.** Waiting for the control plane's model (requested 2026-12-11); the number below is my own arithmetic from the planning figures in
-`usage.ts` and `MANAGED-PRICING.md`, to be replaced by theirs.
+**Price (from the control plane's model, 2026-12-11; code `OWN_KEYS_PLAN` in `usage.ts`, off behind `SHOUTFETTI_CP_OWN_KEYS=1`).** Model: storage only, no shared allowance, fixed 101 c a month, storage $0.03 per GB-month, processor 2.9% + 30 c, a 4% refund/chargeback/tax reserve, and an assumed 50 c a month of set-up help (their assumption; replace with real support cost).
 
-- Worst case per month in cents: fixed 101 + 2 GB storage 6 + payment fee (2.9% of the price + 30). At $3.99 that is 101 + 6 + 42 = 149, leaving about 63% of the price. At $2.99 it is 101 + 6 + 39 = 146, leaving about 51%. The 30% floor is crossed near $2.05 (0.671 × price ≥ 137 c).
-- So the lowest price that clears the floor by the planning figures is about $2.05 a month. That leaves nothing for support time, which is the real cost of a plan where the customer sets up their own apps. **Proposed: $3.99/mo and $39.99/yr** (a clear $2 below Starter, ten months for the year). $2.99 also clears the floor and is the aggressive option. The control plane may add a support-cost assumption; its number wins.
+| Margin left | 1 GB, web monthly / yearly | 2 GB, web monthly / yearly | 2 GB, store monthly / yearly (30% store cut) |
+| --- | --- | --- | --- |
+| 30% (the floor) | $2.92 / $29.77 | $2.97 / $30.34 | $4.37 / $52.34 |
+| 40% | $3.47 / $35.37 | $3.53 / $36.05 | $6.04 / $72.47 |
+| 50% | $4.27 / $43.58 | $4.34 / $44.41 | $9.82 / $117.75 |
+
+**Recommended: $3.99/mo and $39.99/yr on the web, 2 GB** (margin about 46% monthly, 45% yearly; clears 40%), and $6.99 / $79.99 in the stores. That is $2 a month and $20 a year under Starter. 1 GB versus 2 GB moves the floor by about 5 cents, so 2 GB is the sensible ceiling. (My own earlier arithmetic put the floor near $2.05; the control plane's higher figure includes the reserve and the set-up-help cost, so it wins.)
+
+Code blockers: none. The plan key is `own-keys` with `{storageBytes: 2 GB}` only, the meter refuses shared-app posting for a plan with no allowance, and such a workspace starts with no shared-app ids, so its Social screen shows the customer's own client id and secret forms (the existing bring-your-own path, tested). Caveats: the plan is not on the pricing page until the owner flips the flag and the prices exist in the payment provider; a customer who changes plan while the workspace is running keeps the old app set until it restarts (allowances still apply); the X cost figures behind the shared plans are unverified third-party numbers.
 
 **Why it is cheaper (user-facing, draft).** "Posting through our own apps costs us money on some networks, X most of all, because X bills for every post.
 If you connect your own developer apps instead, those costs are between you and the network, and we can charge less for running Shoutfetti."
@@ -80,8 +86,7 @@ keeps YouTube videos private until Google audits it. We give a step-by-step guid
 **Where the upgrade fits.** On each network's connect card: "Connect with Shoutfetti's app instead" (moves that network to the plan's allowance, only
 on Starter and above), and a plan change on the account page ("Switch to Starter"). The reverse, a per-network "use my own app", is recommendation 1.
 
-**What the control plane must confirm** (asked 2026-12-11): the lowest margin-clearing monthly and yearly price for 1 GB and 2 GB; whether a plan with no `pooledPosts:*`
-quota can be assigned and enforced; and a way to refuse the shared apps for such a workspace.
+**Site work when the owner approves:** add `own-keys` to the plan list in `site/src/hosted.json` (the build reads price and storage from `usage.ts`), add its nine-language name and blurb, a plan row in the allowance table ("none, your own apps"), and the order change in section 4.
 
 ## 4. Funnel changes this implies
 
@@ -93,7 +98,7 @@ quota can be assigned and enforced; and a way to refuse the shared apps for such
 
 ## What the owner must decide
 
-1. Approve the Own keys plan, its name and its price (proposed $3.99/mo, $39.99/yr, pending the control plane's number).
+1. Approve the Own keys plan, its name and its price (proposed $3.99/mo, $39.99/yr web; $6.99 / $79.99 in the stores; margin about 46%).
 2. Approve the per-network own-app switch (recommendation 1), since it changes how the meter treats a workspace.
 3. Approve scope for reading comments and results (new Meta permissions and a review that takes months).
 4. Say whether to open a public posting API, or defer.
