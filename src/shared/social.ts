@@ -186,15 +186,15 @@ export interface SocialStatus {
   autoFill: boolean;
   /** Facebook and Instagram connected straight to Meta. */
   meta: {
-    appSaved: boolean; appId: string; connected: number; redirectUri: string; problem: string;
+    appSaved: boolean; shared?: boolean; appId: string; connected: number; redirectUri: string; problem: string;
     /** Instagram signed in to directly, with no Facebook Page. Has its own app ID and secret. */
-    instagram: { appSaved: boolean; appId: string; connected: number; redirectUri: string; problem: string };
+    instagram: { appSaved: boolean; shared?: boolean; appId: string; connected: number; redirectUri: string; problem: string };
   };
   /** X (Twitter), connected straight to X. Each post costs money, billed by X. */
-  x: { accounts: Array<{ id: number; name: string }>; appSaved: boolean; clientId: string; connected: boolean; username: string; redirectUri: string; problem: string };
+  x: { accounts: Array<{ id: number; name: string }>; appSaved: boolean; /** Hosted edition: the service provides the developer app, so there is nothing to enter. */ shared?: boolean; clientId: string; connected: boolean; username: string; redirectUri: string; problem: string };
   /** LinkedIn, Pinterest and Threads, connected straight to each with the owner's own developer app. Beta. */
   networks: Record<'linkedin' | 'pinterest' | 'threads', {
-    appSaved: boolean; clientId: string; pages: boolean; connected: boolean; redirectUri: string; problem: string;
+    appSaved: boolean; shared?: boolean; clientId: string; pages: boolean; connected: boolean; redirectUri: string; problem: string;
     accounts: Array<{ id: number; name: string; kind: string; board: string; boards: Array<{ id: string; name: string }> }>;
   }>;
   /** Bluesky, connected straight to Bluesky with an app password. */
@@ -204,7 +204,7 @@ export interface SocialStatus {
   /** TikTok, connected straight to TikTok. Until TikTok audits the app, direct posts can only be private. */
   tiktok: { accounts: Array<{ id: number; name: string }>; appSaved: boolean; clientKey: string; direct: boolean; drafts: boolean; connected: boolean; name: string; redirectUri: string; problem: string; canDirect: boolean; canDraft: boolean };
   /** YouTube, connected straight to Google. Uploads stay private until Google has audited the app. */
-  youtube: { accounts: Array<{ id: number; name: string }>; appSaved: boolean; clientId: string; connected: boolean; channel: string; redirectUri: string; problem: string; audited: boolean };
+  youtube: { accounts: Array<{ id: number; name: string }>; appSaved: boolean; shared?: boolean; clientId: string; connected: boolean; channel: string; redirectUri: string; problem: string; audited: boolean };
 }
 
 /** A direct post whose time went by without it being sent (Shoutfetti was off, or could not send in time). */

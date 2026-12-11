@@ -147,6 +147,8 @@ try {
   step('business name, footer and a contact import');
 
   await title('Social accounts');
+  await button('Connect an account').click();
+  await button(/SmartPost/).click();
   await page.getByLabel('SmartPost API token').fill(FAKE_SMARTPOST_TOKEN);
   await button(/^Connect$/).click();
   await button('Switch posting on').click();

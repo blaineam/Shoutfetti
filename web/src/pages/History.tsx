@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, useLoad } from '../api.ts';
-import { Dialog, ErrorNote, useAction, when } from '../ui.tsx';
+import { History as HistoryIcon } from 'lucide-react';
+import { Dialog, EmptyState, ErrorNote, PageHead, useAction, when } from '../ui.tsx';
 import { msg, t, tm } from '../i18n.ts';
 
 interface Run {
@@ -46,10 +47,10 @@ export function History() {
 
   return (
     <>
-      <h1 style={{ marginBottom: '1rem' }}>{t('History')}</h1>
+      <PageHead title={t('History')} subtitle={t('Every send and practice run, newest first.')} />
       <ErrorNote>{runs.error || error}</ErrorNote>
       <div className="card">
-        {runs.data?.length === 0 && <p className="muted">{t('Nothing sent or practiced yet.')}</p>}
+        {runs.data?.length === 0 && <EmptyState icon={HistoryIcon} title={t('Nothing sent or practiced yet.')}>{t('When you send or practice a message, it is listed here.')}</EmptyState>}
         <ul className="list">
           {runs.data?.map((r) => (
             <li key={r.id}>

@@ -11,6 +11,13 @@ match what you see, tell whoever set Shoutfetti up.
 - **Real texting is on** or **Real email is on.** Pressing Send reaches real people and may cost money.
 - **Social posting is on.** A post you schedule will be published for everyone to see.
 
+## Settings
+
+Settings has a list of sections on the left (tabs along the top on a phone): **Account**, **Security and keys**,
+**Business and messages**, **Connected accounts**, **Texting**, **Email**, **Data** and, on the hosted service only,
+**Plan and billing**. Each setting has one line saying what it does. Changes in **Business and messages** stay unsaved until
+you press **Save**, and leaving with unsaved changes asks first. Restoring from a move file is marked as a danger action.
+
 ## Finding your way
 
 On a computer, the menu is down the left side. On a tablet it is a narrow strip of icons. On a
@@ -262,7 +269,7 @@ forwarded message itself does not reach them.
 
 ## Getting new subscribers
 
-Open **Inbox**, then **Texting setup**, and find **Your sign-up page**. Share the link, or print the QR code
+Open **Settings**, then **Texting**, and find **Your sign-up page**. Share the link, or print the QR code
 for parties and events. Or tell people to text **JOIN** to your business number. Either way, they
 reply **YES** to confirm.
 
@@ -287,8 +294,8 @@ own email as usual.
 
 ## Languages
 
-- **Settings > Language on this device** changes the app itself. Each phone or computer can differ.
-- **Settings > Language for customers** sets the language of automatic messages, dates inside your
+- **Settings > Account > Language on this device** changes the app itself. Each phone or computer can differ.
+- **Settings > Business and messages > Language for customers** sets the language of automatic messages, dates inside your
   messages and new flyer designs.
 - A contact can have their own language. Sign-ups get the language of the page they used.
 - **What you type is never translated.** To write to people in two languages, make two messages and
@@ -300,7 +307,7 @@ speaks the language to read anything important.
 
 ## Light or dark
 
-**Settings > Appearance**: match your device, or always light, or always dark.
+**Settings > Account > Appearance**: match your device, or always light, or always dark.
 
 ## Good habits
 

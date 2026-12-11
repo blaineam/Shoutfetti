@@ -58,6 +58,8 @@ export interface VaultStatus {
 
 /** What the signed-in parts of the app are given, so they can change the vault. */
 export interface Controls {
+  /** True in the hosted (managed) edition. The app only uses it to show or hide sections that exist there. */
+  hosted?: boolean;
   status(): VaultStatus;
   protect(passphrase: string): Promise<{ recoveryKey: string }>;
   lock(): Promise<void>;
@@ -393,6 +395,7 @@ export class Runtime {
 
   controls(): Controls {
     return {
+      hosted: Boolean(this.#managed),
       status: () => this.status(),
       protect: (passphrase) => this.protect(passphrase),
       lock: () => this.lock(),

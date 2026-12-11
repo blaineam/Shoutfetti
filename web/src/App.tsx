@@ -21,6 +21,7 @@ import { Schedules } from './pages/Schedules.tsx';
 import { Links } from './pages/Links.tsx';
 import { Social } from './pages/Social.tsx';
 import { Texting } from './pages/Texting.tsx';
+import { setHosted } from './edition.ts';
 import { mayLeave } from './unsaved.ts';
 import { msg, t, tm } from './i18n.ts';
 
@@ -42,7 +43,7 @@ const PAGES = [
 ] as const;
 
 export function App() {
-  const [status, setStatus] = useState<{ setupNeeded: boolean; signedIn: boolean } | null>(null);
+  const [status, setStatus] = useState<{ setupNeeded: boolean; signedIn: boolean; hosted?: boolean } | null>(null);
   const [error, setError] = useState('');
   const [route, setRoute] = useState(location.hash.slice(2));
   const [more, setMore] = useState(false);
@@ -104,6 +105,7 @@ export function App() {
 
   if (error) return <div className="center"><div className="notice bad">{error}</div></div>;
   if (!status) return null;
+  setHosted(status.hosted === true);
   if (!status.signedIn) return <SignIn setupNeeded={status.setupNeeded} onDone={refresh} />;
   const unread = (texting?.unread ?? 0) + (mail?.unread ?? 0);
   const current = PAGES.find((p) => p.key === page) ?? PAGES[0];

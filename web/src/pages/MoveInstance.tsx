@@ -49,7 +49,7 @@ export function MoveInstance() {
   const found = summary.data;
   return (
     <>
-      <div className="card">
+      <div className="card section">
         <h2>{t('Move to another Shoutfetti')}</h2>
         <ErrorNote>{error || summary.error}</ErrorNote>
         <p className="muted">{t('Download everything here as one file, then restore it on another Shoutfetti: a new computer, a NAS, or a server. The file holds your contacts, consent records, messages, flyers, settings and saved logins, so it is sealed with a passphrase that only you know.')}</p>
@@ -138,7 +138,7 @@ export function RestoreMove({ code }: { code?: string }) {
   const reset = () => { setOpened(null); setFile(null); setPassphrase(''); setProgress(null); setUploadId(null); setChoices({ keepWorker: false, media: true, confirm: false }); };
 
   return (
-    <div className="card">
+    <div className="card section danger-zone">
       <h2>{t('Restore from a move file')}</h2>
       <ErrorNote>{error}</ErrorNote>
       {working && (

@@ -5,7 +5,8 @@ import {
 } from '../../../src/shared/flyer.ts';
 import type { Contact, Settings } from '../../../src/shared/types.ts';
 import { api, useLoad } from '../api.ts';
-import { Dialog, ErrorNote, PageHead, useAction } from '../ui.tsx';
+import { Palette } from 'lucide-react';
+import { Dialog, EmptyState, ErrorNote, PageHead, useAction } from '../ui.tsx';
 import { type FlyerDraft, FlyerEditor } from './FlyerEditor.tsx';
 import { ColorPicker, FontSelect, Looks } from './flyerParts.tsx';
 import { msg, t } from '../i18n.ts';
@@ -40,7 +41,7 @@ export function Flyers({ action = '' }: { action?: string }) {
         <button className="primary" onClick={() => setPanel('templates')}>{t('New flyer')}</button>
       </PageHead>
       <ErrorNote>{flyers.error || settings.error || contacts.error || fonts.error || error}</ErrorNote>
-      {flyers.data?.length === 0 && <div className="card muted">{t('No flyers yet. Choose “New flyer” to start from a design.')}</div>}
+      {flyers.data?.length === 0 && <div className="card"><EmptyState icon={Palette} title={t('No flyers yet')}>{t('Choose “New flyer” to start from a design.')}</EmptyState></div>}
       {(flyers.data?.length ?? 0) > 0 && (
         <div className="row" style={{ marginTop: '.8rem' }}>
           <input type="search" aria-label={t('Search flyers')} placeholder={t('Search flyers')} value={search} onChange={(e) => setSearch(e.target.value)} />

@@ -73,12 +73,12 @@ export function Home() {
   const unread = texting.data && mail.data ? texting.data.unread + mail.data.unread : undefined;
   const loaded = settings.data && contacts.data && flyers.data && social.data && texting.data && mail.data;
   const steps: Array<[boolean, string, string]> = loaded ? [
-    [Boolean(settings.data!.businessName), t('Name your business'), '#/settings'],
+    [Boolean(settings.data!.businessName), t('Name your business'), '#/settings/business'],
     [contacts.data!.length > 0, t('Add or import your contacts'), '#/bulk'],
     [flyers.data!.length > 0, t('Make your first flyer'), '#/flyers/new'],
     [social.data!.connected || social.data!.meta.connected > 0 || social.data!.meta.instagram.connected > 0 || social.data!.x.connected || social.data!.youtube.connected || social.data!.tiktok.connected, t('Connect your social accounts'), '#/social/connection'],
-    [mail.data!.live, t('Set up email'), '#/texting/email'],
-    [texting.data!.live, t('Set up texting'), '#/texting/setup'],
+    [mail.data!.live, t('Set up email'), '#/settings/email'],
+    [texting.data!.live, t('Set up texting'), '#/settings/texting'],
   ] : [];
   const done = steps.filter(([ok]) => ok).length;
   const next = (days: number, contact: Contact) => {

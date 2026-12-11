@@ -9,7 +9,7 @@ import { type AddressStatus, type Feature, stepsFor, type TwilioNumber, type Wiz
 import { api, useLoad } from '../api.ts';
 import { ErrorNote, useAction } from '../ui.tsx';
 import { Bulk } from './Bulk.tsx';
-import { SocialConnection } from './SocialConnection.tsx';
+import { SocialAccounts } from './SocialAccounts.tsx';
 import { TwilioConnect } from './TwilioConnect.tsx';
 import { LANGUAGES, msg, t, tm } from '../i18n.ts';
 
@@ -167,12 +167,12 @@ function Contacts({ next }: StepProps) {
 
 function Social({ next }: StepProps) {
   const status = useLoad<SocialStatus>('/api/social');
-  const done = Boolean(status.data?.connected && status.data.live);
+  const done = Boolean(status.data && status.data.accounts.length > 0 && status.data.live);
   return (
     <>
-      <p>{t('Shoutfetti posts through SmartPost, so you connect your social accounts there once instead of applying to each network.')}{' '}<Out href="https://smartpostapp.com">{t('Open SmartPost')}</Out></p>
+      <p>{t('Connect the networks you post to. SmartPost is the easiest start: connect your accounts there once instead of applying to each network.')}{' '}<Out href="https://smartpostapp.com">{t('Open SmartPost')}</Out></p>
       <ErrorNote>{status.error}</ErrorNote>
-      {status.data && <SocialConnection status={status.data} reload={() => { void status.reload(); refreshBanner(); }} />}
+      {status.data && <SocialAccounts status={status.data} reload={() => { void status.reload(); refreshBanner(); }} />}
       <Onward done={done} next={next} />
     </>
   );

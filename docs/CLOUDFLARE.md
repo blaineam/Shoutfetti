@@ -68,7 +68,7 @@ data folder: `SHOUTFETTI_DATA="$HOME/.shoutfetti-two" npm run edge`.
 
 Afterwards, two things only you can do:
 
-1. In Shoutfetti, **Inbox > Texting setup > Incoming texts**: press **Connect incoming texts**
+1. In Shoutfetti, **Settings > Texting > Incoming texts**: press **Connect incoming texts**
    again, so Twilio delivers to the Worker. Until you do, Twilio keeps sending to the old address.
 2. If you registered with Twilio already, check that the registration lists the new addresses.
    Texts and emails already sent contain the old links; those keep working only while the old
@@ -131,7 +131,7 @@ computer**, but once you approve a send the Worker sends it on schedule, so the 
 or be switched off. Texts and email are switched on separately.
 
 **Turn it on:** run `npm run setup` once to update the Worker (it adds a once-a-minute timer), then
-open **Inbox**, then **Texting setup** (for texts) or **Email setup** (for email), find **Send while
+open **Settings**, then **Texting** (for texts) or **Email** (for email), find **Send while
 this computer is off**, tick the box and save. The page says *Ready* when the Worker has what it
 needs.
 

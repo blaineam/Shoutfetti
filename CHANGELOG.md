@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Interface polish: Social accounts, Settings and shared pieces (no behaviour or security change)
+- **Social > Accounts:** one list of connected accounts grouped by network with a status and next step each, one **Connect an account** button and a picker; each network's steps with a progress strip appear only once chosen; limits, auto-fill and move tools under Advanced. In the hosted edition it says shared posting is not available yet.
+- **Settings** is now sections with a left nav (tabs on phones): Account, Security and keys, Business and messages, Connected accounts, Texting, Email, Data, and Plan and billing (hosted only, with the optional-support note). Texting and email setup moved here from Inbox (old links redirect). Save bar and unsaved-change guard on the business form; token form folded; revoking a token asks first; restore marked as a danger action.
+- Shared `EmptyState`, `Section`, `Steps`, `SaveBar`, `Loading`; consistent page headers on History and Import; 44px touch targets; warnings are orange-red instead of amber. `/api/auth/status` now says `hosted`.
+- Nine languages for 106 new phrases (machine translated, unreviewed). Audit in [UI-POLISH-AUDIT](docs/UI-POLISH-AUDIT.md); `test/ui-structure.test.ts`. Nothing was viewed in a browser.
+
 ### Managed control plane (no change for self-hosted installs)
 - Hosted workspaces sign in to X, YouTube, Facebook, Instagram and Threads through the service's own developer apps: root-only secret files (`secrets/shared_<network>`), only the token exchange relayed by the control plane to that network's own address, per-network monthly allowances on every plan, whole-service daily/monthly ceilings, an off switch per network and a block per workspace, honest errors when a limit is hit. The Social accounts status carries `shared: true`. Self-hosted is unchanged. See `docs/MANAGED-CREDENTIALS.md`, `docs/MANAGED-PRICING.md`.
 - Hosted service pages redesigned to match the marketing site (header, hero, cards, footer with privacy/terms/pricing, light and dark, phone to desktop). The emailed-link page now says who the link is for and when it expires, offers a different address, and the getting-started steps show only for a new account.

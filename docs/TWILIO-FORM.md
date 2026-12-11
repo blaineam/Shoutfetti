@@ -71,7 +71,7 @@ Twilio's example page for "Web Form" lists nine requirements. The `/join` page m
 | Phone number field | "Mobile number" |
 | Consent checkbox, **not** pre-ticked | Unticked, and nothing is sent unless it is ticked |
 | Clear description of the messages | "promotions, event invitations and birthday greetings" |
-| Frequency | "up to N per month", from your Texting setup |
+| Frequency | "up to N per month", from your Texting settings |
 | "Msg & data rates may apply" | In the checkbox wording |
 | HELP and STOP | In the checkbox wording |
 | Links to Terms and Privacy | Beside the checkbox and in the footer |
@@ -109,7 +109,7 @@ needs: a short description of what the code does, why to sign up, how often you 
 business name, plus either the web form (which must work well on a phone) or, for the text flow,
 a code that opens the messages app with your number and `JOIN` **already filled in**.
 
-In **Inbox > Texting setup > Your sign-up page**, Shoutfetti shows both codes and **Make printable
+In **Settings > Texting > Your sign-up page**, Shoutfetti shows both codes and **Make printable
 signs** adds two ready flyers to Flyers: one whose code opens the sign-up page, one whose code
 starts a text to JOIN. Each says who is sending, what you get, how often, the rates notice, STOP
 and HELP, and the terms and privacy addresses, in your customers' language. They are ordinary
@@ -127,5 +127,5 @@ checklists list multi-level marketing as a reason to reject. The question to ask
 
 ## After approval
 
-Back in Shoutfetti, in **Inbox > Texting setup**, connect the number and switch texting on, then
+Back in Shoutfetti, in **Settings > Texting**, connect the number and switch texting on, then
 do the [first live test](TEXTING.md#5-first-live-test).

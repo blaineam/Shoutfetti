@@ -1,7 +1,7 @@
-import { Check, Copy, Trash2 } from 'lucide-react';
+import { Check, Copy, Link2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { api, useLoad } from '../api.ts';
-import { ErrorNote, PageHead, useAction, when } from '../ui.tsx';
+import { EmptyState, ErrorNote, PageHead, useAction, when } from '../ui.tsx';
 import { t } from '../i18n.ts';
 
 interface Link { code: string; url: string; label: string; clicks: number; lastClick: string; createdAt: string; short: string }
@@ -36,7 +36,7 @@ export function Links() {
       </form>
       <div className="card">
         <h2>{t('Your short links')}</h2>
-        {links.data?.length === 0 && <p>{t('No short links yet.')}</p>}
+        {links.data?.length === 0 && <EmptyState icon={Link2} title={t('No short links yet.')}>{t('A short link goes in a text or a post, and counts how many people open it.')}</EmptyState>}
         <ul className="list">
           {links.data?.map((l) => (
             <li key={l.code}>

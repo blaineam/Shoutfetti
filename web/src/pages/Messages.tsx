@@ -6,7 +6,7 @@ import type { Campaign, CampaignPreview, Contact, Recipient, SendPlan, Settings 
 import { api, message, useLoad } from '../api.ts';
 import { ChipEditor } from '../ChipEditor.tsx';
 import { type SendChoice, SendDialog } from '../SendDialog.tsx';
-import { ErrorNote, PageHead, useAction } from '../ui.tsx';
+import { EmptyState, ErrorNote, PageHead, useAction } from '../ui.tsx';
 import { mayLeave, useUnsaved } from '../unsaved.ts';
 import { monthName, t, tm } from '../i18n.ts';
 
@@ -51,7 +51,7 @@ export function Messages({ action: route = '' }: { action?: string }) {
       </PageHead>
       <ErrorNote>{campaigns.error || settings.error || contacts.error}</ErrorNote>
       <div className="card">
-        {campaigns.data?.length === 0 && <p className="muted">{t('No messages yet.')}</p>}
+        {campaigns.data?.length === 0 && <EmptyState icon={MessageSquareText} title={t('No messages yet.')}>{t('Write a text or an email to the people who asked for them. You can practice first.')}</EmptyState>}
         <ul className="list">
           {campaigns.data?.map((c) => (
             <li key={c.id}><button className="item button" onClick={() => setDraft(c)}><strong>{c.name}</strong><span className="badge">{c.channel === 'email' ? t('Email') : t('Text')}</span></button></li>

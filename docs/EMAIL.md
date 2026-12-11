@@ -21,7 +21,7 @@ mailbox below are still yours to set up.
 npm run fake-email
 ```
 
-It prints the settings to enter under **Inbox > Email setup** (server `localhost`, port 2525,
+It prints the settings to enter under **Settings > Email** (server `localhost`, port 2525,
 security None). Messages are shown in that terminal and delivered to nobody. The top bar says
 **SIMULATED MAIL SERVER**.
 
@@ -82,7 +82,7 @@ If you give an unsubscribe address, you must connect its mailbox.
 
 ## Switch on
 
-Under **Inbox > Email setup**: save who the email is from, then the sending server, **Test the mail
+Under **Settings > Email**: save who the email is from, then the sending server, **Test the mail
 connection**, tick the readiness box and press **Switch real email on**. Then turn on email
 sign-ups if you want them.
 

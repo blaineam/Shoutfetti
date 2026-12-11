@@ -2,15 +2,13 @@ import { CalendarDays, Plug, Plus, Trash2, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { SocialMedia, SocialPost, SocialStatus } from '../../../src/shared/social.ts';
 import { api, useLoad } from '../api.ts';
-import { Dialog, ErrorNote, PageHead, Tabs, useAction } from '../ui.tsx';
+import { Dialog, EmptyState, ErrorNote, PageHead, Tabs, useAction } from '../ui.tsx';
 import { mayLeave } from '../unsaved.ts';
 import { Calendar, type CalendarRun, type PlannedRepeat } from './SocialCalendar.tsx';
 import type { Schedule } from './Schedules.tsx';
 import { type ComposerDraft, Composer, newDraft } from './SocialComposer.tsx';
 import { SocialMissed } from './SocialMissed.tsx';
-import { YouTubeWaiting } from './YouTubeWaiting.tsx';
-import { SocialMove } from './SocialMove.tsx';
-import { SocialConnection } from './SocialConnection.tsx';
+import { SocialAccounts } from './SocialAccounts.tsx';
 import { PostDetails } from './SocialDetails.tsx';
 import { OutsideDetails, OutsideNote, useOutsidePosts } from './SocialOutside.tsx';
 import { duration, fileSize, MediaThumb, PostRow } from './socialParts.tsx';
@@ -74,14 +72,14 @@ export function Social({ action }: { action: string }) {
       </PageHead>
       <ErrorNote>{status.error || posts.error || media.error}</ErrorNote>
       {done && <div className="notice good" role="status">{done}</div>}
-      {status.data && !status.data.connected && !status.data.meta.connected && !status.data.meta.instagram.connected && !status.data.x.connected && !status.data.youtube.connected && !status.data.tiktok.connected && tab !== 'connection' && (
+      {status.data && status.data.accounts.length === 0 && !status.data.connected && tab !== 'connection' && (
         <div className="card banner">
           <Plug aria-hidden="true" />
           <div>
             <strong>{t('Connect your social accounts')}</strong>
-            <p className="muted">{t('Shoutfetti posts through your SmartPost account. Until you connect it, you can plan drafts and collect pictures and videos.')}</p>
+            <p className="muted">{t('Connect an account to post from here. Until then you can plan drafts and collect pictures and videos.')}</p>
           </div>
-          <button className="primary" onClick={() => setTab('connection')}>{t('Connect SmartPost')}</button>
+          <button className="primary" onClick={() => setTab('connection')}>{t('Connect an account')}</button>
         </div>
       )}
       <Tabs
@@ -110,9 +108,7 @@ export function Social({ action }: { action: string }) {
         </>
       )}
       {tab === 'library' && <Library media={media.data} reload={media.reload} used={status.data?.storageBytes ?? 0} />}
-      {tab === 'connection' && status.data && <SocialConnection status={status.data} reload={reload} />}
-      {tab === 'connection' && <YouTubeWaiting />}
-      {tab === 'connection' && status.data?.connected && status.data.accounts.some((a) => a.source && a.source !== 'smartpost') && <SocialMove reload={reload} />}
+      {tab === 'connection' && status.data && <SocialAccounts status={status.data} reload={reload} />}
       {openedOutside && (
         <OutsideDetails
           post={openedOutside} onClose={() => setOpenOutside(null)} onChanged={reload}
@@ -142,7 +138,7 @@ function Library({ media, reload, used }: { media: SocialMedia[] | null; reload:
       <ErrorNote>{error || uploader.error}</ErrorNote>
       <p className="muted">{t('Videos up to 500 MB and 5 minutes (MP4, MOV or WebM). Pictures up to 40 MB. They stay on this computer until a post that uses them is sent to SmartPost, and backups do not include them.')}</p>
       {used > 0 && <p className="muted">{t('Using {size} on this computer.', { size: fileSize(used) })}</p>}
-      {media?.length === 0 && <div className="empty"><CalendarDays aria-hidden="true" /><p>{t('Nothing here yet.')}</p></div>}
+      {media?.length === 0 && <EmptyState icon={CalendarDays} title={t('No pictures or video yet')}>{t('Add pictures or video here, then pick them when you write a post.')}</EmptyState>}
       <ul className="media-grid">
         {media?.map((m) => (
           <li key={m.id}>

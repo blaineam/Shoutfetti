@@ -457,7 +457,7 @@ try {
 
   assert.equal(carrier.sends.length, 0, 'nothing is sent in practice mode');
   await go('Inbox');
-  await button('Texting setup').click();
+  await page.getByRole('link', { name: 'Texting settings' }).click();
   await page.getByText('Still to do:').waitFor();
   assert.ok(await button('Switch real texting on').isDisabled());
   await page.getByLabel('Contact email (shown on your terms pages)').fill('owner@example.com');
@@ -551,13 +551,13 @@ try {
   step(`live send through the simulated carrier${open ? '' : ' (held for sending hours)'}`);
 
   await go('Inbox');
-  await button('Texting setup').click();
+  await page.getByRole('link', { name: 'Texting settings' }).click();
   await button('Switch real texting off').click();
   await page.getByRole('heading', { name: 'Real texting is off' }).waitFor();
 
   // ---- Email, through the pretend mail server ----
   await go('Inbox');
-  await button('Email setup').click();
+  await page.getByRole('link', { name: 'Email', exact: true }).click();
   await page.getByRole('heading', { name: 'Real email is off' }).waitFor();
   await page.getByLabel('From name').fill('Sunny Side Studio');
   await page.getByLabel('From address (on your own domain)').fill('news@sunny.example');
@@ -689,7 +689,9 @@ try {
   // ---- Social posting with a video, through the pretend SmartPost ----
   await go('Social');
   await page.getByText('Connect your social accounts').waitFor();
-  await button('Connect SmartPost').click();
+  await button('Connect an account').first().click();
+  await button('Connect an account').click();
+  await button(/SmartPost/).click();
   await page.getByLabel('SmartPost API token').fill('not-the-right-token');
   await button(/^Connect$/).click();
   await page.getByRole('alert').getByText('SmartPost refused the token.', { exact: false }).waitFor();
@@ -852,7 +854,7 @@ try {
   await page.setViewportSize({ width: 375, height: 812 });
   for (const name of ['Home', 'Social', 'Contacts', 'Messages', 'Repeating sends', 'Flyers', 'Labels', 'Inbox', 'Import', 'History', 'Settings']) {
     await go(name);
-    await page.getByRole('heading', { level: 1, name: name === 'Import' ? 'Import and bulk changes' : name === 'Inbox' ? 'Inbox and setup' : name }).waitFor();
+    await page.getByRole('heading', { level: 1, name: name === 'Import' ? 'Import and bulk changes' : name }).waitFor();
     await page.waitForLoadState('networkidle');
     // Pictures far down a long list wait until scrolled to; ask for them all.
     await page.evaluate(() => { for (const i of document.images) i.loading = 'eager'; });
@@ -881,7 +883,7 @@ try {
       if (scheme === 'dark') await page.screenshot({ path: join(shots, `dark-${name.toLowerCase()}.png`) });
     }
     await go('Social');
-    for (const [tab, marker] of [['Pictures and video', 'View spring.mp4'], ['Accounts', 'Check again']] as const) {
+    for (const [tab, marker] of [['Pictures and video', 'View spring.mp4'], ['Accounts', 'Connect an account']] as const) {
       await button(tab).click();
       await button(marker).waitFor();
       await audit(page, `social ${tab}`, scheme);
@@ -892,7 +894,7 @@ try {
     await audit(page, 'social composer', scheme);
     if (scheme === 'dark') await page.screenshot({ path: join(shots, 'dark-social-composer.png'), fullPage: true });
     await go('Inbox');
-    await button('Texting setup').click();
+    await page.getByRole('link', { name: 'Texting settings' }).click();
     await page.getByRole('heading', { name: 'Twilio account' }).waitFor();
     await audit(page, 'texting setup', scheme);
     await go('Contacts');
@@ -1009,7 +1011,7 @@ try {
 
   // Sending from an iPhone, or through Telnyx: chosen in setup, with the shortcut served to the phone.
   await go('Inbox');
-  await button('Texting setup').click();
+  await page.getByRole('link', { name: 'Texting settings' }).click();
   // How texts are sent cannot change while real texting is on, and the app says so.
   const switchOff = button('Switch real texting off');
   if (await switchOff.isVisible()) {

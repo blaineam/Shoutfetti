@@ -3,8 +3,9 @@ import { useState } from 'react';
 import type { SocialStatus } from '../../../src/shared/social.ts';
 import { api } from '../api.ts';
 import { CopyButton, FieldHelp, SetupHelp } from './SetupHelp.tsx';
-import { ErrorNote, useAction } from '../ui.tsx';
-import { t, tm } from '../i18n.ts';
+import { useAction } from '../ui.tsx';
+import { ConnectedLine, ConnectShell } from './ConnectShell.tsx';
+import { t } from '../i18n.ts';
 
 export function TikTokConnect({ status, reload }: { status: SocialStatus; reload: () => void }) {
   const { tiktok } = status;
@@ -16,12 +17,8 @@ export function TikTokConnect({ status, reload }: { status: SocialStatus; reload
     dispatchEvent(new Event('texting-changed'));
   });
   return (
-    <div className="card">
-      <h2>{t('TikTok, directly')}</h2>
-      <ErrorNote>{error}</ErrorNote>
-      {tiktok.problem && <div className="notice bad">{tm(tiktok.problem)}</div>}
-      <p className="muted">{t('Send videos to TikTok without SmartPost, using a TikTok developer app of your own. Until TikTok audits your app, a video posted directly can only be private. Sending to your TikTok drafts needs one tap in the TikTok app. Read the TikTok guide first.')}</p>
-      <SetupHelp network="tiktok" redirectUri={tiktok.redirectUri} open={!tiktok.connected} />
+    <ConnectShell title={t('TikTok, directly')} blurb={t('Send videos to TikTok without SmartPost, using a TikTok developer app of your own. Until TikTok audits your app, a video posted directly can only be private. Sending to your TikTok drafts needs one tap in the TikTok app. Read the TikTok guide first.')} problem={tiktok.problem} error={error} steps={[[t('Make your app'), tiktok.appSaved], [t('Paste its details'), tiktok.appSaved], [t('Log in'), tiktok.connected]]}>
+      <SetupHelp network="tiktok" redirectUri={tiktok.redirectUri} />
       <form onSubmit={(e) => {
         e.preventDefault();
         void act(async () => { await api('/api/social/tiktok/app', 'PUT', form); setForm({ ...form, clientSecret: '' }); });
@@ -42,14 +39,9 @@ export function TikTokConnect({ status, reload }: { status: SocialStatus; reload
         </p>
       </form>
       {tiktok.accounts.map((a) => (
-        <p className="row" key={a.id}>
-          <span className="muted">{t('Connected as {name}.', { name: a.name })}</span>
-          <button className="danger" disabled={busy} onClick={() => {
-            if (confirm(t('Disconnect TikTok? Posts waiting here are held.'))) void act(() => api(`/api/social/tiktok?account=${a.id}`, 'DELETE'));
-          }}>{t('Disconnect')}</button>
-        </p>
+        <ConnectedLine key={a.id} text={t('Connected as {name}.', { name: a.name })} confirmText={t('Disconnect TikTok? Posts waiting here are held.')} onDisconnect={() => void act(() => api(`/api/social/tiktok?account=${a.id}`, 'DELETE'))} busy={busy} />
       ))}
       <p className="muted">{t('To add another {platform} account, switch to it in {platform} first, then press Add another account. Signing in to one that is already here just reconnects it.', { platform: 'TikTok' })}</p>
-    </div>
+    </ConnectShell>
   );
 }

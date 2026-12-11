@@ -18,7 +18,7 @@ npm run fake-twilio
 ```
 
 It prints a start command and pretend account details. Run that command in a second terminal, open
-**Inbox > Texting setup**, enter the details, and switch texting on. The bar at the top says
+**Settings > Texting**, enter the details, and switch texting on. The bar at the top says
 **SIMULATED CARRIER**. Texts the app would send are printed by the simulator. The command uses the
 demo folder; run `npm run demo` first if you want people in it.
 
@@ -28,7 +28,7 @@ demo folder; run `npm run demo` first if you want people in it.
 
 - **Settings:** business name and the footer. The footer must name the business and say
   "Reply STOP to unsubscribe".
-- **Inbox > Texting setup:** contact email (shown publicly), your cell for forwarding, the number customers
+- **Settings > Texting:** contact email (shown publicly), your cell for forwarding, the number customers
   may text directly (optional), the most texts per month you will send, your customers' time zones
   and sending hours.
 - Read your public `/terms` and `/privacy` pages. They are a starting point, not legal advice.
@@ -53,7 +53,7 @@ demo folder; run `npm run demo` first if you want people in it.
 
 ### 3. Connect
 
-The [setup guide](USER-GUIDE.md#the-setup-guide) is the easy way. Or in **Inbox > Texting setup**,
+The [setup guide](USER-GUIDE.md#the-setup-guide) is the easy way. Or in **Settings > Texting**,
 enter the Account SID, Auth Token and your number, **Save**, then **Test connection**. The token is
 stored encrypted and never shown again.
 
@@ -96,7 +96,7 @@ Two things to settle in this test, because Twilio's documentation did not answer
 
 ## Who answers STOP and HELP
 
-By default Twilio does, and Shoutfetti stays quiet (**Inbox > Texting setup > Who answers STOP and
+By default Twilio does, and Shoutfetti stays quiet (**Settings > Texting > Who answers STOP and
 HELP?**). Choose Shoutfetti only if Twilio's replies are turned off. With Twilio's Advanced
 Opt-Out, Twilio reports what it matched and Shoutfetti does not reply.
 

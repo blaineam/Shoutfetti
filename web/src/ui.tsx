@@ -1,3 +1,4 @@
+import type { LucideIcon } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { ConsentStatus } from '../../src/shared/types.ts';
 import { message } from './api.ts';
@@ -63,6 +64,60 @@ export function Avatar({ name }: { name: string }) {
   const tone = [...name].reduce((sum, c) => sum + c.codePointAt(0)!, 0) % 6;
   return <span className={`avatar tone-${tone}`} aria-hidden="true">{letters || '#'}</span>;
 }
+
+/** What a list says when it has nothing yet: what it is for, and the one thing to do about it. */
+export function EmptyState({ icon: Icon, title, children, action }: { icon: LucideIcon; title: string; children?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="empty">
+      <Icon aria-hidden="true" />
+      <strong>{title}</strong>
+      {children && <p>{children}</p>}
+      {action}
+    </div>
+  );
+}
+
+/** A titled group inside a page: a heading, one plain sentence about it, then its controls. `danger` sets it apart for things that cannot be undone. */
+export function Section({ title, hint, danger, id, children }: { title: string; hint?: string; danger?: boolean; id?: string; children: ReactNode }) {
+  return (
+    <section className={`card section${danger ? ' danger-zone' : ''}`} id={id} aria-labelledby={id ? `${id}-title` : undefined}>
+      <h2 id={id ? `${id}-title` : undefined}>{title}</h2>
+      {hint && <p className="muted hint">{hint}</p>}
+      {children}
+    </section>
+  );
+}
+
+/** Where you are in a few steps. The first step not done is the current one. */
+export function Steps({ steps }: { steps: Array<[label: string, done: boolean]> }) {
+  const current = steps.findIndex(([, done]) => !done);
+  return (
+    <ol className="steps">
+      {steps.map(([label, done], i) => (
+        <li key={label} className={done ? 'done' : i === current ? 'current' : ''} aria-current={i === current ? 'step' : undefined}>
+          <span className="step-dot" aria-hidden="true">{done ? '✓' : i + 1}</span>
+          <span>{label}{done && <span className="visually-hidden"> ({t('done')})</span>}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Stays at the bottom of a form that has changes: the one place to save or throw them away. */
+export function SaveBar({ dirty, busy, saved, onDiscard }: { dirty: boolean; busy: boolean; saved: boolean; onDiscard: () => void }) {
+  return (
+    <div className={`save-bar${dirty ? ' dirty' : ''}`}>
+      <span className="muted" role="status">{dirty ? t('You have changes that are not saved.') : saved ? t('Saved') : ''}</span>
+      <span className="row">
+        {dirty && <button type="button" disabled={busy} onClick={onDiscard}>{t('Discard changes')}</button>}
+        <button className="primary" disabled={busy || !dirty}>{t('Save')}</button>
+      </span>
+    </div>
+  );
+}
+
+/** Shown while a page's first load is on its way, so the layout does not jump. */
+export const Loading = () => <p className="muted loading" role="status">{t('Loading…')}</p>;
 
 export function PageHead({ title, subtitle, children }: { title: string; subtitle?: string; children?: ReactNode }) {
   return (

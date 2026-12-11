@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { BulkPreview, RowResult } from '../../../src/shared/types.ts';
 import { api } from '../api.ts';
-import { download, ErrorNote, useAction } from '../ui.tsx';
+import { download, ErrorNote, PageHead, useAction } from '../ui.tsx';
 import { msg, t, tm } from '../i18n.ts';
 
 const ACTIONS = {
@@ -57,7 +57,7 @@ export function Bulk({ embedded = false }: { embedded?: boolean }) {
 
   return (
     <>
-      {!embedded && <h1 style={{ marginBottom: '1rem' }}>{t('Import and bulk changes')}</h1>}
+      {!embedded && <PageHead title={t('Import and bulk changes')} subtitle={t('Add or change many contacts from a file. Nothing changes until you check the preview.')} />}
       <div className="card">
         <div className="grid">
           {!embedded && (

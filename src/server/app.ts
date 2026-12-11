@@ -174,7 +174,7 @@ export function createApp(
   };
 
   // Sign-in
-  app.get('/api/auth/status', (c) => c.json({ setupNeeded: !auth.hasPasskey(db), signedIn: c.get('who')?.kind === 'session' }));
+  app.get('/api/auth/status', (c) => c.json({ setupNeeded: !auth.hasPasskey(db), signedIn: c.get('who')?.kind === 'session', hosted: vault?.hosted === true }));
   app.post('/api/auth/register/options', async (c) => {
     limit(client(c));
     const input = await body<{ code?: string }>(c);

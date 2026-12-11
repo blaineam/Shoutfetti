@@ -59,12 +59,15 @@ export function SetupHelp({ network, redirectUri, open = false }: { network: Net
         ))}
       </ol>
       <DesktopRedirect network={network} redirectUri={redirectUri} />
+      <details className="allowed">
+      <summary>{t('What this network allows')}</summary>
       <h4>{t('What works right away')}</h4>
       <ul>{help.works.map((c) => <li key={c.text}>{tm(c.text)} <External link={c.docs}>{t('Source')}</External><Unverified link={c.docs} /></li>)}</ul>
       <h4>{t('What needs approval first')}</h4>
       {help.needsApproval.length
         ? <ul>{help.needsApproval.map((c) => <li key={c.text}>{tm(c.text)} <External link={c.docs}>{t('Source')}</External><Unverified link={c.docs} /></li>)}</ul>
         : <p className="muted">{t('Nothing.')}</p>}
+      </details>
     </details>
   );
 }

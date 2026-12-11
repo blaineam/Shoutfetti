@@ -1,8 +1,9 @@
+import { Inbox as InboxIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { EARLIEST_HOUR, type InboxMessage, LATEST_HOUR, type TextingSettings, type TextingStatus, TIME_ZONES } from '../../../src/shared/texting.ts';
 import { api, useLoad } from '../api.ts';
-import { ErrorNote, PageHead, Tabs, useAction, when } from '../ui.tsx';
-import { EmailNotices, EmailSetup } from './Email.tsx';
+import { EmptyState, ErrorNote, PageHead, useAction, when } from '../ui.tsx';
+import { EmailNotices } from './Email.tsx';
 import { PhoneSetup } from './PhoneSetup.tsx';
 import { TelnyxSetup } from './TelnyxSetup.tsx';
 import { TwilioConnect } from './TwilioConnect.tsx';
@@ -12,19 +13,18 @@ const hour = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString(language,
 
 export function Texting({ action = '' }: { action?: string }) {
   const status = useLoad<TextingStatus>('/api/texting');
-  const [tab, setTab] = useState<'inbox' | 'setup' | 'email'>(action === 'setup' || action === 'email' ? action : 'inbox');
+  // Setup moved to Settings; old links and the setup guide still land in the right place.
+  useEffect(() => {
+    if (action === 'setup' || action === 'email') location.replace(`#/settings/${action === 'setup' ? 'texting' : 'email'}`);
+  }, [action]);
   return (
     <>
-      <PageHead title={t('Inbox and setup')} />
-      <Tabs
-        label={t('Show')} value={tab} onChange={(next) => { setTab(next); if (next === 'setup') void status.reload(); }}
-        options={[['inbox', t('Inbox')], ['setup', t('Texting setup')], ['email', t('Email setup')]]}
-      />
+      <PageHead title={t('Inbox')} subtitle={t('Replies from customers, and unsubscribes and bounces from email.')}>
+        <a className="button" href="#/settings/texting">{t('Texting settings')}</a>
+      </PageHead>
       <ErrorNote>{status.error}</ErrorNote>
       {status.data?.warnings.map((w) => <div key={w} className="notice bad">{tm(w)}</div>)}
-      {tab === 'email' && <EmailSetup />}
-      {status.data && tab === 'inbox' && <><Inbox status={status.data} /><EmailNotices /></>}
-      {status.data && tab === 'setup' && <Setup status={status.data} onChange={status.reload} />}
+      {status.data && <><Inbox status={status.data} /><EmailNotices /></>}
     </>
   );
 }
@@ -47,10 +47,10 @@ function Inbox({ status }: { status: TextingStatus }) {
       <p className="muted">
         {status.settings.forwardTo
           ? t('While real texting is on, replies are also forwarded to {forwardTo}. Tap the customer’s number to answer from your own phone.', { forwardTo: status.settings.forwardTo })
-          : t('Add your cell number under Texting setup to have replies forwarded to you.')}
+          : t('Add your cell number under Settings, Texting to have replies forwarded to you.')}
       </p>
       {inbox.data?.some((m) => !m.read) && <button onClick={() => run(async () => { await api('/api/inbox/read', 'POST', {}); await inbox.reload(); })}>{t('Mark all as read')}</button>}
-      {inbox.data?.length === 0 && <p>{t('No texts yet.')}</p>}
+      {inbox.data?.length === 0 && <EmptyState icon={InboxIcon} title={t('No texts yet')}>{t('Replies from your customers will show up here.')}</EmptyState>}
       <ul className="list">
         {inbox.data?.map((m) => (
           <li key={m.id}>
@@ -78,7 +78,7 @@ function Inbox({ status }: { status: TextingStatus }) {
   );
 }
 
-function Setup({ status, onChange }: { status: TextingStatus; onChange: () => Promise<void> }) {
+export function TextingSetup({ status, onChange }: { status: TextingStatus; onChange: () => Promise<void> }) {
   const [form, setForm] = useState<TextingSettings>(status.settings);
   const [account, setAccount] = useState({ accountSid: status.accountSid, authToken: '', number: status.number, sender: status.sender });
   const [approved, setApproved] = useState(false);

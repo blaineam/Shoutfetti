@@ -1,9 +1,9 @@
-import { Mail, MessageSquareText, Plus } from 'lucide-react';
+import { Mail, MessageSquareText, Plus, Repeat } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Rule } from '../../../src/shared/schedule.ts';
 import type { Campaign } from '../../../src/shared/types.ts';
 import { api, message, useLoad } from '../api.ts';
-import { Dialog, ErrorNote, PageHead, useAction } from '../ui.tsx';
+import { Dialog, EmptyState, ErrorNote, PageHead, useAction } from '../ui.tsx';
 import { language, monthName, t, tm } from '../i18n.ts';
 
 export interface ScheduleRun { at: number; dueAt: number; state: 'sending' | 'sent' | 'skipped'; note: string; queued: number }
@@ -71,7 +71,7 @@ export function Schedules() {
       {loaded.data?.warning && <p className="notice bad">{tm(loaded.data.warning)}</p>}
       {campaigns.data?.length === 0 && <p className="muted">{t('Write a message first, under Messages. Then repeat it here.')}</p>}
       <div className="card">
-        {loaded.data?.schedules.length === 0 && <p className="muted">{t('No repeating sends yet. Try your birthday-month message on the 1st of every month, or a sale before Black Friday.')}</p>}
+        {loaded.data?.schedules.length === 0 && <EmptyState icon={Repeat} title={t('No repeating sends yet')}>{t('Try your birthday-month message on the 1st of every month, or a sale before Black Friday.')}</EmptyState>}
         <ul className="list">
           {loaded.data?.schedules.map((s) => (
             <li key={s.id} className="schedule">
