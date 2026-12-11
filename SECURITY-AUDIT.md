@@ -10,6 +10,7 @@
 |---|----------|------|---------|------------|
 | 1 | Low | CI | `docs.yml` used mutable action tags (`@v7`, `@v6`); pinned to commit SHAs like the other workflows | 665cede |
 | 2 | Low | Docker | Compose services now drop all capabilities (app) and set `no-new-privileges` (app and tunnel) | 665cede |
+| 3 | Hardening (no exposure when self-hosted) | Workspaces | About 130 queries on the eight `workspace_id` tables relied on there being one workspace. Each now names `workspace_id` through the handle's workspace, and `test/workspace-guard.test.ts` and `test/workspace-isolation.test.ts` fail on a miss. Needed before any multi-workspace (managed) use; see `docs/MANAGED.md`. | branch `hosted-edition` |
 
 ## Accepted risks (do not re-raise)
 - `install.sh` downloads the `main` branch tarball over HTTPS without a checksum (same trust as the repository itself); Node.js downloads are verified against published checksums.

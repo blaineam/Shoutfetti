@@ -160,7 +160,7 @@ export async function hearReply(ctx: TextingContext, input: { from?: unknown; bo
   // five" arrives here too. A message from someone who is not a customer, and is not a keyword on its own, is none of Shoutfetti's
   // business: it is not stored, shown or forwarded. (It still proves the automation reaches Shoutfetti, which is counted above.)
   const known = ctx.db.prepare(
-    `SELECT 1 FROM contacts WHERE phone = ? UNION SELECT 1 FROM suppressions WHERE channel = 'sms' AND address = ?
+    `SELECT 1 FROM contacts WHERE workspace_id = ${ctx.db.workspace} AND phone = ? UNION SELECT 1 FROM suppressions WHERE workspace_id = ${ctx.db.workspace} AND channel = 'sms' AND address = ?
      UNION SELECT 1 FROM outbox WHERE to_phone = ? LIMIT 1`,
   ).get(from, from, from);
   if (!known && !keywordOf(body)) return true;

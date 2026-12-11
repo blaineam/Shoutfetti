@@ -677,6 +677,11 @@ export function createApp(
   });
 
   // Texting: setting it up needs a passkey session, never a token.
+  // A workspace whose policy keeps texting off (managed edition, for now) cannot change any texting setting.
+  app.use('/api/texting/*', async (c, next) => {
+    if (!db.policy.texting && c.req.method !== 'GET') throw new UserError(msg('Texting is not available on this plan yet.'), 403);
+    await next();
+  });
   app.get('/api/texting', (c) => {
     need(c, 'read');
     return c.json(textingStatus(db, config));

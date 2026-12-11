@@ -23,7 +23,7 @@ export const QUIET_MS = 12 * FRESH_MS;
 /** True when the person posts through their own accounts and has nothing waiting in SmartPost that Shoutfetti sent. */
 export const smartpostQuiet = (db: DB): boolean =>
   accounts(db).some((a) => placeOf(a) === 'direct')
-  && !db.prepare("SELECT 1 FROM social_posts WHERE source = 'smartpost' AND state IN ('queued','uploading','sending','unknown','scheduled') LIMIT 1").get();
+  && !db.prepare(`SELECT 1 FROM social_posts WHERE workspace_id = ${db.workspace} AND source = 'smartpost' AND state IN ('queued','uploading','sending','unknown','scheduled') LIMIT 1`).get();
 
 interface Item {
   id: number;
@@ -93,7 +93,7 @@ const TYPES: Record<string, string> = {
 const kindOf = (address: string) => TYPES[extension(address)]?.split('/')[0] as 'image' | 'video' | undefined ?? 'unknown';
 
 function merge(db: DB, items: Item[]): OutsidePost[] {
-  const rows = db.prepare('SELECT remote_ids, replaces, state, content, scheduled_at FROM social_posts').all();
+  const rows = db.prepare(`SELECT remote_ids, replaces, state, content, scheduled_at FROM social_posts WHERE workspace_id = ${db.workspace}`).all();
   const ours = new Set(rows.flatMap((r) => JSON.parse(r.remote_ids as string) as number[]));
   // While a change is on its way, only the new version is shown. If it stalls, both are.
   for (const r of rows) if (r.replaces && ['queued', 'uploading', 'sending'].includes(r.state as string)) ours.add(Number(r.replaces));

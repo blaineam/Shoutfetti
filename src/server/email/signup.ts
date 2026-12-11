@@ -1,6 +1,6 @@
 import { msg } from '../../shared/i18n/core.ts';
 // Email sign-ups are confirmed by a link, which proves the person can read that address.
-import { addTags, confirmEmailOptIn, emptyFields, insertContact, isSuppressed, markPending, WORKSPACE } from '../contacts.ts';
+import { addTags, confirmEmailOptIn, emptyFields, insertContact, isSuppressed, markPending } from '../contacts.ts';
 import { audit, type DB, transaction } from '../db.ts';
 import { normalizeFields } from '../contacts.ts';
 import { fillBlanks, linkedContact, remember } from '../signup-details.ts';
@@ -25,7 +25,7 @@ export function requestEmailOptIn(
   // Someone who unsubscribed is never emailed because of a form that anyone can fill in.
   if (isSuppressed(db, 'email', address)) return 'stopped';
   const count = (sql: string, ...args: Array<string | number>) => Number(db.prepare(sql).get(...args)!.n);
-  if (count("SELECT count(*) AS n FROM contacts WHERE email = ? AND email_status = 'opted_in'", address)) return 'already';
+  if (count(`SELECT count(*) AS n FROM contacts WHERE workspace_id = ${db.workspace} AND email = ? AND email_status = 'opted_in'`, address)) return 'already';
   const live = emailIsLive(db);
   if (live) {
     const attempts = 'SELECT count(*) AS n FROM email_signup_attempts WHERE';
@@ -37,7 +37,7 @@ export function requestEmailOptIn(
     `INSERT INTO email_signups (email, wording, details, at) VALUES (?, ?, ?, ?)
      ON CONFLICT DO UPDATE SET wording = excluded.wording, details = excluded.details, at = excluded.at`,
   ).run(address, wording, JSON.stringify(details), now);
-  for (const row of db.prepare('SELECT id FROM contacts WHERE workspace_id = ? AND email = ?').all(WORKSPACE, address)) {
+  for (const row of db.prepare('SELECT id FROM contacts WHERE workspace_id = ? AND email = ?').all(db.workspace, address)) {
     markPending(db, Number(row.id), 'email', msg('web sign-up'), wording);
   }
   // A bouncing address gets no more mail until someone fixes it.
@@ -56,7 +56,7 @@ export function pendingConfirmation(db: DB, text: string, now: number) {
   if (!token || now - token.at > CONFIRM_WINDOW_MS) return null;
   const request = db.prepare('SELECT * FROM email_signups WHERE email = ?').get(token.address);
   if (!request) return null;
-  const stopped = db.prepare("SELECT at FROM suppressions WHERE channel = 'email' AND address = ?").get(token.address);
+  const stopped = db.prepare(`SELECT at FROM suppressions WHERE workspace_id = ${db.workspace} AND channel = 'email' AND address = ?`).get(token.address);
   // An unsubscribe after the request wins over an older link.
   if (stopped && Date.parse(stopped.at as string) >= token.at) return null;
   return { address: token.address, request };
@@ -68,7 +68,7 @@ export function confirmEmail(db: DB, text: string, now: number): boolean {
     if (!found) return false;
     const { address, request } = found;
     const details = JSON.parse(request.details as string) as Record<string, string>;
-    let ids = db.prepare('SELECT id FROM contacts WHERE workspace_id = ? AND email = ?').all(WORKSPACE, address).map((r) => Number(r.id));
+    let ids = db.prepare('SELECT id FROM contacts WHERE workspace_id = ? AND email = ?').all(db.workspace, address).map((r) => Number(r.id));
     if (!ids.length) {
       const linked = linkedContact(db, details.submission);
       if (linked && !linked.email) {

@@ -132,7 +132,7 @@ function requestTextFromForm(ctx: TextingContext, phone: string, details: Record
   if (count(`${attempts} phone = ? AND at > ?`, phone, now - DAY) >= FORM_LIMITS.perNumberPerDay) return;
   if (count(`${attempts} phone = ? AND at > ?`, phone, now - 30 * DAY) >= FORM_LIMITS.perNumberPerMonth) return;
   if (count(`${attempts} at > ?`, now - DAY) >= FORM_LIMITS.everyonePerDay) return;
-  if (count("SELECT count(*) AS n FROM contacts WHERE phone = ? AND sms_status = 'opted_in'", phone)) return;
+  if (count(`SELECT count(*) AS n FROM contacts WHERE workspace_id = ${db.workspace} AND phone = ? AND sms_status = 'opted_in'`, phone)) return;
   db.prepare('INSERT INTO signup_attempts (phone, at) VALUES (?, ?)').run(phone, now);
   requestOptIn(ctx, phone, msg('web sign-up'), details, now);
 }

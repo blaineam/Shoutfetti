@@ -270,7 +270,7 @@ function applyChange(db: DB, change: Change, actor: string): void {
       for (const ch of change.out) optOut(db, change.id, ch, msg('imported opt-out'), actor);
       break;
     case 'tag':
-      db.prepare('UPDATE contacts SET tags = ?, updated_at = ? WHERE id = ?')
+      db.prepare(`UPDATE contacts SET tags = ?, updated_at = ? WHERE workspace_id = ${db.workspace} AND id = ?`)
         .run(JSON.stringify(change.tags), new Date().toISOString(), change.id);
       break;
     case 'delete':

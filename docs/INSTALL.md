@@ -206,6 +206,9 @@ Set as environment variables.
 | `SHOUTFETTI_PASSPHRASE_FILE`, `SHOUTFETTI_PASSPHRASE`, `SHOUTFETTI_KEYFILE` | none | Opt-in unlock at start. Supply from outside the data folder; weaker if the secret is on the same machine. |
 | `SHOUTFETTI_NOTICE_URL`, `SHOUTFETTI_NOTICE_SMTP`, `SHOUTFETTI_NOTICE_TO`, `SHOUTFETTI_NOTICE_FROM` | none | Where to send a message when Shoutfetti restarts locked or something is overdue while locked. |
 | `SHOUTFETTI_SCRATCH` | memory-backed folder | Where short-lived decrypted copies are made; use a `tmpfs`. |
+| `SHOUTFETTI_MODE` | unset | Leave it out for your own install. `managed` is only for someone running Shoutfetti for other people: see [Managed edition](MANAGED.md). |
+| `SHOUTFETTI_MANAGED_ROOT` | none | Managed edition only: the folder that holds every workspace. |
+| `SHOUTFETTI_MANAGED_MASTER_KEY` | none | Managed edition only: 32 random bytes, base64, kept outside the data folder. |
 | `SHOUTFETTI_TWILIO_API` | Twilio | Testing only. Accepts only a simulator on this computer. |
 | `SHOUTFETTI_TELNYX_API` | Telnyx | Testing only. Accepts only a simulator on this computer. |
 | `SHOUTFETTI_META_API` | Facebook and Instagram | Testing only. Accepts only a simulator on this computer. |

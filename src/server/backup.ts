@@ -144,7 +144,7 @@ export function verifyBackup(file: string, keyFile: string, workDir: string, dat
       if (db.prepare('PRAGMA integrity_check').get()!.integrity_check !== 'ok') {
         throw new UserError(msg('The backup is damaged.'));
       }
-      return { contacts: Number(db.prepare('SELECT count(*) AS n FROM contacts').get()!.n) };
+      return { contacts: Number(db.prepare(`SELECT count(*) AS n FROM contacts WHERE workspace_id = ${db.workspace}`).get()!.n) };
     } finally {
       db.close();
     }
@@ -177,7 +177,7 @@ export function prepareRestored(restored: DB, current: Carried | 'unreadable' | 
       DELETE FROM email_signups;`);
     // A post that was waiting then may be in SmartPost by now. None of them may be sent again.
     switchSocialOff(restored);
-    restored.prepare("UPDATE social_posts SET state = 'cancelled', note = ? WHERE state IN ('queued','uploading','sending','unknown','held')")
+    restored.prepare(`UPDATE social_posts SET state = 'cancelled', note = ? WHERE workspace_id = ${restored.workspace} AND state IN ('queued','uploading','sending','unknown','held')`)
       .run(msg('Restored from a backup. Check SmartPost before scheduling this again.'));
     if (!current || current === 'unreadable') return;
     for (const b of current.email_bounces!) {
@@ -188,7 +188,7 @@ export function prepareRestored(restored: DB, current: Carried | 'unreadable' | 
       add.run(s.workspace_id!, s.channel!, s.address!, s.at!);
       const column = s.channel === 'sms' ? 'phone' : 'email';
       const status = s.channel === 'sms' ? 'sms_status' : 'email_status';
-      for (const c of restored.prepare(`SELECT id FROM contacts WHERE ${column} = ? AND ${status} != 'opted_out'`).all(s.address!)) {
+      for (const c of restored.prepare(`SELECT id FROM contacts WHERE workspace_id = ${restored.workspace} AND ${column} = ? AND ${status} != 'opted_out'`).all(s.address!)) {
         optOut(restored, Number(c.id), s.channel as 'sms' | 'email', msg('kept during restore'), 'restore');
         keptOptOuts++;
       }
@@ -280,7 +280,7 @@ export async function restoreProtectedOntoEmpty(file: string, dataDir: string, s
     const db = new DB(probe, key, true);
     try {
       db.check();
-      const contacts = Number(db.prepare('SELECT count(*) AS n FROM contacts').get()!.n);
+      const contacts = Number(db.prepare(`SELECT count(*) AS n FROM contacts WHERE workspace_id = ${db.workspace}`).get()!.n);
       db.close();
       writeKeystore(dataDir, store);
       renameSync(probe, join(dataDir, DB_FILE));

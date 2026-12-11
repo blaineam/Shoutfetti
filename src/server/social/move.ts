@@ -21,7 +21,6 @@ export { directFor };
 import { cancelOutside, outsideFile, outsideItem, outsidePosts } from './outside.ts';
 import { cancelPost, check, getPost, scheduleCopy } from './posts.ts';
 import { accounts, read, smartpost, write } from './settings.ts';
-import { WORKSPACE } from '../contacts.ts';
 
 /** Instagram takes pictures up to 8 MB. */
 const INSTAGRAM_PICTURE = 8 * 1024 * 1024;
@@ -147,7 +146,7 @@ const settingsOf = (accountId: number, s: Record<string, unknown>): Destination 
 });
 
 function ownSources(db: DB, known: SocialAccount[], held: Set<string>): Source[] {
-  const rows = db.prepare("SELECT id, remote_ids FROM social_posts WHERE workspace_id = ? AND source = 'smartpost' AND state IN ('scheduled','queued') ORDER BY scheduled_at, id").all(WORKSPACE);
+  const rows = db.prepare("SELECT id, remote_ids FROM social_posts WHERE workspace_id = ? AND source = 'smartpost' AND state IN ('scheduled','queued') ORDER BY scheduled_at, id").all(db.workspace);
   return rows.flatMap((r): Source[] => {
     const id = Number(r.id);
     if (held.has(`own:${id}`)) return [];

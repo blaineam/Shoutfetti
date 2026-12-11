@@ -88,7 +88,7 @@ export function testEmail(db: DB, campaignId: number, contactId: number | null, 
   if (!recipient) throw new UserError(msg('Choose which contact to test as.'));
   const recent = db.prepare("SELECT count(*) AS n FROM email_outbox WHERE kind = 'test' AND queued_at > ?").get(at - 3600_000)!;
   if (Number(recent.n) >= 20) throw new UserError(msg('That is a lot of tests. Wait an hour.'), 429);
-  const flyer = campaign.flyerId ? db.prepare('SELECT doc FROM flyers WHERE id = ?').get(campaign.flyerId)!.doc as string : '';
+  const flyer = campaign.flyerId ? db.prepare(`SELECT doc FROM flyers WHERE workspace_id = ${db.workspace} AND id = ?`).get(campaign.flyerId)!.doc as string : '';
   const to = testAddress(db);
   db.prepare(
     `INSERT INTO email_outbox (kind, to_email, ref, subject, body, flyer_values, flyer_doc, status, queued_at)
@@ -121,5 +121,5 @@ export const emailRunMessages = (db: DB, runId: number) =>
   db.prepare(
     `SELECT o.id, o.contact_id AS contactId, trim(coalesce(nullif(c.preferred_name,''), c.first_name) || ' ' || c.last_name) AS name,
             CASE WHEN o.subject = '' THEN '' ELSE o.subject || char(10) || char(10) || o.body END AS body, o.status, o.reason
-       FROM email_outbox o LEFT JOIN contacts c ON c.id = o.contact_id WHERE o.run_id = ? ORDER BY o.id`,
+       FROM email_outbox o LEFT JOIN contacts c ON c.id = o.contact_id AND c.workspace_id = ${db.workspace} WHERE o.run_id = ? ORDER BY o.id`,
   ).all(runId);

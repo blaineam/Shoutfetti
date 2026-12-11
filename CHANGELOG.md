@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Managed edition foundation (no change for self-hosted installs)
+- **The workspace is now a value on the database handle, not a global.** `WORKSPACE = 1` and every `workspace_id = 1` are gone; about 130 queries on the eight workspace tables that did not name `workspace_id` (they relied on there being one workspace) now do. A self-hosted install always has workspace 1 and behaves as before.
+- **Tests that keep it that way.** `test/workspace-guard.test.ts` reads the schema and every SQL string in `src/server` and fails on a query that omits `workspace_id` or hard-codes a workspace. `test/workspace-isolation.test.ts` puts two workspaces in one database and proves, table by table, that one cannot read, change or delete the other's rows.
+- **A database, folder and keys for each workspace** (`src/server/managed/`), with keys derived from a server-held master key and a per-workspace salt, and deletion that destroys the salt first. Behind `SHOUTFETTI_MODE=managed`; unset (the default) reads nothing of it.
+- **A texting policy on the handle.** A managed workspace has texting off whatever its data says: `isLive` is false, turning it on and every texting setting change are refused, incoming texts and phone-shortcut calls are ignored.
+- Docs: [Managed edition](docs/MANAGED.md) (what it does and does not protect), [credentials and developer apps](docs/MANAGED-CREDENTIALS.md), [texting policy](docs/MANAGED-TEXTING-POLICY.md), [sign-up and billing design](docs/MANAGED-BILLING.md). Design only for routing, sign-up and billing.
+
 ## 1.1.1 (2026-12-10)
 
 Fixes, and the first desktop release that can update itself.

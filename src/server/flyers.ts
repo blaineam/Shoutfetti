@@ -3,7 +3,7 @@ import {
   SIZES, type SizeName, type StyleKit,
 } from '../shared/flyer.ts';
 import { mergeValues, type Part, validateParts } from '../shared/template.ts';
-import { displayName, getContact, WORKSPACE } from './contacts.ts';
+import { displayName, getContact } from './contacts.ts';
 import { audit, type DB, now } from './db.ts';
 import { fontChain } from './fonts.ts';
 import { UserError } from './normalize.ts';
@@ -95,10 +95,10 @@ const fromRow = (r: Record<string, unknown>): Flyer => ({
 });
 
 export const listFlyers = (db: DB): Flyer[] =>
-  db.prepare('SELECT * FROM flyers WHERE workspace_id = ? ORDER BY updated_at DESC, id DESC').all(WORKSPACE).map(fromRow);
+  db.prepare('SELECT * FROM flyers WHERE workspace_id = ? ORDER BY updated_at DESC, id DESC').all(db.workspace).map(fromRow);
 
 export function getFlyer(db: DB, id: number): Flyer {
-  const row = db.prepare('SELECT * FROM flyers WHERE id = ? AND workspace_id = ?').get(id, WORKSPACE);
+  const row = db.prepare('SELECT * FROM flyers WHERE id = ? AND workspace_id = ?').get(id, db.workspace);
   if (!row) throw new UserError(msg('That flyer no longer exists.'), 404);
   return fromRow(row);
 }
@@ -109,11 +109,11 @@ export function saveFlyer(db: DB, input: { name?: string; doc?: unknown }, actor
   let saved = id;
   if (saved) {
     getFlyer(db, saved);
-    db.prepare('UPDATE flyers SET name = ?, doc = ?, updated_at = ? WHERE id = ?').run(name, doc, now(), saved);
+    db.prepare(`UPDATE flyers SET name = ?, doc = ?, updated_at = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(name, doc, now(), saved);
   } else {
     saved = Number(
       db.prepare('INSERT INTO flyers (workspace_id, name, doc, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
-        .run(WORKSPACE, name, doc, now(), now()).lastInsertRowid,
+        .run(db.workspace, name, doc, now(), now()).lastInsertRowid,
     );
   }
   audit(db, actor, 'flyer.save', `id ${saved}`);
@@ -122,9 +122,9 @@ export function saveFlyer(db: DB, input: { name?: string; doc?: unknown }, actor
 
 export function deleteFlyer(db: DB, id: number, actor: string): void {
   getFlyer(db, id);
-  const users = db.prepare('SELECT name FROM campaigns WHERE flyer_id = ?').all(id).map((r) => r.name as string);
+  const users = db.prepare(`SELECT name FROM campaigns WHERE workspace_id = ${db.workspace} AND flyer_id = ?`).all(id).map((r) => r.name as string);
   if (users.length) throw new UserError(msg('Still attached to: {join}. Remove it from those messages first.', { join: users.join(', ') }), 409);
-  db.prepare('DELETE FROM flyers WHERE id = ?').run(id);
+  db.prepare(`DELETE FROM flyers WHERE workspace_id = ${db.workspace} AND id = ?`).run(id);
   audit(db, actor, 'flyer.delete', `id ${id}`);
 }
 
@@ -138,7 +138,7 @@ export function valuesFor(db: DB, contactId: number | null): Record<string, stri
 const flyerLanguage = (db: DB, contactId: number | null) => languageFor(db, contactId ? getContact(db, contactId).language : '');
 
 export function contactIdByPhone(db: DB, phone: string): number {
-  const row = db.prepare('SELECT id FROM contacts WHERE workspace_id = ? AND phone = ?').get(WORKSPACE, phone);
+  const row = db.prepare('SELECT id FROM contacts WHERE workspace_id = ? AND phone = ?').get(db.workspace, phone);
   if (!row) throw new UserError(msg('No contact has that phone number.'), 404);
   return Number(row.id);
 }
@@ -194,7 +194,7 @@ export function saveStyleKit(db: DB, input: Partial<StyleKit>, actor: string): S
     if (problems.length) throw new UserError(msg('The signature looks like it contains a placeholder.'));
   }
   db.prepare("INSERT INTO settings (workspace_id, key, value) VALUES (?, 'styleKit', ?) ON CONFLICT DO UPDATE SET value = excluded.value")
-    .run(WORKSPACE, JSON.stringify(next));
+    .run(db.workspace, JSON.stringify(next));
   audit(db, actor, 'style.update');
   return next;
 }

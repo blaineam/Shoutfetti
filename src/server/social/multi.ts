@@ -38,9 +38,9 @@ export function updateAccount<A extends { id: number }>(db: DB, key: string, id:
 /** Posts waiting for these accounts are held, so nothing is posted later without a fresh yes. */
 export function holdPostsFor(db: DB, ids: number[], note: string): void {
   if (!ids.length) return;
-  for (const post of db.prepare("SELECT id, destinations FROM social_posts WHERE source = 'direct' AND state IN ('queued','uploading')").all()) {
+  for (const post of db.prepare(`SELECT id, destinations FROM social_posts WHERE workspace_id = ${db.workspace} AND source = 'direct' AND state IN ('queued','uploading')`).all()) {
     if ((JSON.parse(String(post.destinations)) as Array<{ accountId: number }>).some((d) => ids.includes(d.accountId))) {
-      db.prepare("UPDATE social_posts SET state = 'held', note = ? WHERE id = ?").run(note, post.id as number);
+      db.prepare(`UPDATE social_posts SET state = 'held', note = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(note, post.id as number);
     }
   }
 }

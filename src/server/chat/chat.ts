@@ -330,7 +330,7 @@ export function startConversation(db: DB, input: StartInput, normalizeEmail: (v:
   const secret = randomBytes(24).toString('base64url');
   const at = Date.now();
   const kind = input.away ? 'message' : 'chat';
-  const contact = email ? db.prepare('SELECT id FROM contacts WHERE email = ? LIMIT 1').get(email) : undefined;
+  const contact = email ? db.prepare(`SELECT id FROM contacts WHERE workspace_id = ${db.workspace} AND email = ? LIMIT 1`).get(email) : undefined;
   const id = Number(db.prepare(
     `INSERT INTO chat_conversations (site_id, secret_hash, kind, name, email, contact_id, page, language, ip_hash, unread, created_at, last_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
@@ -417,7 +417,7 @@ export function saveAsContact(db: DB, id: number, actor: string): number {
   if (row.contact_id !== null) return Number(row.contact_id);
   const email = String(row.email);
   if (!email) throw new UserError(msg('This visitor gave no email address, so there is nothing to save.'));
-  const known = db.prepare('SELECT id FROM contacts WHERE email = ?').get(email);
+  const known = db.prepare(`SELECT id FROM contacts WHERE workspace_id = ${db.workspace} AND email = ?`).get(email);
   let contactId: number;
   if (known) {
     contactId = Number(known.id);

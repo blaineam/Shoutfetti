@@ -97,3 +97,17 @@ Contacts, flyers, practice, bulk tools, email and social still work. For texts, 
 fallback to evaluate is hand-sending: the app prepares each message and picture and the owner sends
 it from their own phone, one at a time. Filling in both the recipient and picture on iOS needs a
 prototype. This is not a way around carrier rules, and consent and opt-outs still apply.
+
+## Managed edition (foundation built 2026-12-10)
+
+Self-hosting stays free and open source. The managed edition is the same app run for someone else: [design and status](MANAGED.md).
+
+- [x] A workspace id on every database handle, every query scoped, guarded by tests ([how](MANAGED.md#what-exists-today))
+- [x] A database file and keys for each workspace, held by a key service; a mode flag; texting off by policy
+- [ ] Route a request to its workspace (control plane, one origin per workspace, process per workspace) and take the vault key from the key service
+- [ ] Choose a KMS or secrets manager for the master key; back up data and salts apart from it
+- [ ] [Credentials and developer apps](MANAGED-CREDENTIALS.md): decide which networks get a shared Shoutfetti app (owner applies, reviews take months)
+- [ ] [Texting policy](MANAGED-TEXTING-POLICY.md): carrier registration, abuse handling and the multi-level-marketing gate before any customer texts
+- [ ] [Sign-up and billing](MANAGED-BILLING.md): invitation-only pilot, then Stripe plan and prepaid sending credits
+- [ ] Terms, privacy and an operator-access policy for the managed edition
+

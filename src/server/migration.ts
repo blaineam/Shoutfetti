@@ -73,9 +73,10 @@ export interface Counts {
 
 export function countsOf(db: DB): Counts {
   const n = (sql: string) => Number(db.prepare(sql).get()!.n);
+  const scoped = (table: string) => n(`SELECT count(*) AS n FROM ${table} WHERE workspace_id = ${db.workspace}`);
   return {
-    contacts: n('SELECT count(*) AS n FROM contacts'), campaigns: n('SELECT count(*) AS n FROM campaigns'), flyers: n('SELECT count(*) AS n FROM flyers'),
-    socialPosts: n('SELECT count(*) AS n FROM social_posts'), shortLinks: n('SELECT count(*) AS n FROM short_links'),
+    contacts: scoped('contacts'), campaigns: scoped('campaigns'), flyers: scoped('flyers'),
+    socialPosts: scoped('social_posts'), shortLinks: n('SELECT count(*) AS n FROM short_links'),
     chatConversations: n('SELECT count(*) AS n FROM chat_conversations'),
   };
 }

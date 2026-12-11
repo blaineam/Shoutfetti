@@ -12,7 +12,7 @@ export function emailBlocker(db: DB, c: Contact): string {
   if (c.emailStatus === 'opted_out' || isSuppressed(db, 'email', c.email)) return 'Unsubscribed';
   if (c.emailStatus === 'undeliverable' || isBounced(db, c.email)) return msg('That address bounces');
   if (c.emailStatus !== 'opted_in') return msg('Has not opted in to email');
-  if (db.prepare("SELECT 1 FROM contacts WHERE id = ? AND email_hold != ''").get(c.id)) {
+  if (db.prepare(`SELECT 1 FROM contacts WHERE workspace_id = ${db.workspace} AND id = ? AND email_hold != ''`).get(c.id)) {
     return msg('On hold: their reply may be asking you to stop');
   }
   return '';

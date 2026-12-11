@@ -50,7 +50,7 @@ export function setSlotLimit(db: DB, value: unknown, actor: string): void {
   write(db, 'slotLimit', limit);
   if (!limit) write(db, 'autoFill', false); // without a number there is no way to tell when there is room
   // Anything waiting for room is looked at again straight away.
-  db.prepare("UPDATE social_posts SET not_before = 0 WHERE state = 'queued'").run();
+  db.prepare(`UPDATE social_posts SET not_before = 0 WHERE workspace_id = ${db.workspace} AND state = 'queued'`).run();
   audit(db, actor, 'social.slots', String(limit));
 }
 
@@ -101,7 +101,7 @@ export function disconnect(db: DB, actor: string): void {
 /** Nothing waiting may go out later without a fresh yes. */
 export function switchSocialOff(db: DB, reason = msg('Posting was switched off.')): void {
   write(db, 'live', false);
-  db.prepare("UPDATE social_posts SET state = 'held', note = ? WHERE state IN ('queued','uploading')").run(reason);
+  db.prepare(`UPDATE social_posts SET state = 'held', note = ? WHERE workspace_id = ${db.workspace} AND state IN ('queued','uploading')`).run(reason);
 }
 
 export function setSocialLive(db: DB, on: boolean, actor: string): void {

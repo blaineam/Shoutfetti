@@ -9,7 +9,7 @@ const KEY = 'wizard';
 const START: WizardState = { finished: false, step: 'welcome', uses: [...FEATURES] };
 
 export function wizardState(db: DB): WizardState {
-  const row = db.prepare('SELECT value FROM settings WHERE workspace_id = 1 AND key = ?').get(KEY);
+  const row = db.prepare(`SELECT value FROM settings WHERE workspace_id = ${db.workspace} AND key = ?`).get(KEY);
   return row ? { ...START, ...(JSON.parse(row.value as string) as Partial<WizardState>) } : { ...START };
 }
 
@@ -24,7 +24,7 @@ export function saveWizard(db: DB, input: Partial<WizardState>, actor: string): 
     next.finished = Boolean(input.finished);
     if (next.finished) audit(db, actor, 'wizard.finished');
   }
-  db.prepare("INSERT INTO settings (workspace_id, key, value) VALUES (1, ?, ?) ON CONFLICT DO UPDATE SET value = excluded.value")
+  db.prepare(`INSERT INTO settings (workspace_id, key, value) VALUES (${db.workspace}, ?, ?) ON CONFLICT DO UPDATE SET value = excluded.value`)
     .run(KEY, JSON.stringify(next));
   return next;
 }

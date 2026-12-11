@@ -2,7 +2,6 @@
 // It opens the mailbox read-only: nothing is changed, moved or marked as read.
 import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
-import { WORKSPACE } from '../contacts.ts';
 import { type DB, transaction } from '../db.ts';
 import { soundsLikeStop } from '../texting/keywords.ts';
 import { bounce, firstTime, notice, unsubscribe } from './events.ts';
@@ -118,7 +117,7 @@ export async function processMail(db: DB, key: string, raw: Buffer, at: number):
     // Out-of-office and other automatic replies say nothing about what the person wants.
     const auto = header('auto-submitted');
     if ((auto && !auto.endsWith(' no')) || header('precedence').includes('bulk')) return;
-    const contacts = db.prepare('SELECT id FROM contacts WHERE workspace_id = ? AND email = ?').all(WORKSPACE, from);
+    const contacts = db.prepare('SELECT id FROM contacts WHERE workspace_id = ? AND email = ?').all(db.workspace, from);
     if (!contacts.length) return;
     const words = ownWords(mail.text ?? '');
     const first = words.split('\n').find((l) => l.trim()) ?? '';
@@ -126,7 +125,7 @@ export async function processMail(db: DB, key: string, raw: Buffer, at: number):
       unsubscribe(db, from, msg('replied asking to unsubscribe'), at);
     } else if (soundsLikeStop(words.slice(0, 600))) {
       db.prepare("UPDATE contacts SET email_hold = 'Their reply may be asking you to stop' WHERE workspace_id = ? AND email = ?")
-        .run(WORKSPACE, from);
+        .run(db.workspace, from);
       notice(db, from, 'review', words.slice(0, 280), at);
     }
   });

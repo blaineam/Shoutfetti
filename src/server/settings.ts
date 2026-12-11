@@ -13,7 +13,7 @@ const DEFAULTS: Settings = {
 export function getSettings(db: DB): Settings {
   const out: Record<string, unknown> = { ...DEFAULTS };
   // The wizard keeps its place in the same table, but it is not a business setting.
-  for (const row of db.prepare("SELECT key, value FROM settings WHERE workspace_id = 1 AND key NOT IN ('wizard', 'labels')").all()) {
+  for (const row of db.prepare(`SELECT key, value FROM settings WHERE workspace_id = ${db.workspace} AND key NOT IN ('wizard', 'labels')`).all()) {
     out[row.key as string] = JSON.parse(row.value as string);
   }
   const settings = out as unknown as Settings;
@@ -64,7 +64,7 @@ export function saveSettings(db: DB, input: Partial<Settings>, actor: string): S
   }
   transaction(db, () => {
     const put = db.prepare(
-      'INSERT INTO settings (workspace_id, key, value) VALUES (1, ?, ?) ON CONFLICT DO UPDATE SET value = excluded.value',
+      `INSERT INTO settings (workspace_id, key, value) VALUES (${db.workspace}, ?, ?) ON CONFLICT DO UPDATE SET value = excluded.value`,
     );
     // The style kit has its own validation and save.
     for (const [key, value] of Object.entries(next)) if (key !== 'styleKit' && key !== 'suggestedFooter') put.run(key, JSON.stringify(value));

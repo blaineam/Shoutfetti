@@ -5,8 +5,7 @@ import { tr } from '../i18n.ts';
 import type { TextingSettings } from '../../shared/texting.ts';
 import {
   confirmTextOptIn, displayName, emptyFields, getContact, insertContact, markPending, normalizeFields, optOut,
-  suppress, WORKSPACE,
-} from '../contacts.ts';
+  suppress, } from '../contacts.ts';
 import { fillBlanks, linkedContact, remember } from '../signup-details.ts';
 import { audit, type DB, transaction } from '../db.ts';
 import { getSettings, languageFor } from '../settings.ts';
@@ -39,11 +38,11 @@ export function confirmationText(db: DB, settings: TextingSettings, origin: stri
 }
 
 const contactsWith = (db: DB, phone: string): number[] =>
-  db.prepare('SELECT id FROM contacts WHERE workspace_id = ? AND phone = ?').all(WORKSPACE, phone).map((r) => Number(r.id));
+  db.prepare('SELECT id FROM contacts WHERE workspace_id = ? AND phone = ?').all(db.workspace, phone).map((r) => Number(r.id));
 
 /** When this number last asked to stop, or 0. */
 const stoppedAt = (db: DB, phone: string): number => {
-  const row = db.prepare("SELECT at FROM suppressions WHERE channel = 'sms' AND address = ?").get(phone);
+  const row = db.prepare(`SELECT at FROM suppressions WHERE workspace_id = ${db.workspace} AND channel = 'sms' AND address = ?`).get(phone);
   return row ? Date.parse(row.at as string) : 0;
 };
 
@@ -53,7 +52,7 @@ const queuedSince = (db: DB, phone: string, kind: string, since: number, topic?:
 
 /** The language to answer a number in: the contact's, else the one they signed up in. */
 function languageOfNumber(db: DB, phone: string): Language {
-  const contact = db.prepare("SELECT language FROM contacts WHERE workspace_id = ? AND phone = ? AND language != ''").get(WORKSPACE, phone);
+  const contact = db.prepare("SELECT language FROM contacts WHERE workspace_id = ? AND phone = ? AND language != ''").get(db.workspace, phone);
   const request = db.prepare('SELECT details FROM signups WHERE phone = ?').get(phone);
   return languageFor(db, (contact?.language as string) || (request ? JSON.parse(request.details as string).language : ''));
 }
@@ -127,6 +126,8 @@ const oneLine = (value: string, max: number) => value.replace(/[{}\u0000-\u001f\
 
 export async function receive(ctx: TextingContext, message: IncomingText): Promise<void> {
   const { db, clock } = ctx;
+  // A workspace whose policy keeps texting off never processes a text, even one a carrier delivers to a stale webhook.
+  if (!db.policy.texting) return;
   if (db.prepare('SELECT 1 FROM seen_inbound WHERE sid = ?').get(message.sid)) return;
   // Short codes and malformed senders are ignored, which also prevents robot reply loops.
   if (!/^\+\d{8,15}$/.test(message.from)) return;
@@ -195,7 +196,7 @@ function handle(ctx: TextingContext, message: IncomingText, pictures: Array<{ ty
     flagged = !fromOwner && soundsLikeStop(message.body);
     if (flagged) {
       db.prepare("UPDATE contacts SET sms_hold = 'Their message may be asking you to stop' WHERE workspace_id = ? AND phone = ?")
-        .run(WORKSPACE, phone);
+        .run(db.workspace, phone);
     }
   }
 

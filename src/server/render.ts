@@ -24,7 +24,7 @@ interface Prepared {
 export const NEEDS_CJK = /[\u1100-\u11FF\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/;
 
 const photoExists = (db: DB, id: number) =>
-  Boolean(db.prepare("SELECT 1 FROM media WHERE id = ? AND kind = 'photo' AND workspace_id = 1").get(id));
+  Boolean(db.prepare(`SELECT 1 FROM media WHERE id = ? AND kind = 'photo' AND workspace_id = ${db.workspace}`).get(id));
 
 /**
  * Works out every piece of text for one person and says what is wrong, without drawing anything.
@@ -111,7 +111,7 @@ function textSvg(element: TextElement, layout: Layout, index: number, defs: stri
 }
 
 async function photoData(db: DB, id: number, width: number, height: number): Promise<string> {
-  const row = db.prepare("SELECT data FROM media WHERE id = ? AND kind = 'photo' AND workspace_id = 1").get(id);
+  const row = db.prepare(`SELECT data FROM media WHERE id = ? AND kind = 'photo' AND workspace_id = ${db.workspace}`).get(id);
   if (!row) return '';
   const data = await sharp(row.data as Uint8Array)
     .resize(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)), { fit: 'cover' })

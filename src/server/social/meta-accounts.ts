@@ -255,9 +255,9 @@ export function disconnectInstagram(db: DB, actor: string): void {
 
 function holdPostsFor(db: DB, ids: Set<number>, note: string): void {
   if (!ids.size) return;
-  for (const post of db.prepare("SELECT id, destinations FROM social_posts WHERE source = 'direct' AND state IN ('queued','uploading')").all()) {
+  for (const post of db.prepare(`SELECT id, destinations FROM social_posts WHERE workspace_id = ${db.workspace} AND source = 'direct' AND state IN ('queued','uploading')`).all()) {
     if ((JSON.parse(String(post.destinations)) as Array<{ accountId: number }>).some((d) => ids.has(d.accountId))) {
-      db.prepare("UPDATE social_posts SET state = 'held', note = ? WHERE id = ?").run(note, post.id as number);
+      db.prepare(`UPDATE social_posts SET state = 'held', note = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(note, post.id as number);
     }
   }
 }

@@ -45,7 +45,7 @@ export const zoneOf = (db: DB): string => textingSettings(db).timeZones[0] ?? 'A
 
 function toSchedule(db: DB, r: Row): Schedule {
   const rule = JSON.parse(String(r.rule)) as Rule;
-  const campaign = db.prepare('SELECT name, channel FROM campaigns WHERE id = ?').get(r.campaign_id);
+  const campaign = db.prepare(`SELECT name, channel FROM campaigns WHERE workspace_id = ${db.workspace} AND id = ?`).get(r.campaign_id);
   const history = db.prepare('SELECT due_at, at, state, note, queued FROM schedule_runs WHERE schedule_id = ? ORDER BY due_at DESC LIMIT 5').all(r.id)
     .map((h) => ({ dueAt: Number(h.due_at), at: Number(h.at), state: h.state as ScheduleRun['state'], note: String(h.note), queued: Number(h.queued) }));
   const enabled = Boolean(r.enabled);
@@ -59,11 +59,11 @@ function toSchedule(db: DB, r: Row): Schedule {
 }
 
 export function listSchedules(db: DB, _at: number): Schedule[] {
-  return db.prepare('SELECT * FROM schedules WHERE workspace_id = 1 ORDER BY enabled DESC, next_at, id').all().map((r) => toSchedule(db, r));
+  return db.prepare(`SELECT * FROM schedules WHERE workspace_id = ${db.workspace} ORDER BY enabled DESC, next_at, id`).all().map((r) => toSchedule(db, r));
 }
 
 export function getSchedule(db: DB, id: number, _at: number): Schedule {
-  const row = db.prepare('SELECT * FROM schedules WHERE id = ? AND workspace_id = 1').get(id);
+  const row = db.prepare(`SELECT * FROM schedules WHERE id = ? AND workspace_id = ${db.workspace}`).get(id);
   if (!row) throw new UserError(msg('That repeating send no longer exists.'), 404);
   return toSchedule(db, row);
 }
@@ -92,9 +92,9 @@ export function saveSchedule(db: DB, input: ScheduleInput, actor: string, at: nu
   let saved = id;
   if (saved) {
     getSchedule(db, saved, at);
-    db.prepare('UPDATE schedules SET campaign_id = ?, name = ?, rule = ?, birthdays = ?, ends_at = ?, enabled = ?, next_at = ?, updated_at = ? WHERE id = ?').run(...values, saved);
+    db.prepare(`UPDATE schedules SET campaign_id = ?, name = ?, rule = ?, birthdays = ?, ends_at = ?, enabled = ?, next_at = ?, updated_at = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(...values, saved);
   } else {
-    saved = Number(db.prepare('INSERT INTO schedules (workspace_id, campaign_id, name, rule, birthdays, ends_at, enabled, next_at, created_at, updated_at) VALUES (1,?,?,?,?,?,?,?,?,?)')
+    saved = Number(db.prepare(`INSERT INTO schedules (workspace_id, campaign_id, name, rule, birthdays, ends_at, enabled, next_at, created_at, updated_at) VALUES (${db.workspace},?,?,?,?,?,?,?,?,?)`)
       .run(...values, isoNow()).lastInsertRowid);
   }
   audit(db, actor, id ? 'schedule.edit' : 'schedule.create', `id ${saved}`);
@@ -103,7 +103,7 @@ export function saveSchedule(db: DB, input: ScheduleInput, actor: string, at: nu
 
 export function deleteSchedule(db: DB, id: number, actor: string, at: number): void {
   getSchedule(db, id, at);
-  db.prepare('DELETE FROM schedules WHERE id = ?').run(id);
+  db.prepare(`DELETE FROM schedules WHERE workspace_id = ${db.workspace} AND id = ?`).run(id);
   audit(db, actor, 'schedule.delete', `id ${id}`);
 }
 
@@ -111,7 +111,7 @@ export function deleteSchedule(db: DB, id: number, actor: string, at: number): v
 export function skipNext(db: DB, id: number, actor: string, at: number): Schedule {
   const s = getSchedule(db, id, at);
   db.prepare("INSERT OR IGNORE INTO schedule_runs (schedule_id, due_at, at, state, note) VALUES (?, ?, ?, 'skipped', ?)").run(id, s.nextAt, at, msg('Skipped by you.'));
-  db.prepare('UPDATE schedules SET next_at = ?, updated_at = ? WHERE id = ?').run(nextDue(s.rule, s.nextAt, zoneOf(db)), isoNow(), id);
+  db.prepare(`UPDATE schedules SET next_at = ?, updated_at = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(nextDue(s.rule, s.nextAt, zoneOf(db)), isoNow(), id);
   audit(db, actor, 'schedule.skip', `id ${id}`);
   return getSchedule(db, id, at);
 }
@@ -123,7 +123,7 @@ export function skipNext(db: DB, id: number, actor: string, at: number): Schedul
 export function frequencyWarning(db: DB): string {
   const limit = textingSettings(db).messagesPerMonth;
   let perMonth = 0;
-  for (const r of db.prepare("SELECT s.rule FROM schedules s JOIN campaigns c ON c.id = s.campaign_id WHERE s.enabled = 1 AND c.channel = 'sms'").all()) {
+  for (const r of db.prepare(`SELECT s.rule FROM schedules s JOIN campaigns c ON c.id = s.campaign_id AND c.workspace_id = s.workspace_id WHERE s.workspace_id = ${db.workspace} AND s.enabled = 1 AND c.channel = 'sms'`).all()) {
     const rule = JSON.parse(String(r.rule)) as Rule;
     perMonth += rule.kind === 'weekly' ? 4.35 : rule.kind === 'monthly' ? 1 : 1 / 12;
   }
@@ -140,7 +140,7 @@ const monthOf = (at: number, zone: string) => Number(new Date(at).toLocaleDateSt
  */
 export function runDue(db: DB, at: number, actor = 'schedule'): number {
   let started = 0;
-  const due = db.prepare('SELECT * FROM schedules WHERE enabled = 1 AND next_at <= ? ORDER BY next_at, id LIMIT 10').all(at);
+  const due = db.prepare(`SELECT * FROM schedules WHERE workspace_id = ${db.workspace} AND enabled = 1 AND next_at <= ? ORDER BY next_at, id LIMIT 10`).all(at);
   const zone = zoneOf(db);
   for (const row of due) {
     const id = Number(row.id);
@@ -153,17 +153,17 @@ export function runDue(db: DB, at: number, actor = 'schedule'): number {
         db.prepare('INSERT OR IGNORE INTO schedule_runs (schedule_id, due_at, at, state, note) VALUES (?, ?, ?, ?, ?)').run(id, dueAt, at, state, why);
       if (ends && dueAt > ends) {
         note('skipped', msg('It has reached its end date.'));
-        db.prepare('UPDATE schedules SET enabled = 0, updated_at = ? WHERE id = ?').run(isoNow(), id);
+        db.prepare(`UPDATE schedules SET enabled = 0, updated_at = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(isoNow(), id);
         continue;
       }
       if (at - dueAt > LATE_AFTER_MS) {
         note('skipped', msg('It was due {when}, and Shoutfetti was not running, so it was skipped.', { when: dayLabel(dueAt, zone) }));
-        db.prepare('UPDATE schedules SET next_at = ?, updated_at = ? WHERE id = ?').run(following, isoNow(), id);
+        db.prepare(`UPDATE schedules SET next_at = ?, updated_at = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(following, isoNow(), id);
         continue;
       }
       // Recorded first: if the app stops after this line, this time is skipped, never sent twice.
       const claimed = Number(note('sending', '').changes);
-      db.prepare('UPDATE schedules SET next_at = ?, updated_at = ? WHERE id = ?').run(following, isoNow(), id);
+      db.prepare(`UPDATE schedules SET next_at = ?, updated_at = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(following, isoNow(), id);
       if (!claimed) continue;
       const settle = (state: 'sent' | 'skipped', why: string, runId: number | null = null, queued = 0) =>
         db.prepare('UPDATE schedule_runs SET state = ?, note = ?, run_id = ?, queued = ? WHERE schedule_id = ? AND due_at = ?').run(state, why, runId, queued, id, dueAt);
@@ -171,7 +171,7 @@ export function runDue(db: DB, at: number, actor = 'schedule'): number {
         const template = getCampaign(db, Number(row.campaign_id));
         const month = row.birthdays === 'this' ? monthOf(dueAt, zone) : row.birthdays === 'next' ? (monthOf(dueAt, zone) % 12) + 1 : template.audience.birthdayMonth;
         const copy = saveCampaign(db, { ...template, name: `${row.name} · ${dayLabel(dueAt, zone)}`, audience: { ...template.audience, birthdayMonth: month } }, actor);
-        db.prepare('UPDATE campaigns SET schedule_id = ? WHERE id = ?').run(id, copy.id);
+        db.prepare(`UPDATE campaigns SET schedule_id = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(id, copy.id);
         const plan = planSend(db, copy.id, actor);
         const result = startSend(db, copy.id, plan.planId, {}, actor, at);
         settle('sent', '', result.runId, result.queued);

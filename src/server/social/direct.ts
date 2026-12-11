@@ -74,11 +74,11 @@ export function settlePost(db: DB, postId: number): void {
   const rows = db.prepare('SELECT * FROM social_direct WHERE post_id = ? ORDER BY rowid').all(postId);
   const shown = (state: string) => (state === 'published' ? 'published' : state === 'failed' ? 'failed' : state === 'publishing' ? 'sending' : 'scheduled');
   const destinations: DestinationResult[] = rows.map((r) => ({ accountId: Number(r.account_id), status: shown(String(r.state)), url: String(r.url), error: String(r.error) }));
-  db.prepare('UPDATE social_posts SET results = ? WHERE id = ?').run(JSON.stringify({ destinations, processing: [] }), postId);
+  db.prepare(`UPDATE social_posts SET results = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(JSON.stringify({ destinations, processing: [] }), postId);
   if (!rows.length || rows.some((r) => ['pending', 'scheduled', 'ready', 'publishing'].includes(String(r.state)))) return;
   const failed = rows.filter((r) => r.state === 'failed').length;
   const state = !failed ? 'published' : failed === rows.length ? 'failed' : 'partial';
-  db.prepare("UPDATE social_posts SET state = ?, note = ? WHERE id = ? AND state = 'scheduled'")
+  db.prepare(`UPDATE social_posts SET state = ?, note = ? WHERE workspace_id = ${db.workspace} AND id = ? AND state = 'scheduled'`)
     .run(state, failed ? msg('Check the accounts that failed.') : '', postId);
 }
 
@@ -118,14 +118,14 @@ export class DirectPublisher {
     const { db, clock } = this.ctx;
     if (!socialIsLive(db)) return;
     const now = clock();
-    const queued = db.prepare("SELECT * FROM social_posts WHERE source = 'direct' AND state = 'queued' AND not_before <= ? ORDER BY scheduled_at, id LIMIT 1").get(now);
+    const queued = db.prepare(`SELECT * FROM social_posts WHERE workspace_id = ${db.workspace} AND source = 'direct' AND state = 'queued' AND not_before <= ? ORDER BY scheduled_at, id LIMIT 1`).get(now);
     if (queued) {
       this.#accept(queued);
       return;
     }
     const due = db.prepare(
       `SELECT d.*, p.scheduled_at, p.content, p.media, p.destinations FROM social_direct d JOIN social_posts p ON p.id = d.post_id
-        WHERE p.source = 'direct' AND p.state = 'scheduled' AND d.state IN ('pending','scheduled','ready') AND d.due_at <= ? ORDER BY d.due_at LIMIT 1`,
+        WHERE p.workspace_id = ${db.workspace} AND p.source = 'direct' AND p.state = 'scheduled' AND d.state IN ('pending','scheduled','ready') AND d.due_at <= ? ORDER BY d.due_at LIMIT 1`,
     ).get(now);
     if (due) await this.#step(due);
   }
@@ -140,7 +140,7 @@ export class DirectPublisher {
     const { db, config, clock } = this.ctx;
     const id = Number(row.id);
     const post = getPost(db, id);
-    const hold = (state: 'held' | 'failed', note: string) => void db.prepare('UPDATE social_posts SET state = ?, note = ? WHERE id = ?').run(state, note, id);
+    const hold = (state: 'held' | 'failed', note: string) => void db.prepare(`UPDATE social_posts SET state = ?, note = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(state, note, id);
     if (post.scheduledAt < clock() + MINUTE) return hold('held', msg('Its time passed before it could be sent. Choose a new time.'));
     let files: Array<SocialMedia & { file: string }>;
     try {
@@ -157,7 +157,7 @@ export class DirectPublisher {
       const due = dueFor(account.platform, destination, post.scheduledAt, clock());
       db.prepare("INSERT OR IGNORE INTO social_direct (post_id, account_id, state, due_at) VALUES (?, ?, 'pending', ?)").run(id, destination.accountId, due);
     }
-    db.prepare("UPDATE social_posts SET state = 'scheduled', note = '', check_at = 0 WHERE id = ?").run(id);
+    db.prepare(`UPDATE social_posts SET state = 'scheduled', note = '', check_at = 0 WHERE workspace_id = ${db.workspace} AND id = ?`).run(id);
     this.#settle(id);
   }
 
@@ -270,7 +270,7 @@ export class DirectPublisher {
       } else if (status.state === 'SEND_TO_USER_INBOX') {
         this.#set(row, { state: 'published' });
         this.#settle(post);
-        this.ctx.db.prepare("UPDATE social_posts SET note = ? WHERE id = ? AND state = 'published'").run(msg('Waiting in your TikTok drafts: open TikTok and tap the notification to post it.'), post);
+        this.ctx.db.prepare(`UPDATE social_posts SET note = ? WHERE workspace_id = ${this.ctx.db.workspace} AND id = ? AND state = 'published'`).run(msg('Waiting in your TikTok drafts: open TikTok and tap the notification to post it.'), post);
         return;
       } else if (status.state === 'FAILED') {
         this.#set(row, { state: 'failed', error: status.reason ? msg('TikTok refused the video: {reason}', { reason: status.reason }) : msg('TikTok refused the video.') });

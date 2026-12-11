@@ -14,23 +14,23 @@ const PHOTO_EDGE = 2200;
 const COLUMNS = 'id, kind, name, length(data) AS bytes, width, height';
 
 export const listMedia = (db: DB): MediaItem[] =>
-  db.prepare(`SELECT ${COLUMNS} FROM media WHERE workspace_id = 1 ORDER BY id DESC`).all() as unknown as MediaItem[];
+  db.prepare(`SELECT ${COLUMNS} FROM media WHERE workspace_id = ${db.workspace} ORDER BY id DESC`).all() as unknown as MediaItem[];
 
 function store(db: DB, kind: 'photo' | 'font', name: string, data: Uint8Array, width: number | null, height: number | null, actor: string): MediaItem {
-  const total = Number(db.prepare('SELECT coalesce(sum(length(data)), 0) AS n FROM media').get()!.n);
+  const total = Number(db.prepare(`SELECT coalesce(sum(length(data)), 0) AS n FROM media WHERE workspace_id = ${db.workspace}`).get()!.n);
   if (total + data.length > MAX_TOTAL_BYTES) {
     throw new UserError(msg('Your photos and fonts have reached 200 MB. Delete some you no longer use.'));
   }
   const sha = createHash('sha256').update(data).digest('hex');
-  const existing = db.prepare(`SELECT ${COLUMNS} FROM media WHERE workspace_id = 1 AND kind = ? AND sha = ?`).get(kind, sha);
+  const existing = db.prepare(`SELECT ${COLUMNS} FROM media WHERE workspace_id = ${db.workspace} AND kind = ? AND sha = ?`).get(kind, sha);
   if (existing) return existing as unknown as MediaItem;
   const clean = name.replace(/\.[A-Za-z0-9]{1,5}$/, '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 80) || kind;
   const id = Number(
-    db.prepare('INSERT INTO media (workspace_id, kind, name, data, sha, width, height, created_at) VALUES (1,?,?,?,?,?,?,?)')
+    db.prepare(`INSERT INTO media (workspace_id, kind, name, data, sha, width, height, created_at) VALUES (${db.workspace},?,?,?,?,?,?,?)`)
       .run(kind, clean, data, sha, width, height, now()).lastInsertRowid,
   );
   audit(db, actor, `media.add.${kind}`, `id ${id}`);
-  return db.prepare(`SELECT ${COLUMNS} FROM media WHERE id = ?`).get(id) as unknown as MediaItem;
+  return db.prepare(`SELECT ${COLUMNS} FROM media WHERE workspace_id = ${db.workspace} AND id = ?`).get(id) as unknown as MediaItem;
 }
 
 /** Photos are turned upright, shrunk and re-saved, which also drops location and camera details. */
@@ -64,28 +64,28 @@ export function addFont(db: DB, name: string, data: Uint8Array, actor: string): 
 }
 
 export async function photoThumbnail(db: DB, id: number): Promise<Buffer> {
-  const row = db.prepare("SELECT data FROM media WHERE id = ? AND kind = 'photo' AND workspace_id = 1").get(id);
+  const row = db.prepare(`SELECT data FROM media WHERE id = ? AND kind = 'photo' AND workspace_id = ${db.workspace}`).get(id);
   if (!row) throw new UserError(msg('That photo no longer exists.'), 404);
   return sharp(row.data as Uint8Array).resize(240, 240, { fit: 'cover' }).flatten({ background: '#ffffff' }).jpeg({ quality: 75 }).toBuffer();
 }
 
 export function deleteMedia(db: DB, id: number, actor: string): void {
-  const item = db.prepare('SELECT kind FROM media WHERE id = ? AND workspace_id = 1').get(id);
+  const item = db.prepare(`SELECT kind FROM media WHERE id = ? AND workspace_id = ${db.workspace}`).get(id);
   if (!item) throw new UserError(msg('That file no longer exists.'), 404);
-  const users = db.prepare('SELECT name, doc FROM flyers WHERE workspace_id = 1').all().filter((f) => {
+  const users = db.prepare(`SELECT name, doc FROM flyers WHERE workspace_id = ${db.workspace}`).all().filter((f) => {
     const doc = JSON.parse(f.doc as string);
     return item.kind === 'font'
       ? doc.elements.some((e: { font?: string }) => e.font === `upload:${id}`)
       : doc.background.mediaId === id || doc.elements.some((e: { mediaId?: number }) => e.mediaId === id);
   }).map((f) => f.name as string);
   // A send still going out draws from its own copy of the flyer, which needs these files too.
-  const sending = db.prepare("SELECT flyer_doc FROM runs WHERE flyer_doc != '' AND state IN ('scheduled','sending','paused','held')").all();
+  const sending = db.prepare(`SELECT r.flyer_doc FROM runs r JOIN campaigns c ON c.id = r.campaign_id WHERE c.workspace_id = ${db.workspace} AND r.flyer_doc != '' AND r.state IN ('scheduled','sending','paused','held')`).all();
   if (sending.some((r) => new RegExp(item.kind === 'font' ? `"upload:${id}"` : `"mediaId":${id}[,}]`).test(r.flyer_doc as string))) {
     users.push(msg('a send that is not finished'));
   }
-  const kit = db.prepare("SELECT value FROM settings WHERE workspace_id = 1 AND key = 'styleKit'").get();
+  const kit = db.prepare(`SELECT value FROM settings WHERE workspace_id = ${db.workspace} AND key = 'styleKit'`).get();
   if (kit && (kit.value as string).includes(`"upload:${id}"`)) users.push(msg('your style'));
   if (users.length) throw new UserError(msg('Still used by: {join}', { join: users.join(', ') }), 409);
-  db.prepare('DELETE FROM media WHERE id = ?').run(id);
+  db.prepare(`DELETE FROM media WHERE workspace_id = ${db.workspace} AND id = ?`).run(id);
   audit(db, actor, `media.delete.${item.kind}`, `id ${id}`);
 }

@@ -54,8 +54,8 @@ export class Publisher {
     this.direct = new DirectPublisher(ctx);
     noteStart(ctx.db, ctx.clock());
     // An interrupted upload made no post, so it is safe to start over. An interrupted create may have.
-    ctx.db.prepare("UPDATE social_posts SET state = 'queued' WHERE state = 'uploading' AND source = 'smartpost'").run();
-    ctx.db.prepare("UPDATE social_posts SET state = 'unknown', note = ? WHERE state = 'sending' AND source = 'smartpost'")
+    ctx.db.prepare(`UPDATE social_posts SET state = 'queued' WHERE workspace_id = ${ctx.db.workspace} AND state = 'uploading' AND source = 'smartpost'`).run();
+    ctx.db.prepare(`UPDATE social_posts SET state = 'unknown', note = ? WHERE workspace_id = ${ctx.db.workspace} AND state = 'sending' AND source = 'smartpost'`)
       .run(msg('Shoutfetti stopped while sending this. Check SmartPost.'));
   }
 
@@ -84,7 +84,7 @@ export class Publisher {
   #smartpostNeeded(now: number): boolean {
     const { db } = this.ctx;
     if (!accounts(db).some((a) => placeOf(a) === 'direct')) return true;
-    if (db.prepare("SELECT 1 FROM social_posts WHERE source = 'smartpost' AND (state IN ('queued','uploading','sending','unknown') OR (state = 'scheduled' AND remote_ids != '[]')) LIMIT 1").get()) return true;
+    if (db.prepare(`SELECT 1 FROM social_posts WHERE workspace_id = ${db.workspace} AND source = 'smartpost' AND (state IN ('queued','uploading','sending','unknown') OR (state = 'scheduled' AND remote_ids != '[]')) LIMIT 1`).get()) return true;
     return autoFill(db) && slotLimit(db) > 0 && smartpostDrafts(db, now).length > 0;
   }
 
@@ -113,7 +113,7 @@ export class Publisher {
     }
     if (!client) return;
     if (socialIsLive(db)) {
-      const queued = db.prepare("SELECT * FROM social_posts WHERE state = 'queued' AND source = 'smartpost' AND not_before <= ? ORDER BY scheduled_at, id LIMIT 1").get(now);
+      const queued = db.prepare(`SELECT * FROM social_posts WHERE workspace_id = ${db.workspace} AND state = 'queued' AND source = 'smartpost' AND not_before <= ? ORDER BY scheduled_at, id LIMIT 1`).get(now);
       if (queued) {
         this.#last = now;
         await this.#send(client, queued);
@@ -123,7 +123,7 @@ export class Publisher {
     if (socialIsLive(db) && autoFill(db) && slotLimit(db) && now - this.#filled >= FILL_EVERY_MS && await this.#fill(client)) return;
     // Following up only reads, so it carries on even with posting switched off.
     const due = db.prepare(
-      "SELECT * FROM social_posts WHERE state = 'scheduled' AND remote_ids != '[]' AND check_at <= ? ORDER BY check_at LIMIT 1",
+      `SELECT * FROM social_posts WHERE workspace_id = ${db.workspace} AND state = 'scheduled' AND remote_ids != '[]' AND check_at <= ? ORDER BY check_at LIMIT 1`,
     ).get(now);
     if (due) {
       this.#last = now;
@@ -138,7 +138,7 @@ export class Publisher {
   async #fill(client: SmartPost): Promise<boolean> {
     const { db, clock } = this.ctx;
     this.#filled = clock();
-    if (db.prepare("SELECT 1 FROM social_posts WHERE state IN ('queued','uploading','sending')").get()) return false;
+    if (db.prepare(`SELECT 1 FROM social_posts WHERE workspace_id = ${db.workspace} AND state IN ('queued','uploading','sending')`).get()) return false;
     let room: number;
     try {
       room = slotLimit(db) - held(await client.scheduled());
@@ -159,7 +159,7 @@ export class Publisher {
 
   #set(id: number, state: string, note = '', extra: Record<string, string | number> = {}): void {
     const columns = Object.keys(extra);
-    this.ctx.db.prepare(`UPDATE social_posts SET state = ?, note = ?${columns.map((c) => `, ${c} = ?`).join('')} WHERE id = ?`)
+    this.ctx.db.prepare(`UPDATE social_posts SET state = ?, note = ?${columns.map((c) => `, ${c} = ?`).join('')} WHERE workspace_id = ${this.ctx.db.workspace} AND id = ?`)
       .run(state, note, ...Object.values(extra), id);
   }
 
@@ -206,7 +206,7 @@ export class Publisher {
     // Looked at last, after the uploads: the original may have gone out or been removed.
     if (replaces && !(await this.#canReplace(client, row, replaces))) return;
     // It may have been cancelled, switched off or overtaken while uploading.
-    if (db.prepare('SELECT state FROM social_posts WHERE id = ?').get(id)?.state !== 'uploading') return;
+    if (db.prepare(`SELECT state FROM social_posts WHERE workspace_id = ${db.workspace} AND id = ?`).get(id)?.state !== 'uploading') return;
     if (!socialIsLive(db)) {
       this.#set(id, 'held', msg('Posting was switched off.'));
       return;
@@ -246,7 +246,7 @@ export class Publisher {
       original = await client.get(remote);
     } catch (error) {
       if ((error as SocialError).status === 404) {
-        if (this.ctx.db.prepare('SELECT state FROM social_posts WHERE id = ?').get(Number(row.id))?.state === 'uploading') {
+        if (this.ctx.db.prepare(`SELECT state FROM social_posts WHERE workspace_id = ${this.ctx.db.workspace} AND id = ?`).get(Number(row.id))?.state === 'uploading') {
           this.#set(Number(row.id), 'failed', msg('The original is no longer in SmartPost, so nothing was changed.'));
         }
       } else this.#retryLater(row, error as SocialError, true);
@@ -288,19 +288,19 @@ export class Publisher {
       used = held(await client.scheduled());
     } catch (error) {
       // Only a look: nothing was sent, so it does not count as a failed try.
-      if (db.prepare('SELECT state FROM social_posts WHERE id = ?').get(id)?.state !== 'uploading') return false;
+      if (db.prepare(`SELECT state FROM social_posts WHERE workspace_id = ${db.workspace} AND id = ?`).get(id)?.state !== 'uploading') return false;
       const problem = error as SocialError;
       if (!socialIsLive(db)) this.#set(id, 'held', msg('Posting was switched off.'));
       else this.#set(id, 'queued', problem.message, { not_before: clock() + Math.max(15 * MINUTE, problem.retryAfterMs ?? 0) });
       return false;
     }
     // It may have been cancelled or switched off while looking.
-    if (db.prepare('SELECT state FROM social_posts WHERE id = ?').get(id)?.state !== 'uploading') return false;
+    if (db.prepare(`SELECT state FROM social_posts WHERE workspace_id = ${db.workspace} AND id = ?`).get(id)?.state !== 'uploading') return false;
     if (used + needed <= limit) return true;
     const note = msg('Waiting for room in SmartPost: it is holding {used} of {limit} posts.', { used, limit });
     this.#set(id, 'queued', note);
     // Everything waits together, so a later, smaller post cannot keep taking an earlier one's place.
-    db.prepare("UPDATE social_posts SET note = ?, not_before = ? WHERE state = 'queued'").run(note, clock() + HOUR);
+    db.prepare(`UPDATE social_posts SET note = ?, not_before = ? WHERE workspace_id = ${db.workspace} AND state = 'queued'`).run(note, clock() + HOUR);
     return false;
   }
 
@@ -314,7 +314,7 @@ export class Publisher {
     const id = Number(row.id);
     const { db, clock } = this.ctx;
     // Switched off or held while this was in progress: it must not go back in the queue.
-    const state = db.prepare('SELECT state FROM social_posts WHERE id = ?').get(id)?.state;
+    const state = db.prepare(`SELECT state FROM social_posts WHERE workspace_id = ${db.workspace} AND id = ?`).get(id)?.state;
     if (state !== 'uploading' && state !== 'sending') return;
     if (error.outcome !== 'rejected' && !socialIsLive(db)) {
       this.#set(id, 'held', msg('Posting was switched off.'));
@@ -343,7 +343,7 @@ export class Publisher {
     const id = Number(row.id);
     const now = clock();
     const ids: number[] = JSON.parse(row.remote_ids);
-    const later = (at: number) => db.prepare('UPDATE social_posts SET check_at = ? WHERE id = ?').run(at, id);
+    const later = (at: number) => db.prepare(`UPDATE social_posts SET check_at = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(at, id);
     let found: RemotePost[];
     try {
       found = [];
@@ -369,7 +369,7 @@ export class Publisher {
       error: String(d.error ?? d.errorCode ?? '').slice(0, 300),
     }));
     const processing = found.flatMap((p) => p.mediaProcessing ?? []).map((m) => String(m.status));
-    db.prepare('UPDATE social_posts SET results = ? WHERE id = ?').run(JSON.stringify({ destinations, processing }), id);
+    db.prepare(`UPDATE social_posts SET results = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(JSON.stringify({ destinations, processing }), id);
     const failed = destinations.filter((d) => d.status === 'failed');
     const published = destinations.filter((d) => d.status === 'published');
     if (processing.includes('failed')) {

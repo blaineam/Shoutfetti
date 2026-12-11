@@ -72,7 +72,7 @@ const builtInChain = (id: string, bold: boolean) => {
 };
 
 export function listFonts(db: DB): FontChoice[] {
-  const uploaded = db.prepare("SELECT id, name FROM media WHERE workspace_id = 1 AND kind = 'font' ORDER BY name").all();
+  const uploaded = db.prepare(`SELECT id, name FROM media WHERE workspace_id = ${db.workspace} AND kind = 'font' ORDER BY name`).all();
   return [
     ...BUILT_IN.map(([id, name, hasBold]) => ({ id, name, hasBold, builtIn: true })),
     ...uploaded.map((r) => ({ id: `upload:${r.id}`, name: r.name as string, hasBold: false, builtIn: false })),
@@ -110,7 +110,7 @@ export function fontChain(db: DB, id: string, bold: boolean): fontkit.Font[] | n
   if (BUILT_IN.some(([each]) => each === id)) return [...builtInChain(id, bold), ...fallback];
   const mediaId = id.match(/^upload:(\d+)$/)?.[1];
   if (!mediaId) return null;
-  const row = db.prepare("SELECT data, sha FROM media WHERE id = ? AND kind = 'font' AND workspace_id = 1").get(Number(mediaId));
+  const row = db.prepare(`SELECT data, sha FROM media WHERE id = ? AND kind = 'font' AND workspace_id = ${db.workspace}`).get(Number(mediaId));
   if (!row) return null;
   const key = `upload-${row.sha}`;
   let font = cache.get(key);

@@ -14,6 +14,7 @@ import { msg } from '../../shared/i18n/core.ts';
 export function blockers(db: DB, config: Config): string[] {
   const settings = textingSettings(db);
   const out: string[] = [];
+  if (!db.policy.texting) out.push(msg('Texting is not available on this plan yet.'));
   const footer = footerProblem(getSettings(db));
   if (footer) out.push(footer);
   if (!settings.contactEmail) out.push(msg('Add a contact email for your terms and privacy pages.'));
@@ -100,6 +101,7 @@ export function setLive(db: DB, config: Config, on: boolean, carrierApproved: bo
       switchOff(db, msg('Texting was switched off'));
       return;
     }
+    if (!db.policy.texting) throw new UserError(msg('Texting is not available on this plan yet.'), 403);
     const waiting = blockers(db, config);
     if (waiting.length) throw new UserError(waiting.join(' '), 409);
     if (!carrierApproved) throw new UserError(msg('Confirm that your texting campaign has been approved.'), 409);

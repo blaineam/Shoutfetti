@@ -1,6 +1,5 @@
 // YouTube posts waiting for their time can still have their title and made-for-kids answer changed: nothing is on YouTube yet.
 import { msg } from '../../shared/i18n/core.ts';
-import { WORKSPACE } from '../contacts.ts';
 import { audit, type DB } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import { getPost } from './posts.ts';
@@ -24,7 +23,7 @@ const open = (db: DB, postId: number, accountId: number) => {
 
 export function waitingVideos(db: DB): WaitingVideo[] {
   const known = accounts(db);
-  const rows = db.prepare("SELECT id FROM social_posts WHERE workspace_id = ? AND source = 'direct' AND state IN ('queued','scheduled','held') ORDER BY scheduled_at, id").all(WORKSPACE);
+  const rows = db.prepare("SELECT id FROM social_posts WHERE workspace_id = ? AND source = 'direct' AND state IN ('queued','scheduled','held') ORDER BY scheduled_at, id").all(db.workspace);
   return rows.flatMap((r) => {
     const post = getPost(db, Number(r.id));
     return post.destinations.flatMap((d): WaitingVideo[] => {
@@ -50,7 +49,7 @@ export function editVideo(db: DB, postId: number, accountId: number, change: { t
     if (typeof change.madeForKids !== 'boolean') throw new UserError(msg('Say whether this video is made for kids.'));
     destinations[index]!.youTubeMadeForKids = change.madeForKids;
   }
-  db.prepare('UPDATE social_posts SET destinations = ? WHERE id = ?').run(JSON.stringify(destinations), postId);
+  db.prepare(`UPDATE social_posts SET destinations = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(JSON.stringify(destinations), postId);
   audit(db, actor, 'social.youtube.edit', `id ${postId}`);
   return waitingVideos(db);
 }

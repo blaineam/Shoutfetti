@@ -1,7 +1,6 @@
 // Planning, scheduling and managing social posts.
 import { msg } from '../../shared/i18n/core.ts';
 import { type Destination, isDirectAccount, type PostCheck, type SocialDraft, type SocialMedia, type SocialPost } from '../../shared/social.ts';
-import { WORKSPACE } from '../contacts.ts';
 import { audit, type DB, now, transaction } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import { applyPlan, digestOf, savePlan } from '../plans.ts';
@@ -75,7 +74,7 @@ export function rowKey(db: DB, draft: SocialDraft): string {
 }
 
 const waiting = (db: DB, key: string) =>
-  Boolean(db.prepare("SELECT 1 FROM social_posts WHERE row_key = ? AND state NOT IN ('draft','failed','cancelled')").get(key));
+  Boolean(db.prepare(`SELECT 1 FROM social_posts WHERE workspace_id = ${db.workspace} AND row_key = ? AND state NOT IN ('draft','failed','cancelled')`).get(key));
 
 type Row = Record<string, any>;
 
@@ -91,10 +90,10 @@ const fromRow = (r: Row): SocialPost => {
 
 export const listPosts = (db: DB, from = 0, to = Number.MAX_SAFE_INTEGER): SocialPost[] =>
   db.prepare('SELECT * FROM social_posts WHERE workspace_id = ? AND scheduled_at BETWEEN ? AND ? ORDER BY scheduled_at, id LIMIT 1000')
-    .all(WORKSPACE, from, to).map(fromRow);
+    .all(db.workspace, from, to).map(fromRow);
 
 export function getPost(db: DB, id: number): SocialPost {
-  const row = db.prepare('SELECT * FROM social_posts WHERE id = ? AND workspace_id = ?').get(id, WORKSPACE);
+  const row = db.prepare('SELECT * FROM social_posts WHERE id = ? AND workspace_id = ?').get(id, db.workspace);
   if (!row) throw new UserError(msg('That post no longer exists.'), 404);
   return fromRow(row);
 }
@@ -103,7 +102,7 @@ function insert(db: DB, draft: SocialDraft, state: 'draft' | 'queued', actor: st
   return Number(db.prepare(
     `INSERT INTO social_posts (workspace_id, content, media, destinations, scheduled_at, state, row_key, actor, created_at, replaces, source)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(WORKSPACE, draft.content, JSON.stringify(draft.media), JSON.stringify(draft.destinations), draft.scheduledAt, state,
+  ).run(db.workspace, draft.content, JSON.stringify(draft.media), JSON.stringify(draft.destinations), draft.scheduledAt, state,
     rowKey(db, draft), actor, now(), draft.replaces ?? null, draft.destinations.some((d) => isDirectAccount(d.accountId)) ? 'direct' : 'smartpost').lastInsertRowid);
 }
 
@@ -115,7 +114,7 @@ export function saveDraft(db: DB, input: Partial<SocialDraft>, actor: string, id
   if (!draft.scheduledAt) throw new UserError(msg('Choose a day and time.'));
   if (id) {
     if (getPost(db, id).state !== 'draft') throw new UserError(msg('Only a draft can be edited.'), 409);
-    db.prepare('UPDATE social_posts SET content = ?, media = ?, destinations = ?, scheduled_at = ?, row_key = ? WHERE id = ?')
+    db.prepare(`UPDATE social_posts SET content = ?, media = ?, destinations = ?, scheduled_at = ?, row_key = ? WHERE workspace_id = ${db.workspace} AND id = ?`)
       .run(draft.content, JSON.stringify(draft.media), JSON.stringify(draft.destinations), draft.scheduledAt, rowKey(db, draft), id);
     return getPost(db, id);
   }
@@ -147,7 +146,7 @@ export interface BulkRow {
 }
 
 const saved = (db: DB, key: string) =>
-  Boolean(db.prepare("SELECT 1 FROM social_posts WHERE row_key = ? AND state NOT IN ('failed','cancelled')").get(key));
+  Boolean(db.prepare(`SELECT 1 FROM social_posts WHERE workspace_id = ${db.workspace} AND row_key = ? AND state NOT IN ('failed','cancelled')`).get(key));
 
 /** Saves many drafts at once, or with apply off only says what it would do. Nothing is sent. */
 export function saveDrafts(db: DB, rows: BulkRow[], actor: string, at: number, apply: boolean) {
@@ -205,12 +204,12 @@ export function fillDirect(db: DB, actor: string, at: number, most = 25): number
     try {
       transaction(db, () => {
         scheduleCopy(db, draft, actor, at);
-        db.prepare("DELETE FROM social_posts WHERE id = ? AND state = 'draft'").run(d.id);
+        db.prepare(`DELETE FROM social_posts WHERE workspace_id = ${db.workspace} AND id = ? AND state = 'draft'`).run(d.id);
       });
       made++;
     } catch (error) {
       const note = msg('Not scheduled automatically: {why}', { why: (error as Error).message });
-      if (d.note !== note) db.prepare("UPDATE social_posts SET note = ? WHERE id = ? AND state = 'draft'").run(note, d.id);
+      if (d.note !== note) db.prepare(`UPDATE social_posts SET note = ? WHERE workspace_id = ${db.workspace} AND id = ? AND state = 'draft'`).run(note, d.id);
     }
   }
   if (made) audit(db, actor, 'social.autofill', `${made} posts, direct`);
@@ -231,7 +230,7 @@ export function fillNext(db: DB, actor: string, at: number, room: number): numbe
     if (result.action !== 'schedule') {
       // Fails a check, or is a duplicate: say why on the draft and move on.
       const note = result.reason ? msg('Not scheduled automatically: {why}', { why: result.reason }) : '';
-      if (d.note !== note) db.prepare("UPDATE social_posts SET note = ? WHERE id = ? AND state = 'draft'").run(note, d.id);
+      if (d.note !== note) db.prepare(`UPDATE social_posts SET note = ? WHERE workspace_id = ${db.workspace} AND id = ? AND state = 'draft'`).run(note, d.id);
       continue;
     }
     const needed = d.destinations.length;
@@ -246,7 +245,7 @@ export function fillNext(db: DB, actor: string, at: number, room: number): numbe
 /** True when the draft a row came from has since been edited or removed. */
 function draftMoved(db: DB, { draft, draftId }: BulkRow): boolean {
   if (!draftId) return false;
-  const row = db.prepare("SELECT * FROM social_posts WHERE id = ? AND state = 'draft'").get(draftId);
+  const row = db.prepare(`SELECT * FROM social_posts WHERE workspace_id = ${db.workspace} AND id = ? AND state = 'draft'`).get(draftId);
   return !row || JSON.stringify(cleanDraft(fromRow(row))) !== JSON.stringify(draft);
 }
 
@@ -260,10 +259,10 @@ export function planPosts(db: DB, rows: BulkRow[], actor: string, at: number) {
 
 /** Why a change cannot be sent, or nothing if it can. */
 function changeProblem(db: DB, remote: number): string {
-  if (db.prepare("SELECT 1 FROM social_posts WHERE replaces = ? AND state IN ('queued','uploading','sending','unknown','held')").get(remote)) {
+  if (db.prepare(`SELECT 1 FROM social_posts WHERE workspace_id = ${db.workspace} AND replaces = ? AND state IN ('queued','uploading','sending','unknown','held')`).get(remote)) {
     return msg('A change to this post is not finished. Wait for it, or cancel it first.');
   }
-  const own = db.prepare('SELECT state FROM social_posts WHERE EXISTS (SELECT 1 FROM json_each(remote_ids) WHERE value = ?)').get(remote);
+  const own = db.prepare(`SELECT state FROM social_posts WHERE workspace_id = ${db.workspace} AND EXISTS (SELECT 1 FROM json_each(remote_ids) WHERE value = ?)`).get(remote);
   if (own) return own.state === 'scheduled' ? '' : msg('This post can no longer be changed.');
   const theirs = outsideItem(db, remote);
   return theirs?.destinations.every((d) => d.status === 'scheduled') ? '' : msg('This post can no longer be changed.');
@@ -300,10 +299,10 @@ export function applyPosts(db: DB, planId: string, actor: string, at: number, dr
       const out = results.map((result, i) => {
         if (result.action !== 'schedule') return { ...result, postId: null as number | null };
         const postId = insert(db, rows[i]!.draft, 'queued', actor) as number | null;
-        if (rows[i]!.draftId) db.prepare("DELETE FROM social_posts WHERE id = ? AND state = 'draft'").run(rows[i]!.draftId!);
+        if (rows[i]!.draftId) db.prepare(`DELETE FROM social_posts WHERE workspace_id = ${db.workspace} AND id = ? AND state = 'draft'`).run(rows[i]!.draftId!);
         return { ...result, action: 'done' as const, postId };
       });
-      if (draftId && out.some((r) => r.postId)) db.prepare("DELETE FROM social_posts WHERE id = ? AND state = 'draft'").run(draftId);
+      if (draftId && out.some((r) => r.postId)) db.prepare(`DELETE FROM social_posts WHERE workspace_id = ${db.workspace} AND id = ? AND state = 'draft'`).run(draftId);
       return out;
     },
   );
@@ -311,18 +310,18 @@ export function applyPosts(db: DB, planId: string, actor: string, at: number, dr
   return done;
 }
 
-const remoteIds = (db: DB, id: number): number[] => JSON.parse(db.prepare('SELECT remote_ids FROM social_posts WHERE id = ?').get(id)!.remote_ids as string);
+const remoteIds = (db: DB, id: number): number[] => JSON.parse(db.prepare(`SELECT remote_ids FROM social_posts WHERE workspace_id = ${db.workspace} AND id = ?`).get(id)!.remote_ids as string);
 
 /** SmartPost has a change: this row now stands for the post, and the old version is retired. */
 export function finishChange(db: DB, id: number, remote: number, ids: number[]): void {
   transaction(db, () => {
     db.prepare(
-      "UPDATE social_posts SET state = 'cancelled', note = ?, remote_ids = '[]' WHERE id != ? AND EXISTS (SELECT 1 FROM json_each(remote_ids) WHERE value = ?)",
+      `UPDATE social_posts SET state = 'cancelled', note = ?, remote_ids = '[]' WHERE workspace_id = ${db.workspace} AND id != ? AND EXISTS (SELECT 1 FROM json_each(remote_ids) WHERE value = ?)`,
     ).run(msg('Replaced by a change'), id, remote);
     dropOutsideItem(db, remote);
     const post = getPost(db, id);
     const { content, media, destinations, scheduledAt } = post;
-    db.prepare('UPDATE social_posts SET remote_ids = ?, replaces = NULL, row_key = ? WHERE id = ?')
+    db.prepare(`UPDATE social_posts SET remote_ids = ?, replaces = NULL, row_key = ? WHERE workspace_id = ${db.workspace} AND id = ?`)
       // From here it is an ordinary post, so the same one still cannot be scheduled twice.
       .run(JSON.stringify(ids), rowKey(db, { content, media, destinations, scheduledAt }), id);
   });
@@ -334,18 +333,18 @@ export function unschedule(db: DB, id: number, actor: string): SocialPost {
   if ((post.state !== 'queued' && post.state !== 'held') || post.replaces) {
     throw new UserError(msg('This post can no longer be changed.'), 409);
   }
-  db.prepare("UPDATE social_posts SET state = 'draft', note = '', tries = 0, not_before = 0, references_ = '[]' WHERE id = ?").run(id);
+  db.prepare(`UPDATE social_posts SET state = 'draft', note = '', tries = 0, not_before = 0, references_ = '[]' WHERE workspace_id = ${db.workspace} AND id = ?`).run(id);
   audit(db, actor, 'social.unschedule', `id ${id}`);
   return getPost(db, id);
 }
 
 /** Removes a post here, and in SmartPost first if it is already there. */
-const isDirectPost = (db: DB, id: number) => db.prepare('SELECT source FROM social_posts WHERE id = ?').get(id)?.source === 'direct';
+const isDirectPost = (db: DB, id: number) => db.prepare(`SELECT source FROM social_posts WHERE workspace_id = ${db.workspace} AND id = ?`).get(id)?.source === 'direct';
 
 export async function cancelPost(db: DB, id: number, client: SmartPost | null, actor: string, direct?: { box: SecretBox; config: Config }): Promise<void> {
   const post = getPost(db, id);
   if (post.state === 'draft') {
-    db.prepare('DELETE FROM social_posts WHERE id = ?').run(id);
+    db.prepare(`DELETE FROM social_posts WHERE workspace_id = ${db.workspace} AND id = ?`).run(id);
     return;
   }
   if (post.state === 'uploading' || post.state === 'sending') throw new UserError(msg('It is being sent right now. Try again in a moment.'), 409);
@@ -365,7 +364,7 @@ export async function cancelPost(db: DB, id: number, client: SmartPost | null, a
       }
     }
   }
-  db.prepare("UPDATE social_posts SET state = 'cancelled', note = '' WHERE id = ?").run(id);
+  db.prepare(`UPDATE social_posts SET state = 'cancelled', note = '' WHERE workspace_id = ${db.workspace} AND id = ?`).run(id);
   audit(db, actor, 'social.cancel', `id ${id}`);
 }
 
@@ -378,23 +377,23 @@ export async function reschedule(db: DB, id: number, when: number, client: Smart
     requireLive(db);
     // Take it back from Facebook if it is held there, then it waits again for the new time.
     await withdraw(db, direct!.box, direct!.config, id);
-    db.prepare("UPDATE social_posts SET scheduled_at = ?, row_key = ?, state = 'queued', note = '', tries = 0, not_before = 0, results = '{}' WHERE id = ?").run(when, key, id);
+    db.prepare(`UPDATE social_posts SET scheduled_at = ?, row_key = ?, state = 'queued', note = '', tries = 0, not_before = 0, results = '{}' WHERE workspace_id = ${db.workspace} AND id = ?`).run(when, key, id);
   } else if (post.state === 'scheduled') {
     requireLive(db);
     const [remote, ...more] = remoteIds(db, id);
     if (!client || !remote || more.length) throw new UserError(msg('Change the time in SmartPost, or cancel and schedule again.'), 409);
-    const refs = JSON.parse(db.prepare('SELECT references_ FROM social_posts WHERE id = ?').get(id)!.references_ as string);
+    const refs = JSON.parse(db.prepare(`SELECT references_ FROM social_posts WHERE workspace_id = ${db.workspace} AND id = ?`).get(id)!.references_ as string);
     let ids: number[];
     try {
       ids = await client.replace(remote, remoteBody(draft, refs));
     } catch (error) {
       throw new UserError((error as Error).message, 409);
     }
-    db.prepare("UPDATE social_posts SET scheduled_at = ?, row_key = ?, note = '', check_at = 0, remote_ids = ? WHERE id = ?")
+    db.prepare(`UPDATE social_posts SET scheduled_at = ?, row_key = ?, note = '', check_at = 0, remote_ids = ? WHERE workspace_id = ${db.workspace} AND id = ?`)
       .run(when, key, JSON.stringify(ids), id);
   } else if (post.state === 'held' || post.state === 'queued' || post.state === 'draft') {
     if (post.state === 'held') requireLive(db);
-    db.prepare("UPDATE social_posts SET scheduled_at = ?, row_key = ?, state = ?, note = '', tries = 0, not_before = 0 WHERE id = ?")
+    db.prepare(`UPDATE social_posts SET scheduled_at = ?, row_key = ?, state = ?, note = '', tries = 0, not_before = 0 WHERE workspace_id = ${db.workspace} AND id = ?`)
       .run(when, key, post.state === 'draft' ? 'draft' : 'queued', id);
   } else throw new UserError(msg('This post can no longer be moved.'), 409);
   audit(db, actor, 'social.reschedule', `id ${id}`);
@@ -411,15 +410,15 @@ export function resolvePost(db: DB, id: number, action: 'found' | 'retry' | 'dro
   const post = getPost(db, id);
   if (post.state !== 'unknown') throw new UserError(msg('That post no longer needs a decision.'), 409);
   if (action === 'found' && post.replaces) {
-    db.prepare("UPDATE social_posts SET state = 'scheduled', note = '', check_at = 0 WHERE id = ?").run(id);
+    db.prepare(`UPDATE social_posts SET state = 'scheduled', note = '', check_at = 0 WHERE workspace_id = ${db.workspace} AND id = ?`).run(id);
     finishChange(db, id, post.replaces, [post.replaces]);
   } else if (action === 'found') {
-    db.prepare("UPDATE social_posts SET state = 'scheduled', note = ? WHERE id = ?").run(msg('Marked as in SmartPost by you. Its status is not tracked here.'), id);
+    db.prepare(`UPDATE social_posts SET state = 'scheduled', note = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(msg('Marked as in SmartPost by you. Its status is not tracked here.'), id);
   } else if (action === 'retry') {
     requireLive(db);
-    db.prepare("UPDATE social_posts SET state = 'queued', note = '', tries = 0, not_before = 0 WHERE id = ?").run(id);
+    db.prepare(`UPDATE social_posts SET state = 'queued', note = '', tries = 0, not_before = 0 WHERE workspace_id = ${db.workspace} AND id = ?`).run(id);
   } else if (action === 'drop') {
-    db.prepare("UPDATE social_posts SET state = 'cancelled', note = ? WHERE id = ?").run(msg('You chose not to resend'), id);
+    db.prepare(`UPDATE social_posts SET state = 'cancelled', note = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(msg('You chose not to resend'), id);
   } else throw new UserError(msg('Unknown choice.'));
   audit(db, actor, `social.resolve.${action}`, `id ${id}`);
 }
@@ -438,7 +437,7 @@ export function retryFailed(db: DB, id: number, actor: string, at: number): Soci
   transaction(db, () => {
     // Nothing is live for a failed account, so it starts over. A time long past would be refused as too late, so it moves to now.
     db.prepare("UPDATE social_direct SET state = 'pending', error = '', tries = 0, due_at = ?, remote_id = '', container = '' WHERE post_id = ? AND state = 'failed'").run(at, id);
-    db.prepare("UPDATE social_posts SET state = 'scheduled', note = '', scheduled_at = MAX(scheduled_at, ?) WHERE id = ?").run(at, id);
+    db.prepare(`UPDATE social_posts SET state = 'scheduled', note = '', scheduled_at = MAX(scheduled_at, ?) WHERE workspace_id = ${db.workspace} AND id = ?`).run(at, id);
   });
   settlePost(db, id);
   audit(db, actor, 'social.retry', `id ${id}`);
@@ -447,7 +446,7 @@ export function retryFailed(db: DB, id: number, actor: string, at: number): Soci
 
 export function sendThroughOwn(db: DB, id: number, actor: string, at: number): { action: 'scheduled' | 'draft'; postId: number; note: string } {
   const post = getPost(db, id);
-  const row = db.prepare('SELECT source FROM social_posts WHERE id = ?').get(id);
+  const row = db.prepare(`SELECT source FROM social_posts WHERE workspace_id = ${db.workspace} AND id = ?`).get(id);
   if (row?.source !== 'smartpost' || !['failed', 'held', 'partial'].includes(post.state)) throw new UserError(msg('Only a failed or held post that was routed through SmartPost can be sent this way.'), 409);
   if (remoteIds(db, id).length) throw new UserError(msg('This post has a number in SmartPost. Check it there first.'), 409);
   const known = accounts(db);
@@ -462,12 +461,12 @@ export function sendThroughOwn(db: DB, id: number, actor: string, at: number): {
   if (hasX && xLength > 280) {
     const note = msg('This is {length} characters long and X takes {limit}. Shorten the words, then schedule it.', { length: xLength, limit: 280 });
     const draftId = insert(db, draft, 'draft', actor);
-    db.prepare('UPDATE social_posts SET note = ? WHERE id = ?').run(note, draftId);
+    db.prepare(`UPDATE social_posts SET note = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(note, draftId);
     result = { action: 'draft', postId: draftId, note };
   } else {
     result = { action: 'scheduled', postId: scheduleCopy(db, draft, actor, at), note: '' };
   }
-  db.prepare("UPDATE social_posts SET state = 'cancelled', note = ? WHERE id = ?").run(msg('Sent through your own accounts instead'), id);
+  db.prepare(`UPDATE social_posts SET state = 'cancelled', note = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(msg('Sent through your own accounts instead'), id);
   audit(db, actor, 'social.own', `id ${id}`);
   return result;
 }

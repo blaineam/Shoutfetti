@@ -376,7 +376,7 @@ export interface LabelDefaults {
 }
 
 export function getLabelDefaults(db: DB): LabelDefaults {
-  const row = db.prepare("SELECT value FROM settings WHERE workspace_id = 1 AND key = 'labels'").get();
+  const row = db.prepare(`SELECT value FROM settings WHERE workspace_id = ${db.workspace} AND key = 'labels'`).get();
   const saved = row ? (JSON.parse(row.value as string) as Partial<LabelDefaults>) : {};
   const from = { ...emptyAddress(), ...saved.from };
   if (!from.name) from.name = getSettings(db).businessName;
@@ -391,7 +391,7 @@ export function saveLabelDefaults(db: DB, input: unknown, actor: string): LabelD
   // Checked the same way as a real job, so a bad sheet or design is never kept.
   const job = cleanJob(db, { kind: 'return', copies: 1, ...getLabelDefaults(db), ...i });
   const value: LabelDefaults = { sheet: job.sheet, paper: job.paper, theme: job.theme, message: job.message, showFrom: job.showFrom, from: job.from, ...(job.custom ? { custom: job.custom } : {}) };
-  db.prepare("INSERT INTO settings (workspace_id, key, value) VALUES (1, 'labels', ?) ON CONFLICT DO UPDATE SET value = excluded.value").run(JSON.stringify(value));
+  db.prepare(`INSERT INTO settings (workspace_id, key, value) VALUES (${db.workspace}, 'labels', ?) ON CONFLICT DO UPDATE SET value = excluded.value`).run(JSON.stringify(value));
   audit(db, actor, 'labels.settings');
   return getLabelDefaults(db);
 }

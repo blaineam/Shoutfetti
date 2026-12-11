@@ -31,12 +31,12 @@ const fromRow = (r: Row): Campaign => ({
 });
 
 export function listCampaigns(db: DB): Campaign[] {
-  return db.prepare('SELECT * FROM campaigns WHERE workspace_id = 1 AND schedule_id IS NULL ORDER BY updated_at DESC, id DESC').all()
+  return db.prepare(`SELECT * FROM campaigns WHERE workspace_id = ${db.workspace} AND schedule_id IS NULL ORDER BY updated_at DESC, id DESC`).all()
     .map((r) => fromRow(r as Row));
 }
 
 export function getCampaign(db: DB, id: number): Campaign {
-  const row = db.prepare('SELECT * FROM campaigns WHERE id = ? AND workspace_id = 1').get(id);
+  const row = db.prepare(`SELECT * FROM campaigns WHERE id = ? AND workspace_id = ${db.workspace}`).get(id);
   if (!row) throw new UserError(msg('That message no longer exists.'), 404);
   return fromRow(row as Row);
 }
@@ -85,14 +85,14 @@ export function saveCampaign(db: DB, input: Partial<Draft>, actor: string, id?: 
   let saved = id;
   if (saved) {
     getCampaign(db, saved);
-    db.prepare('UPDATE campaigns SET name = ?, parts = ?, audience = ?, flyer_id = ?, direct_number = ?, updated_at = ? WHERE id = ?').run(...values, saved);
+    db.prepare(`UPDATE campaigns SET name = ?, parts = ?, audience = ?, flyer_id = ?, direct_number = ?, updated_at = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(...values, saved);
   } else {
     saved = Number(
-      db.prepare('INSERT INTO campaigns (workspace_id, name, parts, audience, flyer_id, direct_number, updated_at, created_at, channel) VALUES (1,?,?,?,?,?,?,?,?)')
+      db.prepare(`INSERT INTO campaigns (workspace_id, name, parts, audience, flyer_id, direct_number, updated_at, created_at, channel) VALUES (${db.workspace},?,?,?,?,?,?,?,?)`)
         .run(...values, now(), draft.channel).lastInsertRowid,
     );
   }
-  db.prepare('UPDATE campaigns SET subject = ?, shorten_links = ? WHERE id = ?').run(JSON.stringify(draft.subject), shorten, saved);
+  db.prepare(`UPDATE campaigns SET subject = ?, shorten_links = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(JSON.stringify(draft.subject), shorten, saved);
   audit(db, actor, 'campaign.save', `id ${saved}`);
   return getCampaign(db, saved);
 }
@@ -102,7 +102,7 @@ export function deleteCampaign(db: DB, id: number, actor: string): void {
   if (db.prepare("SELECT 1 FROM runs WHERE campaign_id = ? AND state IN ('scheduled','sending','paused','held')").get(id)) {
     throw new UserError(msg('This message has a send that is not finished. Cancel it under History first.'), 409);
   }
-  db.prepare('DELETE FROM campaigns WHERE id = ?').run(id);
+  db.prepare(`DELETE FROM campaigns WHERE workspace_id = ${db.workspace} AND id = ?`).run(id);
   audit(db, actor, 'campaign.delete', `id ${id}`);
 }
 
@@ -118,7 +118,7 @@ export function textBlocker(db: DB, c: Contact): string {
   if (c.smsStatus === 'opted_out' || isSuppressed(db, 'sms', c.phone)) return msg('Opted out');
   if (c.smsStatus === 'undeliverable') return msg('Number is undeliverable');
   if (c.smsStatus !== 'opted_in') return msg('Has not opted in to texts');
-  if (db.prepare("SELECT 1 FROM contacts WHERE id = ? AND sms_hold != ''").get(c.id)) {
+  if (db.prepare(`SELECT 1 FROM contacts WHERE workspace_id = ${db.workspace} AND id = ? AND sms_hold != ''`).get(c.id)) {
     return msg('On hold: their message may be asking you to stop');
   }
   return '';
@@ -280,7 +280,7 @@ export function listRuns(db: DB) {
               (SELECT count(*) FROM email_outbox WHERE run_id = r.id AND status IN ('failed','undelivered','bounced'))) AS failed,
             ((SELECT count(*) FROM outbox WHERE run_id = r.id AND status = 'unknown') +
               (SELECT count(*) FROM email_outbox WHERE run_id = r.id AND status = 'unknown')) AS unknown
-       FROM runs r JOIN campaigns c ON c.id = r.campaign_id ORDER BY r.id DESC LIMIT 100`,
+       FROM runs r JOIN campaigns c ON c.id = r.campaign_id WHERE c.workspace_id = ${db.workspace} ORDER BY r.id DESC LIMIT 100`,
   ).all();
 }
 
@@ -288,6 +288,6 @@ export function runMessages(db: DB, runId: number) {
   return db.prepare(
     `SELECT m.contact_id AS contactId, trim(coalesce(nullif(c.preferred_name,''), c.first_name) || ' ' || c.last_name) AS name,
             m.body, m.segments, m.status, m.reason
-       FROM messages m JOIN contacts c ON c.id = m.contact_id WHERE m.run_id = ? ORDER BY m.id`,
+       FROM messages m JOIN contacts c ON c.id = m.contact_id WHERE c.workspace_id = ${db.workspace} AND m.run_id = ? ORDER BY m.id`,
   ).all(runId);
 }

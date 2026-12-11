@@ -137,7 +137,7 @@ export async function testSend(db: DB, campaignId: number, contactId: number | n
   if (!recipient) throw new UserError(msg('Choose which contact to test as.'));
   let attachments: string[] = [];
   if (campaign.flyerId) {
-    const flyer = db.prepare('SELECT doc FROM flyers WHERE id = ?').get(campaign.flyerId)!;
+    const flyer = db.prepare(`SELECT doc FROM flyers WHERE workspace_id = ${db.workspace} AND id = ?`).get(campaign.flyerId)!;
     const doc = JSON.parse(flyer.doc as string);
     const prepared = prepareFlyer(db, doc, valuesOf(db, getContact(db, recipient.contactId)));
     if (prepared.problems.length) throw new UserError(msg('The flyer is not ready: {join}', { join: prepared.problems.map((p) => p.message).join('; ') }));
@@ -156,6 +156,6 @@ export async function testSend(db: DB, campaignId: number, contactId: number | n
 export const liveRunMessages = (db: DB, runId: number) =>
   db.prepare(
     `SELECT o.id, o.contact_id AS contactId, trim(coalesce(nullif(c.preferred_name,''), c.first_name) || ' ' || c.last_name) AS name,
-            o.body, o.status, o.reason FROM outbox o LEFT JOIN contacts c ON c.id = o.contact_id
+            o.body, o.status, o.reason FROM outbox o LEFT JOIN contacts c ON c.id = o.contact_id AND c.workspace_id = ${db.workspace}
       WHERE o.run_id = ? ORDER BY o.id`,
   ).all(runId);

@@ -15,14 +15,48 @@ export interface Statement {
  * write-ahead log and its journal are encrypted as a whole and queries and search work as they always did. Without a key it is a plain
  * database, which is only how an install that has not been protected yet runs.
  */
+/**
+ * What a workspace is allowed to use, decided by whoever opens its database (never by the workspace's own data or requests).
+ * Self-hosted installs allow everything. A managed workspace starts with texting off: see docs/MANAGED-TEXTING-POLICY.md.
+ */
+export interface Policy {
+  texting: boolean;
+}
+export const SELF_MANAGED_POLICY: Policy = Object.freeze({ texting: true });
+
 export class DB {
   readonly #raw: Database.Database;
-  constructor(path: string, key: Buffer | null = null, readonly = false) {
-    this.#raw = new Database(path, { readonly });
-    if (key) {
-      this.#raw.pragma("cipher = 'chacha20'");
-      this.#raw.pragma(`key = "x'${key.toString('hex')}'"`);
+  /**
+   * The workspace every query made through this handle belongs to. Self-hosted installs always have workspace 1. A handle for another
+   * workspace comes from `forWorkspace`, so the workspace travels with the connection into every function instead of being a global.
+   */
+  readonly workspace: number;
+  readonly policy: Policy;
+  readonly #owner: boolean;
+  constructor(path: string, key: Buffer | null = null, readonly = false, shared?: { raw: Database.Database; workspace: number; policy: Policy }) {
+    this.policy = shared?.policy ?? SELF_MANAGED_POLICY;
+    if (shared) {
+      this.#raw = shared.raw;
+      this.workspace = shared.workspace;
+      this.#owner = false;
+    } else {
+      this.#raw = new Database(path, { readonly });
+      this.workspace = 1;
+      this.#owner = true;
+      if (key) {
+        this.#raw.pragma("cipher = 'chacha20'");
+        this.#raw.pragma(`key = "x'${key.toString('hex')}'"`);
+      }
     }
+  }
+  /** The same connection, seen as another workspace. Closing the view leaves the connection open. */
+  forWorkspace(id: number, policy: Policy = this.policy): DB {
+    if (!Number.isSafeInteger(id) || id < 1) throw new Error('A workspace id is a positive whole number.');
+    return new DB('', null, false, { raw: this.#raw, workspace: id, policy: Object.freeze({ ...policy }) });
+  }
+  /** The same connection and workspace under a stricter or looser policy. Only the code that opens a workspace should call this. */
+  withPolicy(policy: Policy): DB {
+    return this.forWorkspace(this.workspace, policy);
   }
   /** Fails here, rather than later in some query, when the key is wrong or the file is not a database. */
   check(): void {
@@ -42,7 +76,7 @@ export class DB {
     };
   }
   close(): void {
-    this.#raw.close();
+    if (this.#owner) this.#raw.close();
   }
   get open(): boolean {
     return this.#raw.open;
@@ -472,6 +506,16 @@ function migrate(db: DB, upTo: number): void {
       db.exec(`PRAGMA user_version = ${i + 1}`);
     });
   }
+}
+
+/**
+ * Makes sure a workspace row exists and returns a handle for it. The managed edition gives every workspace its own database file, where this is
+ * the only workspace; a shared file (tests, or a future pooled mode) can hold several, and the handle keeps each one to its own rows.
+ */
+export function createWorkspace(db: DB, id: number, name: string, policy: Policy = db.policy): DB {
+  const handle = db.forWorkspace(id, policy);
+  db.prepare('INSERT OR IGNORE INTO workspaces (id, name) VALUES (?, ?)').run(id, name.slice(0, 80));
+  return handle;
 }
 
 export function transaction<T>(db: DB, work: () => T): T {

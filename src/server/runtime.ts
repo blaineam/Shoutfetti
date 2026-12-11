@@ -267,7 +267,7 @@ export class Runtime {
   /** Keeps the time the next post is due beside the keys, so a locked app can say something is waiting. Only a time, nothing else. */
   #rememberDue(db: DB): void {
     if (this.state !== 'unlocked') return;
-    const row = db.prepare("SELECT min(scheduled_at) AS t FROM social_posts WHERE state IN ('queued','scheduled')").get();
+    const row = db.prepare(`SELECT min(scheduled_at) AS t FROM social_posts WHERE workspace_id = ${db.workspace} AND state IN ('queued','scheduled')`).get();
     const run = db.prepare("SELECT min(next_at) AS t FROM runs WHERE state IN ('scheduled','sending','paused') AND next_at > 0").get();
     const times = [row?.t, run?.t].filter((t) => typeof t === 'number' && t > 0) as number[];
     this.vault.update({ nextDue: times.length ? Math.min(...times) : null });

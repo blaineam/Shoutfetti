@@ -1,13 +1,13 @@
 // What happens when someone unsubscribes, an address bounces or someone reports spam.
 import type { EmailNotice } from '../../shared/email.ts';
-import { displayName, getContact, optOut, suppress, WORKSPACE } from '../contacts.ts';
+import { displayName, getContact, optOut, suppress } from '../contacts.ts';
 import { audit, type DB, transaction } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import { read, write } from './settings.ts';
 import { msg } from '../../shared/i18n/core.ts';
 
 const contactsWith = (db: DB, address: string): number[] =>
-  db.prepare('SELECT id FROM contacts WHERE workspace_id = ? AND email = ?').all(WORKSPACE, address).map((r) => Number(r.id));
+  db.prepare('SELECT id FROM contacts WHERE workspace_id = ? AND email = ?').all(db.workspace, address).map((r) => Number(r.id));
 
 export function notice(db: DB, address: string, kind: EmailNotice['kind'], detail: string, at: number): void {
   db.prepare('INSERT INTO email_notices (address, contact_id, kind, detail, at) VALUES (?, ?, ?, ?, ?)')
@@ -20,7 +20,7 @@ export const firstTime = (db: DB, key: string, at: number): boolean =>
 
 /** Call inside a transaction, or use unsubscribeNow. */
 export function unsubscribe(db: DB, address: string, how: string, at: number, kind: 'unsubscribed' | 'complaint' = 'unsubscribed'): void {
-  const already = Boolean(db.prepare("SELECT 1 FROM suppressions WHERE channel = 'email' AND address = ?").get(address));
+  const already = Boolean(db.prepare(`SELECT 1 FROM suppressions WHERE workspace_id = ${db.workspace} AND channel = 'email' AND address = ?`).get(address));
   const when = new Date(at).toISOString();
   suppress(db, 'email', address, when);
   for (const id of contactsWith(db, address)) optOut(db, id, 'email', how, 'customer', '', when);
@@ -46,7 +46,7 @@ export function bounce(db: DB, address: string, permanent: boolean, detail: stri
   const known = db.prepare('SELECT 1 FROM email_bounces WHERE address = ?').get(address);
   db.prepare('INSERT OR REPLACE INTO email_bounces (address, detail, at) VALUES (?, ?, ?)').run(address, detail.slice(0, 300), at);
   db.prepare("UPDATE contacts SET email_status = 'undeliverable' WHERE workspace_id = ? AND email = ? AND email_status IN ('opted_in','pending','unknown')")
-    .run(WORKSPACE, address);
+    .run(db.workspace, address);
   db.prepare("UPDATE email_outbox SET status = 'bounced', reason = ? WHERE to_email = ? AND status = 'sent' AND attempted_at > ?")
     .run(detail.slice(0, 300), address, at - 14 * 24 * 3600 * 1000);
   db.prepare("UPDATE email_outbox SET status = 'cancelled', reason = 'That address bounces' WHERE to_email = ? AND status = 'queued'").run(address);
@@ -105,7 +105,7 @@ export function checkRun(db: DB, runId: number): void {
 
 export function listNotices(db: DB): EmailNotice[] {
   return db.prepare(
-    `SELECT n.*, coalesce(c.email_hold, '') AS hold FROM email_notices n LEFT JOIN contacts c ON c.id = n.contact_id
+    `SELECT n.*, coalesce(c.email_hold, '') AS hold FROM email_notices n LEFT JOIN contacts c ON c.id = n.contact_id AND c.workspace_id = ${db.workspace}
       ORDER BY n.at DESC, n.id DESC LIMIT 200`,
   ).all().map((r) => ({
     id: Number(r.id), address: r.address as string, contactId: (r.contact_id as number | null) ?? null,
@@ -119,7 +119,7 @@ export function reviewEmailHold(db: DB, contactId: number, decision: 'opt_out' |
   getContact(db, contactId);
   transaction(db, () => {
     if (decision === 'opt_out') optOut(db, contactId, 'email', msg('asked in an email reply'), actor);
-    db.prepare("UPDATE contacts SET email_hold = '' WHERE id = ?").run(contactId);
+    db.prepare(`UPDATE contacts SET email_hold = '' WHERE workspace_id = ${db.workspace} AND id = ?`).run(contactId);
   });
   audit(db, actor, `email.hold.${decision}`, msg('contact {contactId}', { contactId: contactId }));
 }

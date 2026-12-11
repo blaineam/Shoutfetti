@@ -34,6 +34,10 @@ export function phoneRoutes(ctx: TextingContext): Hono {
     }
   };
 
+  app.use('/hooks/phone/*', async (c, next) => {
+    if (!ctx.db.policy.texting) return c.text('Not found', 404);
+    await next();
+  });
   app.post('/hooks/phone/next', small, async (c) => {
     if (limited()) return c.text('Slow down', 429);
     if (!validKey(ctx.db, keyOf(c.req.header('authorization')))) return unauthorized(c);

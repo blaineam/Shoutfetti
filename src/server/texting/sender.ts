@@ -57,7 +57,8 @@ export interface IncomingText {
   workerReplied?: 'stop' | 'help';
 }
 
-export const isLive = (db: DB) => read(db, 'live', false);
+/** Real texting is on. Never true for a workspace whose policy keeps texting off, whatever its data says. */
+export const isLive = (db: DB) => db.policy.texting && read(db, 'live', false);
 
 /** The Twilio account, whichever carrier is in use. Only for setting up Twilio. */
 export function twilioClient(ctx: TextingContext): Twilio | null {
@@ -104,7 +105,7 @@ export function checkRunHealth(db: DB, runId: number): void {
   }
   const counts = db.prepare(
     `SELECT count(*) AS sent,
-       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM suppressions s WHERE s.channel = 'sms' AND s.address = o.to_phone)) AS left_list
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM suppressions s WHERE s.workspace_id = ${db.workspace} AND s.channel = 'sms' AND s.address = o.to_phone)) AS left_list
      FROM outbox o WHERE run_id = ? AND status IN ('sent','delivered','undelivered')`,
   ).get(runId)!;
   const limit = Math.max(3, Math.ceil(Number(counts.sent) * 0.05));
@@ -132,7 +133,7 @@ export function applyDelivery(db: DB, sid: string, status: string, errorCode: nu
   }
   if (errorCode === 21610) recordCarrierBlock(db, row.to_phone as string);
   if (errorCode === 30006 && row.contact_id) {
-    db.prepare("UPDATE contacts SET sms_status = 'undeliverable' WHERE id = ? AND sms_status = 'opted_in' AND phone = ?")
+    db.prepare(`UPDATE contacts SET sms_status = 'undeliverable' WHERE workspace_id = ${db.workspace} AND id = ? AND sms_status = 'opted_in' AND phone = ?`)
       .run(row.contact_id as number, row.to_phone as string);
   }
   if (next && row.run_id) checkRunHealth(db, Number(row.run_id));
@@ -141,7 +142,7 @@ export function applyDelivery(db: DB, sid: string, status: string, errorCode: nu
 export function recordCarrierBlock(db: DB, phone: string): void {
   transaction(db, () => {
     suppress(db, 'sms', phone);
-    for (const c of db.prepare('SELECT id FROM contacts WHERE phone = ?').all(phone)) {
+    for (const c of db.prepare(`SELECT id FROM contacts WHERE workspace_id = ${db.workspace} AND phone = ?`).all(phone)) {
       optOut(db, Number(c.id), 'sms', msg('Twilio reports they opted out (21610)'), 'twilio');
     }
   });
@@ -158,7 +159,7 @@ export function blocker(db: DB, row: Row, now: number): string {
     if (c.phone !== row.to_phone) return msg('Their phone number changed');
     if (suppressed || c.smsStatus === 'opted_out') return msg('Opted out');
     if (c.smsStatus !== 'opted_in') return msg('No longer opted in to texts');
-    if (db.prepare("SELECT 1 FROM contacts WHERE id = ? AND sms_hold != ''").get(c.id)) {
+    if (db.prepare(`SELECT 1 FROM contacts WHERE workspace_id = ${db.workspace} AND id = ? AND sms_hold != ''`).get(c.id)) {
       return msg('On hold: their message may be asking you to stop');
     }
     return '';
@@ -167,7 +168,7 @@ export function blocker(db: DB, row: Row, now: number): string {
   if (row.kind === 'stop_reply') return '';
   if (row.kind === 'confirm') {
     // Someone rejoining is still on the stop list until their YES. A STOP after this was queued wins.
-    const since = db.prepare("SELECT at FROM suppressions WHERE channel = 'sms' AND address = ?").get(row.to_phone);
+    const since = db.prepare(`SELECT at FROM suppressions WHERE workspace_id = ${db.workspace} AND channel = 'sms' AND address = ?`).get(row.to_phone);
     return since && Date.parse(since.at as string) >= Number(row.queued_at) ? msg('Opted out') : '';
   }
   return suppressed ? msg('That number has opted out') : '';

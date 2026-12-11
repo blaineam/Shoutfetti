@@ -108,7 +108,7 @@ export async function addSocialMedia(
 
 export function deleteSocialMedia(db: DB, dataDir: string, id: number, actor: string): void {
   const media = getSocialMedia(db, id);
-  const used = db.prepare(`SELECT media FROM social_posts WHERE state NOT IN ${FINISHED}`).all()
+  const used = db.prepare(`SELECT media FROM social_posts WHERE workspace_id = ${db.workspace} AND state NOT IN ${FINISHED}`).all()
     .some((p) => (JSON.parse(p.media as string) as number[]).includes(id));
   if (used) throw new UserError(msg('A post that is not finished uses this file.'), 409);
   db.prepare('DELETE FROM social_media WHERE id = ?').run(id);

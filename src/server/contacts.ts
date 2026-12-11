@@ -4,7 +4,6 @@ import { normalizeEmail, normalizePhone, parseBirthday, UserError } from './norm
 import { getSettings } from './settings.ts';
 import { isLanguage, msg } from '../shared/i18n/core.ts';
 
-export const WORKSPACE = 1;
 
 /** How each stored detail is named when a message has to mention it. */
 export const FIELD_NAMES: Record<string, string> = {
@@ -51,12 +50,12 @@ function fromRow(row: Row): Contact {
 export function listContacts(db: DB): Contact[] {
   return db
     .prepare('SELECT * FROM contacts WHERE workspace_id = ? ORDER BY lower(last_name), lower(first_name), id')
-    .all(WORKSPACE)
+    .all(db.workspace)
     .map((r) => fromRow(r as Row));
 }
 
 export function getContact(db: DB, id: number): Contact {
-  const row = db.prepare('SELECT * FROM contacts WHERE id = ? AND workspace_id = ?').get(id, WORKSPACE);
+  const row = db.prepare('SELECT * FROM contacts WHERE id = ? AND workspace_id = ?').get(id, db.workspace);
   if (!row) throw new UserError(msg('That contact no longer exists.'), 404);
   return fromRow(row as Row);
 }
@@ -114,25 +113,25 @@ export function addTags(db: DB, id: number, tags: string[]): void {
   const c = getContact(db, id);
   const merged = cleanTags([...c.tags, ...tags]);
   if (merged.length !== c.tags.length) {
-    db.prepare('UPDATE contacts SET tags = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(merged), now(), id);
+    db.prepare(`UPDATE contacts SET tags = ?, updated_at = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(JSON.stringify(merged), now(), id);
   }
 }
 
 export function isSuppressed(db: DB, channel: Channel, address: string): boolean {
   return Boolean(
     db.prepare('SELECT 1 FROM suppressions WHERE workspace_id = ? AND channel = ? AND address = ?')
-      .get(WORKSPACE, channel, address),
+      .get(db.workspace, channel, address),
   );
 }
 
 export function suppress(db: DB, channel: Channel, address: string, at = now()): void {
   db.prepare(
     'INSERT INTO suppressions (workspace_id, channel, address, at) VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET at = excluded.at',
-  ).run(WORKSPACE, channel, address, at);
+  ).run(db.workspace, channel, address, at);
 }
 
 function recordConsent(db: DB, id: number, e: Omit<ConsentEvent, 'at'>): void {
-  db.prepare(`UPDATE contacts SET ${e.channel === 'sms' ? 'sms_status' : 'email_status'} = ?, updated_at = ? WHERE id = ?`)
+  db.prepare(`UPDATE contacts SET ${e.channel === 'sms' ? 'sms_status' : 'email_status'} = ?, updated_at = ? WHERE workspace_id = ${db.workspace} AND id = ?`)
     .run(e.status, now(), id);
   db.prepare(
     'INSERT INTO consent_events (contact_id, channel, status, address, source, wording, evidence, actor, at) VALUES (?,?,?,?,?,?,?,?,?)',
@@ -159,7 +158,7 @@ const COLUMNS = [...Object.values(TEXT_COLUMNS), 'phone', 'email', 'birth_month'
 function assertPhoneFree(db: DB, phone: string, exceptId = 0): void {
   if (!phone) return;
   const other = db.prepare('SELECT id FROM contacts WHERE workspace_id = ? AND phone = ? AND id != ?')
-    .get(WORKSPACE, phone, exceptId);
+    .get(db.workspace, phone, exceptId);
   if (other) throw new UserError(msg('Another contact already has that phone number.'), 409);
 }
 
@@ -170,7 +169,7 @@ export function insertContact(db: DB, fields: ContactFields, actor: string): num
   const result = db.prepare(
     `INSERT INTO contacts (workspace_id, ${COLUMNS.join(', ')}, created_at, updated_at)
      VALUES (?, ${COLUMNS.map(() => '?').join(', ')}, ?, ?)`,
-  ).run(WORKSPACE, ...columnValues(fields), at, at);
+  ).run(db.workspace, ...columnValues(fields), at, at);
   const id = Number(result.lastInsertRowid);
   for (const channel of ['sms', 'email'] as const) {
     const address = channel === 'sms' ? fields.phone : fields.email;
@@ -185,7 +184,7 @@ export function insertContact(db: DB, fields: ContactFields, actor: string): num
 export function updateContact(db: DB, id: number, fields: ContactFields, actor: string): void {
   const before = getContact(db, id);
   assertPhoneFree(db, fields.phone, id);
-  db.prepare(`UPDATE contacts SET ${COLUMNS.map((c) => `${c} = ?`).join(', ')}, updated_at = ? WHERE id = ?`)
+  db.prepare(`UPDATE contacts SET ${COLUMNS.map((c) => `${c} = ?`).join(', ')}, updated_at = ? WHERE workspace_id = ${db.workspace} AND id = ?`)
     .run(...columnValues(fields), now(), id);
   // Consent belongs to an address, so a new address starts over.
   for (const channel of ['sms', 'email'] as const) {
@@ -217,7 +216,7 @@ export function removeContact(db: DB, id: number): void {
   const c = getContact(db, id);
   if (c.smsStatus === 'opted_out' && c.phone) suppress(db, 'sms', c.phone);
   if (c.emailStatus === 'opted_out' && c.email) suppress(db, 'email', c.email);
-  db.prepare('DELETE FROM contacts WHERE id = ?').run(id);
+  db.prepare(`DELETE FROM contacts WHERE workspace_id = ${db.workspace} AND id = ?`).run(id);
   // Some texting records are filed by number only, such as messages from before they were a contact.
   if (c.phone) {
     db.prepare('DELETE FROM inbox WHERE from_phone = ?').run(c.phone);
@@ -225,7 +224,7 @@ export function removeContact(db: DB, id: number): void {
     db.prepare('DELETE FROM signups WHERE phone = ?').run(c.phone);
     db.prepare('DELETE FROM signup_attempts WHERE phone = ?').run(c.phone);
   }
-  if (c.email && !db.prepare('SELECT 1 FROM contacts WHERE email = ?').get(c.email)) {
+  if (c.email && !db.prepare(`SELECT 1 FROM contacts WHERE workspace_id = ${db.workspace} AND email = ?`).get(c.email)) {
     for (const table of ['email_outbox WHERE to_email', 'email_signups WHERE email', 'email_signup_attempts WHERE email', 'email_notices WHERE address']) {
       db.prepare(`DELETE FROM ${table} = ?`).run(c.email);
     }
@@ -245,7 +244,7 @@ export function optOut(db: DB, id: number, channel: Channel, source: string, act
   // Someone sharing this address is opted out too.
   const sharing = address
     ? db.prepare(`SELECT id FROM contacts WHERE workspace_id = ? AND ${channel === 'sms' ? 'phone' : 'email'} = ?`)
-        .all(WORKSPACE, address).map((r) => Number(r.id))
+        .all(db.workspace, address).map((r) => Number(r.id))
     : [id];
   for (const each of sharing) {
     const current = getContact(db, each);
@@ -288,7 +287,7 @@ export function setConsent(
       throw new UserError(msg('Record how they agreed, the wording they saw, and your proof.'));
     }
     db.prepare('DELETE FROM suppressions WHERE workspace_id = ? AND channel = ? AND address = ?')
-      .run(WORKSPACE, 'email', c.email);
+      .run(db.workspace, 'email', c.email);
     recordConsent(db, id, { channel, status: 'opted_in', address: c.email, source, wording, evidence, actor });
   });
   audit(db, actor, `consent.${channel}.${status}`, `id ${id}`);
@@ -301,8 +300,8 @@ export function setConsent(
  */
 export function confirmTextOptIn(db: DB, id: number, source: string, wording: string, evidence: string): void {
   const c = getContact(db, id);
-  db.prepare("DELETE FROM suppressions WHERE workspace_id = ? AND channel = 'sms' AND address = ?").run(WORKSPACE, c.phone);
-  db.prepare("UPDATE contacts SET sms_hold = '' WHERE id = ?").run(id);
+  db.prepare("DELETE FROM suppressions WHERE workspace_id = ? AND channel = 'sms' AND address = ?").run(db.workspace, c.phone);
+  db.prepare(`UPDATE contacts SET sms_hold = '' WHERE workspace_id = ${db.workspace} AND id = ?`).run(id);
   recordConsent(db, id, { channel: 'sms', status: 'opted_in', address: c.phone, source, wording, evidence, actor: 'customer' });
 }
 
@@ -312,10 +311,10 @@ export function confirmTextOptIn(db: DB, id: number, source: string, wording: st
  */
 export function confirmEmailOptIn(db: DB, id: number, source: string, wording: string, evidence: string): void {
   const c = getContact(db, id);
-  db.prepare("DELETE FROM suppressions WHERE workspace_id = ? AND channel = 'email' AND address = ?").run(WORKSPACE, c.email);
+  db.prepare("DELETE FROM suppressions WHERE workspace_id = ? AND channel = 'email' AND address = ?").run(db.workspace, c.email);
   // They just read mail at this address, so an old bounce no longer holds.
   db.prepare('DELETE FROM email_bounces WHERE address = ?').run(c.email);
-  db.prepare("UPDATE contacts SET email_hold = '' WHERE id = ?").run(id);
+  db.prepare(`UPDATE contacts SET email_hold = '' WHERE workspace_id = ${db.workspace} AND id = ?`).run(id);
   recordConsent(db, id, { channel: 'email', status: 'opted_in', address: c.email, source, wording, evidence, actor: 'customer' });
 }
 

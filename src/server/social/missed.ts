@@ -1,7 +1,6 @@
 // Posts whose time went by without Shoutfetti sending them: found, moved to the next open time, and the owner told.
 import { msg } from '../../shared/i18n/core.ts';
 import type { MissedPost, SocialDraft } from '../../shared/social.ts';
-import { WORKSPACE } from '../contacts.ts';
 import { audit, type DB } from '../db.ts';
 import { emailSettings, serverLogin } from '../email/settings.ts';
 import { sendMail, type Outgoing } from '../email/transport.ts';
@@ -28,7 +27,7 @@ const IDS = `SELECT p.id FROM social_posts p WHERE p.workspace_id = ? AND p.sour
 export function nextSlot(db: DB, postId: number, at: number): number {
   const post = getPost(db, postId);
   const mine = new Set(post.destinations.map((d) => d.accountId));
-  const busy = db.prepare("SELECT scheduled_at, destinations FROM social_posts WHERE id != ? AND workspace_id = ? AND state IN ('queued','scheduled','held')").all(postId, WORKSPACE)
+  const busy = db.prepare("SELECT scheduled_at, destinations FROM social_posts WHERE id != ? AND workspace_id = ? AND state IN ('queued','scheduled','held')").all(postId, db.workspace)
     .filter((r) => (JSON.parse(r.destinations as string) as Array<{ accountId: number }>).some((d) => mine.has(d.accountId)))
     .map((r) => Number(r.scheduled_at));
   const draft = (scheduledAt: number): SocialDraft => ({ content: post.content, media: post.media, destinations: post.destinations, scheduledAt });
@@ -42,7 +41,7 @@ export function nextSlot(db: DB, postId: number, at: number): number {
 }
 
 export function missedPosts(db: DB, at: number): MissedPost[] {
-  return db.prepare(IDS).all(WORKSPACE).flatMap((r): MissedPost[] => {
+  return db.prepare(IDS).all(db.workspace).flatMap((r): MissedPost[] => {
     const post = getPost(db, Number(r.id));
     const reason = post.state === 'held' ? post.note
       : String(db.prepare("SELECT error FROM social_direct WHERE post_id = ? AND state = 'failed' AND error LIKE ? LIMIT 1").get(post.id, MISSED_LIKE)?.error ?? '');
@@ -56,12 +55,12 @@ export function missedPosts(db: DB, at: number): MissedPost[] {
 
 /** Moves one missed post to the next open time. Accounts that already published stay as they are. */
 export function rescheduleMissed(db: DB, id: number, actor: string, at: number): MissedPost[] {
-  if (!db.prepare(IDS).all(WORKSPACE).some((r) => Number(r.id) === id)) throw new UserError(msg('This post was not missed, or has already been moved.'), 409);
+  if (!db.prepare(IDS).all(db.workspace).some((r) => Number(r.id) === id)) throw new UserError(msg('This post was not missed, or has already been moved.'), 409);
   const post = getPost(db, id);
   const slot = nextSlot(db, id, at);
   const key = rowKey(db, { content: post.content, media: post.media, destinations: post.destinations, scheduledAt: slot });
   if (post.state === 'held') {
-    db.prepare("UPDATE social_posts SET scheduled_at = ?, row_key = ?, state = 'queued', note = '', tries = 0, not_before = 0 WHERE id = ?").run(slot, key, id);
+    db.prepare(`UPDATE social_posts SET scheduled_at = ?, row_key = ?, state = 'queued', note = '', tries = 0, not_before = 0 WHERE workspace_id = ${db.workspace} AND id = ?`).run(slot, key, id);
   } else {
     const known = accounts(db);
     for (const d of post.destinations) {
@@ -70,7 +69,7 @@ export function rescheduleMissed(db: DB, id: number, actor: string, at: number):
       db.prepare("UPDATE social_direct SET state = 'pending', error = '', tries = 0, container = '', due_at = ? WHERE post_id = ? AND account_id = ?")
         .run(dueFor(known.find((a) => a.id === d.accountId)?.platform ?? '', d, slot, at), id, d.accountId);
     }
-    db.prepare("UPDATE social_posts SET scheduled_at = ?, row_key = ?, state = 'scheduled', note = '' WHERE id = ?").run(slot, key, id);
+    db.prepare(`UPDATE social_posts SET scheduled_at = ?, row_key = ?, state = 'scheduled', note = '' WHERE workspace_id = ${db.workspace} AND id = ?`).run(slot, key, id);
     settlePost(db, id);
   }
   audit(db, actor, 'social.missed.reschedule', `id ${id}`);
@@ -79,7 +78,7 @@ export function rescheduleMissed(db: DB, id: number, actor: string, at: number):
 
 export function rescheduleAllMissed(db: DB, actor: string, at: number): number {
   let moved = 0;
-  for (const r of db.prepare(IDS).all(WORKSPACE)) {
+  for (const r of db.prepare(IDS).all(db.workspace)) {
     try {
       rescheduleMissed(db, Number(r.id), actor, at);
       moved++;

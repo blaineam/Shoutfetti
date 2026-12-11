@@ -117,15 +117,15 @@ export function disconnectHaven(db: DB, actor: string): void {
     const mine = all.filter((r) => ids.has(Number(r.account_id)) && r.state === 'pending');
     if (mine.length === all.length) {
       db.prepare('DELETE FROM social_direct WHERE post_id = ?').run(post);
-      db.prepare("UPDATE social_posts SET state = 'held', note = ? WHERE id = ?").run(msg('Haven was disconnected.'), post);
+      db.prepare(`UPDATE social_posts SET state = 'held', note = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(msg('Haven was disconnected.'), post);
     } else {
       db.prepare("UPDATE social_direct SET state = 'failed', error = ? WHERE post_id = ? AND state = 'pending' AND account_id IN (" + mine.map(() => '?').join(',') + ')')
         .run(msg('Haven was disconnected.'), post, ...mine.map((r) => Number(r.account_id)));
     }
   }
-  for (const post of db.prepare("SELECT id, destinations FROM social_posts WHERE source = 'direct' AND state IN ('queued','uploading')").all()) {
+  for (const post of db.prepare(`SELECT id, destinations FROM social_posts WHERE workspace_id = ${db.workspace} AND source = 'direct' AND state IN ('queued','uploading')`).all()) {
     if ((JSON.parse(String(post.destinations)) as Array<{ accountId: number }>).some((d) => ids.has(d.accountId))) {
-      db.prepare("UPDATE social_posts SET state = 'held', note = ? WHERE id = ?").run(msg('Haven was disconnected.'), post.id as number);
+      db.prepare(`UPDATE social_posts SET state = 'held', note = ? WHERE workspace_id = ${db.workspace} AND id = ?`).run(msg('Haven was disconnected.'), post.id as number);
     }
   }
   audit(db, actor, 'social.haven.disconnect');
