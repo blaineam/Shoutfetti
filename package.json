@@ -15,6 +15,7 @@
     "build": "vite build",
     "edge": "node --disable-warning=ExperimentalWarning scripts/edge.ts",
     "phone-runner": "node --disable-warning=ExperimentalWarning scripts/phone-runner.ts",
+    "migrate": "node --disable-warning=ExperimentalWarning scripts/migrate-to-cloud.ts",
     "setup": "node --disable-warning=ExperimentalWarning scripts/setup.ts",
     "start": "node --disable-warning=ExperimentalWarning scripts/service.ts start",
     "stop": "node --disable-warning=ExperimentalWarning scripts/service.ts stop",

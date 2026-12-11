@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Move to a cloud server with one command (no change for installs that do not use it)
+- **`npm run migrate`** moves a running, encrypted Shoutfetti (for example on a NAS) to a small cloud server: it makes a Hetzner server (or uses any Debian or Ubuntu server over ssh), installs Docker with only ssh open, sends the current image, copies the **encrypted data folder byte for byte** (it never needs the passphrase), checks every file by sha256 on the server, starts the app behind `cloudflared`, and verifies `/healthz`, that it is locked and that the lock page is served. Then it prints exactly what is left: the Cloudflare route, unlocking, and a new passkey by recovery code if the address changed.
+- Safe by construction: `--dry-run` changes nothing and needs no network; the old copy is only read (`docker cp`), never stopped, changed or deleted by the script, so it is the rollback; a rerun cannot overwrite data already on the server; secrets come from the environment or a hidden prompt, never from options, files or a command line.
+- Docs: [Moving Shoutfetti to the cloud](docs/CLOUD-MIGRATION.md) compares Hetzner, other VPSes and Fly.io with honest costs and limits, and documents the rollback. Not yet run against a real provider.
+
 ### Managed edition foundation (no change for self-hosted installs)
 - **The workspace is now a value on the database handle, not a global.** `WORKSPACE = 1` and every `workspace_id = 1` are gone; about 130 queries on the eight workspace tables that did not name `workspace_id` (they relied on there being one workspace) now do. A self-hosted install always has workspace 1 and behaves as before.
 - **Tests that keep it that way.** `test/workspace-guard.test.ts` reads the schema and every SQL string in `src/server` and fails on a query that omits `workspace_id` or hard-codes a workspace. `test/workspace-isolation.test.ts` puts two workspaces in one database and proves, table by table, that one cannot read, change or delete the other's rows.

@@ -120,6 +120,8 @@ send. Then:
    credentials file and `config.yml`.
 6. Turn texting back on only after you have checked Twilio for recent STOP replies.
 
+To move a NAS or home install to a small cloud server in one command, see [Moving to the cloud](CLOUD-MIGRATION.md).
+
 The same steps move an install into Docker, for example on a NAS: the repository's `compose.yaml`
 runs the app and a tunnel connector, with the data folder as a volume.
 
