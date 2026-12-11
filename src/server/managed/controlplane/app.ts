@@ -43,6 +43,10 @@ export function createControlPlane(cp: ControlPlane) {
   });
   app.use('*', async (c, next) => {
     await next();
+    if (c.res.status >= 500) console.error(`CONTROL PLANE: ${c.res.status} for ${c.req.method} ${new URL(c.req.url).pathname}`);
+  });
+  app.use('*', async (c, next) => {
+    await next();
     c.header('X-Content-Type-Options', 'nosniff');
     if (secure) c.header('Strict-Transport-Security', 'max-age=31536000');
   });
@@ -188,7 +192,7 @@ export function createControlPlane(cp: ControlPlane) {
       running = await cp.pool.ensure(workspace.id, workspace.name);
     } catch (error) {
       if (error instanceof PoolFull) return c.json({ error: translate(catalog('ui', language(c)), msg('The service is busy. Try again in a moment.')) }, 503, { 'Retry-After': '10' });
-      console.error(`CONTROL PLANE: workspace ${workspace.id} did not start: ${(error as Error).message}`);
+      console.error(`CONTROL PLANE: workspace ${workspace.id} did not start: ${(error as Error).stack ?? (error as Error).message}`);
       return c.json({ error: translate(catalog('ui', language(c)), msg('Something went wrong on the server.')) }, 502);
     }
     if (mode === 's') cp.db.prepare('UPDATE cp_workspaces SET last_seen = ? WHERE id = ? AND coalesce(last_seen, 0) < ?').run(cp.clock(), workspace.id, cp.clock() - 60_000);
@@ -197,7 +201,7 @@ export function createControlPlane(cp: ControlPlane) {
       const hasBody = c.req.method !== 'GET' && c.req.method !== 'HEAD';
       answer = await cp.pool.call(running, mode, c.req.method, url.pathname + url.search, { headers, body: hasBody ? c.req.raw.body : null, signal: c.req.raw.signal });
     } catch (error) {
-      console.error(`CONTROL PLANE: workspace ${workspace.id}: ${(error as Error).message}`);
+      console.error(`CONTROL PLANE: workspace ${workspace.id}: ${(error as Error).stack ?? (error as Error).message}`);
       return c.json({ error: translate(catalog('ui', language(c)), msg('Something went wrong on the server.')) }, 502);
     }
     const out = new Headers(answer.headers);

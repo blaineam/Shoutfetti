@@ -69,7 +69,7 @@ export class ControlPlane {
     const email = normalizeEmail(input.email);
     if (input.acceptTerms !== true) throw new UserError(msg('Accept the terms to continue.'));
     if (!this.#byIp(input.ip) || !this.#byEmail(email)) throw new UserError(msg('Too many tries. Wait a minute.'), 429);
-    void this.#sendLink(email, input.language, input.purpose).catch((error: Error) => console.error(`CONTROL PLANE: sign-in link failed: ${error.message}`));
+    void this.#sendLink(email, input.language, input.purpose).catch((error: Error) => console.error(`CONTROL PLANE: sign-in link failed: ${error.stack ?? error.message}`));
   }
 
   async #sendLink(email: string, language: string, purpose: 'customer' | 'admin'): Promise<void> {
