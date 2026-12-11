@@ -29,7 +29,7 @@ export class Mailbox implements Mailer {
 
 export const PASSPHRASE = 'correct horse battery staple one';
 
-export async function harness(t: TestContext, extra: Record<string, string> = {}) {
+export async function harness(t: TestContext, extra: Record<string, string> = {}, licensing: import('../src/server/managed/controlplane/licensing.ts').Licensing | null = null) {
   const root = mkdtempSync(join(tmpdir(), 'sf-cp-'));
   const master = randomBytes(32);
   const env = {
@@ -48,7 +48,7 @@ export async function harness(t: TestContext, extra: Record<string, string> = {}
     texting: (id) => cp.textingOf(id),
     due: (id, dueAt) => void db.prepare('UPDATE cp_workspaces SET next_due = ? WHERE id = ?').run(dueAt, id),
   }, { clock: () => clock });
-  const cp: ControlPlane = new ControlPlane({ db, meter, config, store, pool, mailer: mail });
+  const cp: ControlPlane = new ControlPlane({ db, meter, config, store, pool, licensing, mailer: mail });
   const web = createControlPlane(cp);
   t.after(async () => {
     await pool.stopAll();

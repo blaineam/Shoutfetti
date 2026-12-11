@@ -13,6 +13,10 @@
 - Owner decisions 2026-12-11: open sign-up on a `trial` plan (512 MB hard storage ceiling, nothing pooled), one shared hostname (session picks the workspace; no per-tenant domains), mail from `noreply@wemiller.com` with SPF/DKIM/DMARC documented, and a mail stub that prints links for operator addresses only.
 - Nine languages for every new phrase. Docs: [the control plane](docs/MANAGED-CONTROLPLANE.md) (what is and is not built), and what server-held-key storage protects in [credentials](docs/MANAGED-CREDENTIALS.md). Not run in production yet; no billing code; sign-in strength is the customer's email account until passkeys are added.
 
+### Managed: licensing adapter and LAN-only deploy
+- Licensing adapter for the shared licensing service (`shoutfetti-managed`): pulls entitlements every 15 minutes, pauses (never deletes) a customer who paid and lapsed, never touches a trial, keeps the last status on an outage, erases the customer there when their last workspace is deleted. Key from a 0600 file; no checkout or licence issue wiring yet.
+- `deploy/managed`: LAN-only port (no tunnel unless `--profile tunnel`), `make-keys.sh` makes the master and send keys on the machine without printing them. Plain http accepted for private addresses, for rehearsal only.
+
 ### Import a self-hosted install into the managed service (dogfooding)
 - The normal "Restore from a move file" flow works in a hosted workspace (the upload passes the proxy); the owner keeps a passphrase and the workspace is locked until they unlock it.
 - **Per-workspace texting policy:** off by default; the operator can switch it on for one workspace with a reason (audited, restarts the worker). Customer default unchanged.

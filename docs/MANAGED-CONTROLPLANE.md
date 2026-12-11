@@ -139,6 +139,11 @@ The operator can switch texting on for one workspace with a reason (audited); it
 
 The full runbook (rehearsal, swap, rollback, pre-flight) is [MANAGED-CUTOVER.md](MANAGED-CUTOVER.md).
 
+## Licensing
+
+With `SHOUTFETTI_CP_LICENCE_URL` and a key file set, the control plane asks the shared licensing service (product `shoutfetti-managed`) every 15 minutes whether each customer account has paid. It sends only `cp:<account id>`, never an email address or any content.
+A customer who had an active or grace entitlement and is now expired, refunded or revoked has their workspace **suspended (paused, never deleted)** and is resumed when active again; a trial is never touched; a network failure changes nothing. Deleting a customer's last workspace asks the service to erase them. Checkout and licence issue are not wired yet.
+
 ## What is not built (stated plainly)
 
 - **Passkeys for control-plane sign-in**; today it is the emailed link.

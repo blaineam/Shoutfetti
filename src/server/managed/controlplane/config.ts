@@ -30,7 +30,8 @@ const emailOk = (value: string) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value
 
 export function loadCpConfig(env: NodeJS.ProcessEnv = process.env): CpConfig {
   const url = new URL(env.SHOUTFETTI_CP_ORIGIN || '');
-  const local = url.hostname === 'localhost' || url.hostname.endsWith('.localhost');
+  // Plain http is for this computer, or (to rehearse on a home network) a private address. A real deployment is https.
+  const local = url.hostname === 'localhost' || url.hostname.endsWith('.localhost') || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)\d+\.\d+(\.\d+)?$/.test(url.hostname);
   if (url.protocol !== 'https:' && !local) throw new Error('SHOUTFETTI_CP_ORIGIN must use https:// unless it is localhost.');
   if (!env.SHOUTFETTI_MANAGED_ROOT) throw new Error('SHOUTFETTI_MANAGED_ROOT must name the folder that holds every workspace.');
   const signup = env.SHOUTFETTI_CP_SIGNUP === 'open' ? 'open' : 'closed';

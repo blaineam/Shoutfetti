@@ -10,6 +10,7 @@ import type { WorkspaceStore } from '../store.ts';
 import { UsageMeter } from '../usage.ts';
 import type { CpConfig } from './config.ts';
 import { type Account, audit, type Workspace, workspaceOf } from './db.ts';
+import type { Licensing } from './licensing.ts';
 import type { Mailer } from './mail.ts';
 import type { WorkerPool } from './pool.ts';
 
@@ -48,10 +49,12 @@ export class ControlPlane {
   readonly pool: WorkerPool;
   readonly mailer: Mailer;
   readonly clock: () => number;
+  readonly licensing: Licensing | null;
   readonly #byIp = rateLimiter(10, 15 * 60_000);
   readonly #byEmail = rateLimiter(5, 60 * 60_000);
 
-  constructor(o: { db: DB; meter: UsageMeter; config: CpConfig; store: WorkspaceStore; pool: WorkerPool; mailer: Mailer; clock?: () => number }) {
+  constructor(o: { db: DB; meter: UsageMeter; config: CpConfig; store: WorkspaceStore; pool: WorkerPool; mailer: Mailer; licensing?: Licensing | null; clock?: () => number }) {
+    this.licensing = o.licensing ?? null;
     this.clock = o.clock ?? Date.now;
     this.db = o.db; this.meter = o.meter; this.config = o.config; this.store = o.store; this.pool = o.pool; this.mailer = o.mailer;
   }
@@ -247,6 +250,7 @@ export class ControlPlane {
     // The customer's sign-in is not needed once nothing is left to sign in to.
     const left = this.db.prepare("SELECT 1 FROM cp_workspaces WHERE account_id = ? AND status != 'deleted'").get(ws.accountId);
     if (!left) {
+      await this.#forgetLicence(ws.accountId, id);
       this.db.prepare('DELETE FROM cp_sessions WHERE account_id = ?').run(ws.accountId);
       this.db.prepare('UPDATE cp_accounts SET email = ? WHERE id = ?').run(`deleted-${id}-${randomBytes(6).toString('hex')}@invalid`, ws.accountId);
     }
@@ -267,6 +271,43 @@ export class ControlPlane {
   // ---- Operator view: metadata only ----------------------------------------------------------
 
   /** One row per workspace: who, status, plan, usage, running or not. Nothing a customer made. */
+  /** Erases the customer at the licensing service when nothing of theirs is left. A failure is recorded; the workspace is gone either way. */
+  async #forgetLicence(accountId: number, workspaceId: number): Promise<void> {
+    const row = this.db.prepare('SELECT lic_id FROM cp_accounts WHERE id = ?').get(accountId);
+    if (!this.licensing || !row?.lic_id) return;
+    try {
+      await this.licensing.remove(String(row.lic_id));
+      audit(this.db, 'licensing', 'licence.erased', workspaceId);
+    } catch (error) {
+      audit(this.db, 'licensing', 'licence.erase-failed', workspaceId, (error as Error).message);
+    }
+  }
+
+  /**
+   * Asks the licensing service whether each customer's access still stands. Paused, never deleted: a lapsed (expired, refunded, revoked)
+   * customer who HAD paid is suspended, and resumed when they are active again. A customer who never had a licence (a trial) is never
+   * touched, and an unreachable service changes nothing.
+   */
+  async syncLicences(): Promise<{ checked: number; paused: number; resumed: number }> {
+    const out = { checked: 0, paused: 0, resumed: 0 };
+    if (!this.licensing) return out;
+    for (const a of this.db.prepare("SELECT DISTINCT a.id, a.lic_id, a.lic_status, a.lic_paused FROM cp_accounts a JOIN cp_workspaces w ON w.account_id = a.id WHERE w.status != 'deleted'").all()) {
+      try {
+        const licId = a.lic_id ? String(a.lic_id) : await this.licensing.ensureAccount(`cp:${a.id}`);
+        const e = await this.licensing.entitlement(licId);
+        out.checked++;
+        this.db.prepare('UPDATE cp_accounts SET lic_id = ?, lic_status = ?, lic_checked_at = ? WHERE id = ?').run(licId, e.status, this.clock(), a.id);
+        const lapsed = e.status === 'expired' || e.status === 'refunded' || e.status === 'revoked';
+        const everPaid = ['active', 'grace', 'expired', 'refunded', 'revoked'].includes(String(a.lic_status ?? ''));
+        for (const w of this.db.prepare("SELECT id, status FROM cp_workspaces WHERE account_id = ? AND status != 'deleted'").all(a.id)) {
+          if (lapsed && everPaid && w.status === 'active') { await this.suspend(Number(w.id), 'licensing', `licence ${e.status}`); this.db.prepare('UPDATE cp_accounts SET lic_paused = 1 WHERE id = ?').run(a.id); out.paused++; }
+          else if ((e.status === 'active' || e.status === 'grace') && w.status === 'suspended' && Number(a.lic_paused) === 1) { this.resume(Number(w.id), 'licensing'); this.db.prepare('UPDATE cp_accounts SET lic_paused = 0 WHERE id = ?').run(a.id); out.resumed++; }
+        }
+      } catch { /* unreachable or refused: keep the last known status */ }
+    }
+    return out;
+  }
+
   /** A workspace's send queue folder. The control plane can count what is in it and delete it; it holds no key that opens an envelope. */
   queueOf(id: number): SendQueue {
     return new SendQueue(join(this.config.root, 'sendqueue', String(id)));

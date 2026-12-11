@@ -2,6 +2,7 @@
 import { serve } from '@hono/node-server';
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { licensingFromEnv } from './licensing.ts';
 import { NoServerKeys } from '../keys.ts';
 import { WorkspaceStore } from '../store.ts';
 import { UsageMeter } from '../usage.ts';
@@ -35,7 +36,7 @@ export async function startControlPlane(env: NodeJS.ProcessEnv = process.env) {
     texting: (id) => cp.textingOf(id),
     due: (id, dueAt) => void db.prepare('UPDATE cp_workspaces SET next_due = ? WHERE id = ?').run(dueAt, id),
   });
-  const cp: ControlPlane = new ControlPlane({ db, meter, config, store, pool, mailer: config.smtp ? new SmtpMailer(config.smtp) : config.mailStub ? new LogMailer(config.operators) : new NoMailer() });
+  const cp: ControlPlane = new ControlPlane({ db, meter, config, store, pool, licensing: licensingFromEnv(env), mailer: config.smtp ? new SmtpMailer(config.smtp) : config.mailStub ? new LogMailer(config.operators) : new NoMailer() });
   const web = createControlPlane(cp);
   pool.startTimer();
 
@@ -43,7 +44,7 @@ export async function startControlPlane(env: NodeJS.ProcessEnv = process.env) {
     // A locked workspace cannot send, so nothing is woken for scheduled work; count storage from the disk so deletions give space back.
     for (const w of db.prepare("SELECT id FROM cp_workspaces WHERE status != 'deleted'").all()) meter.measure(Number(w.id), 'storageBytes', folderBytes(store.dirOf(Number(w.id))));
   };
-  const timers = [setInterval(() => void tick().catch(() => undefined), 60_000)];
+  const timers = [setInterval(() => void tick().catch(() => undefined), 60_000), setInterval(() => void cp.syncLicences().catch(() => undefined), 15 * 60_000)];
   const server = serve({ fetch: web.fetch, port: config.port, hostname: config.host }, () => console.log(`Shoutfetti control plane at ${config.origin} (signup ${config.signup})`));
   const stop = async () => {
     for (const t of timers) clearInterval(t);

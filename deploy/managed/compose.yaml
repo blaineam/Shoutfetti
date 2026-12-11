@@ -23,11 +23,15 @@ services:
       SHOUTFETTI_CP_MAIL_STUB: ${SHOUTFETTI_CP_MAIL_STUB:-}
       SHOUTFETTI_CP_MAIL_FROM: ${SHOUTFETTI_CP_MAIL_FROM:-}
       SHOUTFETTI_CP_SCRATCH: /scratch
+      # The shared licensing service (who has paid). Blank: no pausing. The key is a file, never a variable.
+      SHOUTFETTI_CP_LICENCE_URL: ${SHOUTFETTI_CP_LICENCE_URL:-}
+      SHOUTFETTI_CP_LICENCE_KEY_FILE: ${SHOUTFETTI_CP_LICENCE_URL:+/run/secrets/licence_key}
       TZ: ${TZ:-America/New_York}
     volumes:
       - ./data:/data
     secrets:
       - master_key
+      - licence_key
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -37,19 +41,25 @@ services:
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:8800/cp/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 60s
-    # No ports are published: only the tunnel reaches it.
+    # Home-network rehearsal: publishes the port on one address only (default this machine). Set SHOUTFETTI_LAN_BIND to the NAS's own address to reach it from the LAN.
+    ports:
+      - "${SHOUTFETTI_LAN_BIND:-127.0.0.1}:${SHOUTFETTI_LAN_PORT:-8800}:8800"
 
+  # Only with `docker compose --profile tunnel up -d`: the public door. Left off for a LAN-only rehearsal.
   tunnel:
+    profiles: ["tunnel"]
     image: cloudflare/cloudflared:latest
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     command: tunnel --no-autoupdate run
     environment:
-      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Set the tunnel token from the Cloudflare dashboard in .env}
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
     depends_on:
       - controlplane
 
 secrets:
   master_key:
     file: ./secrets/master.key
+  licence_key:
+    file: ./secrets/licence.key
