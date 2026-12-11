@@ -47,8 +47,8 @@ test('settings: a short, ordered list of sections, with the plan only in the hos
   assert.deepEqual(own, ['account', 'security', 'business', 'accounts', 'texting', 'email', 'data']);
   const hosted = links(ui.settings('account', true)).map(([href]) => href!.split('/').pop());
   assert.deepEqual(hosted, [...own, 'plan']);
-  assert.match(ui.settings('plan', true), /Your plan/);
-  assert.doesNotMatch(ui.settings('plan', false), /Your plan/, 'a self-hosted install has no plan screen');
+  assert.match(ui.settings('plan', true), /settings-title">Plan and billing</);
+  assert.doesNotMatch(ui.settings('plan', false), /settings-title">Plan and billing</, 'a self-hosted install has no plan screen');
 });
 
 test('settings: one current section, an unknown one falls back to Account, and the page has one h1', () => {
@@ -125,6 +125,33 @@ test('a network whose developer app the service provides asks for a log in only'
   assert.match(shared, /nothing to set up/);
   assert.match(shared, /Log in with X/);
   assert.doesNotMatch(shared, /class="primary" disabled=""/, 'the log in button is usable at once');
+});
+
+test('hosted: no developer app form is ever shown, even before the service has the app set up', () => {
+  const html = ui.xScreen(status({}), true);
+  assert.doesNotMatch(html, /client secret|Save app details|<input/i);
+  assert.doesNotMatch(html, /nothing to set up/, 'it does not claim an app that is not there');
+  assert.match(html, /Log in with X/);
+});
+
+test('plan and billing: every state reads honestly, shows no fake buttons, and carries the optional-support note', () => {
+  const screens = ui.planScreens();
+  assert.deepEqual(Object.keys(screens), ['trial', 'active', 'grace', 'expired', 'refunded', 'store']);
+  for (const [state, html] of Object.entries(screens)) {
+    assert.match(html, /Paid features are completely optional/, state);
+    assert.match(html, /Delete this workspace/, state);
+    assert.doesNotMatch(html, /<button/, `${state}: nothing to press while billing is closed`);
+    noSkippedLevel(`<h1>x</h1>${html}`, state);
+  }
+  assert.match(screens.trial!, /Your trial ends/);
+  assert.match(screens.active!, /Your plan renews/);
+  assert.match(screens.active!, /<progress max="314572800" value="125829120"|<progress max="300" value="120"/);
+  assert.match(screens.grace!, /did not go through/);
+  assert.match(screens.expired!, /nothing is deleted/);
+  assert.match(screens.refunded!, /refunded/);
+  assert.match(screens.store!, /managed in the App Store/);
+  assert.doesNotMatch(screens.store!, /Cancel at the end of the period|Change plan/, 'a store plan is changed in the store');
+  assert.match(screens.active!, /Available when billing opens\./);
 });
 
 test('social accounts: the limits and move tools are folded away until asked for', () => {

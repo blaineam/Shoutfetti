@@ -18,7 +18,14 @@ the checks are structural (see [How it was checked](#how-it-was-checked)), so ho
 | **Contacts, Chat, Labels, Flyer editor, Social composer, Calendar** | Not restructured. Dense but each is one task. Chat settings, Contacts filters and the composer's per-account options are the busiest | Open (below) |
 | **Everywhere** | 42px buttons and fields; amber warning color; one-off spacing | 44px buttons, fields, checkboxes and navigation; warnings are orange-red (not yellow); a spacing and type scale in `styles.css`; shared `EmptyState`, `Section`, `Steps`, `SaveBar` and `Loading` in `web/src/ui.tsx`; stray " 2" copies of a page and a test removed |
 
+## Added later the same day
+
+- Hosted: the Meta, Instagram, X, YouTube and Threads developer apps are the service's, so hosted mode never shows an app form (contract from the control plane: `shared` on each network in `GET /api/social`). Self-hosted keeps the forms as the main path rather than hiding them behind an Advanced fold, since there they are the only way to connect.
+- Plan and billing: layout and copy for every plan state, against a typed `PlanView` with fixtures; no billing API is called yet.
+
 ## Open
+
+- **Billing wiring:** renewal dates, quotas, per-network post allowances, and the change/cancel/resume/payment actions wait for the control plane's billing contract. Until then they are listed as unavailable.
 
 - **"Expires soon" for an account** needs the token's expiry from the server. The accounts list does not have it, so it is not shown; add it to `SocialAccount` first.
 - Contacts, Chat, Labels, the flyer editor and the post composer still need the same read-through.

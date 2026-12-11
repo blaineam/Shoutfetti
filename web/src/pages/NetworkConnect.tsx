@@ -6,6 +6,7 @@ import { api } from '../api.ts';
 import { CopyButton, FieldHelp, SetupHelp } from './SetupHelp.tsx';
 import { useAction } from '../ui.tsx';
 import { ConnectedLine, ConnectShell } from './ConnectShell.tsx';
+import { isHosted } from '../edition.ts';
 import { t } from '../i18n.ts';
 
 type Network = 'linkedin' | 'pinterest' | 'threads';
@@ -21,14 +22,14 @@ export function NetworkConnect({ network, status, reload }: { network: Network; 
     reload();
   });
   return (
-    <ConnectShell title={t('{network}, directly', { network: name })} blurb={<>{t('Beta: built from {network}’s published documentation and a pretend server, and not yet tried on a real account. It may need changes, and {network} may need to approve your app first.', { network: name })}</>} problem={s.problem} error={error} steps={s.shared ? [[t('Log in'), Boolean(s.connected)]] : [[t('Make your app'), s.appSaved], [t('Paste its details'), s.appSaved], [t('Log in'), s.connected]]} beta>
-      {!s.shared && <SetupHelp network={network} redirectUri={s.redirectUri} />}
+    <ConnectShell title={t('{network}, directly', { network: name })} blurb={<>{t('Beta: built from {network}’s published documentation and a pretend server, and not yet tried on a real account. It may need changes, and {network} may need to approve your app first.', { network: name })}</>} problem={s.problem} error={error} steps={(s.shared || isHosted()) ? [[t('Log in'), Boolean(s.connected)]] : [[t('Make your app'), s.appSaved], [t('Paste its details'), s.appSaved], [t('Log in'), s.connected]]} beta>
+      {!s.shared && !isHosted() && <SetupHelp network={network} redirectUri={s.redirectUri} />}
       {s.shared && <div className="notice">{t('Shoutfetti provides the developer app for this network, so there is nothing to set up. Log in to connect.')}</div>}
       <form onSubmit={(e) => {
         e.preventDefault();
         void act(async () => { await api(`/api/social/${network}/app`, 'PUT', form); setForm({ ...form, clientSecret: '' }); });
       }}>
-        {!s.shared && (
+        {!s.shared && !isHosted() && (
           <>
         <div className="grid">
           <label>{t('Client ID')}<input autoComplete="off" value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })} /><FieldHelp network={network} field="clientId" /></label>
@@ -41,8 +42,8 @@ export function NetworkConnect({ network, status, reload }: { network: Network; 
           </>
         )}
         <p className="row">
-          {!s.shared && <button disabled={busy}>{t('Save app details')}</button>}
-          <button type="button" className="primary" disabled={busy || !(s.appSaved || s.shared)} onClick={() => void act(async () => {
+          {!s.shared && !isHosted() && <button disabled={busy}>{t('Save app details')}</button>}
+          <button type="button" className="primary" disabled={busy || !(s.appSaved || s.shared || isHosted())} onClick={() => void act(async () => {
             const { url } = await api<{ url: string }>(`/api/social/${network}/login`, 'POST', {});
             location.assign(url);
           })}>{s.connected ? t('Add another account') : t('Log in with {network}', { network: name })}</button>

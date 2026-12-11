@@ -5,6 +5,7 @@ import { api } from '../api.ts';
 import { CopyButton, FieldHelp, SetupHelp } from './SetupHelp.tsx';
 import { useAction } from '../ui.tsx';
 import { ConnectedLine, ConnectShell } from './ConnectShell.tsx';
+import { isHosted } from '../edition.ts';
 import { t } from '../i18n.ts';
 
 export function MetaConnect({ status, reload }: { status: SocialStatus; reload: () => void }) {
@@ -17,14 +18,14 @@ export function MetaConnect({ status, reload }: { status: SocialStatus; reload: 
     dispatchEvent(new Event('texting-changed'));
   });
   return (
-    <ConnectShell title={t('Facebook and Instagram, directly')} blurb={t('Post to your Facebook Page and your Instagram business account without SmartPost, using a free Meta app of your own. Pictures, several pictures, video and Stories work.')} problem={meta.problem} error={error} steps={meta.shared ? [[t('Log in'), Boolean(meta.connected)]] : [[t('Make your app'), meta.appSaved], [t('Paste its details'), meta.appSaved], [t('Log in'), meta.connected > 0]]}>
-      {!meta.shared && <SetupHelp network="meta" redirectUri={meta.redirectUri} />}
+    <ConnectShell title={t('Facebook and Instagram, directly')} blurb={t('Post to your Facebook Page and your Instagram business account without SmartPost, using a free Meta app of your own. Pictures, several pictures, video and Stories work.')} problem={meta.problem} error={error} steps={(meta.shared || isHosted()) ? [[t('Log in'), Boolean(meta.connected)]] : [[t('Make your app'), meta.appSaved], [t('Paste its details'), meta.appSaved], [t('Log in'), meta.connected > 0]]}>
+      {!meta.shared && !isHosted() && <SetupHelp network="meta" redirectUri={meta.redirectUri} />}
       {meta.shared && <div className="notice">{t('Shoutfetti provides the developer app for this network, so there is nothing to set up. Log in to connect.')}</div>}
       <form onSubmit={(e) => {
         e.preventDefault();
         void act(async () => { await api('/api/social/meta/app', 'PUT', form); setForm({ ...form, appSecret: '' }); });
       }}>
-        {!meta.shared && (
+        {!meta.shared && !isHosted() && (
           <>
         <div className="grid">
           <label>{t('Meta app ID')}<input inputMode="numeric" autoComplete="off" value={form.appId} onChange={(e) => setForm({ ...form, appId: e.target.value })} /><FieldHelp network="meta" field="appId" /></label>
@@ -34,8 +35,8 @@ export function MetaConnect({ status, reload }: { status: SocialStatus; reload: 
           </>
         )}
         <p className="row">
-          {!meta.shared && <button disabled={busy}>{t('Save app details')}</button>}
-          <button type="button" className="primary" disabled={busy || !(meta.appSaved || meta.shared)} onClick={() => void act(async () => {
+          {!meta.shared && !isHosted() && <button disabled={busy}>{t('Save app details')}</button>}
+          <button type="button" className="primary" disabled={busy || !(meta.appSaved || meta.shared || isHosted())} onClick={() => void act(async () => {
             const { url } = await api<{ url: string }>('/api/social/meta/login', 'POST', {});
             location.assign(url);
           })}>{meta.connected ? t('Connect again with Facebook') : t('Log in with Facebook')}</button>

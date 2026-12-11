@@ -8,7 +8,9 @@ import { api, useLoad } from '../api.ts';
 import { isHosted } from '../edition.ts';
 import { Dialog, ErrorNote, Loading, PageHead, SaveBar, Section, useAction, when } from '../ui.tsx';
 import { EmailSetup } from './Email.tsx';
+import { fromControlPlane } from '../plan.ts';
 import { MoveInstance } from './MoveInstance.tsx';
+import { PlanPanel } from './PlanPanel.tsx';
 import { Protection, type VaultStatus } from './Protection.tsx';
 import { addPasskey, RecoveryCodes } from './SignIn.tsx';
 import { TextingSetup } from './Texting.tsx';
@@ -130,30 +132,13 @@ function ConnectedAccounts() {
   );
 }
 
-/** Hosted only: what the plan is. The control plane owns the plan and the money, so this reads from it and links to it. */
+/** Hosted only. The control plane owns the plan and the money, so this reads from it; the screen itself is PlanPanel. */
 function PlanAndBilling() {
-  const me = useLoad<{ email: string; plan: string | null; storageBytes: number }>('/cp/api/me');
-  const PLAN: Record<string, string> = { trial: msg('Free trial'), starter: msg('Starter'), 'pooled-social': msg('Pooled social') };
+  const me = useLoad<{ plan: string | null; storageBytes: number }>('/cp/api/me');
   return (
     <>
       <ErrorNote>{me.error}</ErrorNote>
-      <Section title={t('Your plan')} hint={t('Billing is not set up yet, so nothing is charged. You can leave at any time and take your data with you.')}>
-        {me.data ? (
-          <ul className="list">
-            <li className="row between"><span>{t('Plan')}</span><strong>{t(PLAN[me.data.plan ?? ''] ?? msg('Free trial'))}</strong></li>
-            <li className="row between"><span>{t('Storage used')}</span><strong>{(me.data.storageBytes / 1024 ** 2).toFixed(1)} MB</strong></li>
-            <li className="row between"><span>{t('Signed in as')}</span><strong>{me.data.email}</strong></li>
-          </ul>
-        ) : !me.error && <Loading />}
-        <p className="row">
-          <a className="button" href="/cp/account">{t('Open your account page')}</a>
-        </p>
-      </Section>
-      <Section title={t('Texting, email and social are yours')} hint={t('Texting, email and social run on your own accounts. For some networks the service provides the developer app, so you only log in.')}>
-        <p className="muted">{t('Leave and take your data with you: Data has an export and a move file.')}</p>
-        <a className="button" href="#/settings/data">{t('Go to Data')}</a>
-      </Section>
-      <p className="muted support-note">{t('Paid features are completely optional. Paying funds new features and the fixes each new device or operating system update requires. Shoutfetti is made and kept up by one person, in spare time, alongside more than twenty-four other apps, and it does not earn enough to live on. If you find it useful, your support is appreciated. The free app stays free either way, and self-hosting Shoutfetti stays free forever.')}</p>
+      {me.data ? <PlanPanel plan={fromControlPlane(me.data)} /> : !me.error && <Loading />}
     </>
   );
 }

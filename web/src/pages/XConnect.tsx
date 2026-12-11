@@ -5,6 +5,7 @@ import { api } from '../api.ts';
 import { CopyButton, FieldHelp, SetupHelp } from './SetupHelp.tsx';
 import { useAction } from '../ui.tsx';
 import { ConnectedLine, ConnectShell } from './ConnectShell.tsx';
+import { isHosted } from '../edition.ts';
 import { t } from '../i18n.ts';
 
 export function XConnect({ status, reload }: { status: SocialStatus; reload: () => void }) {
@@ -17,14 +18,14 @@ export function XConnect({ status, reload }: { status: SocialStatus; reload: () 
     dispatchEvent(new Event('texting-changed'));
   });
   return (
-    <ConnectShell title={t('X, directly')} blurb={t('Post to X without SmartPost, using an X developer app of your own. X no longer has a free plan: it bills each post to your developer account, about 1.5 cents, or 20 cents if the post has a link. Shoutfetti posts at the time you choose, so keep it running.')} problem={x.problem} error={error} steps={x.shared ? [[t('Log in'), Boolean(x.connected)]] : [[t('Make your app'), x.appSaved], [t('Paste its details'), x.appSaved], [t('Log in'), x.connected]]}>
-      {!x.shared && <SetupHelp network="x" redirectUri={x.redirectUri} />}
+    <ConnectShell title={t('X, directly')} blurb={t('Post to X without SmartPost, using an X developer app of your own. X no longer has a free plan: it bills each post to your developer account, about 1.5 cents, or 20 cents if the post has a link. Shoutfetti posts at the time you choose, so keep it running.')} problem={x.problem} error={error} steps={(x.shared || isHosted()) ? [[t('Log in'), Boolean(x.connected)]] : [[t('Make your app'), x.appSaved], [t('Paste its details'), x.appSaved], [t('Log in'), x.connected]]}>
+      {!x.shared && !isHosted() && <SetupHelp network="x" redirectUri={x.redirectUri} />}
       {x.shared && <div className="notice">{t('Shoutfetti provides the developer app for this network, so there is nothing to set up. Log in to connect.')}</div>}
       <form onSubmit={(e) => {
         e.preventDefault();
         void act(async () => { await api('/api/social/x/app', 'PUT', form); setForm({ ...form, clientSecret: '' }); });
       }}>
-        {!x.shared && (
+        {!x.shared && !isHosted() && (
           <>
         <div className="grid">
           <label>{t('X client ID')}<input autoComplete="off" value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })} /><FieldHelp network="x" field="clientId" /></label>
@@ -34,8 +35,8 @@ export function XConnect({ status, reload }: { status: SocialStatus; reload: () 
           </>
         )}
         <p className="row">
-          {!x.shared && <button disabled={busy}>{t('Save app details')}</button>}
-          <button type="button" className="primary" disabled={busy || !(x.appSaved || x.shared)} onClick={() => void act(async () => {
+          {!x.shared && !isHosted() && <button disabled={busy}>{t('Save app details')}</button>}
+          <button type="button" className="primary" disabled={busy || !(x.appSaved || x.shared || isHosted())} onClick={() => void act(async () => {
             const { url } = await api<{ url: string }>('/api/social/x/login', 'POST', {});
             location.assign(url);
           })}>{x.connected ? t('Add another account') : t('Log in with X')}</button>
