@@ -1,6 +1,6 @@
 # Route contract: marketing site served by the control plane
 
-Build: `npm run site:build` (Node 24, no dependencies) writes `site/dist/`. Self-contained: no CDN, no external fetch, no script at all, no inline script or style. FAQ answers are always shown and the phone menu is a plain list.
+Build: `npm run site:build` (Node 24, no dependencies) writes `dist/site/`. Self-contained: no CDN, no external fetch, no script at all, no inline script or style. FAQ answers are always shown and the phone menu is a plain list.
 
 The control plane serves, GET and HEAD only, for a request on its own address with no customer session (a signed-in customer's `/` keeps going to their workspace):
 

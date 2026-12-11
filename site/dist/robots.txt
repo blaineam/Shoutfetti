@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /cp/
+
+Sitemap: https://shoutfetti.wemiller.com/sitemap.xml
