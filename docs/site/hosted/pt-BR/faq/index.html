@@ -88,11 +88,11 @@
         <div class="faq-list">
           <div class="faq-item" id="encrypted">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-encrypted"><span>O que significa &quot;criptografado em repouso&quot;?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-encrypted"><p>O banco de dados e os arquivos nos nossos discos são armazenados criptografados. Cada espaço de trabalho tem o seu próprio arquivo de banco de dados e as suas próprias chaves, derivadas de uma chave mestra guardada separada dos dados. Se um disco, um snapshot ou um backup fosse roubado sem essa chave, não poderia ser lido. Excluir um espaço de trabalho destrói primeiro as suas chaves, então cópias antigas não podem ser abertas.</p></div>
+            <div class="faq-answer" id="a-encrypted"><p>O banco de dados e os arquivos nos nossos discos ficam armazenados criptografados. Cada espaço de trabalho tem seu próprio arquivo de banco de dados e suas próprias chaves, então um disco, um snapshot ou um backup roubado não pode ser lido, e os dados de um cliente ficam separados dos de outro.</p></div>
           </div>
           <div class="faq-item" id="notprotect">
-            <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-notprotect"><span>Contra o que ele não protege?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-notprotect"><p>Contra nós. Como mantemos o servidor funcionando, ele guarda a chave de que precisa, então nós, ou qualquer pessoa que tomasse o controle do servidor em execução, poderíamos ler um espaço de trabalho enquanto ele roda. Não é criptografia de ponta a ponta e nunca a descrevemos assim. Também não cobre dados na memória durante a execução, os nossos próprios logs, o que é enviado adiante a provedores de e-mail e de redes sociais, nem um login fraco da sua parte. Por isso as passkeys são obrigatórias.</p></div>
+            <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-notprotect"><span>O que isto protege e o que não protege?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
+            <div class="faq-answer" id="a-notprotect"><p>Protege contra o roubo de um disco, snapshot ou backup e contra um cliente acessar os dados de outro, e não temos nenhuma ferramenta para ler o seu conteúdo. Não nos torna incapazes de ler os seus dados: isto não é criptografia de ponta a ponta nem conhecimento zero. Um operador comprometido ou malicioso com acesso ao servidor ainda poderia capturar o que precisa enquanto o seu espaço de trabalho está em uso, e qualquer opção que mantenha as coisas funcionando enquanto você está ausente enfraqueceria ainda mais isso para esse espaço de trabalho. Também não cobre dados na memória, nossos próprios logs, o que é enviado a provedores de e-mail e redes sociais, nem um login fraco da sua parte.</p></div>
           </div>
           <div class="faq-item" id="others">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-others"><span>Outro cliente pode ver os meus dados?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
@@ -109,7 +109,7 @@
           </div>
           <div class="faq-item" id="keys">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-keys"><span>Como as minhas chaves são guardadas?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-keys"><p>Lacradas no banco de dados do seu próprio espaço de trabalho, sob a chave do seu próprio espaço de trabalho. Precisamos abrir uma chave para publicar por você, então dê a cada uma apenas as permissões de que o Shoutfetti precisa e use uma chave restrita que você possa revogar sempre que o provedor oferecer uma.</p></div>
+            <div class="faq-answer" id="a-keys"><p>Guardada com segurança no banco de dados próprio do seu espaço de trabalho. O Shoutfetti precisa conseguir usar uma chave para publicar por você, então dê a cada uma apenas as permissões de que o Shoutfetti precisa e, sempre que o provedor oferecer, use uma chave restrita que você possa revogar.</p></div>
           </div>
         </div>
       </div>

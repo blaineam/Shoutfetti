@@ -88,11 +88,11 @@
         <div class="faq-list">
           <div class="faq-item" id="encrypted">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-encrypted"><span>¿Qué significa &quot;cifrado en reposo&quot;?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-encrypted"><p>La base de datos y los archivos de nuestros discos se almacenan cifrados. Cada espacio de trabajo tiene su propio archivo de base de datos y sus propias claves, derivadas de una clave maestra que se guarda aparte de los datos. Si un disco, una instantánea o una copia de seguridad fueran robados sin esa clave, no podrían leerse. Al borrar un espacio de trabajo se destruyen primero sus claves, para que las copias antiguas no puedan abrirse.</p></div>
+            <div class="faq-answer" id="a-encrypted"><p>La base de datos y los archivos de nuestros discos se almacenan cifrados. Cada espacio de trabajo tiene su propio archivo de base de datos y sus propias claves, así que un disco, una instantánea o una copia de seguridad que se roben no se pueden leer, y los datos de un cliente se mantienen separados de los de otro.</p></div>
           </div>
           <div class="faq-item" id="notprotect">
-            <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-notprotect"><span>¿Contra qué no protege?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-notprotect"><p>Contra nosotros. Como mantenemos el servidor en marcha, este guarda la clave que necesita, así que nosotros, o cualquiera que tomara el control del servidor en funcionamiento, podríamos leer un espacio de trabajo mientras funciona. No es cifrado de extremo a extremo y nunca lo describimos así. Tampoco cubre los datos en memoria mientras funciona, nuestros propios registros, lo que se envía después a proveedores de correo y de redes sociales, ni un inicio de sesión débil por tu parte. Por eso las passkeys son obligatorias.</p></div>
+            <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-notprotect"><span>¿Qué protege esto y qué no?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
+            <div class="faq-answer" id="a-notprotect"><p>Protege frente al robo de un disco, una instantánea o una copia de seguridad, y frente a que un cliente acceda a los datos de otro, y no tenemos ninguna herramienta para leer tu contenido. No nos impide poder leer tus datos: esto no es cifrado de extremo a extremo ni de conocimiento cero. Un operador comprometido o malicioso con acceso al servidor aún podría capturar lo que necesite mientras tu espacio de trabajo está en uso, y cualquier opción que mantenga las cosas funcionando mientras no estás debilitaría aún más esta protección para ese espacio de trabajo. Tampoco cubre los datos en memoria, nuestros propios registros, lo que se envía a proveedores de correo y redes sociales, ni un inicio de sesión débil por tu parte.</p></div>
           </div>
           <div class="faq-item" id="others">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-others"><span>¿Puede otro cliente ver mis datos?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
@@ -109,7 +109,7 @@
           </div>
           <div class="faq-item" id="keys">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-keys"><span>¿Cómo se guardan mis claves?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-keys"><p>Selladas en la base de datos propia de tu espacio de trabajo, bajo la clave propia de tu espacio de trabajo. Tenemos que abrir una clave para publicar por ti, así que da a cada una solo los permisos que Shoutfetti necesita, y usa una clave restringida que puedas revocar siempre que el proveedor la ofrezca.</p></div>
+            <div class="faq-answer" id="a-keys"><p>Selladas en la base de datos propia de tu espacio de trabajo. Shoutfetti tiene que poder usar una clave para publicar por ti, así que da a cada una solo los permisos que Shoutfetti necesita, y usa una clave restringida que puedas revocar siempre que el proveedor la ofrezca.</p></div>
           </div>
         </div>
       </div>

@@ -88,11 +88,11 @@
         <div class="faq-list">
           <div class="faq-item" id="encrypted">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-encrypted"><span>Que signifie « chiffré au repos » ?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-encrypted"><p>La base de données et les fichiers sur nos disques sont stockés chiffrés. Chaque espace de travail a son propre fichier de base de données et ses propres clés, dérivées d'une clé maîtresse conservée à part des données. Si un disque, un instantané ou une sauvegarde était volé sans cette clé, il ne pourrait pas être lu. La suppression d'un espace de travail détruit d'abord ses clés, de sorte que les anciennes copies ne peuvent pas être ouvertes.</p></div>
+            <div class="faq-answer" id="a-encrypted"><p>La base de données et les fichiers sur nos disques sont stockés chiffrés. Chaque espace de travail a son propre fichier de base de données et ses propres clés : un disque, un instantané ou une sauvegarde volés ne peuvent donc pas être lus, et les données d'un client sont séparées de celles d'un autre.</p></div>
           </div>
           <div class="faq-item" id="notprotect">
-            <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-notprotect"><span>Contre quoi cela ne protège-t-il pas ?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-notprotect"><p>Contre nous. Comme nous faisons tourner le serveur, il détient la clé dont il a besoin : nous, ou toute personne qui prendrait le contrôle du serveur en marche, pourrions donc lire un espace de travail pendant son fonctionnement. Ce n'est pas du chiffrement de bout en bout et nous ne le présentons jamais ainsi. Cela ne couvre pas non plus les données en mémoire pendant le fonctionnement, nos propres journaux, ce qui est transmis aux fournisseurs d'e-mail et de réseaux sociaux, ni une connexion faible de votre côté. Les clés d'accès sont exigées pour cette raison.</p></div>
+            <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-notprotect"><span>Qu'est-ce que cela protège, et qu'est-ce que cela ne protège pas ?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
+            <div class="faq-answer" id="a-notprotect"><p>Cela protège contre le vol d'un disque, d'un instantané ou d'une sauvegarde, contre l'accès d'un client aux données d'un autre, et nous n'avons aucun outil pour lire votre contenu. Cela ne nous rend pas incapables de lire vos données : il ne s'agit pas d'un chiffrement de bout en bout ni d'une architecture à connaissance nulle. Un opérateur compromis ou malveillant ayant accès au serveur pourrait tout de même capturer ce dont il a besoin pendant que votre espace de travail est utilisé, et toute option qui maintient le service actif en votre absence affaiblirait encore davantage cette protection pour cet espace de travail. Cela ne couvre pas non plus les données en mémoire, nos propres journaux, ce qui est transmis aux fournisseurs d'e-mail et de réseaux sociaux, ni une connexion faible de votre côté.</p></div>
           </div>
           <div class="faq-item" id="others">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-others"><span>Un autre client peut-il voir mes données ?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
@@ -109,7 +109,7 @@
           </div>
           <div class="faq-item" id="keys">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-keys"><span>Comment mes clés sont-elles stockées ?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-keys"><p>Scellées dans la base de données propre à votre espace de travail, sous la clé propre à votre espace de travail. Nous devons desceller une clé pour publier à votre place : donnez donc à chacune uniquement les droits dont Shoutfetti a besoin, et utilisez une clé restreinte que vous pouvez révoquer partout où le fournisseur en propose une.</p></div>
+            <div class="faq-answer" id="a-keys"><p>Scellée dans la base de données propre à votre espace de travail. Shoutfetti doit pouvoir utiliser une clé pour publier à votre place : accordez donc à chacune uniquement les droits dont Shoutfetti a besoin, et utilisez une clé restreinte que vous pouvez révoquer partout où le fournisseur en propose une.</p></div>
           </div>
         </div>
       </div>

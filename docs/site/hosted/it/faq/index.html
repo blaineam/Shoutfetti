@@ -88,11 +88,11 @@
         <div class="faq-list">
           <div class="faq-item" id="encrypted">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-encrypted"><span>Cosa significa &quot;cifrato a riposo&quot;?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-encrypted"><p>Il database e i file sui nostri dischi sono memorizzati cifrati. Ogni spazio di lavoro ha il proprio file di database e le proprie chiavi, derivate da una chiave principale conservata separata dai dati. Se un disco, un'istantanea o un backup venissero rubati senza quella chiave, non potrebbero essere letti. Eliminare uno spazio di lavoro distrugge prima le sue chiavi, così le vecchie copie non si possono aprire.</p></div>
+            <div class="faq-answer" id="a-encrypted"><p>Il database e i file sui nostri dischi sono archiviati cifrati. Ogni spazio di lavoro ha il suo file di database e le sue chiavi, quindi un disco, uno snapshot o un backup rubato non può essere letto, e i dati di un cliente restano separati da quelli di un altro.</p></div>
           </div>
           <div class="faq-item" id="notprotect">
-            <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-notprotect"><span>Da cosa non protegge?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-notprotect"><p>Da noi. Poiché gestiamo il server, questo possiede la chiave che gli serve, quindi noi, o chiunque prendesse il controllo del server in funzione, potremmo leggere uno spazio di lavoro mentre è attivo. Non è crittografia end-to-end e non la descriviamo mai così. Non copre nemmeno i dati in memoria durante il funzionamento, i nostri log, ciò che viene inoltrato ai fornitori di email e social, né un accesso debole da parte tua. Per questo le passkey sono obbligatorie.</p></div>
+            <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-notprotect"><span>Che cosa protegge e che cosa no?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
+            <div class="faq-answer" id="a-notprotect"><p>Protegge da un disco, uno snapshot o un backup rubato e dal fatto che un cliente possa accedere ai dati di un altro, e non abbiamo alcuno strumento per leggere i tuoi contenuti. Non ci rende incapaci di leggere i tuoi dati: non è crittografia end-to-end né zero-knowledge. Un operatore compromesso o malevolo con accesso al server potrebbe comunque catturare ciò che gli serve mentre il tuo spazio di lavoro è in uso, e qualsiasi opzione che mantenga le cose in funzione mentre sei assente indebolirebbe ulteriormente questa protezione per quello spazio di lavoro. Non copre nemmeno i dati in memoria, i nostri log, ciò che viene inoltrato ai provider di email e social, o un accesso debole da parte tua.</p></div>
           </div>
           <div class="faq-item" id="others">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-others"><span>Un altro cliente può vedere i miei dati?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
@@ -109,7 +109,7 @@
           </div>
           <div class="faq-item" id="keys">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-keys"><span>Come vengono conservate le mie chiavi?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-keys"><p>Sigillate nel database del tuo spazio di lavoro, sotto la chiave del tuo spazio di lavoro. Dobbiamo aprire una chiave per pubblicare al posto tuo, quindi dai a ciascuna solo i permessi che servono a Shoutfetti, e usa una chiave con restrizioni che puoi revocare ovunque il fornitore ne offra una.</p></div>
+            <div class="faq-answer" id="a-keys"><p>Sigillata nel database del tuo spazio di lavoro. Shoutfetti deve poter usare una chiave per pubblicare al posto tuo, quindi dai a ciascuna solo i permessi di cui Shoutfetti ha bisogno e, dove il provider lo offre, usa una chiave con restrizioni che puoi revocare.</p></div>
           </div>
         </div>
       </div>

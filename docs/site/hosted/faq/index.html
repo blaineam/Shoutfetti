@@ -88,11 +88,11 @@
         <div class="faq-list">
           <div class="faq-item" id="encrypted">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-encrypted"><span>What does &quot;encrypted at rest&quot; mean?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-encrypted"><p>The database and files on our disks are stored encrypted. Each workspace has its own database file and its own keys, derived from a master key that is kept apart from the data. If a disk, a snapshot or a backup were stolen without that key, it could not be read. Deleting a workspace destroys its keys first, so old copies cannot be opened.</p></div>
+            <div class="faq-answer" id="a-encrypted"><p>The database and files on our disks are stored encrypted. Each workspace has its own database file and its own keys, so a disk, a snapshot or a backup that is stolen cannot be read, and one customer's data is kept apart from another's.</p></div>
           </div>
           <div class="faq-item" id="notprotect">
-            <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-notprotect"><span>What does it not protect against?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-notprotect"><p>Us. Because we run the server, it holds the key it needs, so we, or anyone who took control of the running server, could read a workspace while it runs. It is not end-to-end encryption and we never describe it as that. It also does not cover data in memory while running, our own logs, what is sent on to email and social providers, or a weak sign-in of your own. Passkeys are required for that reason.</p></div>
+            <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-notprotect"><span>What does this protect, and what does it not?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
+            <div class="faq-answer" id="a-notprotect"><p>It protects against a stolen disk, snapshot or backup, against one customer reaching another's data, and we have no tool for reading your content. It does not make us unable to read your data: this is not end-to-end encryption or zero-knowledge. A compromised or malicious operator with access to the server could still capture what it needs while your workspace is in use, and any option that keeps things running while you are away would weaken this further for that workspace. It also does not cover data in memory, our own logs, what is sent on to email and social providers, or a weak sign-in of your own.</p></div>
           </div>
           <div class="faq-item" id="others">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-others"><span>Can another customer see my data?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
@@ -109,7 +109,7 @@
           </div>
           <div class="faq-item" id="keys">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-keys"><span>How are my keys stored?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-keys"><p>Sealed in your workspace's own database, under your workspace's own key. We must unseal a key to post for you, so give each one only the rights Shoutfetti needs, and use a restricted key you can revoke wherever the provider offers one.</p></div>
+            <div class="faq-answer" id="a-keys"><p>Sealed in your workspace's own database. Shoutfetti has to be able to use a key to post for you, so give each one only the rights Shoutfetti needs, and use a restricted key you can revoke wherever the provider offers one.</p></div>
           </div>
         </div>
       </div>

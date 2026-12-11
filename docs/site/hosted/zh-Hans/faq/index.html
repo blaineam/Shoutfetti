@@ -88,11 +88,11 @@
         <div class="faq-list">
           <div class="faq-item" id="encrypted">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-encrypted"><span>“静态加密”是什么意思？</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-encrypted"><p>我们磁盘上的数据库和文件都以加密形式存储。每个工作区都有自己的数据库文件和自己的密钥，这些密钥派生自一个与数据分开保管的主密钥。如果磁盘、快照或备份在没有该密钥的情况下被盗，就无法被读取。删除工作区时会先销毁其密钥，因此旧的副本无法被打开。</p></div>
+            <div class="faq-answer" id="a-encrypted"><p>我们磁盘上的数据库和文件都以加密方式存储。每个工作区都有自己独立的数据库文件和密钥,因此被盗的磁盘、快照或备份无法被读取,一位客户的数据也与另一位客户的数据相互隔离。</p></div>
           </div>
           <div class="faq-item" id="notprotect">
-            <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-notprotect"><span>它不能防范什么？</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-notprotect"><p>防不了我们。因为服务器由我们运行，它持有所需的密钥，所以我们，或者任何控制了运行中服务器的人，都有可能在运行期间读取工作区。它不是端到端加密，我们也从不这样描述它。它也不涵盖运行时内存中的数据、我们自己的日志、转发给邮件和社交服务商的内容，或者你自己薄弱的登录方式。正因如此，我们要求使用通行密钥。</p></div>
+            <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-notprotect"><span>这能保护什么,又不能保护什么?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
+            <div class="faq-answer" id="a-notprotect"><p>它能防范磁盘、快照或备份被盗,能防止一位客户接触到另一位客户的数据,而且我们没有任何用于读取您内容的工具。但它并不意味着我们无法读取您的数据:这不是端到端加密,也不是零知识。如果服务器运营方遭到入侵或存有恶意,且能够访问服务器,仍然可能在您的工作区使用期间获取其所需的内容;而任何让工作在您离开时仍能持续运行的选项,都会进一步削弱该工作区的这一保护。它同样不涵盖内存中的数据、我们自己的日志、转发给电子邮件和社交媒体服务商的内容,也不涵盖您自己薄弱的登录方式。</p></div>
           </div>
           <div class="faq-item" id="others">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-others"><span>其他客户能看到我的数据吗？</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
@@ -109,7 +109,7 @@
           </div>
           <div class="faq-item" id="keys">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-keys"><span>我的密钥是如何存储的？</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-keys"><p>密封在你工作区自己的数据库中，使用你工作区自己的密钥。我们必须解封密钥才能替你发帖，所以请只授予每个密钥 Shoutfetti 所需的权限，并且在服务商提供时，使用你可以撤销的受限密钥。</p></div>
+            <div class="faq-answer" id="a-keys"><p>密钥被封存在您工作区自己的数据库中。Shoutfetti 必须能够使用密钥才能代您发布内容,因此请只授予每个密钥 Shoutfetti 所需的权限;凡是服务商提供受限密钥的地方,请使用可随时撤销的受限密钥。</p></div>
           </div>
         </div>
       </div>

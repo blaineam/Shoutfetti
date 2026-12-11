@@ -24,7 +24,7 @@ Short form for a title or a listing: **Reach your people, without a pile of tool
 
 1. **Free to self-host, forever, under the AGPL.** The hosted edition charges for running it, not for the software. You can move between the two.
 2. **Bring your own accounts.** Your email service and your developer app for each network. You own the audience and the credentials; sending cost and each network's rules stay between you and them. This is also why we can promise no surprise per-message bill from us.
-3. **Encrypted at rest, with an honest edge.** Each workspace has its own database and keys; a stolen disk or backup is unreadable; one customer cannot reach another's data (separate files, tests that fail otherwise). But we hold the keys and could read data while it runs. Never "end-to-end", never "zero-knowledge", never "we can't see your data".
+3. **Encrypted at rest, with an honest edge.** Each workspace has its own database and keys; a stolen disk or backup is unreadable; one customer cannot reach another's data (separate files, tests that fail otherwise); we have no tool for reading your content. That is the whole claim. **Owner decision 2026-12-11:** until the control plane documents what it built (customer-wrapped keys, opt-in unattended sending that technically lets the operator read that workspace), never say "we cannot read your data", "end-to-end" or "zero-knowledge"; a compromised or malicious operator with server access could still capture keys while a workspace is open. Revisit this when that documentation exists.
 4. **Texting is off in hosted, on purpose,** and the reason is carrier registration risk (one sender's complaints can hit a shared registration) plus the strictest legal rules. Texting stays in the self-hosted app, with your own carrier account and only people who opted in.
 5. **Consent first.** Only the person can opt in; STOP and unsubscribe work at once; every consent change is kept as history.
 6. **Leave with your data.** Export as one passphrase-sealed file, restore on your own copy. Deleting destroys the keys first. A workspace that stops paying is paused, not deleted.
@@ -39,7 +39,7 @@ Short form for a title or a listing: **Reach your people, without a pile of tool
 | Any price, discount, "from $X", "free trial", "free tier" | No prices are confirmed. There is no free managed tier (self-hosting is the free option). | "Price to be confirmed" until the owner fills in `hosted.json`. |
 | "Approved by Meta / Google / TikTok", "official partner", "verified app" | Owner reports Meta access is Live, but dashboard-level Advanced access per permission is unconfirmed. YouTube audit status is inferred. Customers use their own developer apps anyway. | "You connect each network with a developer app of your own. Each network has its own rules; Google keeps YouTube videos private until it reviews your app." |
 | SOC 2, ISO 27001, HIPAA, GDPR-compliant, "bank-grade", "military-grade", "unhackable", any badge | We hold none. | "We hold no security or compliance certifications and do not claim any." |
-| "End-to-end encrypted", "zero-knowledge", "we cannot read your data" | False: the server holds the master key. | The "encrypted at rest" FAQ answer, both halves. |
+| "End-to-end encrypted", "zero-knowledge", "we cannot read your data", "only you hold the keys" | Not proven: a malicious or compromised operator with server access could capture keys while a workspace is open, and the opt-in always-on sending gives up the guarantee for that workspace. | The "encrypted at rest" FAQ answer, both halves. |
 | Uptime or support promises: "99.9%", "24/7", "response within a day" | No SLA exists; support is one person. | "A guide and GitHub issues. No phone line and no guaranteed response time." |
 | "Text your customers" as a hosted feature | Texting is off for every managed workspace. | Say it is off, and why. |
 | "TikTok, Bluesky, LinkedIn, Pinterest, Threads work" without qualification | Beta: built from documentation and a pretend server, not tried on a real account. | Call them beta, every time. |
@@ -73,7 +73,7 @@ here is), "all-in-one" (it is not a CRM or a store), "audience growth".
 
 ## Open claims to verify before launch
 
-- Who may open a workspace and when (operator-access policy): the FAQ says we *could* read data while it runs; the policy decides what we promise beyond that.
+- What the control plane (`local_a324989c-68e1-4099-a15d-0d9ef82bb31b`) actually ships for key wrapping and the unattended-sending opt-in; only then may the security copy and its test be strengthened.
 - Whether "paused, not deleted" and "export any time" are implemented (billing and sign-up are design only today).
 - Terms, privacy page and abuse handling for open sign-up (the pages link to the portfolio's generic ones).
 - Which networks are listed as tried: Facebook, Instagram, X, YouTube and SmartPost per the README (2026-12-11). Re-read it at launch.

@@ -97,7 +97,14 @@ test('claims we cannot make stay out of the English copy', () => {
   for (const bad of ['soc 2', 'soc2', 'hipaa', 'gdpr', 'iso 27001', 'certified', 'guarantee', 'unlimited', '100%', '99.9', 'approved by', 'verified by', 'military', 'unhackable', 'pancake'])
     assert.ok(!text.includes(bad), `forbidden claim: ${bad}`);
   assert.ok(!/(?<!not )end-to-end encrypt/.test(text), 'never describe it as end-to-end encrypted');
-  assert.ok(en['faq.notprotect.a'].includes('not end-to-end encryption'));
+  // Owner decision 2026-12-11: until the control plane documents what it built, claim no more than encrypted at rest, per-customer
+  // separation, bring-your-own credentials and "no tool for reading your content". Never "we cannot read your data" or zero-knowledge.
+  assert.ok(!/(?<!or )zero-knowledge/.test(text), 'zero-knowledge may only appear in a denial');
+  for (const bad of ['cannot read your data', "can't read your data", 'we cannot see', 'only you can read', 'only you hold', 'we hold the keys', 'we could read'])
+    assert.ok(!text.includes(bad), `forbidden claim: ${bad}`);
+  const np = en['faq.notprotect.a'];
+  assert.ok(np.includes('not end-to-end encryption or zero-knowledge') && np.includes('no tool for reading your content') && /malicious operator/.test(np), 'the protects/does-not-protect answer must state both halves');
+  assert.ok(/malicious operator/.test(en['trust.p']) && /malicious operator/.test(en['cmp.read.hosted']));
   assert.ok(en['faq.textoff.a'].length > 0 && en['story.4.h'].includes('off'));
 });
 

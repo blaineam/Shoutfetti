@@ -88,11 +88,11 @@
         <div class="faq-list">
           <div class="faq-item" id="encrypted">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-encrypted"><span>Was bedeutet „im Ruhezustand verschlüsselt“?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-encrypted"><p>Die Datenbank und die Dateien auf unseren Datenträgern werden verschlüsselt gespeichert. Jeder Arbeitsbereich hat seine eigene Datenbankdatei und seine eigenen Schlüssel, abgeleitet von einem Hauptschlüssel, der getrennt von den Daten aufbewahrt wird. Würde ein Datenträger, ein Snapshot oder ein Backup ohne diesen Schlüssel gestohlen, ließe es sich nicht lesen. Beim Löschen eines Arbeitsbereichs werden zuerst seine Schlüssel vernichtet, damit alte Kopien nicht geöffnet werden können.</p></div>
+            <div class="faq-answer" id="a-encrypted"><p>Die Datenbank und die Dateien auf unseren Festplatten werden verschlüsselt gespeichert. Jeder Workspace hat seine eigene Datenbankdatei und seine eigenen Schlüssel. Deshalb kann eine gestohlene Festplatte, ein gestohlener Snapshot oder ein gestohlenes Backup nicht gelesen werden, und die Daten eines Kunden bleiben von denen eines anderen getrennt.</p></div>
           </div>
           <div class="faq-item" id="notprotect">
-            <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-notprotect"><span>Wovor schützt es nicht?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-notprotect"><p>Vor uns. Weil wir den Server betreiben, hält er den Schlüssel, den er braucht, und deshalb könnten wir oder jeder, der die Kontrolle über den laufenden Server übernimmt, einen Arbeitsbereich lesen, während er läuft. Es ist keine Ende-zu-Ende-Verschlüsselung, und wir bezeichnen es nie so. Es deckt auch keine Daten im Arbeitsspeicher während des Betriebs ab, keine eigenen Logs von uns, nichts von dem, was an E-Mail- und Social-Media-Anbieter weitergegeben wird, und keine schwache eigene Anmeldung. Deshalb sind Passkeys Pflicht.</p></div>
+            <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-notprotect"><span>Was schützt das, und was schützt es nicht?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
+            <div class="faq-answer" id="a-notprotect"><p>Es schützt vor einer gestohlenen Festplatte, einem gestohlenen Snapshot oder Backup und davor, dass ein Kunde an die Daten eines anderen kommt, und wir haben kein Werkzeug, mit dem wir deine Inhalte lesen können. Es sorgt aber nicht dafür, dass wir deine Daten nicht lesen könnten: Das ist keine Ende-zu-Ende-Verschlüsselung und kein Zero-Knowledge. Ein kompromittierter oder böswilliger Betreiber mit Zugriff auf den Server könnte trotzdem mitschneiden, was er braucht, während dein Workspace in Benutzung ist, und jede Option, die Dinge am Laufen hält, während du nicht da bist, würde das für diesen Workspace noch weiter schwächen. Ebenfalls nicht abgedeckt sind Daten im Arbeitsspeicher, unsere eigenen Logs, alles, was an E-Mail- und Social-Media-Anbieter weitergegeben wird, und eine schwache eigene Anmeldung.</p></div>
           </div>
           <div class="faq-item" id="others">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-others"><span>Kann ein anderer Kunde meine Daten sehen?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
@@ -109,7 +109,7 @@
           </div>
           <div class="faq-item" id="keys">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-keys"><span>Wie werden meine Schlüssel gespeichert?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-keys"><p>Versiegelt in der eigenen Datenbank deines Arbeitsbereichs, unter dem eigenen Schlüssel deines Arbeitsbereichs. Wir müssen einen Schlüssel entsiegeln, um für dich zu posten. Gib deshalb jedem nur die Rechte, die Shoutfetti braucht, und nutze einen eingeschränkten Schlüssel, den du widerrufen kannst, wo immer der Anbieter einen anbietet.</p></div>
+            <div class="faq-answer" id="a-keys"><p>Versiegelt in der eigenen Datenbank deines Workspace. Shoutfetti muss einen Schlüssel verwenden können, um für dich zu posten. Gib deshalb jedem nur die Rechte, die Shoutfetti braucht, und nutze überall dort, wo der Anbieter es anbietet, einen eingeschränkten Schlüssel, den du widerrufen kannst.</p></div>
           </div>
         </div>
       </div>
