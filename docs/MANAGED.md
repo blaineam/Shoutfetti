@@ -139,3 +139,10 @@ pages, anonymously. Still to do: inbound webhooks and OAuth callbacks carrying t
 - Rotate the master key by re-deriving: new key, re-seal each workspace's database key (`PRAGMA rekey`), in a maintenance job. Not built.
 - Limits per workspace: the meter and quotas are built (`usage.ts`) and live in the control plane's own file. Storage uploads are counted against the plan at the proxy and storage is re-measured from disk, and each workspace has a request rate limit; wiring to a pooled provider is not done because none exists.
 - Abuse handling: **built**. Suspend stops the workspace's process and revokes its tokens without reading anything ([lifecycle](MANAGED-CONTROLPLANE.md#lifecycle)).
+
+
+## What is kept, and for how long
+
+- **A deleted workspace** is gone at once: its wrapped key is destroyed first (so no stray copy can ever be opened), then its folder is removed, including its send queue and the safety backup a move-file restore saves inside it. The customer's address is replaced by an anonymous placeholder, their sign-in sessions and any licence record are removed, and their address is replaced in the operator's action log as well (the entries stay, as "customer-N").
+- **Backups:** the service makes none of its own, for customer workspaces or for its metadata database. A copy exists only if whoever runs the server sets up backups of the server's disk; the operator must say so truthfully on the privacy page (a deleted workspace may live on in those copies until they expire).
+- **Logs:** the containers' logs are capped at about 3 MB each (the newest lines only, three files of 1 MB) and are discarded when the container is replaced. They hold request paths and status codes and error traces, never message content, email addresses or visitors' network addresses. The cap is by size, not by days.

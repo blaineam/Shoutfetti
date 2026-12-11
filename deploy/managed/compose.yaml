@@ -4,6 +4,10 @@ services:
   controlplane:
     build: ../..
     restart: unless-stopped
+    # Logs are size-capped (the newest 3 MB at most) and go when the container is replaced. They hold request paths and status codes, no content and no email addresses.
+    logging:
+      driver: json-file
+      options: { max-size: "1m", max-file: "3" }
     command: ["node", "--disable-warning=ExperimentalWarning", "src/server/index.ts"]
     # The existing tunnel's route in Cloudflare points at http://shoutfetti:8787, so the hosted service takes that name and port.
     networks:
@@ -56,6 +60,9 @@ services:
     profiles: ["tunnel"]
     image: cloudflare/cloudflared:latest
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "1m", max-file: "3" }
     security_opt:
       - no-new-privileges:true
     command: tunnel --no-autoupdate run

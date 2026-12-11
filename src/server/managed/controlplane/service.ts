@@ -251,12 +251,16 @@ export class ControlPlane {
     this.queueOf(id).destroy();
     // The customer's sign-in is not needed once nothing is left to sign in to.
     const left = this.db.prepare("SELECT 1 FROM cp_workspaces WHERE account_id = ? AND status != 'deleted'").get(ws.accountId);
+    let forgotten: string | null = null;
     if (!left) {
+      forgotten = String(this.db.prepare('SELECT email FROM cp_accounts WHERE id = ?').get(ws.accountId)?.email ?? '');
       await this.#forgetLicence(ws.accountId, id);
       this.db.prepare('DELETE FROM cp_sessions WHERE account_id = ?').run(ws.accountId);
       this.db.prepare('UPDATE cp_accounts SET email = ? WHERE id = ?').run(`deleted-${id}-${randomBytes(6).toString('hex')}@invalid`, ws.accountId);
     }
     audit(this.db, actor, 'workspace.delete', id, 'keys shredded');
+    // Nothing that names the customer outlives their workspace: the operator's log keeps what was done, to which workspace number, but not their address.
+    if (forgotten) this.db.prepare('UPDATE cp_audit SET actor = ? WHERE actor = ?').run(`customer-${id}`, forgotten);
   }
 
   /** Gives a workspace a public hostname for its sign-up pages and links. Its process restarts so it learns the new address. */

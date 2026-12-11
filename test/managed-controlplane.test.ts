@@ -206,6 +206,8 @@ test('delete removes the wrapped key and the files, and the address can start ov
   assert.equal(existsSync(join(dir, 'keystore.json')), false, 'the wrapped key is gone with the folder');
   assert.equal((await h.req('/api/contacts', { jar })).status, 401);
   assert.equal(h.cp.overview()[0]!.status, 'deleted');
+  assert.ok(!JSON.stringify(h.cp.auditLog()).includes('a@example.com'), 'the customer\'s address is gone from the operator\'s log too');
+  assert.ok(h.cp.auditLog().some((e) => (e as { action: string; actor: string }).action === 'workspace.delete' && (e as { actor: string }).actor === 'customer-1'));
   const again = await h.signUp('a@example.com');
   assert.equal(((await (await h.req('/api/contacts', { jar: again })).json()) as unknown[]).length, 0);
 });
