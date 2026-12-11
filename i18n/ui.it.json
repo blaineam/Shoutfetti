@@ -2485,5 +2485,13 @@
   "The upload is out of step. Carrying on from where it stopped.": "Il caricamento è fuori sincrono. Riprende da dove si era fermato.",
   "The upload was cancelled.": "Il caricamento è stato annullato.",
   "Too many uploads are open. Finish or cancel one first.": "Ci sono troppi caricamenti aperti. Termina o annulla uno.",
-  "Uploading… {percent}% ({done} of {total} MB, {speed} MB/s)": "Caricamento… {percent}% ({done} di {total} MB, {speed} MB/s)"
+  "Uploading… {percent}% ({done} of {total} MB, {speed} MB/s)": "Caricamento… {percent}% ({done} di {total} MB, {speed} MB/s)",
+  "Opening the file… {percent}%": "Apertura del file… {percent}%",
+  "Saving a copy of what is here first…": "Prima salvo una copia di ciò che c’è qui…",
+  "Putting in your contacts and messages…": "Inserimento dei tuoi contatti e messaggi…",
+  "Copying the social library… {done} of {total} files": "Copia della libreria social… {done} di {total} file",
+  "This can take several minutes. Keep this page open, or come back to it later: the work carries on.": "Potrebbero volerci alcuni minuti. Lascia aperta questa pagina o torna più tardi: il lavoro continua.",
+  "Lost touch with the server for a moment. Trying again…": "Contatto con il server perso per un attimo. Riprovo…",
+  "Something is already being put in. Wait for it to finish.": "Qualcosa è già in corso di inserimento. Aspetta che finisca.",
+  "Something went wrong while putting the file in. Nothing was lost: reload this page and try again.": "Qualcosa è andato storto durante l’inserimento del file. Non si è perso nulla: ricarica questa pagina e riprova."
 }

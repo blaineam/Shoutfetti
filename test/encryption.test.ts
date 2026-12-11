@@ -659,7 +659,7 @@ test('a move out of a protected install carries the real data, and a move into o
   const staged = await stageMigration(out, 'a passphrase for the move', b, 'one');
   assert.deepEqual(leaks([b], ['MARKERCONTACT', 'twilio-token-secret']), [], 'staging leaves nothing readable on the data disk');
   assert.ok(readdirSync(join(staged.dir, 'social-media')).every((n) => looksEncrypted(join(staged.dir, 'social-media', n))));
-  const done = applyMigration(bdb, bbox, b, join(b, 'backups'), 'https://new.example', staged, { keepWorker: false, media: true }, 'tester');
+  const done = await applyMigration(bdb, bbox, b, join(b, 'backups'), 'https://new.example', staged, { keepWorker: false, media: true }, 'tester');
   assert.equal(done.counts.contacts, 1);
   assert.equal(bdb.prepare('SELECT first_name FROM contacts').get()!.first_name, 'MARKERCONTACT');
   assert.equal(credentials(bdb, bbox)?.authToken, 'twilio-token-secret');

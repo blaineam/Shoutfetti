@@ -2485,5 +2485,13 @@
   "The upload is out of step. Carrying on from where it stopped.": "アップロードの位置がずれました。止まったところから続けます。",
   "The upload was cancelled.": "アップロードをキャンセルしました。",
   "Too many uploads are open. Finish or cancel one first.": "開いているアップロードが多すぎます。ひとつ終えるかキャンセルしてください。",
-  "Uploading… {percent}% ({done} of {total} MB, {speed} MB/s)": "アップロード中… {percent}%（{total} MB中{done} MB、{speed} MB/秒）"
+  "Uploading… {percent}% ({done} of {total} MB, {speed} MB/s)": "アップロード中… {percent}%（{total} MB中{done} MB、{speed} MB/秒）",
+  "Opening the file… {percent}%": "ファイルを開いています… {percent}%",
+  "Saving a copy of what is here first…": "まず、ここにあるもののコピーを保存しています…",
+  "Putting in your contacts and messages…": "連絡先とメッセージを取り込んでいます…",
+  "Copying the social library… {done} of {total} files": "ソーシャルライブラリをコピーしています… {total} 件中 {done} 件",
+  "This can take several minutes. Keep this page open, or come back to it later: the work carries on.": "数分かかることがあります。このページを開いたままにするか、後で戻ってきてください。作業は続きます。",
+  "Lost touch with the server for a moment. Trying again…": "サーバーとの接続が一時的に切れました。再試行しています…",
+  "Something is already being put in. Wait for it to finish.": "すでに取り込み中です。終わるまでお待ちください。",
+  "Something went wrong while putting the file in. Nothing was lost: reload this page and try again.": "ファイルの取り込み中に問題が起きました。失われたものはありません。このページを再読み込みして、もう一度お試しください。"
 }

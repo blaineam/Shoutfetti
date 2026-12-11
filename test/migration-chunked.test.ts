@@ -46,7 +46,7 @@ function connection(h: Harness, jar: Jar, drop: { at: number; calls: number } | 
   return { transport, log };
 }
 
-const workspaceFiles = (h: Harness) => readdirSync(h.store.dirOf(1)).filter((n) => n.startsWith('migration-upload-'));
+const workspaceFiles = (h: Harness) => readdirSync(h.store.dirOf(1)).filter((n) => n.startsWith('migration-upload-') || n.startsWith('migration-ready-'));
 
 test('a file over 100 MB goes up in pieces, survives a dropped connection, and is verified whole', async (t) => {
   const h = await harness(t);
@@ -224,4 +224,67 @@ test('the owner-run command inside the container imports a move file from a fold
   assert.equal(code, 0, out);
   assert.match(out, /Applied: 7 contacts/);
   assert.doesNotMatch(out, /a workspace passphrase for tests|a long passphrase for tests/, 'no passphrase is printed');
+});
+
+test('a restore runs in the background with progress, survives a restart of the workspace without a new upload, and a leftover folder in scratch no longer stops it starting', async (t) => {
+  const { pipeline } = await import('node:stream/promises');
+  const { createContact } = await import('../src/server/contacts.ts');
+  const { exportMigration } = await import('../src/server/migration.ts');
+  const { openDb } = await import('../src/server/db.ts');
+  const { mkdirSync, writeFileSync } = await import('node:fs');
+  const { wipeFile } = await import('../src/server/vault/storage.ts');
+  const home = mkdtempSync(join(tmpdir(), 'sf-old-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const old = openDb(home);
+  (await import('../src/server/secrets.ts')).SecretBox.fromDataDir(home);
+  for (let i = 0; i < 12; i++) createContact(old, { firstName: `Person${i}`, email: `p${i}@example.com` }, 't');
+  mkdirSync(join(home, 'social-media'));
+  for (let i = 0; i < 5; i++) writeFileSync(join(home, 'social-media', `pic${i}.jpg`), randomBytes(50_000));
+  const parts: Buffer[] = [];
+  await pipeline(exportMigration(old, home, 'https://old.example', 'a long passphrase for tests', true).stream, async (source) => { for await (const c of source) parts.push(Buffer.from(c)); });
+  old.close();
+  const bundle = Buffer.concat(parts);
+  const h = await harness(t);
+  const jar = await h.signUp('owner@example.com');
+  const conn = connection(h, jar, { at: 0, calls: 0 });
+  const id = await new ChunkedUpload(new Blob([bundle]), { transport: conn.transport, sleep: () => new Promise((r) => setTimeout(r, 10)) }).run();
+  const poll = async () => {
+    for (let i = 0; i < 200; i++) {
+      const job = await (await h.req('/api/migration/job', { jar })).json() as { state: string; kind: string; phase: string; done: number; total: number; result?: Record<string, unknown>; error?: string };
+      if (job.state !== 'running') return job;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    throw new Error('the job never ended');
+  };
+  assert.equal(((await (await h.req('/api/migration/job', { jar })).json()) as { state: string }).state, 'none');
+  // Opening answers at once and works on in the background.
+  const wrong = await h.req('/api/migration/open', { method: 'POST', jar, body: { uploadId: id, passphrase: 'not the passphrase at all', background: true } });
+  assert.equal(wrong.status, 202);
+  const failed = await poll();
+  assert.equal(failed.state, 'error');
+  assert.ok(failed.error);
+  // The service restarts: the file that arrived whole is still there, so no new upload is needed.
+  await h.pool.stop(1);
+  assert.ok(workspaceFiles(h).some((n) => n.startsWith('migration-ready-')), 'the checked file is kept');
+  assert.equal((await h.unlock(jar)).status, 200);
+  const again = await h.req('/api/migration/open', { method: 'POST', jar, body: { uploadId: id, passphrase: 'a long passphrase for tests', background: true } });
+  assert.equal(again.status, 202, await again.clone().text());
+  const opened = await poll();
+  assert.equal(opened.state, 'done');
+  assert.equal(opened.kind, 'open');
+  const stageId = String(opened.result!.stageId);
+  const applying = await h.req('/api/migration/apply', { method: 'POST', jar, body: { stageId, confirm: true, background: true } });
+  assert.equal(applying.status, 202);
+  const finished = await poll();
+  assert.equal(finished.state, 'done', finished.error);
+  assert.equal((finished.result as { mediaCopied: number }).mediaCopied, 5);
+  assert.equal(((await (await h.req('/api/contacts', { jar })).json()) as unknown[]).length, 12);
+  assert.deepEqual(workspaceFiles(h), [], 'the kept file goes once it is in');
+  // A folder an earlier process left in scratch is emptied, not fatal.
+  const left = join(mkdtempSync(join(tmpdir(), 'sf-left-')), 'migration-stage-x');
+  t.after(() => rmSync(join(left, '..'), { recursive: true, force: true }));
+  mkdirSync(left);
+  writeFileSync(join(left, 'a.db'), 'x');
+  wipeFile(left);
+  assert.equal(existsSync(left), false);
 });

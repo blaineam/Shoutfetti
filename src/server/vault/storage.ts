@@ -48,6 +48,16 @@ export function scratchDir(): string {
 
 /** Overwrites a file with zeros and deletes it. On a journaling or copy-on-write filesystem old blocks may remain until they are reused. */
 export function wipeFile(path: string): void {
+  // A folder (an unpacked move file left by a stopped process) is emptied file by file. Without this the next start died on it, forever.
+  try {
+    if (lstatSync(path).isDirectory()) {
+      for (const name of readdirSync(path)) wipeFile(join(path, name));
+      rmSync(path, { recursive: true, force: true });
+      return;
+    }
+  } catch {
+    // Not there.
+  }
   try {
     const size = statSync(path).size;
     const fd = openSync(path, 'r+');

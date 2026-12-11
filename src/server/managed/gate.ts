@@ -2,6 +2,7 @@
 // app without a valid proof for THIS workspace. For a signed-in owner the gate gives the app a session of its own (the workspace's
 // passkey screens are not used in the managed edition); for an anonymous visitor it gives the app nothing, so only the app's public
 // pages answer.
+import { isBusy } from '../busy.ts';
 import { createSession, sessionValid } from '../auth.ts';
 import type { DB } from '../db.ts';
 import { checkProof, PROOF_HEADER, WORKSPACE_HEADER } from './proof.ts';
@@ -43,7 +44,7 @@ export function makeGate(o: GateOptions): (request: Request) => Promise<Response
     for (const name of [...headers.keys()]) if (name.startsWith('x-sf-') || name === 'cookie' || name === 'authorization') headers.delete(name);
 
     if (url.pathname === '/_sf/status') {
-      return Response.json({ ok: true, workspace: o.id, dueAt: o.dueAt() }, { headers: { [WORKSPACE_HEADER]: String(o.id), 'cache-control': 'no-store' } });
+      return Response.json({ ok: true, workspace: o.id, dueAt: o.dueAt(), busy: isBusy() }, { headers: { [WORKSPACE_HEADER]: String(o.id), 'cache-control': 'no-store' } });
     }
     if (url.pathname.startsWith('/_sf/')) return refuse(404, 'Not found');
     if (mode === 'a' && ANON_REFUSED.test(url.pathname)) return refuse(403, 'Forbidden');

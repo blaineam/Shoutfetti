@@ -2485,5 +2485,13 @@
   "The upload is out of step. Carrying on from where it stopped.": "Le téléversement est décalé. Reprise là où il s'est arrêté.",
   "The upload was cancelled.": "Le téléversement a été annulé.",
   "Too many uploads are open. Finish or cancel one first.": "Trop de téléversements sont ouverts. Terminez-en ou annulez-en un.",
-  "Uploading… {percent}% ({done} of {total} MB, {speed} MB/s)": "Téléversement… {percent} % ({done} sur {total} Mo, {speed} Mo/s)"
+  "Uploading… {percent}% ({done} of {total} MB, {speed} MB/s)": "Téléversement… {percent} % ({done} sur {total} Mo, {speed} Mo/s)",
+  "Opening the file… {percent}%": "Ouverture du fichier… {percent} %",
+  "Saving a copy of what is here first…": "Sauvegarde d’abord d’une copie de ce qui est ici…",
+  "Putting in your contacts and messages…": "Importation de vos contacts et de vos messages…",
+  "Copying the social library… {done} of {total} files": "Copie de la bibliothèque sociale… {done} fichiers sur {total}",
+  "This can take several minutes. Keep this page open, or come back to it later: the work carries on.": "Cela peut prendre plusieurs minutes. Laissez cette page ouverte ou revenez plus tard : le travail continue.",
+  "Lost touch with the server for a moment. Trying again…": "Connexion au serveur perdue un instant. Nouvelle tentative…",
+  "Something is already being put in. Wait for it to finish.": "Une importation est déjà en cours. Attendez qu’elle se termine.",
+  "Something went wrong while putting the file in. Nothing was lost: reload this page and try again.": "Un problème est survenu pendant l’importation du fichier. Rien n’est perdu : rechargez cette page et réessayez."
 }

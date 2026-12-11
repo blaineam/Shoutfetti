@@ -2485,5 +2485,13 @@
   "The upload is out of step. Carrying on from where it stopped.": "업로드 위치가 어긋났습니다. 멈춘 곳에서 이어 갑니다.",
   "The upload was cancelled.": "업로드를 취소했습니다.",
   "Too many uploads are open. Finish or cancel one first.": "열린 업로드가 너무 많습니다. 하나를 끝내거나 취소하세요.",
-  "Uploading… {percent}% ({done} of {total} MB, {speed} MB/s)": "업로드 중… {percent}% ({total} MB 중 {done} MB, {speed} MB/초)"
+  "Uploading… {percent}% ({done} of {total} MB, {speed} MB/s)": "업로드 중… {percent}% ({total} MB 중 {done} MB, {speed} MB/초)",
+  "Opening the file… {percent}%": "파일을 여는 중… {percent}%",
+  "Saving a copy of what is here first…": "먼저 여기에 있는 내용의 사본을 저장하는 중…",
+  "Putting in your contacts and messages…": "연락처와 메시지를 가져오는 중…",
+  "Copying the social library… {done} of {total} files": "소셜 라이브러리를 복사하는 중… {total}개 중 {done}개",
+  "This can take several minutes. Keep this page open, or come back to it later: the work carries on.": "몇 분 걸릴 수 있습니다. 이 페이지를 열어 두거나 나중에 다시 오세요. 작업은 계속됩니다.",
+  "Lost touch with the server for a moment. Trying again…": "서버와 잠시 연결이 끊겼습니다. 다시 시도하는 중…",
+  "Something is already being put in. Wait for it to finish.": "이미 가져오는 작업이 진행 중입니다. 끝날 때까지 기다리세요.",
+  "Something went wrong while putting the file in. Nothing was lost: reload this page and try again.": "파일을 가져오는 중 문제가 생겼습니다. 잃어버린 것은 없습니다. 이 페이지를 새로고침하고 다시 시도하세요."
 }

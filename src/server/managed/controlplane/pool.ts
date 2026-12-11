@@ -17,6 +17,8 @@ export interface Running {
   lastUsed: number;
   inflight: number;
   failures: number;
+  /** The process says it is still working on something after its last request was answered. */
+  busy?: boolean;
 }
 
 export interface PoolHooks {
@@ -158,7 +160,8 @@ export class WorkerPool {
 
   async #record(w: Running): Promise<void> {
     const answer = await this.call(w, 'a', 'GET', '/_sf/status', { signal: AbortSignal.timeout(3000), touch: false });
-    const body = (await answer.json()) as { dueAt: number | null };
+    const body = (await answer.json()) as { dueAt: number | null; busy?: boolean };
+    w.busy = body.busy === true;
     this.#hooks.due(w.id, body.dueAt);
   }
 
@@ -170,10 +173,12 @@ export class WorkerPool {
         await this.#record(w);
         w.failures = 0;
       } catch {
-        // Two misses in a row and the process is replaced on the next request.
-        if (++w.failures >= 2) { await this.stop(w.id); continue; }
+        // Two misses in a row and the process is replaced on the next request. Not while it is in the middle of a request, though:
+        // putting a big move file in keeps it busy for minutes, and killing it then would cut that half way.
+        w.failures++;
+        if (w.inflight === 0 ? w.failures >= 2 : w.failures >= 80) { await this.stop(w.id); continue; }
       }
-      if (w.inflight === 0 && now - w.lastUsed > this.#config.idleMs) await this.stop(w.id);
+      if (w.inflight === 0 && !w.busy && now - w.lastUsed > this.#config.idleMs) await this.stop(w.id);
     }
   }
 

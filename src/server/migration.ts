@@ -11,9 +11,10 @@
 // Putting it in never swaps files under a running server. The pieces are unpacked to a staging folder, made safe the same way a restored
 // backup is (nothing that was waiting is sent again, everything is switched off), and then copied into the live database in one
 // transaction. This instance's own sign-in (passkeys, sessions, tokens) is never touched, so the person who restores stays signed in.
+import { copyFile } from 'node:fs/promises';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync } from 'node:crypto';
 import {
-  chmodSync, copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync,
+  chmodSync, createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -311,13 +312,15 @@ export function discardStage(staged: Pick<Staged, 'dir' | 'plain'>): void {
 }
 
 /** Unpacks the file into a staging folder, checking every name and size, and says what is in it. Changes nothing else. */
-export async function stageMigration(file: string, passphrase: string, dataDir: string, id: string): Promise<Staged> {
+export async function stageMigration(file: string, passphrase: string, dataDir: string, id: string, onProgress?: (done: number, total: number) => void): Promise<Staged> {
   const dir = join(dataDir, `${STAGE_PREFIX}stage-${id}`);
   const plain = encrypting() ? join(scratchDir(), `${STAGE_PREFIX}stage-${id}`) : dir;
   rmSync(dir, { recursive: true, force: true });
   rmSync(plain, { recursive: true, force: true });
   mkdirSync(join(dir, 'social-media'), { recursive: true, mode: 0o700 });
   mkdirSync(plain, { recursive: true, mode: 0o700 });
+  const total = Math.max(1, statSync(file).size);
+  let unpacked = 0;
   try {
     const source = opened(file, passphrase);
     let pending: Buffer = Buffer.alloc(0);
@@ -365,6 +368,8 @@ export async function stageMigration(file: string, passphrase: string, dataDir: 
           if (!out.write(pending.subarray(0, take))) await new Promise<void>((resume) => out.once('drain', () => resume()));
           pending = pending.subarray(take);
           left -= take;
+          unpacked += take;
+          onProgress?.(Math.min(unpacked, total), total);
         }
       } finally {
         await new Promise<void>((resume) => (wrapper ? (sink.once('close', () => resume()), wrapper.end()) : out.end(resume)));
@@ -420,7 +425,8 @@ const columnsOf = (db: DB, schema: string, table: string): string[] =>
  * Replaces this instance's data with the file's, keeping this instance's own sign-in. One transaction: it all happens or none of it.
  * What this instance had is backed up first.
  */
-export function applyMigration(db: DB, box: SecretBox, dataDir: string, backupDir: string, origin: string, staged: Staged, options: ApplyOptions, actor: string): Applied {
+export async function applyMigration(db: DB, box: SecretBox, dataDir: string, backupDir: string, origin: string, staged: Staged, options: ApplyOptions, actor: string, onProgress?: (phase: 'saving' | 'data' | 'media', done: number, total: number) => void): Promise<Applied> {
+  onProgress?.('saving', 0, 1);
   const backup = createBackup(db, dataDir, backupDir, encrypting() ? readKeystore(dataDir) : null);
   const stagedPath = join(staged.plain, 'shoutfetti.db');
   const newKey = readFileSync(join(staged.plain, 'secrets.key'), 'utf8').trim();
@@ -428,6 +434,7 @@ export function applyMigration(db: DB, box: SecretBox, dataDir: string, backupDi
   const marker = createHash('sha256').update(newKey).digest('hex');
 
   // Made safe the same way a restored backup is, while it is still a separate file.
+  onProgress?.('data', 0, 1);
   const carried = readCarriedFrom(db);
   const prepared = openDb(staged.plain);
   let keptOptOuts: number;
@@ -482,11 +489,13 @@ export function applyMigration(db: DB, box: SecretBox, dataDir: string, backupDi
     const from = join(staged.dir, 'social-media');
     const to = mediaDir(dataDir);
     mkdirSync(to, { recursive: true, mode: 0o700 });
-    for (const name of existsSync(from) ? readdirSync(from) : []) {
-      if (!SAFE_NAME.test(name)) continue;
-      copyFileSync(join(from, name), join(to, name));
+    const names = (existsSync(from) ? readdirSync(from) : []).filter((name) => SAFE_NAME.test(name));
+    for (const name of names) {
+      // One file at a time and not blocking: the service keeps answering (and its health check keeps passing) while hundreds of MB are copied.
+      await copyFile(join(from, name), join(to, name));
       chmodSync(join(to, name), 0o600);
       mediaCopied++;
+      onProgress?.('media', mediaCopied, names.length);
     }
   }
   let restartNeeded = false;
@@ -530,10 +539,10 @@ export function finishKey(dataDir: string, db: DB, box?: SecretBox): void {
 }
 
 /** What is left of moves that were never finished: uploads and unpacked files, after a few hours. */
-export function purgeMigrationLeftovers(dataDir: string, now: number, olderThanMs = 6 * 3600 * 1000): void {
+export function purgeMigrationLeftovers(dataDir: string, now: number, olderThanMs = 6 * 3600 * 1000, keepPrefix = ''): void {
   if (!existsSync(dataDir)) return;
   for (const name of readdirSync(dataDir)) {
-    if (!name.startsWith(STAGE_PREFIX)) continue;
+    if (!name.startsWith(STAGE_PREFIX) || (keepPrefix && name.startsWith(keepPrefix))) continue;
     const path = join(dataDir, name);
     try {
       if (now - statSync(path).mtimeMs > olderThanMs) rmSync(path, { recursive: true, force: true });

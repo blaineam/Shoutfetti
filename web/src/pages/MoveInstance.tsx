@@ -1,6 +1,6 @@
 // Moving to another Shoutfetti: download everything as one sealed file, and restore such a file here. The same restore is offered on a
 // brand-new instance's first screen, where the setup code stands in for a sign-in.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, useLoad } from '../api.ts';
 import { ChunkedUpload, type UploadState } from '../chunked-upload.ts';
 import { ErrorNote, useAction, when } from '../ui.tsx';
@@ -80,6 +80,30 @@ export function MoveInstance() {
   );
 }
 
+interface Job { kind: 'open' | 'apply' | 'none'; state: 'running' | 'done' | 'error' | 'none'; phase: string; done: number; total: number; result?: unknown; error?: string; status?: number }
+
+/** Follows the long step the server is doing in the background (opening the file, putting it in) until it ends. A dropped connection is just tried again. */
+async function follow(headers: Record<string, string>, tick: (job: Job | null) => void): Promise<Job> {
+  let lost = 0;
+  for (;;) {
+    let job: Job;
+    try {
+      job = await api<Job>('/api/migration/job', 'GET', undefined, headers);
+      lost = 0;
+    } catch (problem) {
+      const status = (problem as { status?: number }).status;
+      if ((status !== undefined && status < 500) || ++lost > 400) throw problem;
+      tick(null);
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      continue;
+    }
+    if (job.state === 'error') throw Object.assign(new Error(job.error ?? 'Something went wrong.'), { status: job.status });
+    if (job.state !== 'running') return job;
+    tick(job);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+  }
+}
+
 /** Restore from a move file. `code` is a new instance's setup code, which stands in for a sign-in before anyone has signed in. */
 export function RestoreMove({ code }: { code?: string }) {
   const headers: Record<string, string> = code ? { 'x-setup-code': code } : {};
@@ -93,13 +117,44 @@ export function RestoreMove({ code }: { code?: string }) {
   const [opened, setOpened] = useState<Opened | null>(null);
   const [choices, setChoices] = useState({ keepWorker: false, media: true, confirm: false });
   const [done, setDone] = useState<Applied | null>(null);
+  // What the server is doing in the background right now: null when nothing, `lost` when it cannot be reached for a moment.
+  const [working, setWorking] = useState<{ kind: 'open' | 'apply'; phase: string; done: number; total: number; lost: boolean } | null>(null);
+  const tick = (kind: 'open' | 'apply') => (job: Job | null) => setWorking((was) => (job ? { kind, phase: job.phase, done: job.done, total: job.total, lost: false } : { ...(was ?? { kind, phase: 'opening', done: 0, total: 1 }), lost: true }));
+  const await_ = async (kind: 'open' | 'apply') => { try { return await follow(headers, tick(kind)); } finally { setWorking(null); } };
+  // After a reload the work carries on and is picked up again, instead of being started over.
+  useEffect(() => {
+    void (async () => {
+      const job = await api<Job>('/api/migration/job', 'GET', undefined, headers).catch(() => null);
+      if (!job || job.state === 'none') return;
+      if (job.state === 'running' || (job.state === 'done' && job.kind === 'open')) {
+        await run(async () => {
+          const ended = job.state === 'running' ? await await_(job.kind as 'open' | 'apply') : job;
+          if (ended.kind === 'open') setOpened(ended.result as Opened); else { setDone(ended.result as Applied); dispatchEvent(new Event('texting-changed')); }
+        });
+      }
+    })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const reset = () => { setOpened(null); setFile(null); setPassphrase(''); setProgress(null); setUploadId(null); setChoices({ keepWorker: false, media: true, confirm: false }); };
 
   return (
     <div className="card">
       <h2>{t('Restore from a move file')}</h2>
       <ErrorNote>{error}</ErrorNote>
-      {done ? (
+      {working && (
+        <div role="status" className="notice">
+          <progress max={Math.max(1, working.total)} value={working.done} style={{ width: '100%' }} />
+          <p>
+            {working.lost ? t('Lost touch with the server for a moment. Trying again…')
+              : working.phase === 'opening' ? t('Opening the file… {percent}%', { percent: Math.floor((working.done / Math.max(1, working.total)) * 100) })
+              : working.phase === 'saving' ? t('Saving a copy of what is here first…')
+              : working.phase === 'data' ? t('Putting in your contacts and messages…')
+              : t('Copying the social library… {done} of {total} files', { done: working.done, total: working.total })}
+          </p>
+          <p className="muted">{t('This can take several minutes. Keep this page open, or come back to it later: the work carries on.')}</p>
+        </div>
+      )}
+      {working ? null : done ? (
         <>
           <div className="notice good" role="status">{t('Done: {contacts} contacts restored. A backup of what was here is saved as {backup}.', { contacts: done.counts.contacts, backup: done.backupName })}</div>
           <ul className="list">
@@ -116,7 +171,8 @@ export function RestoreMove({ code }: { code?: string }) {
           <p><label className="check"><input type="checkbox" checked={choices.confirm} onChange={(e) => setChoices({ ...choices, confirm: e.target.checked })} />{' '}{t('I understand this replaces everything here.')}</label></p>
           <p className="row">
             <button className="danger" disabled={busy || !choices.confirm} onClick={() => void run(async () => {
-              setDone(await api<Applied>('/api/migration/apply', 'POST', { stageId: opened.stageId, ...choices }, headers));
+              await api('/api/migration/apply', 'POST', { stageId: opened.stageId, ...choices, background: true }, headers);
+              setDone((await await_('apply')).result as Applied);
               dispatchEvent(new Event('texting-changed'));
             })}>{t('Replace everything here')}</button>
             <button disabled={busy} onClick={() => void run(async () => { await api(`/api/migration/stage/${opened.stageId}`, 'DELETE', undefined, headers); reset(); })}>{t('Cancel')}</button>
@@ -146,7 +202,8 @@ export function RestoreMove({ code }: { code?: string }) {
               }
               setProgress(null);
               try {
-                setOpened(await api<Opened>('/api/migration/open', 'POST', { uploadId: id, passphrase }, headers));
+                await api('/api/migration/open', 'POST', { uploadId: id, passphrase, background: true }, headers);
+                setOpened((await await_('open')).result as Opened);
                 setUploadId(null);
                 setPassphrase('');
               } catch (problem) {

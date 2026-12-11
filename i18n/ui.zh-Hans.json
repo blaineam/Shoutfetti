@@ -2485,5 +2485,13 @@
   "The upload is out of step. Carrying on from where it stopped.": "上传位置不一致。将从中断处继续。",
   "The upload was cancelled.": "上传已取消。",
   "Too many uploads are open. Finish or cancel one first.": "打开的上传太多。请先完成或取消一个。",
-  "Uploading… {percent}% ({done} of {total} MB, {speed} MB/s)": "正在上传… {percent}%（共 {total} MB，已传 {done} MB，{speed} MB/秒）"
+  "Uploading… {percent}% ({done} of {total} MB, {speed} MB/s)": "正在上传… {percent}%（共 {total} MB，已传 {done} MB，{speed} MB/秒）",
+  "Opening the file… {percent}%": "正在打开文件… {percent}%",
+  "Saving a copy of what is here first…": "先保存此处现有内容的副本…",
+  "Putting in your contacts and messages…": "正在导入你的联系人和消息…",
+  "Copying the social library… {done} of {total} files": "正在复制社交媒体库… 共 {total} 个文件，已完成 {done} 个",
+  "This can take several minutes. Keep this page open, or come back to it later: the work carries on.": "这可能需要几分钟。请保持此页面打开，或稍后再回来：工作会继续进行。",
+  "Lost touch with the server for a moment. Trying again…": "与服务器暂时失去联系。正在重试…",
+  "Something is already being put in. Wait for it to finish.": "已有内容正在导入。请等它完成。",
+  "Something went wrong while putting the file in. Nothing was lost: reload this page and try again.": "导入文件时出了问题。没有丢失任何内容：请刷新此页面后重试。"
 }

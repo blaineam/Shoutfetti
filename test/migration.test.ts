@@ -146,7 +146,7 @@ test('putting a move in replaces the data and keeps the new place’s own sign-i
 
   const file = await toFile(exportMigration(a.db, a.dir, 'https://old.example', PASS, true).stream, join(a.dir, 'out.sfmove'));
   const staged = await stageMigration(file, PASS, b.dir, 'two');
-  const done = applyMigration(b.db, b.box, b.dir, b.backups, 'https://new.example', staged, { keepWorker: false, media: true }, 'tester');
+  const done = await applyMigration(b.db, b.box, b.dir, b.backups, 'https://new.example', staged, { keepWorker: false, media: true }, 'tester');
 
   // The data is the old place's.
   assert.deepEqual(b.db.prepare('SELECT first_name FROM contacts ORDER BY id').all().map((r) => r.first_name), ['Ana', 'Bo']);
@@ -191,7 +191,7 @@ test('without the social library nothing of it is copied, and a Worker comes onl
   const stagedKeep = await stageMigration(file, PASS, keep.dir, 'k');
   assert.equal(stagedKeep.manifest.includesMedia, false);
   assert.equal(stagedKeep.hasWorker, true);
-  const done = applyMigration(keep.db, keep.box, keep.dir, keep.backups, 'https://new.example', stagedKeep, { keepWorker: true, media: true }, 't');
+  const done = await applyMigration(keep.db, keep.box, keep.dir, keep.backups, 'https://new.example', stagedKeep, { keepWorker: true, media: true }, 't');
   assert.equal(done.mediaCopied, 0);
   assert.equal(done.restartNeeded, true);
   assert.equal(readFileSync(join(keep.dir, 'edge.key'), 'utf8').trim(), 'e'.repeat(40));
@@ -200,7 +200,7 @@ test('without the social library nothing of it is copied, and a Worker comes onl
 
   const leave = place(t, 'leave');
   const stagedLeave = await stageMigration(file, PASS, leave.dir, 'l');
-  const left = applyMigration(leave.db, leave.box, leave.dir, leave.backups, 'https://new.example', stagedLeave, { keepWorker: false, media: false }, 't');
+  const left = await applyMigration(leave.db, leave.box, leave.dir, leave.backups, 'https://new.example', stagedLeave, { keepWorker: false, media: false }, 't');
   assert.equal(left.restartNeeded, false);
   assert.ok(!existsSync(join(leave.dir, 'edge.key')), 'declined: this place keeps its own');
 });
