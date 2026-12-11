@@ -65,6 +65,25 @@ if (enter) {
     } catch (err) { say(box, err.message, 'err'); busy(go, false); go.textContent = label; }
   });
 }
+const marginBox = document.querySelector('[data-margin]');
+if (marginBox) {
+  // Operator-only: the margin level, and per plan how much room is left. Prices, plan keys and counts only; never a customer's content.
+  fetch('/cp/admin/api/plans').then((r) => r.json()).then((d) => {
+    const p = document.createElement('p');
+    p.textContent = 'Margin level ' + Math.round(d.level * 100) + '% (reserve for refunds, chargebacks and tax ' + Math.round(d.reserve * 100) + '%). X: ' + d.x.note;
+    const table = document.createElement('table');
+    const head = table.insertRow();
+    for (const h of ['Plan', 'Channel', 'Period', 'Price', 'Margin left', 'Headroom', 'Min price', 'Max X units']) { const th = document.createElement('th'); th.textContent = h; head.append(th); }
+    const money = (c) => '$' + (c / 100).toFixed(2);
+    for (const pl of d.plans) for (const a of pl.assessments) {
+      const tr = table.insertRow();
+      for (const v of [pl.key + (pl.problems.length ? ' (BELOW LEVEL)' : ''), a.channel, a.period, money(a.price), Math.round(a.margin * 100) + '%', money(a.headroomCents), money(a.minPriceCents), a.maxXUnits === null ? '-' : a.maxXUnits + ' (plan has ' + pl.xQuota + ')']) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
+    }
+    const used = document.createElement('p');
+    used.textContent = 'Whole service so far: ' + d.shared.totals.filter((t) => t.dayCap !== null || t.monthCap !== null || t.day || t.month).map((t) => t.network + ' today ' + t.day + (t.dayCap !== null ? '/' + t.dayCap : '') + ', month ' + t.month + (t.monthCap !== null ? '/' + t.monthCap : '')).join('; ') + (d.shared.alerts.length ? '. LIMITS REACHED: ' + d.shared.alerts.map((a) => a.network + ' ' + a.period).join(', ') : '');
+    marginBox.replaceChildren(p, table, used);
+  }).catch(() => undefined);
+}
 const admin = document.querySelector('[data-admin]');
 if (admin) {
   const cell = (tr, text) => { const td = document.createElement('td'); td.textContent = text; tr.append(td); return td; };

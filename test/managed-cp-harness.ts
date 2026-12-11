@@ -41,7 +41,7 @@ export async function harness(t: TestContext, extra: Record<string, string> = {}
   const keys = new NoServerKeys();
   const store = new WorkspaceStore(config.root, keys);
   const db = openCpDb(config.root, config.master);
-  const meter = new UsageMeter(db);
+  const meter = new UsageMeter(db, undefined, undefined, config.minMargin);
   let clock = Date.now();
   const mail = new Mailbox();
   const shared = new SharedApps({ db, meter, dir: config.sharedAppsDir === '/run/secrets' ? null : config.sharedAppsDir, caps: config.caps, clock: () => clock });

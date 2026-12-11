@@ -11,7 +11,7 @@ import { PAGE_JS } from './assets.ts';
 import { account, adminPage, enter, escapeHtml, landing, paused, signin } from './pages.ts';
 import { PoolFull } from './pool.ts';
 import { NETWORK_LABEL, SHARED_NETWORKS, type SharedNetwork } from './shared-apps.ts';
-import { X_LINK_UNITS } from '../usage.ts';
+import { assessPlan, DEFAULT_PLANS, RESERVE_RATE, sellProblems, X_LINK_UNITS, X_PRICE_CENTS } from '../usage.ts';
 import { Router } from './router.ts';
 import { Site, SITE_CSP, type SiteFile } from './site.ts';
 import { audit } from './db.ts';
@@ -138,6 +138,16 @@ export function createControlPlane(cp: ControlPlane) {
     if (!(SHARED_NETWORKS as readonly string[]).includes(String(value))) throw new UserError(msg('Unknown network.'), 400);
     return String(value) as SharedNetwork;
   };
+  // The margin level and, per plan, channel and period, the room left. Plans, prices and counts only: nothing of a customer's.
+  r.admin('get', '/cp/admin/api/plans', (c) => c.json({
+    level: cp.meter.minMargin, reserve: RESERVE_RATE,
+    x: { note: `$${(X_PRICE_CENTS.post / 100).toFixed(3)} a post, $${(X_PRICE_CENTS.postWithLink / 100).toFixed(2)} with a link (third-party sources, not X's own page: confirm)` },
+    plans: DEFAULT_PLANS.filter((p) => p.priceCents !== null).map((p) => ({
+      key: p.key, xQuota: p.quota['pooledPosts:x'] ?? 0, problems: sellProblems(p, cp.meter.minMargin),
+      assessments: assessPlan(p, cp.meter.minMargin).map((a) => ({ ...a, maxXUnits: Number.isFinite(a.maxXUnits) ? a.maxXUnits : null })),
+    })),
+    shared: { totals: cp.shared?.totals() ?? [], alerts: cp.shared?.alerts() ?? [] },
+  }));
   r.admin('get', '/cp/admin/api/shared', (c) => c.json(cp.shared?.switches() ?? []));
   r.admin('post', '/cp/admin/api/shared/:network/switch', async (c, who) => {
     const n = network(c.req.param('network'));

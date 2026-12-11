@@ -79,7 +79,7 @@ test('limits: the plan\'s allowance, the whole service\'s ceiling, a network swi
   // The plan's own allowance, with no service cap in the way.
   const roomy = new SharedApps({ db: h.db, meter: h.meter, dir: appsDir(t) });
   for (let i = 0; i < 120; i++) roomy.consume(2, 'meta', 1);
-  assert.throws(() => roomy.consume(2, 'meta', 1), /allowance for Facebook posts on your plan is used up/);
+  assert.throws(() => roomy.consume(2, 'meta', 1), /Facebook allowance this month: 120 of 120 used/);
   // A switch, and a block, each with a plain reason.
   roomy.setSwitch('x', true, 'testing');
   assert.throws(() => roomy.consume(2, 'x', 1), /switched off for now/);
@@ -125,4 +125,43 @@ test('SharedClient sends only requests that carry the stand-in through the servi
   assert.equal(await viaService.text(), '{"access_token":"t"}');
   assert.equal(direct.length, 1, 'the secret request did not go out from here');
   await assert.rejects(() => client.consume('x'), /No allowance/);
+});
+
+test('the whole service has a daily X budget: it stops, alerts once, and the plan messages say used of limit', async (t) => {
+  const h = await harness(t, { SHOUTFETTI_CP_SHARED_DIR: appsDir(t) });
+  await h.signUp('a@example.com');
+  await h.signUp('b@example.com');
+  const { SharedApps } = await import('../src/server/managed/controlplane/shared-apps.ts');
+  const apps = new SharedApps({ db: h.db, meter: h.meter, dir: appsDir(t), caps: { perDay: { x: 28 }, perMonth: {} } });
+  const errors: string[] = [];
+  const log = console.error; console.error = (m: string) => { errors.push(String(m)); };
+  try {
+    apps.consume(1, 'x', 14); apps.consume(1, 'x', 14);
+    assert.throws(() => apps.consume(1, 'x', 1), /limit for everyone/);
+    assert.throws(() => apps.consume(1, 'x', 1), /limit for everyone/);
+  } finally { console.error = log; }
+  assert.equal(errors.filter((e) => e.includes('ALERT')).length, 1, 'one alert, not one per refused post');
+  assert.equal(apps.alerts().length, 1);
+  assert.equal(apps.totals().find((x) => x.network === 'x')!.day, 28);
+  // The plan's own cap message says how much is used.
+  const roomy = new SharedApps({ db: h.db, meter: h.meter, dir: appsDir(t), caps: { perDay: {}, perMonth: {} } });
+  for (let i = 0; i < 40; i++) roomy.consume(2, 'x', 1);
+  const more = [] as string[];
+  try { for (let i = 0; i < 100; i++) roomy.consume(2, 'x', 1); } catch (e) { more.push((e as Error).message); }
+  assert.match(more[0] ?? '', /X allowance this month: 70 of 70 used/);
+});
+
+test('the operator sees the margin level and the room per plan, and nothing of a customer', async (t) => {
+  const h = await harness(t, { SHOUTFETTI_CP_SHARED_DIR: appsDir(t) });
+  const cust = await h.signUp('a@example.com');
+  assert.equal((await h.req('/cp/admin/api/plans', { jar: cust })).status, 401);
+  await h.req('/cp/admin/api/login', { method: 'POST', body: { email: 'op@example.com', acceptTerms: true } });
+  await h.wait(() => h.mail.tokenFor('op@example.com') !== null);
+  const op = h.jar();
+  assert.equal((await h.req('/cp/admin/api/redeem', { method: 'POST', jar: op, body: { token: h.mail.tokenFor('op@example.com') } })).status, 200);
+  const view = await (await h.req('/cp/admin/api/plans', { jar: op })).json() as { level: number; plans: Array<{ key: string; problems: string[]; assessments: Array<{ channel: string; headroomCents: number }> }>; shared: unknown };
+  assert.equal(view.level, 0.3);
+  assert.deepEqual(view.plans.map((p) => p.key), ['starter', 'pooled-social']);
+  for (const p of view.plans) { assert.deepEqual(p.problems, []); assert.equal(p.assessments.length, 6); assert.ok(p.assessments.every((a) => a.headroomCents >= 0)); }
+  assert.ok(!JSON.stringify(view).includes('a@example.com'));
 });

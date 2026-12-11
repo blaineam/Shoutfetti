@@ -21,12 +21,26 @@ export interface Plan {
   priceCents: number | null;
   /** Price of a year, in cents, where one is offered. Checked the same way: twelve months of worst case must fit inside it. */
   yearlyCents?: number | null;
+  /** What the App Store and Google Play charge for the same plan (their own price points), where it is sold there. Tested like the web price, after the store's cut. */
+  store?: { monthlyCents: number; yearlyCents?: number };
   /** Hard monthly limits (storageBytes is a ceiling, not monthly). A metric left out is not allowed at all on this plan. */
   quota: Partial<Record<Metric, number>>;
 }
 
 /** Our cost for one unit, in cents, set from real invoices. A metric that costs us nothing is 0. X posts are never pooled (customer-supplied). */
 export type UnitCosts = Partial<Record<Metric, number>>;
+
+/**
+ * X's pay-per-use prices, the first-class cost of posting through the service's X app. NOT read from X's own pages (docs.x.com and
+ * developer.x.com do not resolve from this network on 2026-12-11); taken from several third-party write-ups that agree with each other
+ * (Reeling, Kurums, Socialync, Hyperresearch, checked 2026-12-11) and dated April 20, 2026: $0.015 per post created, $0.20 per post
+ * containing a URL, $0.005 per post read, $0.001 per owned read. No figure was found for media uploads (a media post is counted as a
+ * plain post here, and the whole-service daily budget bounds the exposure) or for token refresh (assumed free). Confirm all of these on
+ * X's own pricing page before relying on them.
+ */
+export const X_PRICE_CENTS = Object.freeze({ post: 1.5, postWithLink: 20, read: 0.5, ownedRead: 0.1 });
+/** One allowance unit is one plain X post. A post with a link uses this many units (20 / 1.5 = 13.3, rounded up). */
+export const X_LINK_UNITS = Math.ceil(X_PRICE_CENTS.postWithLink / X_PRICE_CENTS.post);
 
 /** What a sellable plan costs us at most, per unit and per customer. These are the PLANNING figures the margin check runs on; see docs/MANAGED-PRICING.md for where each comes from and what is assumed. */
 const GB = 1024 ** 3;
@@ -41,7 +55,7 @@ export const PLANNING_COSTS: UnitCosts = Object.freeze({
   // X bills the developer account for every post: $0.015 a post, and $0.20 for a post that contains a link, so a post with a link
   // counts as 14 units here (0.20 / 0.015 = 13.3, rounded up) and a unit is 1.5 cents. Read from X's own price page on 2026-12-11;
   // the English page did not load, so confirm the figures in the developer console before relying on them.
-  'pooledPosts:x': 1.5,
+  'pooledPosts:x': X_PRICE_CENTS.post,
   // Posting through YouTube, Facebook, Instagram and Threads costs nothing per post: what they cost is the project's quota and its
   // standing with the network, which the per-network caps protect rather than the price.
   'pooledPosts:youtube': 0,
@@ -51,19 +65,17 @@ export const PLANNING_COSTS: UnitCosts = Object.freeze({
 });
 /** Per customer per month, apart from usage: the sign-in mail (about 10 a month at $0.10 per 1,000 sent is 0.1 cent, rounded up to 1) and 100 cents for the share of the server and its upkeep. */
 export const FIXED_CENTS = 101;
-/** The payment processor's cut of every charge: 2.9% and 30 cents. */
+/** The payment processor's cut of every charge on the web: 2.9% and 30 cents. */
 export const PAYMENT_FEE = Object.freeze({ rate: 0.029, flatCents: 30 });
 
-/** What a post through a shared app uses from the allowance: one unit, except an X post with a link, which X bills 13 times as much. */
-export const X_LINK_UNITS = 14;
 
 /** Owner-confirmed prices (2026-12-11). The trial stays unpriced: it is free, and a hard ceiling is what bounds it. */
 export const DEFAULT_PLANS: readonly Plan[] = Object.freeze([
   // The launch plan until billing exists: a small hard ceiling, so open sign-up cannot cost more than this per customer.
   // A shared-app post here is a handful, to try it: X 14 units is one post with a link, or fourteen without.
   { key: 'trial', priceCents: null, quota: { storageBytes: 512 * 1024 ** 2, 'pooledPosts:x': 14, 'pooledPosts:youtube': 2, 'pooledPosts:meta': 30, 'pooledPosts:instagram': 30, 'pooledPosts:threads': 30 } },
-  { key: 'starter', priceCents: 599, yearlyCents: 5999, quota: { storageBytes: 2 * 1024 ** 3, 'pooledPosts:x': 100, 'pooledPosts:youtube': 4, 'pooledPosts:meta': 120, 'pooledPosts:instagram': 120, 'pooledPosts:threads': 120 } },
-  { key: 'pooled-social', priceCents: 1299, yearlyCents: 12999, quota: { storageBytes: 5 * 1024 ** 3, pooledMediaBytes: 3 * 1024 ** 3, 'pooledPosts:x': 300, 'pooledPosts:youtube': 12, 'pooledPosts:meta': 300, 'pooledPosts:instagram': 300, 'pooledPosts:threads': 300 } },
+  { key: 'starter', priceCents: 599, yearlyCents: 5999, store: { monthlyCents: 599, yearlyCents: 7999 }, quota: { storageBytes: 2 * 1024 ** 3, 'pooledPosts:x': 70, 'pooledPosts:youtube': 4, 'pooledPosts:meta': 120, 'pooledPosts:instagram': 120, 'pooledPosts:threads': 120 } },
+  { key: 'pooled-social', priceCents: 1299, yearlyCents: 12999, store: { monthlyCents: 1299, yearlyCents: 14999 }, quota: { storageBytes: 5 * 1024 ** 3, pooledMediaBytes: 3 * 1024 ** 3, 'pooledPosts:x': 200, 'pooledPosts:youtube': 12, 'pooledPosts:meta': 300, 'pooledPosts:instagram': 300, 'pooledPosts:threads': 300 } },
 ]);
 
 /** Worst-case monthly cost of a plan in cents (every quota fully used). */
@@ -114,11 +126,102 @@ export class QuotaExceeded extends UserError {
 
 const period = (at: number) => new Date(at).toISOString().slice(0, 7);
 
+// ---- The margin level, and what it means for each plan -------------------------------------------------------------------------
+//
+// ONE named level (`MIN_MARGIN`) drives every sellability check: web monthly and yearly, the App Store and Google Play prices, and the
+// X quota. The margin is the share of the price that is left after, in the worst case: every quota used to the last unit, the fixed cost
+// per customer, the channel's cut (processor fee on the web, the store's cut in the stores) and a reserve for refunds, chargebacks and tax.
+
+/** The share of the price that must remain after worst-case cost. The owner names this figure; 30% until they do (`SHOUTFETTI_CP_MIN_MARGIN` overrides it). */
+export const MIN_MARGIN = 0.3;
+/** Kept back from every price for refunds, chargebacks and tax: 4% of the price. */
+export const RESERVE_RATE = 0.04;
+export type Channel = 'web' | 'apple' | 'play';
+/** What each channel takes: Stripe's 2.9% + 30 cents; Apple and Google 30% (15% under their small-business programmes, which the owner must apply for, so 30% is the worst case). */
+export const CHANNEL_CUT: Readonly<Record<Channel, { rate: number; flatCents: number }>> = Object.freeze({
+  web: PAYMENT_FEE, apple: { rate: 0.3, flatCents: 0 }, play: { rate: 0.3, flatCents: 0 },
+});
+/** The cut plus the reserve: what comes off a price before cost. */
+export const channelFee = (channel: Channel): { rate: number; flatCents: number } => ({ rate: CHANNEL_CUT[channel].rate + RESERVE_RATE, flatCents: CHANNEL_CUT[channel].flatCents });
+
+/** The prices a plan has in a channel, in cents, or null where it is not sold there. */
+export function pricesIn(plan: Plan, channel: Channel): { monthly: number; yearly: number | null } | null {
+  if (channel === 'web') return plan.priceCents ? { monthly: plan.priceCents, yearly: plan.yearlyCents ?? null } : null;
+  return plan.store ? { monthly: plan.store.monthlyCents, yearly: plan.store.yearlyCents ?? null } : null;
+}
+
+export interface Assessment {
+  channel: Channel;
+  period: 'monthly' | 'yearly';
+  price: number;
+  /** Worst-case cost per period, with the channel's cut and the reserve. */
+  cost: number;
+  /** The margin actually left in the worst case, as a share of the price. */
+  margin: number;
+  /** Cents of price above what the level needs (negative: short by that much). */
+  headroomCents: number;
+  /** The lowest price that clears the level for these quotas. */
+  minPriceCents: number;
+  /** The most X allowance units a month that still clears the level with the plan's other quotas as they are. */
+  maxXUnits: number;
+}
+
+/** Every channel and period this plan is sold in, tested against `level`. */
+export function assessPlan(plan: Plan, level: number, costs: UnitCosts = PLANNING_COSTS, fixedCents = FIXED_CENTS): Assessment[] {
+  const out: Assessment[] = [];
+  const usage = worstCaseCents(plan, costs);
+  const xUnitCost = costs['pooledPosts:x'] ?? 0;
+  const otherUsage = usage - (plan.quota['pooledPosts:x'] ?? 0) * xUnitCost;
+  for (const channel of ['web', 'apple', 'play'] as const) {
+    const prices = pricesIn(plan, channel);
+    if (!prices) continue;
+    const fee = channelFee(channel);
+    for (const period of ['monthly', 'yearly'] as const) {
+      const price = prices[period];
+      if (!price) continue;
+      const months = period === 'yearly' ? 12 : 1;
+      const cost = months * (usage + fixedCents) + price * fee.rate + fee.flatCents;
+      const room = price * (1 - level - fee.rate) - fee.flatCents;
+      out.push({
+        channel, period, price, cost, margin: 1 - cost / price, headroomCents: price * (1 - level) - cost,
+        minPriceCents: Math.ceil((months * (usage + fixedCents) + fee.flatCents) / (1 - level - fee.rate)),
+        maxXUnits: xUnitCost > 0 ? Math.max(0, Math.floor((room - months * (fixedCents + otherUsage)) / (months * xUnitCost))) : Infinity,
+      });
+    }
+  }
+  return out;
+}
+
+/** The most X units a month this plan can offer at `level`: the tightest of its channels and periods. */
+export const maxXUnits = (plan: Plan, level: number, costs: UnitCosts = PLANNING_COSTS): number =>
+  Math.min(...assessPlan(plan, level, costs).map((a) => a.maxXUnits));
+
+/** Why a plan cannot be sold at `level`, across every channel it is sold in. Empty means it can. */
+export function sellProblems(plan: Plan, level: number, costs: UnitCosts = PLANNING_COSTS, fixedCents = FIXED_CENTS): string[] {
+  if (plan.priceCents === null) return ['no confirmed price'];
+  const out = planProblems(plan, costs, fixedCents, level, channelFee('web'));
+  for (const channel of ['apple', 'play'] as const) {
+    const prices = pricesIn(plan, channel);
+    if (!prices) continue;
+    const asStore: Plan = { ...plan, priceCents: prices.monthly, yearlyCents: prices.yearly };
+    for (const problem of planProblems(asStore, costs, fixedCents, level, channelFee(channel))) if (!out.some((o) => o.includes('no unit cost') && problem.includes('no unit cost'))) out.push(`${channel}: ${problem}`);
+  }
+  return out;
+}
+
+/** The trial is free, so its limit is a budget instead: its worst-case usage may not cost more than this (cents, fixed cost not included). */
+export const TRIAL_BUDGET_CENTS = 100;
+export const trialProblems = (plan: Plan, costs: UnitCosts = PLANNING_COSTS): string[] =>
+  worstCaseCents(plan, costs) > TRIAL_BUDGET_CENTS ? [`the trial's worst case costs ${Math.ceil(worstCaseCents(plan, costs))} cents, over its budget of ${TRIAL_BUDGET_CENTS}`] : [];
+
 export class UsageMeter {
   readonly #db: DB;
   readonly #plans: Map<string, Plan>;
   readonly #clock: () => number;
-  constructor(db: DB, plans: readonly Plan[] = DEFAULT_PLANS, clock: () => number = Date.now) {
+  readonly minMargin: number;
+  constructor(db: DB, plans: readonly Plan[] = DEFAULT_PLANS, clock: () => number = Date.now, minMargin = MIN_MARGIN) {
+    this.minMargin = minMargin;
+    this.#checkMargin = plans === DEFAULT_PLANS;
     this.#db = db;
     this.#plans = new Map(plans.map((p) => [p.key, p]));
     this.#clock = clock;
@@ -129,11 +232,17 @@ export class UsageMeter {
       CREATE TABLE IF NOT EXISTS plan_comp (workspace_id INTEGER PRIMARY KEY, plan TEXT NOT NULL, reason TEXT NOT NULL, at TEXT NOT NULL);`);
   }
 
+  /** On unless the plans are a test's own, which carry their own made-up costs. */
+  #checkMargin = false;
+  enforceMargin(): this { this.#checkMargin = true; return this; }
+
   /** Assigning a plan with no confirmed price is refused, so nobody can be put on a plan we cannot bill. */
   assign(workspaceId: number, planKey: string): void {
     const plan = this.#plans.get(planKey);
     if (!plan) throw new Error(`Unknown plan ${planKey}.`);
     if (plan.priceCents === null) throw new Error(`Plan ${planKey} has no confirmed price.`);
+    // A price, quota, cost or store fee change that takes a plan under the level makes it unsellable, whatever the table says.
+    if (this.#checkMargin) { const problems = sellProblems(plan, this.minMargin); if (problems.length) throw new Error(`Plan ${planKey} is below the ${Math.round(this.minMargin * 100)}% margin level: ${problems.join('; ')}`); }
     this.#db.prepare('INSERT INTO plan_of (workspace_id, plan, at) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET plan = excluded.plan, at = excluded.at')
       .run(workspaceId, planKey, now());
   }

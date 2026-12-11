@@ -36,6 +36,7 @@ services:
       SHOUTFETTI_CP_LICENCE_KEY_FILE: ${SHOUTFETTI_CP_LICENCE_URL:+/run/secrets/licence_key}
       # The service's own developer apps live in secrets/shared_<network> (root-only files, see docs/MANAGED-CREDENTIALS.md). Never an env var.
       SHOUTFETTI_CP_CAP_YOUTUBE_PER_DAY: ${SHOUTFETTI_CP_CAP_YOUTUBE_PER_DAY:-90}
+      SHOUTFETTI_CP_CAP_X_PER_DAY: ${SHOUTFETTI_CP_CAP_X_PER_DAY:-270}
       SHOUTFETTI_CP_CAP_X_PER_MONTH: ${SHOUTFETTI_CP_CAP_X_PER_MONTH:-3000}
       TZ: ${TZ:-America/New_York}
     volumes:

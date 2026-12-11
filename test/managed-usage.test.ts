@@ -106,3 +106,46 @@ test('the confirmed prices pass the 30% worst-case margin on the planning costs,
   // A dearer X post would break the pooled plan: the check is real.
   assert.ok(planProblems(byKey.get('pooled-social')!, { ...PLANNING_COSTS, 'pooledPosts:x': 3 }, FIXED_CENTS, 0.3, PAYMENT_FEE).length > 0);
 });
+
+test('one margin level drives every plan, channel and period: shipped plans clear it, and a change that drops one under is refused', async () => {
+  const { assessPlan, MIN_MARGIN, maxXUnits, sellProblems, PLANNING_COSTS, TRIAL_BUDGET_CENTS, trialProblems, X_LINK_UNITS, X_PRICE_CENTS } = await import('../src/server/managed/usage.ts');
+  assert.equal(MIN_MARGIN, 0.3);
+  const byKey = new Map(DEFAULT_PLANS.map((p) => [p.key, p]));
+  for (const key of ['starter', 'pooled-social']) {
+    const plan = byKey.get(key)!;
+    assert.deepEqual(sellProblems(plan, MIN_MARGIN), [], key);
+    const all = assessPlan(plan, MIN_MARGIN);
+    // web monthly and yearly, and both stores monthly and yearly
+    assert.deepEqual(all.map((a) => `${a.channel} ${a.period}`).sort(), ['apple monthly', 'apple yearly', 'play monthly', 'play yearly', 'web monthly', 'web yearly']);
+    for (const a of all) {
+      assert.ok(a.margin >= MIN_MARGIN && a.headroomCents >= 0, `${key} ${a.channel} ${a.period}`);
+      assert.ok(a.price >= a.minPriceCents, 'the price is at or above the lowest price that clears the level');
+      assert.ok((plan.quota['pooledPosts:x'] ?? 0) <= a.maxXUnits, 'the X quota is within what the level allows');
+    }
+    assert.ok((plan.quota['pooledPosts:x'] ?? 0) <= maxXUnits(plan, MIN_MARGIN), `${key} X quota at the level`);
+    // The web prices alone clear 50% with this X quota, so only the store prices decide a higher level.
+    assert.ok(assessPlan(plan, 0.5).filter((a) => a.channel === 'web').every((a) => a.margin >= 0.5), `${key} web at 50%`);
+  }
+  // The reserve and the store's cut come off the price: the same plan is tighter in a store than on the web.
+  const starter = byKey.get('starter')!;
+  const web = assessPlan(starter, 0.3).find((a) => a.channel === 'web' && a.period === 'monthly')!;
+  const store = assessPlan(starter, 0.3).find((a) => a.channel === 'apple' && a.period === 'monthly')!;
+  assert.ok(store.margin < web.margin);
+  // A dearer X post, a store price cut, a bigger X quota or a higher level each fail it.
+  assert.ok(sellProblems(starter, MIN_MARGIN, { ...PLANNING_COSTS, 'pooledPosts:x': 4 }).length > 0);
+  assert.ok(sellProblems({ ...starter, store: { monthlyCents: 399, yearlyCents: 7999 } }, MIN_MARGIN).some((p) => p.startsWith('apple')));
+  assert.ok(sellProblems({ ...starter, quota: { ...starter.quota, 'pooledPosts:x': 400 } }, MIN_MARGIN).length > 0);
+  assert.ok(sellProblems(starter, 0.5).length > 0, 'the store prices do not clear 50%');
+  // X is first class: a link post is the unit price times its units, and the trial stays inside its budget.
+  assert.equal(X_LINK_UNITS, 14);
+  assert.ok(X_LINK_UNITS * X_PRICE_CENTS.post >= X_PRICE_CENTS.postWithLink);
+  assert.deepEqual(trialProblems(byKey.get('trial')!), [], `trial under ${TRIAL_BUDGET_CENTS} cents`);
+  assert.equal(trialProblems({ ...byKey.get('trial')!, quota: { 'pooledPosts:x': 1000 } }).length, 1);
+});
+
+test('the meter refuses to assign a plan that is below the level, at runtime', () => {
+  const meter = new UsageMeter(new DB(':memory:'), DEFAULT_PLANS);
+  meter.assign(1, 'starter');
+  const strict = new UsageMeter(new DB(':memory:'), DEFAULT_PLANS, Date.now, 0.5);
+  assert.throws(() => strict.assign(1, 'starter'), /below the 50% margin level/);
+});

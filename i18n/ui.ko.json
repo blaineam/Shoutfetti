@@ -2504,7 +2504,6 @@
   "The service could not be reached to approve this post. It will not be sent. Try again in a few minutes.": "서비스에 연결할 수 없어 이 게시물을 승인하지 못했습니다. 전송되지 않습니다. 몇 분 후 다시 시도하세요.",
   "The service could not finish signing in to the network. Try again in a few minutes.": "서비스가 네트워크 로그인을 완료하지 못했습니다. 몇 분 후 다시 시도하세요.",
   "The service does not have a {network} app set up yet.": "서비스에 아직 {network} 앱이 설정되어 있지 않습니다.",
-  "This month’s allowance for {network} posts on your plan is used up. It starts again on the 1st.": "요금제의 {network} 게시 월간 한도를 모두 사용했습니다. 1일에 다시 시작됩니다.",
   "This post was not approved.": "이 게시물은 승인되지 않았습니다.",
   "This service provides the developer app for this network. Press Connect instead.": "이 서비스가 이 네트워크의 개발자 앱을 제공합니다. 대신 연결을 누르세요.",
   "Unknown action.": "알 수 없는 동작입니다.",
@@ -2639,5 +2638,7 @@
   "Your plan is managed in the {store}. Change or cancel it there.": "요금제는 {store}에서 관리돼요. 변경이나 해지는 그곳에서 하세요.",
   "Your plan renews {when}.": "요금제는 {when}에 갱신돼요.",
   "Your trial ends {when}.": "체험이 {when}에 끝나요.",
-  "{used} of {limit}": "{limit} 중 {used}"
+  "{used} of {limit}": "{limit} 중 {used}",
+  "Plans and margin": "요금제와 마진",
+  "{network} allowance this month: {used} of {limit} used. A post with a link counts as {link} plain posts. It starts again on the 1st.": "이번 달 {network} 한도: {limit} 중 {used} 사용. 링크가 있는 게시물은 일반 게시물 {link}개로 계산됩니다. 1일에 다시 시작됩니다."
 }

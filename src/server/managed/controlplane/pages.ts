@@ -112,5 +112,6 @@ export function adminPage(language: string, signedIn: boolean): string {
   }
   return shell(language, msg('Workspaces'), `<p class="note">${escapeHtml(t(msg('This view shows who the customers are and how much they use. It cannot open anyone\'s content.')))}</p>
 <div id="admin" data-admin data-labels="${escapeHtml(JSON.stringify({ Email: t(msg('Email')), Status: t(msg('Status')), Plan: t(msg('Plan')), Storage: t(msg('Storage')), Running: t(msg('Running')), Suspend: t(msg('Suspend')), Resume: t(msg('Resume')), Delete: t(msg('Delete')), Yes: t(msg('Yes')), No: t(msg('No')), Active: t(msg('Active')), Paused: t(msg('Paused')), Deleted: t(msg('Deleted')) }))}" data-confirm="${escapeHtml(t(msg('Are you sure? Deleting destroys the workspace\'s keys and cannot be undone.')))}"></div><div class="msg" role="status"></div>
+<h2>${escapeHtml(t(msg('Plans and margin')))}</h2><div data-margin></div>
 <h2>${escapeHtml(t(msg('Operator actions')))}</h2><div id="audit" data-audit></div>`, { wide: true });
 }

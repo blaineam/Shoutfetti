@@ -2504,7 +2504,6 @@
   "The service could not be reached to approve this post. It will not be sent. Try again in a few minutes.": "Impossibile contattare il servizio per approvare questo post. Non verrà inviato. Riprova tra qualche minuto.",
   "The service could not finish signing in to the network. Try again in a few minutes.": "Il servizio non ha potuto completare l’accesso alla rete. Riprova tra qualche minuto.",
   "The service does not have a {network} app set up yet.": "Il servizio non ha ancora configurato un’app per {network}.",
-  "This month’s allowance for {network} posts on your plan is used up. It starts again on the 1st.": "La quota mensile di post su {network} del tuo piano è esaurita. Ricomincia il giorno 1.",
   "This post was not approved.": "Questo post non è stato approvato.",
   "This service provides the developer app for this network. Press Connect instead.": "Questo servizio fornisce l’app sviluppatore per questa rete. Premi invece Collega.",
   "Unknown action.": "Azione sconosciuta.",
@@ -2639,5 +2638,7 @@
   "Your plan is managed in the {store}. Change or cancel it there.": "Il tuo piano è gestito su {store}. Modificalo o annullalo da lì.",
   "Your plan renews {when}.": "Il tuo piano si rinnova il {when}.",
   "Your trial ends {when}.": "La tua prova termina il {when}.",
-  "{used} of {limit}": "{used} di {limit}"
+  "{used} of {limit}": "{used} di {limit}",
+  "Plans and margin": "Piani e margine",
+  "{network} allowance this month: {used} of {limit} used. A post with a link counts as {link} plain posts. It starts again on the 1st.": "Quota {network} questo mese: {used} su {limit} usate. Un post con un link conta come {link} post semplici. Ricomincia il giorno 1."
 }

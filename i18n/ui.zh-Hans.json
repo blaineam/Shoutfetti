@@ -2504,7 +2504,6 @@
   "The service could not be reached to approve this post. It will not be sent. Try again in a few minutes.": "无法连接服务以批准此帖子，不会发送。请几分钟后重试。",
   "The service could not finish signing in to the network. Try again in a few minutes.": "服务无法完成该网络的登录。请几分钟后重试。",
   "The service does not have a {network} app set up yet.": "服务尚未设置 {network} 的应用。",
-  "This month’s allowance for {network} posts on your plan is used up. It starts again on the 1st.": "你的套餐本月的 {network} 发布额度已用完，将于 1 日重新开始。",
   "This post was not approved.": "此帖子未获批准。",
   "This service provides the developer app for this network. Press Connect instead.": "此服务为该网络提供开发者应用。请改为点按“连接”。",
   "Unknown action.": "未知操作。",
@@ -2639,5 +2638,7 @@
   "Your plan is managed in the {store}. Change or cancel it there.": "你的套餐由 {store} 管理。请在那里更改或取消。",
   "Your plan renews {when}.": "你的套餐将于 {when} 续订。",
   "Your trial ends {when}.": "你的试用将于 {when} 结束。",
-  "{used} of {limit}": "{used} / {limit}"
+  "{used} of {limit}": "{used} / {limit}",
+  "Plans and margin": "套餐与利润率",
+  "{network} allowance this month: {used} of {limit} used. A post with a link counts as {link} plain posts. It starts again on the 1st.": "本月 {network} 额度：已用 {used} / {limit}。带链接的帖子按 {link} 条普通帖子计算。将于 1 日重新开始。"
 }

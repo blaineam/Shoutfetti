@@ -26,6 +26,8 @@ export interface CpConfig {
   siteDir: string | null;
   /** The folder of root-only secret files holding the service's own developer apps (`shared_<network>`), or null for none. */
   sharedAppsDir: string | null;
+  /** The margin level every plan must clear (a share of the price, 0.3 = 30%). */
+  minMargin: number;
   /** Whole-service ceilings for the shared apps. */
   caps: { perDay: Partial<Record<string, number>>; perMonth: Partial<Record<string, number>> };
   /** How a workspace process is started. Overridden in tests. */
@@ -67,8 +69,9 @@ export function loadCpConfig(env: NodeJS.ProcessEnv = process.env): CpConfig {
     scratchBase: env.SHOUTFETTI_CP_SCRATCH || null,
     siteDir: env.SHOUTFETTI_CP_SITE_DIR === undefined ? resolve(import.meta.dirname, '../../../../public-site') : env.SHOUTFETTI_CP_SITE_DIR || null,
     sharedAppsDir: env.SHOUTFETTI_CP_SHARED_DIR === undefined ? '/run/secrets' : env.SHOUTFETTI_CP_SHARED_DIR || null,
+    minMargin: Math.min(0.9, Math.max(0, Number(env.SHOUTFETTI_CP_MIN_MARGIN || 0.3))),
     caps: {
-      perDay: { youtube: Number(env.SHOUTFETTI_CP_CAP_YOUTUBE_PER_DAY || 90) },
+      perDay: { youtube: Number(env.SHOUTFETTI_CP_CAP_YOUTUBE_PER_DAY || 90), x: Number(env.SHOUTFETTI_CP_CAP_X_PER_DAY || 270) },
       perMonth: { x: Number(env.SHOUTFETTI_CP_CAP_X_PER_MONTH || 3000) },
     },
     workerCommand: [process.execPath, '--disable-warning=ExperimentalWarning', resolve(import.meta.dirname, '../workspace-main.ts')],

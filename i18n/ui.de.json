@@ -2504,7 +2504,6 @@
   "The service could not be reached to approve this post. It will not be sent. Try again in a few minutes.": "Der Dienst war nicht erreichbar, um diesen Beitrag zu genehmigen. Er wird nicht gesendet. Versuche es in ein paar Minuten erneut.",
   "The service could not finish signing in to the network. Try again in a few minutes.": "Der Dienst konnte die Anmeldung beim Netzwerk nicht abschließen. Versuche es in ein paar Minuten erneut.",
   "The service does not have a {network} app set up yet.": "Der Dienst hat noch keine App für {network} eingerichtet.",
-  "This month’s allowance for {network} posts on your plan is used up. It starts again on the 1st.": "Das Monatskontingent für {network}-Beiträge in deinem Tarif ist aufgebraucht. Es beginnt am 1. von neuem.",
   "This post was not approved.": "Dieser Beitrag wurde nicht genehmigt.",
   "This service provides the developer app for this network. Press Connect instead.": "Dieser Dienst stellt die Entwickler-App für dieses Netzwerk bereit. Tippe stattdessen auf Verbinden.",
   "Unknown action.": "Unbekannte Aktion.",
@@ -2639,5 +2638,7 @@
   "Your plan is managed in the {store}. Change or cancel it there.": "Dein Tarif wird im {store} verwaltet. Ändere oder kündige ihn dort.",
   "Your plan renews {when}.": "Dein Tarif verlängert sich am {when}.",
   "Your trial ends {when}.": "Deine Testphase endet am {when}.",
-  "{used} of {limit}": "{used} von {limit}"
+  "{used} of {limit}": "{used} von {limit}",
+  "Plans and margin": "Pläne und Marge",
+  "{network} allowance this month: {used} of {limit} used. A post with a link counts as {link} plain posts. It starts again on the 1st.": "{network}-Kontingent in diesem Monat: {used} von {limit} verbraucht. Ein Beitrag mit Link zählt wie {link} einfache Beiträge. Es beginnt am 1. von neuem."
 }

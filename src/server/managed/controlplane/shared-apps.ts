@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { msg } from '../../../shared/i18n/core.ts';
 import type { DB } from '../../db.ts';
 import { UserError } from '../../normalize.ts';
-import { QuotaExceeded } from '../usage.ts';
+import { QuotaExceeded, X_LINK_UNITS } from '../usage.ts';
 import type { UsageMeter } from '../usage.ts';
 import { SHARED_PLACEHOLDER } from '../../secrets.ts';
 import { rateLimiter } from './service.ts';
@@ -37,8 +37,8 @@ export interface Caps {
   perDay: Partial<Record<SharedNetwork, number>>;
   perMonth: Partial<Record<SharedNetwork, number>>;
 }
-/** YouTube: Google's separate upload bucket is 100 a day (kept a tenth under it). X: a month's spend, at 1.5 cents a unit, is 3,000 units = $45. */
-export const DEFAULT_CAPS: Caps = { perDay: { youtube: 90 }, perMonth: { x: 3000 } };
+/** YouTube: Google's separate upload bucket is 100 a day (kept a tenth under it). X: a day's budget of 270 units is about $4 and a month's 3,000 units about $45, at 1.5 cents a unit. */
+export const DEFAULT_CAPS: Caps = { perDay: { youtube: 90, x: 270 }, perMonth: { x: 3000 } };
 
 interface Secrets { clientId: string; clientSecret: string }
 
@@ -58,6 +58,7 @@ export class SharedApps {
     this.#fetch = o.fetch ?? globalThis.fetch.bind(globalThis); this.#extraAllow = o.extraAllow ?? [];
     o.db.exec(`CREATE TABLE IF NOT EXISTS shared_switch (network TEXT PRIMARY KEY, off INTEGER NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS shared_block (workspace_id INTEGER NOT NULL, network TEXT NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (workspace_id, network));
+      CREATE TABLE IF NOT EXISTS shared_alert (network TEXT NOT NULL, period TEXT NOT NULL, cap INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (network, period));
       CREATE TABLE IF NOT EXISTS shared_global (network TEXT NOT NULL, period TEXT NOT NULL, amount INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (network, period));`);
     if (o.dir) {
       for (const network of SHARED_NETWORKS) {
@@ -113,7 +114,10 @@ export class SharedApps {
     for (const [period, cap] of periods) {
       if (cap === undefined) continue;
       const used = Number(this.#db.prepare('SELECT amount FROM shared_global WHERE network = ? AND period = ?').get(network, period)?.amount ?? 0);
-      if (used + units > cap) throw new UserError(msg('{network} is at its limit for everyone right now. Try again later. Nothing was sent.', { network: label }), 429);
+      if (used + units > cap) {
+        this.#alert(network, period, cap);
+        throw new UserError(msg('{network} is at its limit for everyone right now. Try again later. Nothing was sent.', { network: label }), 429);
+      }
     }
     try {
       this.#meter.consume(workspaceId, metric, units);
@@ -121,7 +125,7 @@ export class SharedApps {
       if (error instanceof QuotaExceeded) {
         throw new UserError(error.limit === 0
           ? msg('Your plan does not include posting to {network} through the service.', { network: label })
-          : msg('This month’s allowance for {network} posts on your plan is used up. It starts again on the 1st.', { network: label }), 429);
+          : msg('{network} allowance this month: {used} of {limit} used. A post with a link counts as {link} plain posts. It starts again on the 1st.', { network: label, used: String(this.#meter.used(workspaceId, metric)), limit: String(error.limit), link: String(X_LINK_UNITS) }), 429);
       }
       throw error;
     }
@@ -129,6 +133,26 @@ export class SharedApps {
       if (cap === undefined) continue;
       this.#db.prepare('INSERT INTO shared_global (network, period, amount) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET amount = amount + excluded.amount').run(network, period, units);
     }
+  }
+
+  readonly #alerted = new Set<string>();
+  /** Said once per network and period, loudly, so a runaway shows in the logs and the admin view; the cap itself is what stops it. */
+  #alert(network: SharedNetwork, period: string, cap: number): void {
+    const key = `${network}:${period}`;
+    if (this.#alerted.has(key)) return;
+    this.#alerted.add(key);
+    this.#db.prepare('INSERT OR IGNORE INTO shared_alert (network, period, cap, at) VALUES (?, ?, ?, ?)').run(network, period, cap, this.#clock());
+    console.error(`CONTROL PLANE: ALERT: the whole-service ${NETWORK_LABEL[network]} limit for ${period} (${cap}) was reached; further posts are refused until it resets.`);
+  }
+  /** Limits reached, newest first, for the operator's view. */
+  alerts(): Array<{ network: string; period: string; cap: number; at: number }> {
+    return this.#db.prepare('SELECT network, period, cap, at FROM shared_alert ORDER BY at DESC LIMIT 20').all().map((r) => ({ network: String(r.network), period: String(r.period), cap: Number(r.cap), at: Number(r.at) }));
+  }
+  /** What the whole service has used so far this day and month, per capped network, against its caps. */
+  totals(): Array<{ network: string; day: number; dayCap: number | null; month: number; monthCap: number | null }> {
+    const t = new Date(this.#clock()).toISOString();
+    const used = (n: string, p: string) => Number(this.#db.prepare('SELECT amount FROM shared_global WHERE network = ? AND period = ?').get(n, p)?.amount ?? 0);
+    return SHARED_NETWORKS.map((n) => ({ network: n, day: used(n, t.slice(0, 10)), dayCap: this.#caps.perDay[n] ?? null, month: used(n, t.slice(0, 7)), monthCap: this.#caps.perMonth[n] ?? null }));
   }
 
   // ---- The one request that needs a secret ---------------------------------------------------------
