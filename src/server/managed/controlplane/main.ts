@@ -8,7 +8,7 @@ import { UsageMeter } from '../usage.ts';
 import { createControlPlane } from './app.ts';
 import { loadCpConfig } from './config.ts';
 import { openCpDb } from './db.ts';
-import { NoMailer, SmtpMailer } from './mail.ts';
+import { LogMailer, NoMailer, SmtpMailer } from './mail.ts';
 import { WorkerPool } from './pool.ts';
 import { ControlPlane } from './service.ts';
 
@@ -34,7 +34,7 @@ export async function startControlPlane(env: NodeJS.ProcessEnv = process.env) {
     publicOrigin: (id) => cp.publicOriginOf(id),
     due: (id, dueAt) => void db.prepare('UPDATE cp_workspaces SET next_due = ? WHERE id = ?').run(dueAt, id),
   });
-  const cp: ControlPlane = new ControlPlane({ db, meter, config, store, pool, mailer: config.smtp ? new SmtpMailer(config.smtp) : new NoMailer() });
+  const cp: ControlPlane = new ControlPlane({ db, meter, config, store, pool, mailer: config.smtp ? new SmtpMailer(config.smtp) : config.mailStub ? new LogMailer(config.operators) : new NoMailer() });
   const web = createControlPlane(cp);
   pool.startTimer();
 

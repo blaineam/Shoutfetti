@@ -321,3 +321,24 @@ test('a credential sealed for one workspace cannot be opened by another\'s secre
   const again = h.keys.keysFor(1, h.store.dirOf(1));
   assert.throws(() => new SecretBox(again.secrets).open(sealed));
 });
+
+test('the mail stub prints a link for an operator and never for a customer; the trial plan has a hard ceiling', async () => {
+  const { LogMailer } = await import('../src/server/managed/controlplane/mail.ts');
+  const { DEFAULT_PLANS } = await import('../src/server/managed/usage.ts');
+  const lines: string[] = [];
+  const original = console.log;
+  console.log = (...a: unknown[]) => void lines.push(a.join(' '));
+  try {
+    const mail = new LogMailer(['op@example.com']);
+    await mail.send({ to: 'op@example.com', subject: 's', text: 'https://x/cp/enter#SECRET1' });
+    await mail.send({ to: 'cust@example.com', subject: 's', text: 'https://x/cp/enter#SECRET2' });
+  } finally {
+    console.log = original;
+  }
+  assert.ok(lines.join('\n').includes('SECRET1'));
+  assert.ok(!lines.join('\n').includes('SECRET2') && !lines.join('\n').includes('cust@example.com'));
+  const trial = DEFAULT_PLANS.find((p) => p.key === 'trial')!;
+  assert.equal(trial.priceCents, null);
+  assert.equal(trial.quota.pooledPosts, undefined);
+  assert.ok(trial.quota.storageBytes! > 0);
+});

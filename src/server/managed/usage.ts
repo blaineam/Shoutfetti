@@ -28,6 +28,8 @@ export type UnitCosts = Partial<Record<Metric, number>>;
 
 /** Quotas only. Prices stay null until the owner confirms them; do not put guessed prices here. */
 export const DEFAULT_PLANS: readonly Plan[] = Object.freeze([
+  // The launch plan until billing exists: a small hard ceiling, so open sign-up cannot cost more than this per customer.
+  { key: 'trial', priceCents: null, quota: { storageBytes: 512 * 1024 ** 2 } },
   { key: 'starter', priceCents: null, quota: { storageBytes: 2 * 1024 ** 3 } },
   { key: 'pooled-social', priceCents: null, quota: { storageBytes: 5 * 1024 ** 3, pooledPosts: 300, pooledMediaBytes: 3 * 1024 ** 3 } },
 ]);

@@ -115,6 +115,22 @@ One container, configured by environment (no NAS-only assumptions):
 self-hosted server. Back up `workspaces/` and `controlplane.db` **separately from the master key and from each workspace's `workspace.salt`**,
 and test a restore.
 
+## Sign-up, trial and limits (owner decisions, 2026-12-11)
+
+- **One shared hostname.** Customers sign in on the service's own address and the session picks the workspace. There are no
+  per-tenant subdomains or custom domains; the hostname hook (`cp_hosts`, public pages only) exists and is not offered.
+- **Open sign-up on a trial plan.** `SHOUTFETTI_CP_SIGNUP=open` and `SHOUTFETTI_CP_DEFAULT_PLAN=trial` give a new account a usable workspace at
+  once, under a small hard ceiling (512 MB of storage, nothing pooled). Billing is design only, so "billing clears" today means the
+  operator comps a larger plan; later a paid entitlement replaces it.
+- **Hard limits mirror the existing SmartPost behaviour:** a count against a ceiling, checked before the work is taken; past the limit
+  the answer is "no, with a plain reason" and the count is not taken; work is never accepted now and billed later. The difference: the
+  self-hosted app queues posts as "Waiting to send" when SmartPost is full, while an upload past the storage ceiling is refused so
+  the customer can delete something or change plan.
+- **Mail** comes from `noreply@wemiller.com` through the operator's SMTP or transactional provider. For delivery the owner must publish,
+  for the sending domain: an **SPF** record that includes the provider, **DKIM** signing with the provider's key, and a **DMARC**
+  record (start at `p=none`, then tighten); use the provider's own instructions for the exact values. Until a sender is set, `SHOUTFETTI_CP_MAIL_STUB=log` prints sign-in links for
+  operator addresses only, never for customers.
+
 ## What is not built (stated plainly)
 
 - **Passkeys for control-plane sign-in**; today it is the emailed link.

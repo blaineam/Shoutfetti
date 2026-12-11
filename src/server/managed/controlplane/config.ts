@@ -16,6 +16,8 @@ export interface CpConfig {
   defaultPlan: string | null;
   /** Operator email addresses (lowercase). Empty means the admin view is off. */
   operators: string[];
+  /** Until a real sender is set: log sign-in links for operators only (never customers') so the owner can get in. */
+  mailStub: boolean;
   smtp: { host: string; port: number; security: 'tls' | 'starttls' | 'none'; username: string; password: string; from: string } | null;
   idleMs: number;
   /** Where decrypted scratch copies live: a tmpfs mount in a container. */
@@ -47,6 +49,7 @@ export function loadCpConfig(env: NodeJS.ProcessEnv = process.env): CpConfig {
     signup,
     defaultPlan: env.SHOUTFETTI_CP_DEFAULT_PLAN || null,
     operators: (env.SHOUTFETTI_CP_OPERATORS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(emailOk),
+    mailStub: env.SHOUTFETTI_CP_MAIL_STUB === 'log',
     smtp: smtpHost
       ? {
           host: smtpHost, port: Number(env.SHOUTFETTI_CP_SMTP_PORT || 587), security: security as 'tls' | 'starttls' | 'none',

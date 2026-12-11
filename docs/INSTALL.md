@@ -212,6 +212,7 @@ Set as environment variables.
 | `SHOUTFETTI_CP_SMTP_USER` | none | Control plane: the mail server's user name. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
 | `SHOUTFETTI_CP_SMTP_PASSWORD` | none | Control plane: the mail server's password (give it as a secret, not on a command line). See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
 | `SHOUTFETTI_CP_MAIL_FROM` | none | Control plane: the address sign-in links come from (required with a mail server). See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
+| `SHOUTFETTI_CP_MAIL_STUB` | none | Control plane: `log` prints sign-in links for operator addresses only (nobody else's) until a mail server is set. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
 | `SHOUTFETTI_CP_IDLE_MINUTES` | `20` | Control plane: minutes without a request before a workspace's process is stopped. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
 | `SHOUTFETTI_CP_SCRATCH` | the managed root | Control plane: where workspaces keep short-lived decrypted copies; use a memory-backed mount in a container. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
 | `SHOUTFETTI_DESKTOP_TOKEN` | not set | Set only by the desktop app, which starts the server with a secret that only its own window has. Do not set it yourself ([Desktop app](DESKTOP.md#how-it-is-kept-safe)). |
