@@ -88,11 +88,15 @@
         <div class="faq-list">
           <div class="faq-item" id="encrypted">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-encrypted"><span>“静态加密”是什么意思？</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-encrypted"><p>我们磁盘上的数据库和文件都以加密方式存储。每个工作区都有自己独立的数据库文件和密钥,因此被盗的磁盘、快照或备份无法被读取,一位客户的数据也与另一位客户的数据相互隔离。</p></div>
+            <div class="faq-answer" id="a-encrypted"><p>我们磁盘上的数据库和文件都以加密形式存储。每个工作区都使用密钥加密，只有你的口令或通行密钥才能解开，服务端不保存任何能打开它的密钥。被盗的磁盘、快照或备份都是封闭的，不同客户的数据彼此隔离，删除工作区会同时删除它的密钥、文件和所有排队中的帖子。</p></div>
           </div>
           <div class="faq-item" id="notprotect">
-            <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-notprotect"><span>这能保护什么,又不能保护什么?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-notprotect"><p>它能防范磁盘、快照或备份被盗,能防止一位客户接触到另一位客户的数据,而且我们没有任何用于读取您内容的工具。但它并不意味着我们无法读取您的数据:这不是端到端加密,也不是零知识。如果服务器运营方遭到入侵或存有恶意,且能够访问服务器,仍然可能在您的工作区使用期间获取其所需的内容;而任何让工作在您离开时仍能持续运行的选项,都会进一步削弱该工作区的这一保护。它同样不涵盖内存中的数据、我们自己的日志、转发给电子邮件和社交媒体服务商的内容,也不涵盖您自己薄弱的登录方式。</p></div>
+            <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-notprotect"><span>这能保护什么，不能保护什么？</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
+            <div class="faq-answer" id="a-notprotect"><p>它可以防范磁盘、快照或备份被盗，也可以防止一位客户访问另一位客户的数据。工作区处于锁定状态时，我们无法打开它：没有管理员读取，没有导出，也没有“以用户身份登录”。它不是端到端加密。定时发布的帖子是例外：帖子在定时期间，我们会保存该帖子及其发布令牌直到发出，并且在技术上可以读取它们。拥有我们服务器 root 权限的人，可能在你解锁期间获取密钥，或提供被篡改的应用代码，因此它无法防范被攻破或心怀恶意的运营方。账户信息、使用情况、IP 地址和队列时间对我们是可见的。它也不涵盖内存中的数据、我们自己的日志、转交给电子邮件和社交服务商的内容，或你自己薄弱的登录方式。</p></div>
+          </div>
+          <div class="faq-item" id="lost">
+            <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-lost"><span>如果我丢失了口令怎么办？</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
+            <div class="faq-answer" id="a-lost"><p>那么你的数据就没有了。如果你同时丢失了恢复密钥，任何人，包括我们，都无法恢复。这是我们无法打开你的工作区所要付出的代价：请把恢复密钥保管在安全的地方。</p></div>
           </div>
           <div class="faq-item" id="others">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-others"><span>其他客户能看到我的数据吗？</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>

@@ -88,11 +88,15 @@
         <div class="faq-list">
           <div class="faq-item" id="encrypted">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-encrypted"><span>「保存時の暗号化」とはどういう意味ですか？</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-encrypted"><p>私たちのディスク上のデータベースとファイルは、暗号化して保存されています。各ワークスペースには専用のデータベースファイルと専用の鍵があるため、ディスク、スナップショット、バックアップが盗まれても読み取ることはできません。また、お客様ごとのデータは互いに分離して保管されています。</p></div>
+            <div class="faq-answer" id="a-encrypted"><p>当社のディスク上のデータベースとファイルは、暗号化して保存されています。各ワークスペースは、あなたのパスフレーズまたはパスキーでのみ解除できる鍵で暗号化されており、サービス側にはそれを開ける鍵は保存されていません。ディスク、スナップショット、バックアップが盗まれても中身は保護され、お客様ごとのデータは互いに分離されます。ワークスペースを削除すると、その鍵、ファイル、キューに入っている投稿も削除されます。</p></div>
           </div>
           <div class="faq-item" id="notprotect">
-            <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-notprotect"><span>これは何を守り、何を守らないのですか?</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
-            <div class="faq-answer" id="a-notprotect"><p>ディスク、スナップショット、バックアップの盗難、ほかのお客様のデータへのアクセスから守ります。また、私たちにはお客様のコンテンツを閲覧するためのツールがありません。一方で、私たちがお客様のデータを読めなくなるわけではありません。これはエンドツーエンド暗号化やゼロ知識ではないからです。サーバーにアクセスできる運営側が侵害された場合や悪意を持った場合には、ワークスペースの使用中に必要な情報を取得される可能性があります。また、あなたが不在の間も処理を継続させるオプションを使うと、そのワークスペースについては、この保護がさらに弱まります。さらに、メモリ上のデータ、私たち自身のログ、メールやソーシャルのプロバイダーに送信される内容、そしてご自身のサインインの弱さについては、保護の対象外です。</p></div>
+            <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-notprotect"><span>何が保護され、何が保護されないのですか？</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
+            <div class="faq-answer" id="a-notprotect"><p>ディスク、スナップショット、バックアップの盗難や、あるお客様が別のお客様のデータにアクセスすることからは保護されます。ワークスペースがロックされている間は、私たちが開くことはできません。管理者による閲覧も、エクスポートも、「なりすましログイン」もありません。ただし、エンドツーエンド暗号化ではありません。予約投稿は例外で、投稿が予約されている間は、送信されるまでその投稿と投稿用トークンを私たちが保持しており、技術的には読み取ることができます。当社サーバーへのルート権限を持つ人物は、ロックを解除している間に鍵を取得したり、改ざんしたアプリのコードを配信したりできるため、侵害された運営者や悪意のある運営者に対する保護にはなりません。アカウント情報、利用状況、IPアドレス、キューの時刻は私たちから見えます。また、メモリ上のデータ、当社のログ、メールやSNSの事業者に送られる内容、お客様ご自身の弱いサインインも対象外です。</p></div>
+          </div>
+          <div class="faq-item" id="lost">
+            <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-lost"><span>パスフレーズを忘れた場合はどうなりますか？</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
+            <div class="faq-answer" id="a-lost"><p>その場合、データは失われます。リカバリーキーも紛失した場合は、私たちを含め誰にも復元できません。私たちがワークスペースを開けないことの代償ですので、リカバリーキーは安全な場所に保管してください。</p></div>
           </div>
           <div class="faq-item" id="others">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-others"><span>ほかのお客様に自分のデータを見られませんか？</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>

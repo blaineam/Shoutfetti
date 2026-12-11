@@ -155,7 +155,7 @@ function picture(c: Ctx, name: string, sizes: [number, number], dims: [number, n
 
 const FAQ_GROUPS: { id: string; key: string; items: string[] }[] = [
   { id: 'edition', key: 'faq.g.edition', items: ['edition', 'why', 'open', 'networks'] },
-  { id: 'security', key: 'faq.g.security', items: ['encrypted', 'notprotect', 'others'] },
+  { id: 'security', key: 'faq.g.security', items: ['encrypted', 'notprotect', 'lost', 'others'] },
   { id: 'accounts', key: 'faq.g.accounts', items: ['byo', 'keys'] },
   { id: 'texting', key: 'faq.g.texting', items: ['textoff', 'textself', 'textsoon'] },
   { id: 'leaving', key: 'faq.g.leaving', items: ['leave', 'stop', 'cost', 'help', 'optional'] },

@@ -97,15 +97,17 @@ test('claims we cannot make stay out of the English copy', () => {
   for (const bad of ['soc 2', 'soc2', 'hipaa', 'gdpr', 'iso 27001', 'certified', 'guarantee', 'unlimited', '100%', '99.9', 'approved by', 'verified by', 'military', 'unhackable', 'pancake'])
     assert.ok(!text.includes(bad), `forbidden claim: ${bad}`);
   assert.ok(!/(?<!not )end-to-end encrypt/.test(text), 'never describe it as end-to-end encrypted');
-  // Owner decision 2026-12-11: until the control plane documents what it built, claim no more than encrypted at rest, per-customer
-  // separation, bring-your-own credentials and "no tool for reading your content". Never "we cannot read your data" or zero-knowledge.
-  assert.ok(!/(?<!or )zero-knowledge/.test(text), 'zero-knowledge may only appear in a denial');
-  for (const bad of ['cannot read your data', "can't read your data", 'we cannot see', 'only you can read', 'only you hold', 'we hold the keys', 'we could read'])
+  // Owner decision 2026-12-11, wording from the control-plane session (MANAGED.md): customer-held keys, no operator read route while locked.
+  // Never end-to-end, never "we can never read your data", never protection from a compromised operator, never "scheduled posts stay locked",
+  // never that scheduled posts send while you are away (the queue is not bound to the networks yet).
+  assert.ok(!/(?<!not )(?<!or )zero-knowledge/.test(text), 'zero-knowledge may only appear in a denial');
+  for (const bad of ['never read', 'can never', 'only you can read', 'we hold the keys', 'we could read', 'send while you are away', 'keep sending', 'while you are away', 'protects against a compromised', 'protect you from a compromised'])
     assert.ok(!text.includes(bad), `forbidden claim: ${bad}`);
   const np = en['faq.notprotect.a'];
-  assert.ok(np.includes('not end-to-end encryption or zero-knowledge') && np.includes('no tool for reading your content') && /malicious operator/.test(np), 'the protects/does-not-protect answer must state both halves');
-  assert.ok(/malicious operator/.test(en['trust.p']) && /malicious operator/.test(en['cmp.read.hosted']));
-  assert.ok(en['faq.textoff.a'].length > 0 && en['story.4.h'].includes('off'));
+  for (const need of ['not end-to-end encryption', 'Scheduled posts are the exception', 'root access', 'does not protect against a compromised or malicious operator', 'queue times', 'no admin read'])
+    assert.ok(np.includes(need), `the protects/does-not-protect answer must say: ${need}`);
+  assert.ok(/gone/.test(en['faq.lost.a']) && /nobody, including us/.test(en['faq.lost.a']), 'lost passphrase must be stated plainly');
+  for (const k of ['trust.p', 'cmp.read.hosted']) assert.ok(/root access/.test(en[k]) && /end-to-end/.test(en[k]) && /scheduled post/i.test(en[k]), `${k} must carry the exceptions`);
 });
 
 test('no yellow, gold or amber in the stylesheet', () => {
