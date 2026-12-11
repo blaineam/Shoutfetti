@@ -2461,5 +2461,9 @@
   "Your contacts, messages, flyers and posts in one private workspace.": "你的联系人、消息、传单和帖子，都在一个私密工作区里。",
   "Your email": "你的邮箱",
   "Your workspace could not start. Wait a minute and try again. If it keeps happening, contact the operator.": "你的工作区无法启动。请等待一分钟后重试。如果持续出现，请联系运营方。",
-  "This page could not finish loading. Reload it. If it happens again, turn off content blockers for this site and contact the operator.": "此页面未能加载完成。请刷新。如果再次出现，请为此网站关闭内容拦截器，并联系运营方。"
+  "This page could not finish loading. Reload it. If it happens again, turn off content blockers for this site and contact the operator.": "此页面未能加载完成。请刷新。如果再次出现，请为此网站关闭内容拦截器，并联系运营方。",
+  "Already have a workspace?": "已经有工作区了？",
+  "Create a workspace": "创建工作区",
+  "Enter your email address and we will send you a link that signs you in.": "输入你的邮箱地址，我们会发给你一个可直接登录的链接。",
+  "New here?": "第一次来？"
 }

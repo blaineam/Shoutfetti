@@ -2461,5 +2461,9 @@
   "Your contacts, messages, flyers and posts in one private workspace.": "Vos contacts, messages, flyers et publications dans un espace privé.",
   "Your email": "Votre e-mail",
   "Your workspace could not start. Wait a minute and try again. If it keeps happening, contact the operator.": "Votre espace n'a pas pu démarrer. Attendez une minute et réessayez. Si cela continue, contactez l'opérateur.",
-  "This page could not finish loading. Reload it. If it happens again, turn off content blockers for this site and contact the operator.": "Cette page n'a pas pu finir de se charger. Rechargez-la. Si cela se reproduit, désactivez les bloqueurs de contenu pour ce site et contactez l'opérateur."
+  "This page could not finish loading. Reload it. If it happens again, turn off content blockers for this site and contact the operator.": "Cette page n'a pas pu finir de se charger. Rechargez-la. Si cela se reproduit, désactivez les bloqueurs de contenu pour ce site et contactez l'opérateur.",
+  "Already have a workspace?": "Vous avez déjà un espace ?",
+  "Create a workspace": "Créer un espace",
+  "Enter your email address and we will send you a link that signs you in.": "Saisissez votre adresse e-mail et nous vous enverrons un lien qui vous connecte.",
+  "New here?": "Nouveau ici ?"
 }

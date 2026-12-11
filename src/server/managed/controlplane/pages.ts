@@ -59,7 +59,19 @@ export function landing(language: string, signupOpen: boolean): string {
 <label class="row"><input type="checkbox" name="acceptTerms" value="yes" required> <span>${e(msg('I accept the terms and the privacy notice.'))}</span></label>
 <button type="submit">${e(signupOpen ? msg('Email me a link') : msg('Email me a sign-in link'))}</button><div class="msg" role="status"></div></form>
 <div class="fine"><p class="note">${e(msg('If you lose both your passphrase and your recovery key, nobody can get your data back. That is the price of nobody else being able to read it.'))}</p>
+<p class="note">${e(msg('Already have a workspace?'))} <a href="/signin">${e(msg('Sign in'))}</a></p>
 <p class="note">${e(msg('This is not end-to-end encryption. While you are signed in and unlocked the service handles your data, so a person who runs it could in principle capture it then. Read what that means before you sign up.'))}</p></div>${supportNote(t)}`);
+}
+
+/** The sign-in page for people who already have a workspace: an address, no terms to accept again. */
+export function signin(language: string): string {
+  const t = translator(language);
+  const e = (m: string) => escapeHtml(t(m));
+  return shell(language, 'Shoutfetti', `<h1>${e(msg('Sign in'))}</h1><p>${e(msg('Enter your email address and we will send you a link that signs you in.'))}</p>
+<form data-post="/cp/api/login" data-ok="${escapeHtml(t(msg('Check your email. If that address can sign in, a link is on its way. It works once and expires in 15 minutes.')))}" data-hide-on-ok>
+<input type="hidden" name="signin" value="yes"><label for="email">${e(msg('Your email address'))}</label><input id="email" name="email" type="email" autocomplete="email" required>
+<button type="submit">${e(msg('Email me a sign-in link'))}</button><div class="msg" role="status"></div></form>
+<div class="fine"><p class="note">${e(msg('New here?'))} <a href="/join">${e(msg('Create a workspace'))}</a></p></div>`);
 }
 
 export function enter(language: string): string {

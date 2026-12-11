@@ -8,9 +8,10 @@ import { fromAcceptHeader, msg, translate } from '../../../shared/i18n/core.ts';
 import { catalog } from '../../i18n.ts';
 import { QuotaExceeded } from '../usage.ts';
 import { PAGE_JS } from './assets.ts';
-import { account, adminPage, enter, escapeHtml, landing, paused } from './pages.ts';
+import { account, adminPage, enter, escapeHtml, landing, paused, signin } from './pages.ts';
 import { PoolFull } from './pool.ts';
 import { Router } from './router.ts';
+import { Site, SITE_CSP, type SiteFile } from './site.ts';
 import { audit } from './db.ts';
 import { ADMIN_SESSION_MS, type ControlPlane, rateLimiter, type Tenant } from './service.ts';
 
@@ -24,6 +25,11 @@ export function createControlPlane(cp: ControlPlane) {
   const cookies = { customer: secure ? '__Host-sfcp' : 'sfcp', admin: secure ? '__Host-sfadmin' : 'sfadmin', secure };
   const r = new Router(cp, cookies);
   const app = r.app;
+  const site = new Site(cp.config.siteDir);
+  const siteResponse = (c: Context, file: SiteFile, path: string, status: ContentfulStatusCode = 200) => c.body((c.req.method === 'HEAD' ? null : new Uint8Array(file.body)) as never, status, {
+    'Content-Type': file.type, 'Content-Security-Policy': SITE_CSP, 'Referrer-Policy': 'no-referrer',
+    'Cache-Control': file.html ? 'no-cache' : path.startsWith('/s/') ? 'public, max-age=86400' : 'public, max-age=3600',
+  });
   const language = (c: Context) => fromAcceptHeader(c.req.header('accept-language') ?? '');
   const ip = (c: Context) => c.req.header('cf-connecting-ip') ?? 'direct';
   const perWorkspace = rateLimiter(900, 60_000);
@@ -58,8 +64,8 @@ export function createControlPlane(cp: ControlPlane) {
   r.public('get', '/cp/enter', (c) => html(c, enter(language(c))));
   r.public('get', '/cp/healthz', (c) => c.json({ ok: true }));
   r.public('post', '/cp/api/login', async (c) => {
-    const body = await json<{ email?: unknown; acceptTerms?: unknown }>(c);
-    cp.requestLink({ email: body.email, acceptTerms: body.acceptTerms, language: language(c), purpose: 'customer', ip: ip(c) });
+    const body = await json<{ email?: unknown; acceptTerms?: unknown; signin?: unknown }>(c);
+    cp.requestLink({ email: body.email, acceptTerms: body.acceptTerms, signin: (body as { signin?: unknown }).signin === 'yes' || (body as { signin?: unknown }).signin === true, language: language(c), purpose: 'customer', ip: ip(c) });
     return c.json({ ok: true });
   });
   r.public('post', '/cp/api/redeem', async (c) => {
@@ -71,7 +77,7 @@ export function createControlPlane(cp: ControlPlane) {
   r.public('get', '/cp/admin/enter', (c) => html(c, enter(language(c)).replace(/<ol class="steps".*?<\/ol>/s, '').replace('data-purpose="customer"', 'data-purpose="admin"').replace('/cp/api/redeem', '/cp/admin/api/redeem')));
   r.public('post', '/cp/admin/api/login', async (c) => {
     const body = await json<{ email?: unknown; acceptTerms?: unknown }>(c);
-    cp.requestLink({ email: body.email, acceptTerms: body.acceptTerms, language: language(c), purpose: 'admin', ip: ip(c) });
+    cp.requestLink({ email: body.email, acceptTerms: body.acceptTerms, signin: (body as { signin?: unknown }).signin === 'yes' || (body as { signin?: unknown }).signin === true, language: language(c), purpose: 'admin', ip: ip(c) });
     return c.json({ ok: true });
   });
   r.public('post', '/cp/admin/api/redeem', async (c) => {
@@ -149,8 +155,23 @@ export function createControlPlane(cp: ControlPlane) {
     if (own) {
       tenant = r.tenantOf(c);
       workspace = tenant?.workspace ?? null;
+      const path = new URL(c.req.url).pathname;
+      if (c.req.method === 'GET' || c.req.method === 'HEAD') {
+        // The sign-up and sign-in pages are the service's own on its own address. Someone already signed in just goes to their workspace.
+        if (path === '/join' || path === '/signin') {
+          if (workspace) return c.redirect('/', 302);
+          return html(c, path === '/join' ? landing(language(c), cp.config.signup === 'open') : signin(language(c)));
+        }
+        // The marketing site: the front door for visitors, never a way past the workspace (a signed-in customer's own address stays theirs).
+        if (site.available && (path !== '/' || !workspace)) {
+          const hit = site.lookup(path);
+          if (hit && 'redirect' in hit) return c.redirect(hit.redirect, 301);
+          if (hit) return siteResponse(c, hit.file, path);
+        }
+      }
       if (!workspace) {
         const wantsPage = c.req.method === 'GET' && (c.req.header('accept') ?? '').includes('text/html');
+        if (wantsPage && site.available && site.notFound) return siteResponse(c, site.notFound, '/404', 404);
         if (wantsPage) return html(c, landing(language(c), cp.config.signup === 'open'));
         return c.json({ error: translate(catalog('ui', language(c)), msg('Sign in first.')) }, 401);
       }

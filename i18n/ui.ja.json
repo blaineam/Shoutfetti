@@ -2461,5 +2461,9 @@
   "Your contacts, messages, flyers and posts in one private workspace.": "連絡先、メッセージ、チラシ、投稿を、ひとつの非公開ワークスペースに。",
   "Your email": "メールアドレス",
   "Your workspace could not start. Wait a minute and try again. If it keeps happening, contact the operator.": "ワークスペースを起動できませんでした。1分ほど待ってからもう一度お試しください。続く場合は運営者に連絡してください。",
-  "This page could not finish loading. Reload it. If it happens again, turn off content blockers for this site and contact the operator.": "このページを最後まで読み込めませんでした。再読み込みしてください。また起きる場合は、このサイトのコンテンツブロッカーをオフにして、運営者に連絡してください。"
+  "This page could not finish loading. Reload it. If it happens again, turn off content blockers for this site and contact the operator.": "このページを最後まで読み込めませんでした。再読み込みしてください。また起きる場合は、このサイトのコンテンツブロッカーをオフにして、運営者に連絡してください。",
+  "Already have a workspace?": "すでにワークスペースをお持ちですか？",
+  "Create a workspace": "ワークスペースを作成",
+  "Enter your email address and we will send you a link that signs you in.": "メールアドレスを入力すると、サインインできるリンクをお送りします。",
+  "New here?": "はじめてですか？"
 }

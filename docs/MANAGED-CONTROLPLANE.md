@@ -107,6 +107,7 @@ One container, configured by environment (no NAS-only assumptions):
 | `SHOUTFETTI_CP_OPERATORS` | Comma-separated operator email addresses |
 | `SHOUTFETTI_CP_SMTP_HOST`, `SHOUTFETTI_CP_SMTP_PORT`, `SHOUTFETTI_CP_SMTP_SECURITY`, `SHOUTFETTI_CP_SMTP_USER`, `SHOUTFETTI_CP_SMTP_PASSWORD`, `SHOUTFETTI_CP_MAIL_FROM` | The operator's sender |
 | `SHOUTFETTI_CP_SCRATCH` | Base for decrypted scratch copies; use a tmpfs mount in a container |
+| `SHOUTFETTI_CP_SITE_DIR` | The built public site (see below); default `site/` |
 | `SHOUTFETTI_CP_IDLE_MINUTES`, `SHOUTFETTI_CP_HOST`, `SHOUTFETTI_CP_PORT` | Idle limit; bind address (default loopback); port (default 8800) |
 
 `npm run controlplane` starts it. A ready compose project (control plane and tunnel, no published ports, tmpfs scratch, the key mounted read-only) is in `deploy/managed/`. Behind Cloudflare, only the tunnel reaches it, and rate limits key on `cf-connecting-ip` as in the
@@ -157,3 +158,11 @@ A customer who had an active or grace entitlement and is now expired, refunded o
 - **The send queue is not bound to the publishers yet**: scheduled posts and campaigns in a hosted workspace go out only while their customer has it unlocked ([the send queue](MANAGED.md#the-send-queue-scheduled-posts-while-locked)).
 - **Customer-facing list of queued posts and the "keep sending" wording in the app** are not built.
 - **Texting stays off** for every managed workspace ([policy](MANAGED-TEXTING-POLICY.md)).
+
+## The public site and the front pages
+
+The service's own address is a marketing site for visitors, built ahead of time (the site build writes `dist/site/`; the image copies it to `site/`) and served as plain files with a policy that allows no script. The folder is listed once at start, so a request can only name a file that was listed, and `/api`, `/cp`, `/join`, `/signin` and `/healthz` can never be taken by it. Pages are `<dir>/index.html` (the no-slash form redirects), files are limited to web types (hidden files and everything else are ignored), and a `404.html` in the folder is the page for unknown addresses.
+
+- `/` is the site for a visitor and the customer's own workspace once they are signed in. Other site pages are public to everyone.
+- `/join` is sign-up (it needs the terms ticked) and `/signin` is sign-in for an existing account (no terms again; a new address is not sent a link and has to join first). A signed-in customer who opens either goes to their workspace. Both are the control plane's own pages and share the site's look.
+- With no built site, the sign-up page is the front page.
