@@ -19,6 +19,8 @@ export interface Plan {
   key: string;
   /** Monthly price in cents. null until the owner confirms it: such a plan cannot be sold or assigned. */
   priceCents: number | null;
+  /** Price of a year, in cents, where one is offered. Checked the same way: twelve months of worst case must fit inside it. */
+  yearlyCents?: number | null;
   /** Hard monthly limits (storageBytes is a ceiling, not monthly). A metric left out is not allowed at all on this plan. */
   quota: Partial<Record<Metric, number>>;
 }
@@ -26,12 +28,27 @@ export interface Plan {
 /** Our cost for one unit, in cents, set from real invoices. A metric that costs us nothing is 0. X posts are never pooled (customer-supplied). */
 export type UnitCosts = Partial<Record<Metric, number>>;
 
-/** Quotas only. Prices stay null until the owner confirms them; do not put guessed prices here. */
+/** What a sellable plan costs us at most, per unit and per customer. These are the PLANNING figures the margin check runs on; see docs/MANAGED-PRICING.md for where each comes from and what is assumed. */
+const GB = 1024 ** 3;
+export const PLANNING_COSTS: UnitCosts = Object.freeze({
+  // Cents per byte-month. $0.03 per GB-month: above object-storage list prices ($0.015 to $0.023), so a dearer disk still fits.
+  storageBytes: 3 / GB,
+  // Cents per byte of the pooled media a customer may post in a month: $0.09 per GB, the usual cloud egress rate, as the worst case.
+  pooledMediaBytes: 9 / GB,
+  // Cents per pooled post: 1 cent, generous for the shared app's API, compute and checking (the networks charge nothing per post; X is never pooled).
+  pooledPosts: 1,
+});
+/** Per customer per month, apart from usage: the sign-in mail (about 10 a month at $0.10 per 1,000 sent is 0.1 cent, rounded up to 1) and 100 cents for the share of the server and its upkeep. */
+export const FIXED_CENTS = 101;
+/** The payment processor's cut of every charge: 2.9% and 30 cents. */
+export const PAYMENT_FEE = Object.freeze({ rate: 0.029, flatCents: 30 });
+
+/** Owner-confirmed prices (2026-12-11). The trial stays unpriced: it is free, and a hard ceiling is what bounds it. */
 export const DEFAULT_PLANS: readonly Plan[] = Object.freeze([
   // The launch plan until billing exists: a small hard ceiling, so open sign-up cannot cost more than this per customer.
   { key: 'trial', priceCents: null, quota: { storageBytes: 512 * 1024 ** 2 } },
-  { key: 'starter', priceCents: null, quota: { storageBytes: 2 * 1024 ** 3 } },
-  { key: 'pooled-social', priceCents: null, quota: { storageBytes: 5 * 1024 ** 3, pooledPosts: 300, pooledMediaBytes: 3 * 1024 ** 3 } },
+  { key: 'starter', priceCents: 599, yearlyCents: 5999, quota: { storageBytes: 2 * 1024 ** 3 } },
+  { key: 'pooled-social', priceCents: 1299, yearlyCents: 12999, quota: { storageBytes: 5 * 1024 ** 3, pooledPosts: 300, pooledMediaBytes: 3 * 1024 ** 3 } },
 ]);
 
 /** Worst-case monthly cost of a plan in cents (every quota fully used). */
@@ -39,16 +56,33 @@ export function worstCaseCents(plan: Plan, costs: UnitCosts): number {
   return (Object.keys(plan.quota) as Metric[]).reduce((sum, m) => sum + (plan.quota[m] ?? 0) * (costs[m] ?? 0), 0);
 }
 
+/** The payment fee on one charge of `cents`. */
+export const feeCents = (cents: number, fee: { rate: number; flatCents: number }): number => cents * fee.rate + fee.flatCents;
+
+/** Worst-case cost against price for one plan, per month and per year, with the fee. */
+export function worstCase(plan: Plan, costs: UnitCosts, fixedCents: number, fee = { rate: 0, flatCents: 0 }) {
+  const monthly = worstCaseCents(plan, costs) + fixedCents;
+  return {
+    monthly: monthly + (plan.priceCents ? feeCents(plan.priceCents, fee) : 0),
+    // A year is paid in one charge, so it carries one fee, and twelve months of use.
+    yearly: plan.yearlyCents ? monthly * 12 + feeCents(plan.yearlyCents, fee) : null,
+  };
+}
+
 /** Why a plan cannot be sold, or nothing. `minMargin` is the share of the price that must remain after worst-case cost. */
-export function planProblems(plan: Plan, costs: UnitCosts, fixedCents: number, minMargin = 0.3): string[] {
+export function planProblems(plan: Plan, costs: UnitCosts, fixedCents: number, minMargin = 0.3, fee = { rate: 0, flatCents: 0 }): string[] {
   const out: string[] = [];
   if (plan.priceCents === null) return ['no confirmed price'];
   // A quota with no known unit cost cannot be proven profitable, so it is refused rather than assumed free.
   for (const m of Object.keys(plan.quota) as Metric[]) if (costs[m] === undefined) out.push(`no unit cost for ${m}`);
   if (!Number.isInteger(plan.priceCents) || plan.priceCents <= 0) out.push('price must be a positive whole number of cents');
-  const cost = worstCaseCents(plan, costs) + fixedCents;
-  if (plan.priceCents > 0 && cost > plan.priceCents * (1 - minMargin)) {
-    out.push(`worst case costs ${cost} cents against a price of ${plan.priceCents}: below the ${Math.round(minMargin * 100)}% margin`);
+  if (plan.yearlyCents !== undefined && plan.yearlyCents !== null && (!Number.isInteger(plan.yearlyCents) || plan.yearlyCents <= 0)) out.push('yearly price must be a positive whole number of cents');
+  const cost = worstCase(plan, costs, fixedCents, fee);
+  if (plan.priceCents > 0 && cost.monthly > plan.priceCents * (1 - minMargin)) {
+    out.push(`worst case costs ${Math.ceil(cost.monthly)} cents against a price of ${plan.priceCents}: below the ${Math.round(minMargin * 100)}% margin`);
+  }
+  if (cost.yearly !== null && plan.yearlyCents && cost.yearly > plan.yearlyCents * (1 - minMargin)) {
+    out.push(`worst case for a year costs ${Math.ceil(cost.yearly)} cents against a price of ${plan.yearlyCents}: below the ${Math.round(minMargin * 100)}% margin`);
   }
   return out;
 }

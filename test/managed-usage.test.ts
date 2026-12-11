@@ -10,8 +10,8 @@ const PLANS: Plan[] = [
 ];
 const meter = (clock = () => Date.UTC(2027, 0, 15)) => new UsageMeter(new DB(':memory:'), PLANS, clock);
 
-test('the shipped plans have quotas but no guessed prices, so none can be sold yet', () => {
-  for (const p of DEFAULT_PLANS) assert.equal(p.priceCents, null);
+test('the free trial has no price, so it cannot be billed or assigned as a paid plan', () => {
+  assert.equal(DEFAULT_PLANS.find((p) => p.key === 'trial')!.priceCents, null);
   assert.throws(() => meter().assign(1, 'free'));
   assert.deepEqual(planProblems(DEFAULT_PLANS[0]!, COSTS, 0), ['no confirmed price']);
 });
@@ -79,14 +79,30 @@ test('a comp gives a plan with no price, with a reason, and a paid assignment st
   const { UsageMeter: Meter } = await import('../src/server/managed/usage.ts');
   const db = new DB(':memory:');
   const meter = new Meter(db);
-  assert.throws(() => meter.assign(1, 'starter'), /no confirmed price/);
+  assert.throws(() => meter.assign(1, 'trial'), /no confirmed price/);
   assert.equal(meter.planOf(1), null);
-  assert.throws(() => meter.comp(1, 'starter', ' '), /reason/);
-  meter.comp(1, 'starter', 'owner');
-  assert.equal(meter.planOf(1)?.key, 'starter');
+  assert.throws(() => meter.comp(1, 'trial', ' '), /reason/);
+  meter.comp(1, 'trial', 'owner');
+  assert.equal(meter.planOf(1)?.key, 'trial');
   meter.consume(1, 'storageBytes', 10);
   meter.measure(1, 'storageBytes', 4);
   assert.equal(meter.used(1, 'storageBytes'), 4);
   assert.equal(meter.planOf(2), null);
   assert.throws(() => meter.consume(2, 'storageBytes', 1), /allowance/);
+});
+
+test('the confirmed prices pass the 30% worst-case margin on the planning costs, and the trial stays unpriced', async () => {
+  const { PLANNING_COSTS, FIXED_CENTS, PAYMENT_FEE, worstCase } = await import('../src/server/managed/usage.ts');
+  const byKey = new Map(DEFAULT_PLANS.map((p) => [p.key, p]));
+  assert.equal(byKey.get('trial')!.priceCents, null);
+  assert.deepEqual(planProblems(byKey.get('trial')!, PLANNING_COSTS, FIXED_CENTS, 0.3, PAYMENT_FEE), ['no confirmed price']);
+  assert.deepEqual([byKey.get('starter')!.priceCents, byKey.get('starter')!.yearlyCents, byKey.get('pooled-social')!.priceCents, byKey.get('pooled-social')!.yearlyCents], [599, 5999, 1299, 12999]);
+  for (const key of ['starter', 'pooled-social']) {
+    const plan = byKey.get(key)!;
+    assert.deepEqual(planProblems(plan, PLANNING_COSTS, FIXED_CENTS, 0.3, PAYMENT_FEE), [], key);
+    const w = worstCase(plan, PLANNING_COSTS, FIXED_CENTS, PAYMENT_FEE);
+    assert.ok(w.monthly <= plan.priceCents! * 0.7 && w.yearly! <= plan.yearlyCents! * 0.7, key);
+  }
+  // A dearer post would break the pooled plan: the check is real.
+  assert.ok(planProblems(byKey.get('pooled-social')!, { ...PLANNING_COSTS, pooledPosts: 3 }, FIXED_CENTS, 0.3, PAYMENT_FEE).length > 0);
 });
