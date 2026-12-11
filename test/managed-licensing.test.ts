@@ -81,3 +81,8 @@ test('the control plane refuses a plain-http origin its workspaces would refuse'
   assert.throws(() => loadCpConfig({ ...base, SHOUTFETTI_CP_ORIGIN: 'http://10.0.0.10:8800' }), /localhost/);
   assert.doesNotThrow(() => loadCpConfig({ ...base, SHOUTFETTI_CP_ORIGIN: 'http://localhost:8800' }));
 });
+
+test('the licensing address: https anywhere, plain http only on this machine, a docker service name or a private LAN address', () => {
+  for (const ok of ['https://licensing.example.com', 'http://127.0.0.1:8787', 'http://localhost:8787', 'http://licensing:8787', 'http://10.0.0.10:8787', 'http://192.168.1.5:8787', 'http://172.20.0.3:8787']) new HttpLicensing(ok, 'key-1234');
+  for (const bad of ['http://licensing.example.com', 'http://8.8.8.8:8787', 'http://172.32.0.1:8787', 'ftp://x']) assert.throws(() => new HttpLicensing(bad, 'key-1234'), /must use https/ );
+});
