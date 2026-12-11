@@ -10,6 +10,7 @@
 - Nine languages for 106 new phrases (machine translated, unreviewed). Audit in [UI-POLISH-AUDIT](docs/UI-POLISH-AUDIT.md); `test/ui-structure.test.ts`. Nothing was viewed in a browser.
 
 ### Managed control plane (no change for self-hosted installs)
+- The container health check sends the service's public Host header, so a healthy service no longer shows as unhealthy.
 - Hosted workspaces sign in to X, YouTube, Facebook, Instagram and Threads through the service's own developer apps: root-only secret files (`secrets/shared_<network>`), only the token exchange relayed by the control plane to that network's own address, per-network monthly allowances on every plan, whole-service daily/monthly ceilings, an off switch per network and a block per workspace, honest errors when a limit is hit. The Social accounts status carries `shared: true`. Self-hosted is unchanged. See `docs/MANAGED-CREDENTIALS.md`, `docs/MANAGED-PRICING.md`.
 - Hosted service pages redesigned to match the marketing site (header, hero, cards, footer with privacy/terms/pricing, light and dark, phone to desktop). The emailed-link page now says who the link is for and when it expires, offers a different address, and the getting-started steps show only for a new account.
 - Hosted plan prices set (Starter $5.99 or $59.99 a year; Pooled social $12.99 or $129.99 a year; trial free), each checked against a 30% worst-case margin on documented planning costs (docs/MANAGED-PRICING.md). No billing yet: sign-ups still get the trial.

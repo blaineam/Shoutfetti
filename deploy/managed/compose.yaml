@@ -57,7 +57,8 @@ services:
     tmpfs:
       - /scratch:size=2g,mode=0700,uid=1000,gid=1000
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://localhost:8787/cp/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      # The service answers its own paths only to its public Host, so the check sends it (node's fetch cannot set Host).
+      test: ["CMD", "node", "-e", "require('http').get({host:'127.0.0.1',port:8787,path:'/cp/healthz',headers:{host:new URL(process.env.SHOUTFETTI_CP_ORIGIN).host}},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
       interval: 60s
     # Home-network rehearsal: publishes the port on one address only (default this machine). Set SHOUTFETTI_LAN_BIND to the NAS's own address to reach it from the LAN.
     ports:
