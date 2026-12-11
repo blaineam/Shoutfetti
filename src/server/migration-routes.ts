@@ -11,10 +11,11 @@ import { Readable } from 'node:stream';
 import type { Context, Hono } from 'hono';
 import { msg } from '../shared/i18n/core.ts';
 import { audit, type DB } from './db.ts';
+import { ChunkedUploads } from './migration-upload.ts';
 import { switchEmailOff } from './email/status.ts';
 import type { Config } from './config.ts';
 import {
-  applyMigration, checkPassphrase, discardStage, describeInstance, exportMigration, MAX_BUNDLE_BYTES, purgeMigrationLeftovers, saveUpload, type Staged, stageMigration,
+  applyMigration, checkPassphrase, discardStage, describeInstance, exportMigration, MAX_BUNDLE_BYTES, purgeMigrationLeftovers, saveUpload, STAGE_PREFIX, type Staged, stageMigration,
 } from './migration.ts';
 import { UserError } from './normalize.ts';
 import type { SecretBox } from './secrets.ts';
@@ -38,8 +39,10 @@ export function migrationRoutes(app: Hono<any>, db: DB, config: Config, box: Sec
   const downloads = new Map<string, { passphrase: string; includeMedia: boolean; at: number }>();
   const uploads = new Map<string, { path: string; at: number; tries: number }>();
   const stages = new Map<string, { staged: Staged; at: number }>();
+  const chunked = new ChunkedUploads(config.dataDir, STAGE_PREFIX, MAX_BUNDLE_BYTES);
 
   const forget = (id: string) => {
+    chunked.forget(id);
     const up = uploads.get(id);
     if (up) rmSync(up.path, { force: true });
     uploads.delete(id);
@@ -50,6 +53,7 @@ export function migrationRoutes(app: Hono<any>, db: DB, config: Config, box: Sec
   const sweep = () => {
     const now = clock();
     for (const [token, d] of downloads) if (now - d.at > DOWNLOAD_VALID_MS) downloads.delete(token);
+    chunked.sweep(now, 3 * 3600_000);
     for (const [id, u] of uploads) if (now - u.at > 3 * 3600_000) forget(id);
     for (const [id, s] of stages) if (now - s.at > 3 * 3600_000) forget(id);
     purgeMigrationLeftovers(config.dataDir, now);
@@ -106,6 +110,42 @@ export function migrationRoutes(app: Hono<any>, db: DB, config: Config, box: Sec
     const path = await saveUpload(Readable.fromWeb(c.req.raw.body as Parameters<typeof Readable.fromWeb>[0]), config.dataDir, id.replace(/[^A-Za-z0-9]/g, ''));
     uploads.set(id, { path, at: clock(), tries: 0 });
     return c.json({ uploadId: id }, 201);
+  });
+
+  // The same upload in pieces, which is how the page sends it: each piece is small enough for any proxy, resumable, and checked.
+  app.post('/api/migration/upload/start', async (c) => {
+    needSessionOrSetupCode(c);
+    sweep();
+    const input = await body<{ size?: unknown }>(c);
+    return c.json(chunked.start(input.size, c.req.header('x-upload-size'), clock()), 201);
+  });
+  app.get('/api/migration/upload/:id', (c) => {
+    needSessionOrSetupCode(c);
+    return c.json(chunked.status(c.req.param('id')));
+  });
+  app.put('/api/migration/upload/:id', async (c) => {
+    needSessionOrSetupCode(c);
+    const length = c.req.header('content-length');
+    try {
+      return c.json(await chunked.write(c.req.param('id'), Number(c.req.query('offset')), c.req.raw.body, length === undefined ? null : Number(length), c.req.header('x-chunk-sha256'), clock()));
+    } catch (error) {
+      const extra = (error as { extra?: unknown }).extra;
+      if (extra && error instanceof UserError) return c.json({ error: error.message, ...(extra as object) }, 409);
+      throw error;
+    }
+  });
+  app.post('/api/migration/upload/:id/finish', async (c) => {
+    needSessionOrSetupCode(c);
+    const id = c.req.param('id');
+    const input = await body<{ sha256?: unknown }>(c);
+    const path = await chunked.finish(id, input.sha256);
+    uploads.set(id, { path, at: clock(), tries: 0 });
+    return c.json({ uploadId: id });
+  });
+  app.delete('/api/migration/upload/:id', (c) => {
+    needSessionOrSetupCode(c);
+    chunked.forget(c.req.param('id'));
+    return c.json({ ok: true });
   });
 
   app.post('/api/migration/open', async (c) => {

@@ -17,6 +17,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/src ./src
 COPY --from=build /app/bin ./bin
 COPY --from=build /app/scripts/make-send-key.ts ./scripts/make-send-key.ts
+COPY --from=build /app/scripts/cutover-import.ts ./scripts/cutover-import.ts
 COPY --from=build /app/assets ./assets
 COPY --from=build /app/i18n ./i18n
 COPY --from=build /app/web/dist ./web/dist

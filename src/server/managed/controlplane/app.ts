@@ -18,6 +18,9 @@ import { ADMIN_SESSION_MS, type ControlPlane, rateLimiter, type Tenant } from '.
 const HOP = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade', 'host', 'content-length']);
 /** Uploads count against the plan's storage before they are forwarded. */
 const UPLOADS = new Set(['/api/media', '/api/social/media', '/api/migration/upload']);
+/** A move file sent in pieces: its whole size is charged to the plan once, when it starts (the page says it in this header; the app checks it matches), and each piece is capped. */
+const CHUNK_START = '/api/migration/upload/start';
+const CHUNK_PIECE = /^\/api\/migration\/upload\/[A-Za-z0-9_-]+$/;
 const CSP = "default-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 export function createControlPlane(cp: ControlPlane) {
@@ -51,7 +54,7 @@ export function createControlPlane(cp: ControlPlane) {
   app.use('*', async (c, next) => {
     await next();
     const p = new URL(c.req.url).pathname;
-    if (p === '/api/vault/lock.js' || p === '/api/vault/setup') console.log(`CONTROL PLANE: ${c.req.method} ${p} -> ${c.res.status}`);
+    if (p === '/api/vault/lock.js' || p === '/api/vault/setup' || p.startsWith('/api/migration/')) console.log(`CONTROL PLANE: ${c.req.method} ${p.replace(/\/upload\/[A-Za-z0-9_-]+/, '/upload/<id>')} -> ${c.res.status}`);
     if (c.res.status >= 500) console.error(`CONTROL PLANE: ${c.res.status} for ${c.req.method} ${new URL(c.req.url).pathname}`);
   });
   app.use('*', async (c, next) => {
@@ -192,6 +195,19 @@ export function createControlPlane(cp: ControlPlane) {
     }
     if (!perWorkspace(`ws${workspace.id}`)) return c.json({ error: translate(catalog('ui', language(c)), msg('Too many tries. Wait a minute.')) }, 429);
     const url = new URL(c.req.url);
+    if (mode === 's' && c.req.method === 'POST' && url.pathname === CHUNK_START) {
+      const size = Number(c.req.header('x-upload-size'));
+      if (!Number.isSafeInteger(size) || size <= 0) throw new UserError(msg('That file size is not valid.'), 411);
+      try {
+        cp.meter.consume(workspace.id, 'storageBytes', size);
+      } catch (error) {
+        if (error instanceof QuotaExceeded) throw new UserError(msg('This plan has used up its storage.'), 413);
+        throw error;
+      }
+    }
+    if (mode === 's' && c.req.method === 'PUT' && CHUNK_PIECE.test(url.pathname) && !(Number(c.req.header('content-length')) <= 33 * 1024 * 1024)) {
+      throw new UserError(msg('That piece is too large.'), 413);
+    }
     if (mode === 's' && c.req.method === 'POST' && UPLOADS.has(url.pathname)) {
       const size = Number(c.req.header('content-length'));
       if (!Number.isSafeInteger(size) || size < 0) throw new UserError(msg('The request was empty.'), 411);

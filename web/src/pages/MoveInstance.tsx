@@ -1,7 +1,8 @@
 // Moving to another Shoutfetti: download everything as one sealed file, and restore such a file here. The same restore is offered on a
 // brand-new instance's first screen, where the setup code stands in for a sign-in.
-import { useState } from 'react';
-import { api, upload, useLoad } from '../api.ts';
+import { useRef, useState } from 'react';
+import { api, useLoad } from '../api.ts';
+import { ChunkedUpload, type UploadState } from '../chunked-upload.ts';
 import { ErrorNote, useAction, when } from '../ui.tsx';
 import { t } from '../i18n.ts';
 
@@ -85,7 +86,8 @@ export function RestoreMove({ code }: { code?: string }) {
   const { run, busy, error } = useAction();
   const [file, setFile] = useState<File | null>(null);
   const [passphrase, setPassphrase] = useState('');
-  const [progress, setProgress] = useState<number | null>(null);
+  const [progress, setProgress] = useState<UploadState | null>(null);
+  const sender = useRef<ChunkedUpload | null>(null);
   // Kept after a wrong passphrase, so trying again does not send the file again.
   const [uploadId, setUploadId] = useState<string | null>(null);
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -129,7 +131,17 @@ export function RestoreMove({ code }: { code?: string }) {
               if (!file) return;
               let id = uploadId;
               if (!id) {
-                id = (await upload<{ uploadId: string }>('/api/migration/upload', file, setProgress, headers)).uploadId;
+                // Sent in pieces (a proxy in front of the service takes no more than ~100 MB at a time). A reload carries on from where the server got to.
+                const key = 'shoutfetti-upload';
+                let resumeId: string | undefined;
+                try { const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null'); if (saved && saved.name === file.name && saved.size === file.size && saved.last === file.lastModified) resumeId = saved.id; } catch { /* nothing saved */ }
+                const sending = new ChunkedUpload(file, { headers, resumeId, say: (k) => t(k), onState: (st) => {
+                  setProgress(st);
+                  if (st.uploadId) sessionStorage.setItem(key, JSON.stringify({ id: st.uploadId, name: file.name, size: file.size, last: file.lastModified }));
+                } });
+                sender.current = sending;
+                try { id = await sending.run(); } finally { sender.current = null; }
+                sessionStorage.removeItem(key);
                 setUploadId(id);
               }
               setProgress(null);
@@ -152,7 +164,25 @@ export function RestoreMove({ code }: { code?: string }) {
               }} /></label>
               <label>{t('Passphrase of the file')}<input type="password" autoComplete="off" required value={passphrase} onChange={(e) => setPassphrase(e.target.value)} /></label>
             </div>
-            <p><button disabled={busy || !file || (code !== undefined && !code)}>{t('Open the file')}</button>{progress !== null && <span className="muted">{' '}{t('Uploading… {percent}%', { percent: Math.round(progress * 100) })}</span>}</p>
+            <p><button disabled={busy || !file || (code !== undefined && !code)}>{t('Open the file')}</button></p>
+            {progress !== null && progress.phase !== 'error' && progress.phase !== 'done' && (
+              <div role="status" className="muted">
+                <progress max={Math.max(1, progress.total)} value={progress.phase === 'hashing' ? 0 : progress.sent} style={{ width: '100%' }} />
+                <p>
+                  {progress.phase === 'hashing' && t('Checking the file… {percent}%', { percent: Number(progress.note) || 0 })}
+                  {progress.phase === 'sending' && t('Uploading… {percent}% ({done} of {total} MB, {speed} MB/s)', { percent: Math.floor((progress.sent / Math.max(1, progress.total)) * 100), done: Math.floor(progress.sent / 1048576), total: Math.ceil(progress.total / 1048576), speed: (progress.bytesPerSecond / 1048576).toFixed(1) })}
+                  {progress.phase === 'paused' && t('Paused at {percent}%.', { percent: Math.floor((progress.sent / Math.max(1, progress.total)) * 100) })}
+                  {progress.phase === 'finishing' && t('Checking that everything arrived…')}
+                </p>
+                {progress.phase === 'sending' && progress.note && <p>{progress.note}</p>}
+                {(progress.phase === 'sending' || progress.phase === 'paused') && (
+                  <p>
+                    {progress.phase === 'sending' ? <button type="button" onClick={() => sender.current?.pause()}>{t('Pause')}</button> : <button type="button" onClick={() => sender.current?.resume()}>{t('Resume')}</button>}
+                    {' '}<button type="button" onClick={() => { sender.current?.cancel(); void api(`/api/migration/upload/${progress.uploadId}`, 'DELETE', undefined, headers).catch(() => {}); sessionStorage.removeItem('shoutfetti-upload'); }}>{t('Cancel')}</button>
+                  </p>
+                )}
+              </div>
+            )}
           </form>
         </>
       )}

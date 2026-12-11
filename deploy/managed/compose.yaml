@@ -33,6 +33,8 @@ services:
       TZ: ${TZ:-America/New_York}
     volumes:
       - ./data:/data
+      # Move files to restore sit here, read-only (see docs/MANAGED-CUTOVER.md, the NAS import command). Folder default: ../../../import next to app/.
+      - ${SHOUTFETTI_IMPORT_DIR:-../../../import}:/import:ro
     secrets:
       - master_key
       - licence_key

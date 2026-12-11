@@ -113,6 +113,8 @@ export function createApp(
   // Only uploads may be bigger. Social videos are not held in memory: they are limited as they are saved.
   app.use('/api/*', (c, next) => {
     if ((c.req.path === '/api/social/media' || c.req.path === '/api/migration/upload') && c.req.method === 'POST') return next();
+    // One piece of a move file sent in pieces: each is limited as it is written (32 MB), never held in memory.
+    if (c.req.method === 'PUT' && /^\/api\/migration\/upload\/[A-Za-z0-9_-]+$/.test(c.req.path)) return next();
     return (c.req.path === '/api/media' ? limitBody(MAX_PHOTO_BYTES / 1024 / 1024) : ordinaryLimit)(c, next);
   });
 

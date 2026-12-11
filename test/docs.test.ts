@@ -65,7 +65,7 @@ test('every setting in the docs is one the app reads, and every one the app read
   const install = read(join(root, 'docs/INSTALL.md'));
   for (const name of used) assert.ok(install.includes(`\`${name}\``), `INSTALL.md does not document ${name}`);
   // Read by the command line or the development scripts, not by the server.
-  const clientOnly = new Set(['SHOUTFETTI_TOKEN', 'SHOUTFETTI_URL', 'SHOUTFETTI_DEMO_DATA', 'SHOUTFETTI_LOOK', 'SHOUTFETTI_DESKTOP_VERSION', 'SHOUTFETTI_LEGACY_DATA', 'SHOUTFETTI_CP_URL', 'SHOUTFETTI_CP_LINK', 'SHOUTFETTI_MOVE_PASSPHRASE', 'SHOUTFETTI_WORKSPACE_PASSPHRASE', 'SHOUTFETTI_LAN_BIND']);
+  const clientOnly = new Set(['SHOUTFETTI_TOKEN', 'SHOUTFETTI_URL', 'SHOUTFETTI_DEMO_DATA', 'SHOUTFETTI_LOOK', 'SHOUTFETTI_DESKTOP_VERSION', 'SHOUTFETTI_IMPORT_DIR', 'SHOUTFETTI_LEGACY_DATA', 'SHOUTFETTI_CP_URL', 'SHOUTFETTI_CP_LINK', 'SHOUTFETTI_MOVE_PASSPHRASE', 'SHOUTFETTI_WORKSPACE_PASSPHRASE', 'SHOUTFETTI_LAN_BIND']);
   for (const file of files) {
     for (const [name] of read(file).matchAll(/SHOUTFETTI_[A-Z_]+/g)) assert.ok(used.has(name) || clientOnly.has(name), `${file}: ${name}`);
   }

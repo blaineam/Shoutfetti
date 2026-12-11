@@ -41,3 +41,16 @@ Point the tunnel/service back to the old stack and `docker start` the old contai
 
 ## Not covered / untested
 Not yet run on the NAS. The Cloudflare Worker from the old install is not carried. Passkeys for the control plane are not built.
+
+
+## Restoring a big move file
+
+**In the browser (the normal way).** Settings, then Restore from a move file. The file is sent in pieces of 8 MB, so no proxy in front (Cloudflare takes at most 100 MB per request) can refuse it. Each piece goes to an exact position and is retried after a pause if the connection drops; the page carries on from where the server says it has got to, even after a reload (choose the same file again). You can pause, resume or cancel, and see percent, MB and speed. The page works out the whole file's SHA-256 first, and the service checks it before the file can be opened. The plan's storage allowance is charged when the upload starts, so a file that would not fit is refused before a byte is sent. Pieces are written to the workspace's folder on the data volume (never to the small in-memory scratch area), pieces cut short are trimmed, and an upload nobody touches for three hours is deleted.
+
+**On the server (the fallback; no proxy, no size limit).** Put the file in the `import` folder next to `app/` (the compose file mounts it read-only at `/import`; `SHOUTFETTI_IMPORT_DIR` changes the folder). Ask for a sign-in link at `/signin` as usual, then run, on the NAS:
+
+```
+docker exec -it managed-controlplane-1 node --disable-warning=ExperimentalWarning scripts/cutover-import.ts --file /import/<the move file>
+```
+
+It asks, at hidden prompts, for the emailed sign-in link, the workspace passphrase (it unlocks the workspace, or sets it up if it is new) and the move file's passphrase. Nothing secret is an argument, an environment variable or printed. It then uploads, opens, applies, and prints the counts it restored (everything stays switched off).
