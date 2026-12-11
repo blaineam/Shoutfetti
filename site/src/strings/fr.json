@@ -214,7 +214,7 @@
   "pricing.allow.h": "Allocation incluse par réseau",
   "pricing.allow.caption": "Allocation mensuelle par formule et par réseau, en unités",
   "pricing.allow.plan": "Formule",
-  "pricing.allow.note": "Les allocations sont comptées en unités, pas en publications. Une publication consomme 1 unité, et une publication X contenant un lien en consomme 14. Celle de YouTube est faible parce que Google limite les envois.",
+  "pricing.allow.note": "Les chiffres sont indiqués par formule et par mois, et comptés en unités, pas en publications. Une publication consomme 1 unité, et une publication X contenant un lien consomme {link}. Celle de YouTube est faible parce que Google limite les envois. Les allocations et les prix peuvent changer pendant que nous les examinons.",
   "pricing.networks.note": "Un réseau n'est activé qu'après l'approbation de notre app par ce réseau : il se peut donc que l'un d'eux ne soit pas disponible à votre inscription. Nous pouvons désactiver un réseau pour tout le monde, ou pour un seul espace de travail, et l'allocation est un plafond, pas la promesse que chaque publication sera livrée.",
   "cmp.accounts.hosted": "Vos propres comptes. X, YouTube, Facebook, Instagram et Threads se connectent via nos apps de développeur, dans la limite d'une allocation.",
   "faq.ownapps.q": "Dois-je me connecter aux réseaux via vos apps ?",

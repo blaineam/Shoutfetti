@@ -5,6 +5,7 @@ import { readFileSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { DEFAULT_PLANS, X_LINK_UNITS } from '../src/server/managed/usage.ts';
 import { LOCALES, assetFiles, legalPlaceholders, loadData, loadStrings, renderAll, type HostedData } from '../scripts/build-hosted-site.ts';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -22,7 +23,7 @@ test('every language has exactly the English keys, filled in, with the same plac
     assert.deepEqual(Object.keys(t).filter((k) => !(k in en)), [], `${l}: keys English does not have`);
     for (const k of keys) {
       assert.ok(typeof t[k] === 'string' && t[k].trim() !== '', `${l}.${k} is empty`);
-      for (const tok of ['{year}', '{gb}', '{mb}', '{n}']) assert.equal(t[k].includes(tok), en[k].includes(tok), `${l}.${k}: ${tok} differs from English`);
+      for (const tok of ['{year}', '{gb}', '{mb}', '{n}', '{link}']) assert.equal(t[k].includes(tok), en[k].includes(tok), `${l}.${k}: ${tok} differs from English`);
       assert.equal((t[k].match(/\*/g) ?? []).length, (en[k].match(/\*/g) ?? []).length, `${l}.${k}: emphasis marks differ`);
     }
     if (l !== 'en') {
@@ -57,19 +58,24 @@ test('the support note matches the Apple app wording when that folder is present
   for (const l of LOCALES) assert.ok(swift.includes(loadStrings(l)['note.support']), `${l}: differs from SupportNote.swift`);
 });
 
-test('prices: the confirmed web prices show on the landing and pricing pages; unconfirmed shows a placeholder and no amount; the trial is free', () => {
+const amounts = (cents: number) => [(cents / 100).toFixed(2), (cents / 100).toFixed(2).replace('.', ',')];
+
+test('prices come from the plans the control plane enforces, and show on the landing and pricing pages; unconfirmed shows a placeholder and no amount', () => {
   assert.equal(data.pricesConfirmed, true);
-  const byKey = Object.fromEntries(data.plans.map((p) => [p.key, p]));
-  assert.deepEqual([byKey.starter.priceCents, byKey.starter.priceYearCents, byKey.pooled.priceCents, byKey.pooled.priceYearCents], [599, 5999, 1299, 12999]);
-  assert.equal(byKey.trial.storageMB, 512);
   const pages = renderAll();
+  for (const e of DEFAULT_PLANS.filter((x) => x.priceCents)) {
+    const site = data.plans.find((x) => x.key === e.key)!;
+    assert.equal(site.priceCents, e.priceCents, `${e.key}: monthly price differs from usage.ts`);
+    assert.equal(site.priceYearCents, e.yearlyCents, `${e.key}: yearly price differs from usage.ts`);
+  }
+  const trial = DEFAULT_PLANS.find((x) => x.key === 'trial')!;
+  assert.equal(data.plans.find((x) => x.key === 'trial')!.storageMB, trial.quota.storageBytes! / 1024 ** 2);
   for (const l of LOCALES) {
     for (const page of ['', 'pricing/']) {
       const html = pages.get(pathOf(l, page))!;
-      const nums = html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|\u00a0|\u202f/g, ' ');
-      for (const n of ['5,99', '5.99', '59,99', '59.99', '12,99', '12.99', '129,99', '129.99']) void n;
-      for (const amount of [['5.99', '5,99'], ['59.99', '59,99'], ['12.99', '12,99'], ['129.99', '129,99']])
-        assert.ok(amount.some((a) => nums.includes(a)), `${l} ${page}: price ${amount[0]} missing`);
+      const nums = html.replace(/<[^>]+>/g, ' ');
+      for (const e of DEFAULT_PLANS.filter((x) => x.priceCents))
+        for (const cents of [e.priceCents!, e.yearlyCents!]) assert.ok(amounts(cents).some((a) => nums.includes(a)), `${l} ${page}: price ${cents} for ${e.key} missing`);
       assert.ok(!html.includes(loadStrings(l)['pricing.tbc']), `${l} ${page}: placeholder shown although prices are confirmed`);
       assert.ok(html.includes(loadStrings(l)['pricing.billing.later']) && html.includes(loadStrings(l)['pricing.trial.price']), `${l} ${page}: billing-not-built line or trial missing`);
     }
@@ -81,8 +87,10 @@ test('prices: the confirmed web prices show on the landing and pricing pages; un
     assert.ok(!/[$€£¥]\s?\d|\d\s?[$€£¥]|US\$|\bUSD\b/.test(html), `${l}: an amount appeared with no confirmed price`);
   }
   const tmp = mkdtempSync(join(tmpdir(), 'hosted-'));
-  writeFileSync(join(tmp, 'h.json'), JSON.stringify({ ...data, plans: data.plans.map((p) => (p.key === 'pooled' ? { ...p, priceYearCents: null } : p)) }));
-  assert.throws(() => loadData(join(tmp, 'h.json')), /priceYearCents/);
+  writeFileSync(join(tmp, 'h.json'), JSON.stringify(data));
+  const broken = DEFAULT_PLANS.map((x) => (x.key === 'pooled-social' ? { ...x, yearlyCents: null } : x));
+  assert.throws(() => loadData(join(tmp, 'h.json'), broken), /priceYearCents/);
+  assert.throws(() => loadData(join(tmp, 'h.json'), DEFAULT_PLANS.filter((x) => x.key !== 'starter')), /not in the control plane/);
 });
 
 test('every join button goes to the configured sign-up path and every page offers sign-in; the paths are checked', () => {
@@ -214,14 +222,18 @@ test('unset legal fields show as marked placeholders and are listed; set fields 
   assert.throws(() => loadData(join(tmp, 'h.json')), /contactEmail/);
 });
 
-test('network allowances: the pricing page lists them per plan and network, never promises a network is live, and the legal text covers our developer apps', () => {
+test('network allowances: the pricing page shows exactly what the control plane enforces, never promises a network is live, and the legal text covers our developer apps', () => {
   const html = renderAll().get('pricing/index.html')!;
   assert.ok(html.includes('class="sf-allowance"'));
-  const rows = [...html.matchAll(/<tr><th scope="row">([^<]+)<\/th>((?:<td>[^<]+<\/td>)+)<\/tr>/g)].filter((m) => !m[2].includes('%'));
-  const byName = Object.fromEntries(rows.map((m) => [m[1], [...m[2].matchAll(/<td>([^<]+)<\/td>/g)].map((x) => x[1])]));
-  assert.deepEqual(byName['Trial'], ['14', '2', '30', '30', '30']);
-  assert.deepEqual(byName['Starter'], ['100', '4', '120', '120', '120']);
-  assert.deepEqual(byName['Pooled social'], ['300', '12', '300', '300', '300']);
+  const rows = [...html.matchAll(/<tr><th scope="row">([^<]+)<\/th>((?:<td>[^<]+<\/td>)+)<\/tr>/g)];
+  const byName = Object.fromEntries(rows.map((m) => [m[1], [...m[2].matchAll(/<td>([^<]+)<\/td>/g)].map((x) => Number(x[1].replace(/\D/g, '')))]));
+  const names: Record<string, string> = { trial: 'Trial', starter: 'Starter', 'pooled-social': 'Pooled social' };
+  for (const e of DEFAULT_PLANS) {
+    const q = e.quota;
+    assert.deepEqual(byName[names[e.key]], [q['pooledPosts:x'], q['pooledPosts:youtube'], q['pooledPosts:meta'], q['pooledPosts:instagram'], q['pooledPosts:threads']], `${e.key}: the site's allowances differ from the enforced ones`);
+  }
+  assert.ok(html.includes(`uses ${X_LINK_UNITS}.`), 'the link-post unit count must come from usage.ts');
+  assert.ok(/per plan, per month/.test(en['pricing.allow.note']) && /may change/.test(en['pricing.allow.note']));
   const text = Object.values(en).join('\n').toLowerCase();
   for (const bad of ['shared posting is still being built', 'pooled posts', 'are live', 'now live', 'fully approved']) assert.ok(!text.includes(bad), `copy must not say: ${bad}`);
   assert.ok(en['pricing.networks.note'].includes('only after that network has approved our app'));
@@ -229,4 +241,5 @@ test('network allowances: the pricing page lists them per plan and network, neve
   for (const need of ['sealed in your workspace under your key', 'sign-in code and the token', 'straight to the network', 'switch a network off', 'not end-to-end encryption while your workspace is unlocked'])
     assert.ok(priv.includes(need), `privacy must say: ${need}`);
   assert.ok(readFileSync(join(ROOT, 'site/src/legal/terms.en.json'), 'utf8').includes('switch a network off'));
+  for (const l of LOCALES) for (const t of [loadStrings(l)['faq.ownapps.a'], loadStrings(l)['pricing.allow.note']]) assert.ok(!/\b(70|100|200|300)\b/.test(t), `${l}: hand-typed allowance numbers in text`);
 });

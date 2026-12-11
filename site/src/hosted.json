@@ -1,5 +1,5 @@
 {
-  "_readme": "The one file the owner edits to launch. signupPath / signinPath: where every Join and Sign in link goes (the control plane serves them). pricesConfirmed: true shows the prices below; every enabled paid plan then needs priceCents (monthly) and priceYearCents (yearly), in whole cents. Web prices only; app-store prices are decided separately. 'trial' is what a new workspace gets today (no price, no card). Billing is not built: paid plans start when it opens. Then run: npm run site:build",
+  "_readme": "The one file the owner edits to launch. signupPath / signinPath: where every Join and Sign in link goes (the control plane serves them). Plans: only 'enabled' lives here. Prices, storage and every allowance are READ from the control plane's plan table (src/server/managed/usage.ts) when the site is built, so the site cannot show numbers the service does not enforce. pricesConfirmed: true shows the prices; every enabled paid plan then needs a monthly and a yearly price in usage.ts. Web prices only. Billing is not built: paid plans start when it opens. Then run: npm run site:build",
   "signupPath": "/join",
   "signinPath": "/signin",
   "publicBase": "https://shoutfetti.wemiller.com/",
@@ -11,44 +11,15 @@
   "plans": [
     {
       "key": "trial",
-      "enabled": true,
-      "priceCents": null,
-      "storageMB": 512,
-      "allowance": {
-        "x": 14,
-        "youtube": 2,
-        "facebook": 30,
-        "instagram": 30,
-        "threads": 30
-      }
+      "enabled": true
     },
     {
       "key": "starter",
-      "enabled": true,
-      "priceCents": 599,
-      "priceYearCents": 5999,
-      "storageGB": 2,
-      "allowance": {
-        "x": 100,
-        "youtube": 4,
-        "facebook": 120,
-        "instagram": 120,
-        "threads": 120
-      }
+      "enabled": true
     },
     {
-      "key": "pooled",
-      "enabled": true,
-      "priceCents": 1299,
-      "priceYearCents": 12999,
-      "storageGB": 5,
-      "allowance": {
-        "x": 300,
-        "youtube": 12,
-        "facebook": 300,
-        "instagram": 300,
-        "threads": 300
-      }
+      "key": "pooled-social",
+      "enabled": true
     }
   ],
   "legal": {

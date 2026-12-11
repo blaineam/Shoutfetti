@@ -214,7 +214,7 @@
   "pricing.allow.h": "Cota incluída por rede",
   "pricing.allow.caption": "Cota mensal por plano e rede, em unidades",
   "pricing.allow.plan": "Plano",
-  "pricing.allow.note": "As cotas são contadas em unidades, não em posts. Um post consome 1 unidade, e um post no X que contém um link consome 14. A do YouTube é pequena porque o Google limita os envios.",
+  "pricing.allow.note": "Os números são por plano e por mês, contados em unidades, não em posts. Um post consome 1 unidade, e um post no X que contém um link consome {link}. A do YouTube é pequena porque o Google limita os envios. As cotas e os preços podem mudar enquanto os revisamos.",
   "pricing.networks.note": "Uma rede só é ligada depois que ela aprovar o nosso app, então alguma pode não estar disponível quando você entrar. Podemos desligar uma rede para todos, ou para um espaço de trabalho, e a cota é um limite, não uma promessa de que todo post será entregue.",
   "cmp.accounts.hosted": "As suas próprias contas. X, YouTube, Facebook, Instagram e Threads entram pelos nossos apps de desenvolvedor, dentro de uma cota.",
   "faq.ownapps.q": "Entro nas redes pelos apps de vocês?",

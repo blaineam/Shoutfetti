@@ -214,7 +214,7 @@
   "pricing.allow.h": "每个网络包含的额度",
   "pricing.allow.caption": "按方案和网络划分的每月额度，以单位计",
   "pricing.allow.plan": "方案",
-  "pricing.allow.note": "额度按单位计算，而不是按帖子数。一条帖子占用 1 个单位，含链接的 X 帖子占用 14 个单位。YouTube 的额度较小，因为 Google 对上传有限制。",
+  "pricing.allow.note": "数字按方案、按月计算，以单位而不是帖子数计数。一条帖子占用 1 个单位，含链接的 X 帖子占用 {link}。YouTube 的额度较小，因为 Google 对上传有限制。在我们审核期间，额度和价格可能会变化。",
   "pricing.networks.note": "只有在某个网络批准我们的应用之后，才会开启该网络，所以你加入时其中某一个可能还不可用。我们可以对所有人或某一个工作区关闭某个网络，而且额度只是上限，并不保证每条帖子都能送达。",
   "cmp.accounts.hosted": "你自己的账号。X、YouTube、Facebook、Instagram 和 Threads 通过我们的开发者应用登录，并受额度限制。",
   "faq.ownapps.q": "我要通过你们的应用登录各个网络吗？",

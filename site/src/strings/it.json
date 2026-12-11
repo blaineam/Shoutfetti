@@ -214,7 +214,7 @@
   "pricing.allow.h": "Quota inclusa per rete",
   "pricing.allow.caption": "Quota mensile per piano e rete, in unità",
   "pricing.allow.plan": "Piano",
-  "pricing.allow.note": "Le quote sono contate in unità, non in post. Un post consuma 1 unità, e un post su X che contiene un link ne consuma 14. Quella di YouTube è piccola perché Google limita i caricamenti.",
+  "pricing.allow.note": "I numeri sono per piano e per mese, contati in unità e non in post. Un post consuma 1 unità, e un post su X che contiene un link consuma {link}. Quella di YouTube è piccola perché Google limita i caricamenti. Le quote e i prezzi potrebbero cambiare mentre li rivediamo.",
   "pricing.networks.note": "Una rete viene attivata solo dopo che ha approvato la nostra app, quindi una potrebbe non essere disponibile quando ti iscrivi. Possiamo disattivare una rete per tutti, o per un solo spazio di lavoro, e la quota è un tetto, non la promessa che ogni post venga consegnato.",
   "cmp.accounts.hosted": "I tuoi account. X, YouTube, Facebook, Instagram e Threads si collegano tramite le nostre app per sviluppatori, entro una quota.",
   "faq.ownapps.q": "Accedo alle reti tramite le vostre app?",

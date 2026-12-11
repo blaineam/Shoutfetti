@@ -214,7 +214,7 @@
   "pricing.allow.h": "Enthaltenes Kontingent pro Netzwerk",
   "pricing.allow.caption": "Monatliches Kontingent nach Tarif und Netzwerk, in Einheiten",
   "pricing.allow.plan": "Tarif",
-  "pricing.allow.note": "Kontingente werden in Einheiten gezählt, nicht in Posts. Ein Post verbraucht 1 Einheit, ein X-Post mit Link 14. Das von YouTube ist klein, weil Google Uploads begrenzt.",
+  "pricing.allow.note": "Die Zahlen gelten pro Tarif und Monat und werden in Einheiten gezählt, nicht in Posts. Ein Post verbraucht 1 Einheit, ein X-Post mit Link verbraucht {link}. Das von YouTube ist klein, weil Google Uploads begrenzt. Kontingente und Preise können sich ändern, während wir sie überprüfen.",
   "pricing.networks.note": "Ein Netzwerk wird erst eingeschaltet, nachdem es unsere App genehmigt hat. Deshalb kann eines beim Beitritt noch nicht verfügbar sein. Wir können ein Netzwerk für alle oder für einen einzelnen Workspace ausschalten, und das Kontingent ist eine Obergrenze, kein Versprechen, dass jeder Post zugestellt wird.",
   "cmp.accounts.hosted": "Deine eigenen Konten. X, YouTube, Facebook, Instagram und Threads melden sich über unsere Entwickler-Apps an, innerhalb eines Kontingents.",
   "faq.ownapps.q": "Melde ich mich über eure Apps bei Netzwerken an?",

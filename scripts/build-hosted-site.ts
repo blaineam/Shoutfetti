@@ -5,6 +5,7 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_PLANS, X_LINK_UNITS, type Plan as EnforcedPlan } from '../src/server/managed/usage.ts';
 
 export const LOCALES = ['en', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'pt-BR', 'zh-Hans'] as const;
 export type Locale = (typeof LOCALES)[number];
@@ -17,7 +18,7 @@ export const LEGAL_PAGES = ['terms/', 'privacy/'] as const;
 export interface Legal { operatorName: string; contactEmail: string; policyEmail: string; governingLaw: string; effectiveDate: string; hostingLocation: string }
 
 /** priceCents is the monthly price and priceYearCents the yearly one, both in whole cents. The trial plan has neither. */
-export interface Plan { key: 'trial' | 'starter' | 'pooled'; enabled: boolean; priceCents: number | null; priceYearCents?: number | null; storageGB?: number; storageMB?: number; allowance?: Record<'x' | 'youtube' | 'facebook' | 'instagram' | 'threads', number> }
+export interface Plan { key: 'trial' | 'starter' | 'pooled-social'; enabled: boolean; priceCents: number | null; priceYearCents?: number | null; storageGB?: number; storageMB?: number; allowance?: Record<'x' | 'youtube' | 'facebook' | 'instagram' | 'threads', number> }
 export interface HostedData {
   /** Where every "join" button goes (the control plane's sign-up), and where "Sign in" goes. Paths on the same origin. */
   signupPath: string; signinPath: string;
@@ -35,8 +36,19 @@ const ASSETS_FROM: [string, string][] = [
   ['site/vendor/app-showcase.css', 'assets/vendor/app-showcase.css'], ['site/vendor/depth.css', 'assets/vendor/depth.css'], ['site/vendor/tools.css', 'assets/vendor/tools.css'],
 ];
 
-export function loadData(path = join(SRC, 'hosted.json')): HostedData {
-  const d = JSON.parse(readFileSync(path, 'utf8')) as HostedData;
+const NETWORK_QUOTA = { x: 'pooledPosts:x', youtube: 'pooledPosts:youtube', facebook: 'pooledPosts:meta', instagram: 'pooledPosts:instagram', threads: 'pooledPosts:threads' } as const;
+/** Price, storage and allowance of a plan, read from the plan the control plane enforces, so the site can never show other numbers. */
+function fromEnforced(key: Plan['key'], enabled: boolean, enforced: readonly EnforcedPlan[]): Plan {
+  const e = enforced.find((x) => x.key === key);
+  if (!e) throw new Error(`plan "${key}" is not in the control plane's plan table (usage.ts)`);
+  const bytes = e.quota.storageBytes ?? 0;
+  const allowance = Object.fromEntries(Object.entries(NETWORK_QUOTA).map(([n, q]) => [n, e.quota[q] ?? 0])) as NonNullable<Plan['allowance']>;
+  return { key, enabled, priceCents: e.priceCents, priceYearCents: e.yearlyCents ?? null, allowance, ...(bytes >= 1024 ** 3 ? { storageGB: bytes / 1024 ** 3 } : { storageMB: Math.round(bytes / 1024 ** 2) }) };
+}
+
+export function loadData(path = join(SRC, 'hosted.json'), enforced: readonly EnforcedPlan[] = DEFAULT_PLANS): HostedData {
+  const raw = JSON.parse(readFileSync(path, 'utf8')) as Omit<HostedData, 'plans'> & { plans: { key: Plan['key']; enabled: boolean }[] };
+  const d = { ...raw, plans: raw.plans.map((p) => fromEnforced(p.key, p.enabled, enforced)) } as HostedData;
   for (const p of d.plans) {
     const whole = (n: unknown) => Number.isInteger(n) && (n as number) > 0;
     if (p.key !== 'trial' && p.enabled && d.pricesConfirmed && !(whole(p.priceCents) && whole(p.priceYearCents))) {
@@ -189,7 +201,7 @@ function faqItem(c: Ctx, id: string): string {
 function allowanceTable(c: Ctx): string {
   const { t, d } = c;
   const nets: [keyof NonNullable<Plan['allowance']>, string][] = [['x', 'X'], ['youtube', 'YouTube'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['threads', 'Threads']];
-  const names: Record<Plan['key'], string> = { trial: t['pricing.plan.trial'], starter: t['pricing.plan.starter'], pooled: t['pricing.plan.pooled'] };
+  const names: Record<Plan['key'], string> = { trial: t['pricing.plan.trial'], starter: t['pricing.plan.starter'], 'pooled-social': t['pricing.plan.pooled'] };
   const plans = d.plans.filter((p) => p.enabled && p.allowance);
   return `      <div class="sf-allowance">
         <h3>${esc(t['pricing.allow.h'])}</h3>
@@ -202,7 +214,7 @@ ${plans.map((p) => `              <tr><th scope="row">${esc(names[p.key])}</th>$
             </tbody>
           </table>
         </div>
-        <p class="sf-note">${esc(t['pricing.allow.note'])}</p>
+        <p class="sf-note">${esc(t['pricing.allow.note'].replace('{link}', String(X_LINK_UNITS)))}</p>
         <p class="sf-note">${esc(t['pricing.networks.note'])}</p>
       </div>`;
 }
@@ -218,10 +230,9 @@ function planCards(c: Ctx): string {
         ? `<p class="dp-price">${esc(month)} <span class="sf-per">${esc(t['pricing.per.month'])}</span></p>${year ? `<p class="sf-or-year">${esc(t['pricing.or'])} ${esc(year)} <span class="sf-per">${esc(t['pricing.per.year'])}</span></p>` : ''}`
         : `<p class="dp-price sf-tbc">${esc(t['pricing.tbc'])}</p><p class="sf-tbc-note">${esc(t['pricing.tbc.note'])}</p>`;
     const storage = trial ? t['pricing.trial.storage'].replace('{mb}', String(p.storageMB)) : t['pricing.plan.storage'].replace('{gb}', String(p.storageGB));
-    const pooled = p.key === 'pooled';
-    const bullets = [storage, t['pricing.plan.allowance'], t['pricing.plan.email'], t['pricing.plan.all'], t['pricing.plan.texting.off']];
-    const name = trial ? t['pricing.plan.trial'] : pooled ? t['pricing.plan.pooled'] : t['pricing.plan.starter'];
-    const blurb = trial ? t['pricing.plan.trial.p'] : pooled ? t['pricing.plan.pooled.p'] : t['pricing.plan.starter.p'];
+        const bullets = [storage, t['pricing.plan.allowance'], t['pricing.plan.email'], t['pricing.plan.all'], t['pricing.plan.texting.off']];
+    const name = trial ? t['pricing.plan.trial'] : p.key === 'pooled-social' ? t['pricing.plan.pooled'] : t['pricing.plan.starter'];
+    const blurb = trial ? t['pricing.plan.trial.p'] : p.key === 'pooled-social' ? t['pricing.plan.pooled.p'] : t['pricing.plan.starter.p'];
     return `        <div class="dp-plan${trial ? ' is-featured' : ''}">
           <span class="dp-plan-badge">${esc(trial ? t['pricing.badge.now'] : t['pricing.badge.later'])}</span>
           <p class="dp-plan-name">${esc(name)}</p>

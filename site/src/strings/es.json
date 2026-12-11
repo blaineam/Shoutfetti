@@ -214,7 +214,7 @@
   "pricing.allow.h": "Asignación incluida por red",
   "pricing.allow.caption": "Asignación mensual por plan y red, en unidades",
   "pricing.allow.plan": "Plan",
-  "pricing.allow.note": "Las asignaciones se cuentan en unidades, no en publicaciones. Una publicación consume 1 unidad, y una publicación de X que contiene un enlace consume 14. La de YouTube es pequeña porque Google limita las subidas.",
+  "pricing.allow.note": "Las cifras son por plan y por mes, y se cuentan en unidades, no en publicaciones. Una publicación consume 1 unidad, y una publicación de X que contiene un enlace consume {link}. La de YouTube es pequeña porque Google limita las subidas. Las asignaciones y los precios pueden cambiar mientras los revisamos.",
   "pricing.networks.note": "Una red se activa solo después de que esa red haya aprobado nuestra app, así que es posible que alguna no esté disponible cuando te unas. Podemos desactivar una red para todos, o para un solo espacio de trabajo, y la asignación es un tope, no una promesa de que cada publicación se entregue.",
   "cmp.accounts.hosted": "Tus propias cuentas. X, YouTube, Facebook, Instagram y Threads inician sesión a través de nuestras apps de desarrollador, dentro de una asignación.",
   "faq.ownapps.q": "¿Inicio sesión en las redes a través de las apps de Shoutfetti?",
