@@ -1,8 +1,8 @@
-// Builds the hosted-edition marketing pages (landing, features, pricing, FAQ) as plain static HTML in nine languages.
-// Source of truth: docs/site/hosted-src/ (hosted.json = the one file the owner edits; strings/<lang>.json = all visible text).
-// Output: docs/site/hosted/ (English) and docs/site/hosted/<lang>/. No JavaScript is needed to read them.
-// Run: node --disable-warning=ExperimentalWarning scripts/build-hosted-site.ts   (add --check to fail if the output is stale)
-import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, readdirSync } from 'node:fs';
+// Builds the hosted-edition marketing site (landing, features, pricing, FAQ) as a self-contained static folder in nine languages.
+// Source of truth: site/src/ (hosted.json = the one file the owner edits; strings/<lang>.json = all visible text).
+// Output: site/dist/ , served by the control plane at "/" (English) and "/<lang>/". Root-absolute links, no external fetches,
+// no inline script. Pages read fine with scripts off. Run: npm run site:build   (add --check to build into memory and verify only)
+import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,23 +13,36 @@ const NATIVE: Record<Locale, string> = {
 };
 export const PAGES = ['', 'features/', 'pricing/', 'faq/'] as const;
 
-export interface Plan { key: string; enabled: boolean; priceCents: number | null; period: 'month'; storageGB: number }
+export interface Plan { key: 'trial' | 'hosted'; enabled: boolean; priceCents: number | null; period: 'month'; storageGB?: number; storageMB?: number }
 export interface HostedData {
-  signupUrl: string; publicBase: string; guideUrl: string; repoUrl: string; currency: string; pricesConfirmed: boolean; plans: Plan[];
+  /** Where every "join" button goes (the control plane's sign-up), and where "Sign in" goes. Paths on the same origin. */
+  signupPath: string; signinPath: string;
+  /** The public address of the site, with a trailing slash. Used only for canonical, language and sitemap addresses. */
+  publicBase: string; guideUrl: string; repoUrl: string; legalBase: string;
+  currency: string; pricesConfirmed: boolean; plans: Plan[];
 }
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const SRC = join(ROOT, 'docs/site/hosted-src');
-const OUT = join(ROOT, 'docs/site/hosted');
+const SRC = join(ROOT, 'site/src');
+const OUT = join(ROOT, 'site/dist');
+const ASSETS_FROM: [string, string][] = [
+  ['site/assets/hosted.css', 'assets/hosted.css'], ['site/assets/site.js', 'assets/site.js'],
+  ['docs/site/assets/shoutfetti.css', 'assets/shoutfetti.css'], ['docs/site/assets/icon.svg', 'assets/icon.svg'], ['docs/site/assets/og.jpg', 'assets/og.jpg'],
+  ['site/vendor/app-showcase.css', 'assets/vendor/app-showcase.css'], ['site/vendor/depth.css', 'assets/vendor/depth.css'], ['site/vendor/tools.css', 'assets/vendor/tools.css'],
+];
 
 export function loadData(path = join(SRC, 'hosted.json')): HostedData {
   const d = JSON.parse(readFileSync(path, 'utf8')) as HostedData;
   for (const p of d.plans) {
-    if (p.enabled && d.pricesConfirmed && !(Number.isInteger(p.priceCents) && (p.priceCents as number) > 0)) {
+    if (p.key !== 'trial' && p.enabled && d.pricesConfirmed && !(Number.isInteger(p.priceCents) && (p.priceCents as number) > 0)) {
       throw new Error(`pricesConfirmed is true but plan "${p.key}" has no valid priceCents (whole cents)`);
     }
   }
-  if (d.signupUrl && !/^https:\/\//.test(d.signupUrl)) throw new Error('signupUrl must be an https:// address (or empty while sign-up is closed)');
+  for (const k of ['signupPath', 'signinPath'] as const) {
+    if (!/^\/[A-Za-z0-9._~\-/]*$/.test(d[k]) || d[k].startsWith('//')) throw new Error(`${k} must be a path on this site, like /join`);
+  }
+  if (!/^https:\/\/[^/]+\/$/.test(d.publicBase)) throw new Error('publicBase must be an https:// address ending in /');
+  if (!/^https:\/\/[^/]+$/.test(d.legalBase)) throw new Error('legalBase must be an https:// origin with no trailing slash');
   return d;
 }
 export function loadStrings(l: Locale, dir = join(SRC, 'strings')): Record<string, string> {
@@ -40,15 +53,12 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 /** `*word*` becomes <em>. Everything else is escaped. */
 const rich = (s: string) => esc(s).replace(/\*([^*]+)\*/g, '<em>$1</em>');
 
-/** Directory of a page, relative to docs/site. */
-const dirOf = (l: Locale, page: string) => posix.join('hosted', l === 'en' ? '' : l, page);
-/** A relative link from one page directory to another path under docs/site. */
-const rel = (fromDir: string, to: string) => {
-  const r = posix.relative(fromDir, to.replace(/\/$/, '')) || '.';
-  return (r.endsWith('/') ? r : r + '/');
-};
+/** The address of a page on this site: "/" for English, "/de/" for German, then the page ("features/"). */
+const urlOf = (l: Locale, page: string) => `/${l === 'en' ? '' : l + '/'}${page}`;
 
-interface Ctx { l: Locale; t: Record<string, string>; d: HostedData; page: string; dir: string; year: number }
+interface Ctx { l: Locale; t: Record<string, string>; d: HostedData; page: string; year: number }
+
+const trialMB = (c: Ctx) => c.d.plans.find((p) => p.key === 'trial')?.storageMB ?? 512;
 
 function priceFor(c: Ctx, p: Plan): string | null {
   if (!c.d.pricesConfirmed || p.priceCents === null) return null;
@@ -56,8 +66,8 @@ function priceFor(c: Ctx, p: Plan): string | null {
 }
 
 function head(c: Ctx, title: string, desc: string): string {
-  const assets = rel(c.dir, 'assets').replace(/\/$/, '');
-  const self = (l: Locale) => `${c.d.publicBase}${l === 'en' ? '' : l + '/'}${c.page}`;
+  const assets = '/assets';
+  const self = (l: Locale) => `${c.d.publicBase}${urlOf(l, c.page).slice(1)}`;
   const alts = LOCALES.map((l) => `  <link rel="alternate" hreflang="${l}" href="${self(l)}">`).join('\n');
   return `<!DOCTYPE html>
 <html lang="${c.l}">
@@ -71,32 +81,34 @@ function head(c: Ctx, title: string, desc: string): string {
   <meta property="og:description" content="${esc(desc)}">
   <meta property="og:type" content="website">
   <meta property="og:url" content="${self(c.l)}">
+  <meta property="og:image" content="${c.d.publicBase}assets/og.jpg">
   <meta name="theme-color" content="#24104f">
   <link rel="icon" href="${assets}/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/apps/app-showcase.css">
-  <link rel="stylesheet" href="/apps/_shared/depth.css">
-  <link rel="stylesheet" href="/tools/_shared/tools.css">
+  <link rel="stylesheet" href="${assets}/vendor/app-showcase.css">
+  <link rel="stylesheet" href="${assets}/vendor/depth.css">
+  <link rel="stylesheet" href="${assets}/vendor/tools.css">
   <link rel="stylesheet" href="${assets}/shoutfetti.css">
   <link rel="stylesheet" href="${assets}/hosted.css">
 ${alts}
   <link rel="alternate" hreflang="x-default" href="${self('en')}">
+  <script src="${assets}/site.js"></script>
 </head>
 `;
 }
 
 function nav(c: Ctx): string {
   const here = (p: string) => (c.page === p ? ' aria-current="page"' : '');
-  const href = (p: string) => (rel(c.dir, dirOf(c.l, p)));
-  const assets = rel(c.dir, 'assets').replace(/\/$/, '');
+  const href = (p: string) => urlOf(c.l, p);
+  const assets = '/assets';
   return `<body>
   <a class="sf-skip" href="#main">${esc(c.t['skip'])}</a>
   <nav class="app-nav" aria-label="${esc(c.t['nav.main'])}">
     <div class="nav-container">
-      <a href="${rel(c.dir, '')}../" class="nav-logo nav-brand" title="${esc(c.t['nav.back'])}" aria-label="${esc(c.t['nav.back'])}">
-        <span class="nav-brand-back" aria-hidden="true">←</span>
+      <a href="${href('')}" class="nav-logo nav-brand" aria-label="Shoutfetti">
         <img class="nav-brand-icon" src="${assets}/icon.svg" alt="" width="60" height="60">
         <span class="nav-brand-name">Shoutfetti</span>
       </a>
+      <a class="sf-signin-quick" href="${esc(c.d.signinPath)}">${esc(c.t['nav.signin'])}</a>
       <button class="mobile-menu-toggle" aria-label="${esc(c.t['nav.menu'])}">☰</button>
       <ul class="nav-links">
         <li><a href="${href('')}" class="nav-link"${here('')}>${esc(c.t['nav.overview'])}</a></li>
@@ -104,7 +116,8 @@ function nav(c: Ctx): string {
         <li><a href="${href('pricing/')}" class="nav-link"${here('pricing/')}>${esc(c.t['nav.pricing'])}</a></li>
         <li><a href="${href('faq/')}" class="nav-link"${here('faq/')}>${esc(c.t['nav.faq'])}</a></li>
         <li><a href="${esc(c.d.guideUrl)}" class="nav-link">${esc(c.t['nav.guide'])}</a></li>
-        <li><a href="${esc(c.d.repoUrl)}" class="btn-buy" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+        <li class="sf-nav-signin"><a href="${esc(c.d.signinPath)}" class="nav-link">${esc(c.t['nav.signin'])}</a></li>
+        <li><a href="${esc(c.d.signupPath)}" class="btn-buy">${esc(c.t['nav.join'])}</a></li>
       </ul>
     </div>
   </nav>
@@ -113,7 +126,7 @@ function nav(c: Ctx): string {
 
 function footer(c: Ctx): string {
   const langs = LOCALES.map((l) =>
-    `<li><a href="${rel(c.dir, dirOf(l, c.page))}" hreflang="${l}" lang="${l}"${l === c.l ? ' aria-current="true"' : ''}>${esc(NATIVE[l])}</a></li>`).join('\n          ');
+    `<li><a href="${urlOf(l, c.page)}" hreflang="${l}" lang="${l}"${l === c.l ? ' aria-current="true"' : ''}>${esc(NATIVE[l])}</a></li>`).join('\n          ');
   return `  <footer class="footer">
     <div class="footer-content">
       <nav class="sf-langs" aria-label="${esc(c.t['lang.label'])}">
@@ -123,29 +136,27 @@ function footer(c: Ctx): string {
         </ul>
       </nav>
       <div class="footer-links">
-        <a href="/tools/" class="footer-link">${esc(c.t['footer.tools'])}</a>
-        <a href="/privacy/" class="footer-link">${esc(c.t['footer.privacy'])}</a>
-        <a href="/terms/" class="footer-link">${esc(c.t['footer.terms'])}</a>
-        <a href="/support/" class="footer-link">${esc(c.t['footer.support'])}</a>
+        <a href="${esc(c.d.repoUrl)}" class="footer-link" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="${esc(c.d.legalBase)}/privacy/" class="footer-link">${esc(c.t['footer.privacy'])}</a>
+        <a href="${esc(c.d.legalBase)}/terms/" class="footer-link">${esc(c.t['footer.terms'])}</a>
+        <a href="${esc(c.d.legalBase)}/support/" class="footer-link">${esc(c.t['footer.support'])}</a>
       </div>
       <p class="sf-copy">${esc(c.t['footer.copy'].replace('{year}', String(c.year)))}</p>
     </div>
   </footer>
-  <script src="/apps/app-showcase.js" defer></script>
-  <script src="/tools/_shared/tools.js" defer></script>
 </body>
 </html>
 `;
 }
 
-/** The sign-up button: a link when a sign-up address is set, otherwise an honest, non-clickable "not open yet". */
+/** Every "join" button on the site: one link to the configured sign-up address. */
 function cta(c: Ctx): string {
-  if (c.d.signupUrl) return `<a class="btn-buy" href="${esc(c.d.signupUrl)}">${esc(c.t['cta.open'])}</a>`;
-  return `<span class="btn-buy is-closed" role="note">${esc(c.t['cta.closed'])}</span><p class="sf-closed-hint">${esc(c.t['cta.closedHint'])}</p>`;
+  return `<a class="btn-buy" href="${esc(c.d.signupPath)}">${esc(c.t['cta.open'])}</a>`;
 }
+const signin = (c: Ctx) => `<a href="${esc(c.d.signinPath)}">${esc(c.t['cta.signin'])}</a>`;
 
 function picture(c: Ctx, name: string, sizes: [number, number], dims: [number, number], altKey: string, cls = 'tl-shot'): string {
-  const assets = rel(c.dir, 'assets/screens').replace(/\/$/, '');
+  const assets = '/assets/screens';
   const [a, b] = sizes;
   return `<picture>
             <source media="(prefers-color-scheme: dark)" srcset="${assets}/${name}-dark-${a}.webp ${a}w, ${assets}/${name}-dark-${b}.webp ${b}w" sizes="(max-width: 612px) 92vw, ${a}px">
@@ -160,13 +171,55 @@ const FAQ_GROUPS: { id: string; key: string; items: string[] }[] = [
   { id: 'texting', key: 'faq.g.texting', items: ['textoff', 'textself', 'textsoon'] },
   { id: 'leaving', key: 'faq.g.leaving', items: ['leave', 'stop', 'cost', 'help', 'optional'] },
 ];
-const faqAnswerKey = (c: Ctx, id: string) => (id === 'open' ? (c.d.signupUrl ? 'faq.open.a.open' : 'faq.open.a.closed') : id === 'optional' ? 'note.support' : `faq.${id}.a`);
+const faqAnswerKey = (_c: Ctx, id: string) => (id === 'open' ? 'faq.open.a' : id === 'optional' ? 'note.support' : `faq.${id}.a`);
 
 function faqItem(c: Ctx, id: string): string {
   return `<div class="faq-item" id="${id}">
             <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-${id}"><span>${esc(c.t[`faq.${id}.q`])}</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
             <div class="faq-answer" id="a-${id}"><p>${esc(c.t[faqAnswerKey(c, id)])}</p></div>
           </div>`;
+}
+
+/** The plan cards, driven by hosted.json: the trial plan, the paid plan (price only once confirmed) and self-hosting. */
+function planCards(c: Ctx): string {
+  const { t, d } = c;
+  const card = (p: Plan): string => {
+    const trial = p.key === 'trial';
+    const price = priceFor(c, p);
+    const priceHtml = trial
+      ? `<p class="dp-price">${esc(t['pricing.trial.price'])}</p>`
+      : price
+        ? `<p class="dp-price">${esc(price)} <span class="sf-per">${esc(t['pricing.per.month'])}</span></p>`
+        : `<p class="dp-price sf-tbc">${esc(t['pricing.tbc'])}</p><p class="sf-tbc-note">${esc(t['pricing.tbc.note'])}</p>`;
+    const storage = trial ? t['pricing.trial.storage'].replace('{mb}', String(p.storageMB)) : t['pricing.plan.storage'].replace('{gb}', String(p.storageGB));
+    return `        <div class="dp-plan${trial ? ' is-featured' : ''}">
+          <span class="dp-plan-badge">${esc(trial ? t['pricing.badge.now'] : t['badge.hosted'])}</span>
+          <p class="dp-plan-name">${esc(trial ? t['pricing.plan.trial'] : t['pricing.plan.hosted'])}</p>
+          ${priceHtml}
+          <p>${esc(trial ? t['pricing.plan.trial.p'] : t['pricing.plan.hosted.p'])}</p>
+          <ul class="sf-points">
+            <li>${esc(storage)}</li>
+            <li>${esc(t['pricing.plan.byo'])}</li>
+            <li>${esc(t['pricing.plan.all'])}</li>
+            <li>${esc(t['pricing.plan.texting.off'])}</li>
+          </ul>
+          <div class="sf-plan-cta">${cta(c)}</div>
+        </div>`;
+  };
+  return `      <div class="dp-plans">
+${d.plans.filter((p) => p.enabled).map(card).join('\n')}
+        <div class="dp-plan">
+          <p class="dp-plan-name">${esc(t['pricing.plan.self'])}</p>
+          <p class="dp-price">${esc(t['pricing.free'])}</p>
+          <p>${esc(t['pricing.plan.self.p'])}</p>
+          <ul class="sf-points">
+            <li>${esc(t['pricing.self.item.1'])}</li>
+            <li>${esc(t['pricing.self.item.2'])}</li>
+            <li>${esc(t['pricing.self.item.3'])}</li>
+          </ul>
+          <div class="sf-plan-cta"><a class="learn-more" href="${esc(d.repoUrl)}" target="_blank" rel="noopener noreferrer">${esc(t['cta.self'])}</a></div>
+        </div>
+      </div>`;
 }
 
 function pageHome(c: Ctx): string {
@@ -184,7 +237,7 @@ function pageHome(c: Ctx): string {
         <figure class="tl-figure${cls}">
           ${inner}
         </figure>`;
-  const teaser = ['edition', 'encrypted', 'byo', 'textoff', 'leave'].map((id) => `<li><a href="${rel(c.dir, dirOf(c.l, 'faq/'))}#${id}">${esc(t[`faq.${id}.q`])}</a></li>`).join('\n          ');
+  const teaser = ['edition', 'encrypted', 'byo', 'textoff', 'leave'].map((id) => `<li><a href="${urlOf(c.l, 'faq/')}#${id}">${esc(t[`faq.${id}.q`])}</a></li>`).join('\n          ');
   return head(c, t['home.title'], t['home.description']) + nav(c) + `
   <header class="tl-hero">
     <p class="tl-hero-kicker">Shoutfetti · ${esc(t['badge.hosted'])}</p>
@@ -193,12 +246,27 @@ function pageHome(c: Ctx): string {
     <div class="tl-cta">
       ${cta(c)}
     </div>
-    <p class="tl-alt-links"><a href="${rel(c.dir, dirOf(c.l, 'pricing/'))}">${esc(t['cta.prices'])}</a><span aria-hidden="true">·</span><a href="${rel(c.dir, '')}">${esc(t['cta.self'])}</a></p>
+    <p class="tl-alt-links"><a href="${urlOf(c.l, 'pricing/')}">${esc(t['cta.prices'])}</a><span aria-hidden="true">·</span><a href="${esc(c.d.repoUrl)}" target="_blank" rel="noopener noreferrer">${esc(t['cta.self'])}</a><span aria-hidden="true">·</span>${signin(c)}</p>
   </header>
 
   <section class="tl-statement">
     <span class="tl-ornament" aria-hidden="true"></span>
     <p>${esc(t['home.statement'])}</p>
+  </section>
+
+  <section class="dp-section sf-steps" id="how" aria-labelledby="how-h">
+    <h2 id="how-h">${esc(t['how.h'])}</h2>
+    <ol class="sf-step-list">
+${[1, 2, 3].map((n) => `      <li><span class="sf-step-num" aria-hidden="true">${n}</span><h3>${esc(t[`how.${n}.h`])}</h3><p>${esc(t[`how.${n}.p`])}</p></li>`).join('\n')}
+    </ol>
+    <p class="sf-section-cta">${cta(c)}</p>
+  </section>
+
+  <section class="dp-section sf-who" id="who" aria-labelledby="who-h">
+    <h2 id="who-h">${esc(t['who.h'])}</h2>
+    <ul class="sf-cards">
+${[1, 2, 3].map((n) => `      <li><h3>${esc(t[`who.${n}.h`])}</h3><p>${esc(t[`who.${n}.p`])}</p></li>`).join('\n')}
+    </ul>
   </section>
 
   <main id="main">
@@ -209,13 +277,29 @@ ${story(4, true, '')}
 ${story(5, false, '')}
   </main>
 
-  <section class="tl-trust">
+  <section class="dp-section sf-byo" id="byo" aria-labelledby="byo-h">
+    <h2 id="byo-h">${esc(t['byo.h'])}</h2>
+    <p class="dp-lede">${esc(t['byo.p'])}</p>
+    <ul class="sf-points">
+${[1, 2, 3].map((n) => `      <li>${esc(t[`byo.${n}`])}</li>`).join('\n')}
+    </ul>
+    <p><a class="learn-more" href="${urlOf(c.l, 'faq/')}#byo">${esc(t['byo.link'])}</a></p>
+  </section>
+
+  <section class="tl-trust" id="security">
     <div class="tl-trust-inner">
       <p class="tl-eyebrow">${esc(t['trust.eyebrow'])}</p>
       <h2 class="tl-display">${esc(t['trust.h'])}</h2>
       <p class="tl-lede">${esc(t['trust.p'])}</p>
-      <p class="tl-trust-more"><a class="learn-more" href="${rel(c.dir, dirOf(c.l, 'faq/'))}#encrypted">${esc(t['trust.link'])}</a></p>
+      <p class="tl-trust-more"><a class="learn-more" href="${urlOf(c.l, 'faq/')}#encrypted">${esc(t['trust.link'])}</a></p>
     </div>
+  </section>
+
+  <section class="dp-section sf-plans" id="pricing" aria-labelledby="plans-h">
+    <h2 id="plans-h">${esc(t['plan.h'])}</h2>
+    <p class="dp-lede">${esc(t['plan.p'].replace('{mb}', String(trialMB(c))))}</p>
+${planCards(c)}
+    <p><a class="learn-more" href="${urlOf(c.l, 'pricing/')}">${esc(t['cta.prices'])}</a></p>
   </section>
 
   <section class="dp-section sf-teaser" aria-labelledby="teaser">
@@ -223,12 +307,13 @@ ${story(5, false, '')}
     <ul class="sf-teaser-list">
           ${teaser}
     </ul>
-    <p><a class="learn-more" href="${rel(c.dir, dirOf(c.l, 'faq/'))}">${esc(t['cta.faq'])}</a></p>
+    <p><a class="learn-more" href="${urlOf(c.l, 'faq/')}">${esc(t['cta.faq'])}</a></p>
   </section>
 
   <section class="dp-closing">
     <h2>${esc(t['closing.h'])}</h2>
     ${cta(c)}
+    <p class="dp-alt">${signin(c)}</p>
     <p class="sf-note">${esc(t['note.support'])}</p>
     <p class="sf-note">${esc(t['note.leave'])}</p>
   </section>
@@ -249,7 +334,7 @@ function closing(c: Ctx): string {
   return `  <section class="dp-closing">
     <h2>${esc(c.t['closing.h'])}</h2>
     ${cta(c)}
-    <p class="dp-alt"><a href="${rel(c.dir, dirOf(c.l, ''))}">${esc(c.t['nav.overview'])}</a></p>
+    <p class="dp-alt">${signin(c)}<span aria-hidden="true"> · </span><a href="${urlOf(c.l, '')}">${esc(c.t['nav.overview'])}</a></p>
   </section>
 
 `;
@@ -277,26 +362,7 @@ ${groups.map((g) => group(...g)).join('\n')}
 }
 
 function pagePricing(c: Ctx): string {
-  const { t, d } = c;
-  const plan = d.plans.filter((p) => p.enabled).map((p) => {
-    const price = priceFor(c, p);
-    const priceHtml = price
-      ? `<p class="dp-price">${esc(price)} <span class="sf-per">${esc(t['pricing.per.month'])}</span></p>`
-      : `<p class="dp-price sf-tbc">${esc(t['pricing.tbc'])}</p><p class="sf-tbc-note">${esc(t['pricing.tbc.note'])}</p>`;
-    return `        <div class="dp-plan is-featured">
-          <span class="dp-plan-badge">${esc(t['badge.hosted'])}</span>
-          <p class="dp-plan-name">${esc(t['pricing.plan.hosted'])}</p>
-          ${priceHtml}
-          <p>${esc(t['pricing.plan.hosted.p'])}</p>
-          <ul class="sf-points">
-            <li>${esc(t['pricing.plan.storage'].replace('{gb}', String(p.storageGB)))}</li>
-            <li>${esc(t['pricing.plan.byo'])}</li>
-            <li>${esc(t['pricing.plan.all'])}</li>
-            <li>${esc(t['pricing.plan.texting.off'])}</li>
-          </ul>
-          <div class="sf-plan-cta">${cta(c)}</div>
-        </div>`;
-  }).join('\n');
+  const { t } = c;
   const rows: [string, string, string][] = [
     ['cmp.cost', 'cmp.cost.self', 'cmp.cost.hosted'], ['cmp.runs', 'cmp.runs.self', 'cmp.runs.hosted'], ['cmp.data', 'cmp.data.self', 'cmp.data.hosted'],
     ['cmp.read', 'cmp.read.self', 'cmp.read.hosted'], ['cmp.accounts', 'cmp.accounts.both', 'cmp.accounts.both'], ['cmp.texting', 'cmp.texting.self', 'cmp.texting.hosted'],
@@ -306,20 +372,8 @@ function pagePricing(c: Ctx): string {
 ${pageHeader(c, t['pricing.h1'], t['pricing.standfirst'], [['plans', 'pricing.plans'], ['others', 'pricing.others.h'], ['compare', 'pricing.compare'], ['paying', 'note.heading']])}
     <section class="dp-section" id="plans">
       <h2>${esc(t['pricing.plans'])}</h2>
-      <div class="dp-plans">
-${plan}
-        <div class="dp-plan">
-          <p class="dp-plan-name">${esc(t['pricing.plan.self'])}</p>
-          <p class="dp-price">${esc(t['pricing.free'])}</p>
-          <p>${esc(t['pricing.plan.self.p'])}</p>
-          <ul class="sf-points">
-            <li>${esc(t['pricing.self.item.1'])}</li>
-            <li>${esc(t['pricing.self.item.2'])}</li>
-            <li>${esc(t['pricing.self.item.3'])}</li>
-          </ul>
-          <div class="sf-plan-cta"><a class="learn-more" href="${esc(d.repoUrl)}" target="_blank" rel="noopener noreferrer">${esc(t['cta.self'])}</a></div>
-        </div>
-      </div>
+${planCards(c)}
+      <p class="dp-lede sf-trial-note">${esc(t['plan.p'].replace('{mb}', String(trialMB(c))))}</p>
     </section>
 
     <section class="dp-section" id="others">
@@ -369,41 +423,54 @@ ${FAQ_GROUPS.map((g) => `      <div class="dp-faq-group" id="${g.id}">
 ` + closing(c) + footer(c);
 }
 
-/** Every file the build would write, keyed by path under docs/site. Pure: no disk writes. */
+const read = (rel: string) => readFileSync(join(ROOT, rel));
+const lastmod = (year: number) => `${year}-12-11`;
+
+/** Every file the build would write, keyed by path under site/dist. Pure: no disk writes. Text files are strings; assets are bytes. */
 export function renderAll(data = loadData(), strings: (l: Locale) => Record<string, string> = loadStrings, year = 2026): Map<string, string> {
   const out = new Map<string, string>();
   for (const l of LOCALES) {
     const t = strings(l);
     for (const page of PAGES) {
-      const dir = dirOf(l, page);
-      const c: Ctx = { l, t, d: data, page, dir, year };
+      const c: Ctx = { l, t, d: data, page, year };
       const html = page === '' ? pageHome(c) : page === 'features/' ? pageFeatures(c) : page === 'pricing/' ? pagePricing(c) : pageFaq(c);
-      out.set(posix.join(dir, 'index.html'), html);
+      out.set(posix.join(urlOf(l, page).slice(1), 'index.html'), html);
     }
   }
+  out.set('robots.txt', `User-agent: *\nAllow: /\nDisallow: /cp/\n\nSitemap: ${data.publicBase}sitemap.xml\n`);
+  const entries = LOCALES.flatMap((l) => PAGES.map((page) => {
+    const alts = LOCALES.map((a) => `    <xhtml:link rel="alternate" hreflang="${a}" href="${data.publicBase}${urlOf(a, page).slice(1)}"/>`).join('\n');
+    return `  <url>\n    <loc>${data.publicBase}${urlOf(l, page).slice(1)}</loc>\n    <lastmod>${lastmod(year)}</lastmod>\n${alts}\n  </url>`;
+  }));
+  out.set('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${entries.join('\n')}\n</urlset>\n`);
   return out;
 }
 
-function writeAll(files: Map<string, string>): void {
-  for (const e of readdirSync(OUT, { withFileTypes: true }).filter((x) => x.isDirectory() || x.name === 'index.html')) {
-    rmSync(join(OUT, e.name), { recursive: true, force: true });
-  }
-  for (const [p, html] of files) {
-    const f = join(ROOT, 'docs/site', p);
+/** The static files copied as they are: styles, the small script, the icon, the share picture and the screenshots. */
+export function assetFiles(): Map<string, Buffer> {
+  const out = new Map<string, Buffer>();
+  for (const [from, to] of ASSETS_FROM) out.set(to, read(from));
+  const shots = join(ROOT, 'docs/site/assets/screens');
+  for (const f of readdirSync(shots).filter((n) => n.endsWith('.webp'))) out.set(`assets/screens/${f}`, readFileSync(join(shots, f)));
+  return out;
+}
+
+function writeAll(files: Map<string, string>, assets: Map<string, Buffer>): void {
+  rmSync(OUT, { recursive: true, force: true });
+  for (const [p, body] of [...files, ...assets]) {
+    const f = join(OUT, p);
     mkdirSync(dirname(f), { recursive: true });
-    writeFileSync(f, html);
+    writeFileSync(f, body);
   }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const files = renderAll();
+  const assets = assetFiles();
   if (process.argv.includes('--check')) {
-    const stale = [...files].filter(([p, h]) => !existsSync(join(ROOT, 'docs/site', p)) || readFileSync(join(ROOT, 'docs/site', p), 'utf8') !== h);
-    if (stale.length) { console.error(`stale: ${stale.length} page(s), e.g. ${stale[0][0]}. Run the build.`); process.exit(1); }
-    console.log(`ok: ${files.size} pages are up to date`);
+    console.log(`ok: ${files.size} pages and ${assets.size} assets would be written to site/dist`);
   } else {
-    mkdirSync(OUT, { recursive: true });
-    writeAll(files);
-    console.log(`wrote ${files.size} pages to docs/site/hosted`);
+    writeAll(files, assets);
+    console.log(`wrote ${files.size} pages and ${assets.size} assets to site/dist`);
   }
 }

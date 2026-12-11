@@ -31,7 +31,7 @@
     "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.ts\"",
     "e2e": "node --disable-warning=ExperimentalWarning scripts/e2e.ts && node --disable-warning=ExperimentalWarning scripts/e2e-setup.ts",
     "check": "npm run typecheck && npm run docs && npm test && npm run build && npm run e2e",
-    "site:hosted": "node --disable-warning=ExperimentalWarning scripts/build-hosted-site.ts",
+    "site:build": "node --disable-warning=ExperimentalWarning scripts/build-hosted-site.ts",
     "docs": "node --disable-warning=ExperimentalWarning scripts/docs.ts",
     "docs:serve": "node --disable-warning=ExperimentalWarning scripts/docs-serve.ts",
     "twilio-answers": "node --disable-warning=ExperimentalWarning scripts/twilio-answers.ts",

@@ -1,0 +1,54 @@
+/* Extra pieces for the hosted-edition pages. Loaded after shoutfetti.css. Cool purples and neutrals only. */
+.sf-skip { position: absolute; left: -999px; top: 0; z-index: 100; padding: .6rem 1rem; background: #fff; color: #24104f; border-radius: 0 0 8px 0; }
+.sf-skip:focus { left: 0; }
+.btn-buy.is-closed { cursor: default; background: transparent; color: inherit; border: 1.5px dashed currentColor; box-shadow: none; opacity: .92; }
+.sf-closed-hint { margin: .7rem auto 0; max-width: 34rem; font-size: .95rem; opacity: .85; }
+.sf-note { max-width: 40rem; margin: 1.4rem auto 0; font-size: .92rem; line-height: 1.6; opacity: .88; }
+.sf-points { margin: .8rem 0 0; padding-left: 1.2rem; line-height: 1.6; text-align: left; }
+.sf-points li { margin: .35rem 0; }
+.sf-tbc { font-size: 1.25rem; border: 1.5px dashed var(--tl-accent-ink); border-radius: 10px; padding: .5rem .8rem; display: inline-block; color: var(--tl-accent-ink); }
+.sf-tbc-note, .sf-per { font-size: .9rem; color: var(--tl-quiet); }
+.sf-plan-cta { margin-top: 1.2rem; }
+.sf-teaser { max-width: 46rem; margin: 0 auto; }
+.sf-teaser-list { list-style: none; padding: 0; margin: 1rem 0; }
+.sf-teaser-list li { padding: .7rem 0; border-bottom: 1px solid var(--tl-rule, rgba(0,0,0,.12)); }
+.sf-langs { text-align: center; margin-bottom: 1rem; }
+.sf-langs p { margin: 0 0 .4rem; font-size: .85rem; opacity: .75; }
+.sf-langs ul { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem 1.1rem; margin: 0; padding: 0; }
+.sf-langs [aria-current] { font-weight: 700; text-decoration: none; }
+.sf-copy { text-align: center; opacity: .8; }
+.faq-q { margin: 0; font: inherit; }
+a:focus-visible, button:focus-visible { outline: 3px solid #a78bfa; outline-offset: 2px; }
+.tl-cta { flex-direction: column; align-items: center; }
+.tl-cta .sf-closed-hint { color: var(--tl-hero-ink); }
+.dp-closing .sf-closed-hint, .dp-closing .sf-note { color: inherit; }
+
+/* ---- Funnel sections on the landing page ---- */
+.sf-steps, .sf-who, .sf-byo, .sf-plans { max-width: 70rem; margin-left: auto; margin-right: auto; }
+.sf-step-list { list-style: none; margin: 1.4rem 0 0; padding: 0; display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+.sf-step-list li { position: relative; padding: 1.2rem 1.2rem 1.3rem; border: 1px solid var(--tl-rule, rgba(0,0,0,.14)); border-radius: 14px; }
+.sf-step-list h3, .sf-cards h3 { margin: .3rem 0 .4rem; font-size: 1.1rem; }
+.sf-step-list p, .sf-cards p { margin: 0; line-height: 1.6; color: var(--tl-body, inherit); }
+.sf-step-num { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: #5b2a86; color: #fff; font-weight: 700; }
+.sf-cards { list-style: none; margin: 1.2rem 0 0; padding: 0; display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+.sf-cards li { padding: 1.2rem; border-radius: 14px; border: 1px solid var(--tl-rule, rgba(0,0,0,.14)); }
+.sf-section-cta { margin-top: 1.6rem; text-align: center; }
+.sf-trial-note { margin-top: 1.4rem; }
+.dp-plans .btn-buy { display: inline-block; }
+
+/* ---- Phone: sign-in stays in reach without opening the menu ---- */
+.sf-signin-quick { display: none; }
+@media (max-width: 768px) {
+  .sf-signin-quick { display: inline-block; margin-left: auto; margin-right: .6rem; padding: .45rem .7rem; font-weight: 600; text-decoration: none; color: inherit; border: 1px solid currentColor; border-radius: 999px; font-size: .9rem; }
+  .sf-nav-signin { display: none; }
+  .sf-step-list, .sf-cards { grid-template-columns: 1fr; }
+  .tl-hero h1 { overflow-wrap: anywhere; }
+}
+
+/* ---- Scripts off: answers stay readable, the menu is a plain list ---- */
+html:not(.js) .faq-answer { max-height: none; padding-bottom: 1.2rem; }
+html:not(.js) .faq-icon, html:not(.js) .mobile-menu-toggle { display: none; }
+@media (max-width: 768px) {
+  html:not(.js) .nav-links { position: static; transform: none; opacity: 1; pointer-events: auto; flex-direction: row; flex-wrap: wrap; gap: .4rem 1rem; }
+  html:not(.js) .nav-container { flex-wrap: wrap; }
+}

@@ -1,7 +1,7 @@
 # Shoutfetti hosted edition: messaging
 
-Status: draft for owner sign-off (2026-12-11). Nothing here is published. The pages built from it are in `docs/site/hosted/`
-(source: `docs/site/hosted-src/`). Facts come from [MANAGED.md](../MANAGED.md), [MANAGED-CREDENTIALS.md](../MANAGED-CREDENTIALS.md),
+Status: draft for owner sign-off (2026-12-11). Nothing here is published. The pages built from it are in `site/dist/`
+(source: `site/src/`). Facts come from [MANAGED.md](../MANAGED.md), [MANAGED-CREDENTIALS.md](../MANAGED-CREDENTIALS.md),
 [MANAGED-TEXTING-POLICY.md](../MANAGED-TEXTING-POLICY.md), [MANAGED-BILLING.md](../MANAGED-BILLING.md) and the README. When one of those changes, change this.
 
 ## Who it is for

@@ -4,12 +4,15 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { LOCALES, loadData, loadStrings, renderAll, type HostedData } from '../scripts/build-hosted-site.ts';
+import { spawnSync } from 'node:child_process';
+import { LOCALES, assetFiles, loadData, loadStrings, renderAll, type HostedData } from '../scripts/build-hosted-site.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const en = loadStrings('en');
 const data = loadData();
 const withData = (over: Partial<HostedData>): HostedData => ({ ...data, ...over });
+const priced = (cents: number) => data.plans.map((p) => (p.key === 'hosted' ? { ...p, priceCents: cents } : p));
+const pathOf = (l: string, page = '') => `${l === 'en' ? '' : l + '/'}${page}index.html`;
 
 test('every language has exactly the English keys, filled in, with the same placeholders', () => {
   const keys = Object.keys(en);
@@ -19,7 +22,7 @@ test('every language has exactly the English keys, filled in, with the same plac
     assert.deepEqual(Object.keys(t).filter((k) => !(k in en)), [], `${l}: keys English does not have`);
     for (const k of keys) {
       assert.ok(typeof t[k] === 'string' && t[k].trim() !== '', `${l}.${k} is empty`);
-      for (const tok of ['{year}', '{gb}']) assert.equal(t[k].includes(tok), en[k].includes(tok), `${l}.${k}: ${tok} differs from English`);
+      for (const tok of ['{year}', '{gb}', '{mb}']) assert.equal(t[k].includes(tok), en[k].includes(tok), `${l}.${k}: ${tok} differs from English`);
       assert.equal((t[k].match(/\*/g) ?? []).length, (en[k].match(/\*/g) ?? []).length, `${l}.${k}: emphasis marks differ`);
     }
     if (l !== 'en') {
@@ -34,16 +37,15 @@ test('the renderer asks only for keys that exist, in every language (a missing k
     get(t, k) { if (typeof k === 'string' && !(k in t)) throw new Error(`missing string key: ${k}`); return (t as Record<string | symbol, string>)[k]; },
   });
   assert.doesNotThrow(() => renderAll(data, strict));
-  assert.doesNotThrow(() => renderAll(withData({ signupUrl: 'https://signup.example.test/start', pricesConfirmed: true, plans: [{ ...data.plans[0], priceCents: 900 }] }), strict));
+  assert.doesNotThrow(() => renderAll(withData({ signupPath: '/start-here', pricesConfirmed: true, plans: priced(900) }), strict));
 });
 
 test('the optional-support note is on the pricing page and the closing of the landing page, in every language', () => {
   const pages = renderAll();
   for (const l of LOCALES) {
     const note = loadStrings(l)['note.support'].replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-    const dir = `hosted/${l === 'en' ? '' : l + '/'}`;
-    for (const p of ['', 'pricing/']) assert.ok(pages.get(`${dir}${p}index.html`)!.includes(note), `${l} ${p || 'home'}: support note missing`);
-    assert.ok(pages.get(`${dir}pricing/index.html`)!.includes(loadStrings(l)['note.leave']), `${l}: leave-with-your-data line missing`);
+    for (const p of ['', 'pricing/']) assert.ok(pages.get(pathOf(l, p))!.includes(note), `${l} ${p || 'home'}: support note missing`);
+    assert.ok(pages.get(pathOf(l, 'pricing/'))!.includes(loadStrings(l)['note.leave']), `${l}: leave-with-your-data line missing`);
   }
 });
 
@@ -58,32 +60,81 @@ test('the support note matches the Apple app wording when that folder is present
 test('with no confirmed price the pricing page says so and shows no amount; with prices it shows the amount', () => {
   const pages = renderAll();
   for (const l of LOCALES) {
-    const html = pages.get(`hosted/${l === 'en' ? '' : l + '/'}pricing/index.html`)!;
-    assert.ok(html.includes(loadStrings(l)['pricing.tbc']), `${l}: placeholder missing`);
-    assert.ok(!/[$€£¥]\s?\d|\d\s?[$€£¥]|US\$|\bUSD\b/.test(html), `${l}: an amount appeared with no confirmed price`);
+    for (const page of ['', 'pricing/']) {
+      const html = pages.get(pathOf(l, page))!;
+      assert.ok(html.includes(loadStrings(l)['pricing.tbc']), `${l} ${page}: placeholder missing`);
+      assert.ok(html.includes(loadStrings(l)['pricing.trial.price']), `${l} ${page}: trial plan missing`);
+      assert.ok(!/[$€£¥]\s?\d|\d\s?[$€£¥]|US\$|\bUSD\b/.test(html), `${l} ${page}: an amount appeared with no confirmed price`);
+    }
   }
-  const priced = renderAll(withData({ pricesConfirmed: true, plans: [{ ...data.plans[0], priceCents: 900 }] }));
-  const h = priced.get('hosted/pricing/index.html')!;
+  const h = renderAll(withData({ pricesConfirmed: true, plans: priced(900) })).get('pricing/index.html')!;
   assert.ok(h.includes('$9.00') && !h.includes(en['pricing.tbc']) && !h.includes(en['pricing.tbc.note']));
   const tmp = mkdtempSync(join(tmpdir(), 'hosted-'));
   writeFileSync(join(tmp, 'h.json'), JSON.stringify({ ...data, pricesConfirmed: true }));
   assert.throws(() => loadData(join(tmp, 'h.json')), /priceCents/);
-  writeFileSync(join(tmp, 'h.json'), JSON.stringify({ ...data, signupUrl: 'http://insecure.example.test' }));
-  assert.throws(() => loadData(join(tmp, 'h.json')), /https/);
 });
 
-test('the sign-up button is a real link only when an address is set, in every language', () => {
-  const closed = renderAll();
-  const open = renderAll(withData({ signupUrl: 'https://signup.example.test/start' }));
-  for (const [path, html] of closed) assert.ok(!html.includes('signup.example.test') && html.includes('is-closed'), `${path}: should be closed`);
-  for (const [path, html] of open) {
-    if (path.endsWith('features/index.html') && !html.includes('btn-buy')) continue;
-    assert.ok(html.includes('href="https://signup.example.test/start"') && !html.includes('is-closed'), `${path}: should link to sign-up`);
+test('every join button goes to the configured sign-up path and every page offers sign-in; the paths are checked', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'hosted-'));
+  for (const bad of ['https://evil.example.test/join', '//evil.example.test', 'join', '/a b']) {
+    writeFileSync(join(tmp, 'h.json'), JSON.stringify({ ...data, signupPath: bad }));
+    assert.throws(() => loadData(join(tmp, 'h.json')), /signupPath/, bad);
+  }
+  assert.equal(data.signupPath, '/join');
+  assert.equal(data.signinPath, '/signin');
+  for (const [path, html] of [...renderAll()].filter(([k]) => k.endsWith('.html'))) {
+    assert.ok(html.includes('href="/join"'), `${path}: no join link`);
+    assert.ok(html.includes('href="/signin"'), `${path}: no sign-in link`);
+    assert.ok(!html.includes('is-closed'), `${path}: still has a closed sign-up state`);
+  }
+  for (const [path, html] of [...renderAll(withData({ signupPath: '/start-here', signinPath: '/login' }))].filter(([k]) => k.endsWith('.html'))) {
+    assert.ok(html.includes('href="/start-here"') && !html.includes('href="/join"'), `${path}: the configured sign-up path is not used`);
+    assert.ok(html.includes('href="/login"'), `${path}: the configured sign-in path is not used`);
   }
 });
 
+test('the landing page is a full funnel in every language: steps, audience, own accounts, security, plans, questions, final call', () => {
+  for (const l of LOCALES) {
+    const html = renderAll().get(pathOf(l))!;
+    const t = loadStrings(l);
+    for (const id of ['how', 'who', 'byo', 'security', 'pricing']) assert.ok(html.includes(`id="${id}"`), `${l}: section ${id} missing`);
+    for (const k of ['how.1.h', 'who.2.h', 'byo.h', 'trust.h', 'plan.h', 'teaser.h', 'closing.h', 'note.support']) assert.ok(html.includes(t[k].replace(/&/g, '&amp;').replace(/"/g, '&quot;')), `${l}: ${k} missing`);
+    assert.ok((html.match(/href="\/join"/g) ?? []).length >= 5, `${l}: too few join buttons for a funnel`);
+  }
+});
+
+test('the site is self-contained: every style, script and picture comes from /assets and exists; internal links resolve', () => {
+  const pages = renderAll();
+  const assets = assetFiles();
+  const known = new Set([...pages.keys()].map((k) => '/' + k.replace(/index\.html$/, '')));
+  for (const [path, html] of pages) {
+    if (!path.endsWith('.html')) continue;
+    const refs = [...html.matchAll(/(?:<link[^>]*rel="stylesheet"[^>]*href|<script[^>]*src|<img[^>]*src|<link[^>]*rel="icon"[^>]*href)="([^"]+)"/g)].map((m) => m[1]);
+    for (const m of html.matchAll(/srcset="([^"]+)"/g)) for (const part of m[1].split(',')) refs.push(part.trim().split(/\s+/)[0]);
+    assert.ok(refs.length > 5, `${path}: found no assets`);
+    for (const r of refs) assert.ok(r.startsWith('/assets/') && assets.has(r.slice(1)), `${path}: ${r} is not a bundled asset`);
+    for (const m of html.matchAll(/<a [^>]*href="(\/[^"#]*)/g)) {
+      if (['/join', '/signin'].includes(m[1])) continue;
+      assert.ok(known.has(m[1]), `${path}: link to ${m[1]} goes nowhere`);
+    }
+    assert.ok(!/\son[a-z]+="/.test(html) && !/<style[ >]/.test(html) && !/ style="/.test(html), `${path}: inline script or style`);
+    assert.ok(html.length < 70_000, `${path}: ${html.length} bytes is heavy for a static page`);
+  }
+  for (const [name, buf] of assets) {
+    if (name.endsWith('.css')) assert.ok(!/@import|url\(\s*['"]?https?:/i.test(buf.toString('utf8')), `${name}: fetches something external`);
+    if (name.endsWith('.js')) assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|import\(|https?:\/\//.test(buf.toString('utf8')), `${name}: talks to the network`);
+  }
+  assert.match(pages.get('robots.txt')!, /Sitemap: https:\/\/[^\s]+sitemap\.xml/);
+  assert.equal((pages.get('sitemap.xml')!.match(/<url>/g) ?? []).length, LOCALES.length * 4);
+});
+
+test('the build command works from a clean checkout', () => {
+  const r = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', join(ROOT, 'scripts/build-hosted-site.ts'), '--check'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+});
+
 test('the pages are semantic: one h1, a language, a main landmark, no scripts that run inline', () => {
-  for (const [path, html] of renderAll()) {
+  for (const [path, html] of [...renderAll()].filter(([k]) => k.endsWith('.html'))) {
     assert.equal((html.match(/<h1[ >]/g) ?? []).length, 1, `${path}: needs exactly one h1`);
     assert.match(html, /<html lang="[A-Za-z-]+">/, path);
     assert.ok(html.includes('<main id="main">') && html.includes('class="sf-skip"'), `${path}: main landmark or skip link missing`);
@@ -111,14 +162,6 @@ test('claims we cannot make stay out of the English copy', () => {
 });
 
 test('no yellow, gold or amber in the stylesheet', () => {
-  const css = readFileSync(join(ROOT, 'docs/site/assets/hosted.css'), 'utf8').toLowerCase();
+  const css = readFileSync(join(ROOT, 'site/assets/hosted.css'), 'utf8').toLowerCase();
   assert.ok(!/(yellow|gold|amber|#f[a-f0-9]{2}[0-9a-f]00|#ffc|#fc0|#ffd)/.test(css));
-});
-
-test('the built pages on disk are current (run: npm run site:hosted)', () => {
-  for (const [p, html] of renderAll()) {
-    const f = join(ROOT, 'docs/site', p);
-    assert.ok(existsSync(f), `${p} was not built`);
-    assert.equal(readFileSync(f, 'utf8'), html, `${p} is stale`);
-  }
 });

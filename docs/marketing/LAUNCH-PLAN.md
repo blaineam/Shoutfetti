@@ -2,7 +2,7 @@
 
 Status: draft for owner approval (2026-12-11). **Nothing is published, scheduled, submitted or deployed.** Every date below is relative to
 "L", the day the owner opens sign-up, because that day is not decided. Read [MESSAGING.md](MESSAGING.md) first; the claims rules there bind
-every item here. Page source: `docs/site/hosted-src/`; built pages: `docs/site/hosted/`.
+every item here. Page source: `site/src/`; built pages: `site/dist/`.
 
 ## 0. Gates: do not start the calendar until all are true
 
@@ -28,7 +28,7 @@ channel, so no query-string tracking is needed); store views and installs from e
 | Support load stays survivable | under 5 hours a week of owner time | owner's own log |
 | Honest-claims defects found after launch | 0 | a re-read of every live page and post at L+7 |
 
-A pause rule: if sign-ups outrun what one person can support, close sign-up (`signupUrl` empty; the button turns into "Sign-up is not open yet") rather than answer slowly.
+A pause rule: if sign-ups outrun what one person can support, set the control plane to `SHOUTFETTI_CP_SIGNUP=closed` (existing accounts only) rather than answer slowly.
 
 ## 2. Channels (in order of effort and fit)
 
