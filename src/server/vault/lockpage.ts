@@ -34,7 +34,7 @@ function words(language: Language): Record<string, string> {
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-export function lockPage({ state, language, status }: { state: State; language: Language; status: VaultStatus }): string {
+export function lockPage({ state, language, status, managed = false }: { state: State; language: Language; status: VaultStatus; managed?: boolean }): string {
   const say = (key: string) => escape(trUi(language, key));
   const w = words(language);
   const titles: Record<string, [string, string]> = {
@@ -54,11 +54,11 @@ export function lockPage({ state, language, status }: { state: State; language: 
       <p class="links"><a href="#" id="toggle">${say(msg('Use the recovery key instead'))}</a> · <a href="#" id="file">${say(msg('Use a key file'))}</a><input type="file" id="keyfile" hidden></p>
     </form>` : state === 'fresh' ? `
     <form id="setup" autocomplete="off">
-      <label>${say(msg('Setup code'))}<input type="text" id="code" autocomplete="off" inputmode="numeric"></label>
+      ${managed ? '' : `<label>${say(msg('Setup code'))}<input type="text" id="code" autocomplete="off" inputmode="numeric"></label>`}
       <label>${say(msg('Passphrase'))}<input type="password" id="pass" autocomplete="new-password"></label>
       <label>${say(msg('Type the passphrase again'))}<input type="password" id="pass2" autocomplete="new-password"></label>
       <button type="submit" id="go">${say(msg('Protect my data'))}</button>
-      <p class="links"><a href="#" id="skip">${say(msg('Continue without encryption'))}</a></p>
+      ${managed ? '' : `<p class="links"><a href="#" id="skip">${say(msg('Continue without encryption'))}</a></p>`}
     </form>` : state === 'interrupted' ? `
     <form id="resume" autocomplete="off">
       <label>${say(msg('Passphrase'))}<input type="password" id="pass" autocomplete="current-password" autofocus></label>
@@ -121,10 +121,10 @@ if(state==='locked'){
 }else if(state==='interrupted'){
   $('resume').onsubmit=async(e)=>{e.preventDefault();err('');busy(true);try{await post('/api/vault/resume',{passphrase:$('pass').value});location.reload();}catch(x){err(x.message);busy(false)}};
 }else if(state==='fresh'){
-  const code=()=>$('code').value;
+  const code=()=>$('code')?$('code').value:'';
   // The desktop app passes the setup code after "#" (never sent to a server), so nobody has to copy it from a log.
-  {const m=location.hash.match(/^#setup=([0-9A-Za-z-]{1,40})$/);if(m){$('code').value=m[1];history.replaceState(null,'',location.pathname)}}
-  $('skip').onclick=async(e)=>{e.preventDefault();if(!confirm(W.skipWarning))return;err('');try{await post('/api/vault/setup',{skip:true,code:code()});location.reload();}catch(x){err(x.message)}};
+  {const m=location.hash.match(/^#setup=([0-9A-Za-z-]{1,40})$/);if(m&&$('code')){$('code').value=m[1];history.replaceState(null,'',location.pathname)}}
+  if($('skip'))$('skip').onclick=async(e)=>{e.preventDefault();if(!confirm(W.skipWarning))return;err('');try{await post('/api/vault/setup',{skip:true,code:code()});location.reload();}catch(x){err(x.message)}};
   $('setup').onsubmit=async(e)=>{e.preventDefault();err('');if($('pass').value!==$('pass2').value){err(W.mismatch);return}busy(true);try{
     const r=await post('/api/vault/setup',{passphrase:$('pass').value,code:code()});
     $('setup').hidden=true;const a=$('after');

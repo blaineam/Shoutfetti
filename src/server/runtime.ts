@@ -564,7 +564,7 @@ export class Runtime {
       const path = new URL(c.req.url).pathname;
       const wantsPage = c.req.method === 'GET' && (c.req.header('accept') ?? '').includes('text/html');
       if (wantsPage) {
-        return c.html(lockPage({ state: this.state, language: fromAcceptHeader(c.req.header('accept-language') ?? ''), status: this.status() }), 200);
+        return c.html(lockPage({ state: this.state, language: fromAcceptHeader(c.req.header('accept-language') ?? ''), status: this.status(), managed: this.#managed !== null }), 200);
       }
       if (path.startsWith('/api/') && !path.startsWith('/api/vault/')) {
         // Callers inside the app are told plainly; Twilio and the public pages are told to try again later.

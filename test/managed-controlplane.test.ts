@@ -461,3 +461,14 @@ test('the operator sees queue counts only, a locked workspace yields nothing, an
   assert.equal((await h.req('/cp/api/workspace/delete', { method: 'POST', jar, body: { confirm: 'a@example.com' } })).status, 200);
   assert.equal(existsSync(join(h.root, 'sendqueue', '1')), false, 'delete destroyed the envelopes');
 });
+
+test('a hosted workspace\'s first page asks for a passphrase only: no setup code, no way to skip encryption', async (t) => {
+  const h = await harness(t);
+  const jar = await h.signUp('ana@example.com', { setup: false });
+  const page = await h.req('/', { jar, headers: { accept: 'text/html' } });
+  const html = await page.text();
+  assert.match(html, /id="setup"/);
+  assert.match(html, /id="pass2"/);
+  assert.doesNotMatch(html, /id="code"/);
+  assert.doesNotMatch(html, /id="skip"/);
+});
