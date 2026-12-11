@@ -11,15 +11,14 @@ Until set, each shows on the page as a dashed "[to be set: ...]" and `npm run si
 - `governingLaw`: governing law and courts (terms section 14).
 - `effectiveDate`: "last updated" date.
 - `hostingLocation`: where the service runs (privacy section 11).
-- `backupRetention`: how long backups are kept (privacy section 8).
-- `logRetention`: how long logs are kept (privacy section 7).
 
 ## Statements that describe intent or design, not built behaviour (confirm each)
 
 - Terms 8: "Before anything costs money you will be shown the price and asked to agree." No billing code exists; this is the promise the owner must be willing to keep.
 - Terms 10: "If a paid plan ever lapses, we intend to pause the workspace rather than delete it" (from `MANAGED-BILLING.md`, design only).
 - Terms 13 / Privacy 13: notice of changes by email or banner.
-- Terms 9: backups are "best effort"; the control-plane docs say backup design is not finished.
+- Terms 9 / Privacy 8: "we keep no backup copies of your workspace" (control plane, 2026-12-11). The owner must confirm no NAS-wide backup or snapshot includes the hosted data folder; if one does, its retention applies and the text must say so.
+- Privacy 7: logs are "short-lived, size-capped" (3 files of 1 MB per service, discarded when the container is replaced) and hold no content, email addresses or visitor IP addresses, per the control-plane session. Do not promise a number of days.
 - Terms 12: liability capped at fees paid in the prior 12 months. A standard, modest wording; a lawyer should confirm it for the owner's jurisdiction.
 - Privacy 6: sign-in email is sent through "an email provider we choose"; Cloudflare is named because the service runs behind it. Name the actual mail provider when one is chosen.
 - Privacy 8: "your email address is scrubbed" and "queued posts are destroyed" match `MANAGED-CONTROLPLANE.md` (lifecycle: Delete). The operator-action record's retention is not stated.

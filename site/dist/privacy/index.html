@@ -86,7 +86,7 @@
     </section>
     <section class="dp-section sf-legal" id="logs">
       <h2>7. Logs</h2>
-      <p>We write operational logs (for example, errors and failed sign-in emails). They can contain IP addresses and technical details. We do not intend them to hold your content, but we do not promise they never will. Logs are kept for <span class="sf-todo">[to be set: log retention]</span>.</p>
+      <p>We keep short-lived server logs, capped by size, which are discarded whenever the service is replaced. They hold request paths, status codes and error traces. They do not hold message content, email addresses or visitors' IP addresses.</p>
     </section>
     <section class="dp-section sf-legal" id="keep">
       <h2>8. How long we keep things</h2>
@@ -94,8 +94,8 @@
       <ul class="sf-points">
         <li>Sign-in links work once and expire in 15 minutes.</li>
         <li>Your workspace and account details stay until you delete them. When you delete the workspace, its keys and files are removed, queued posts are destroyed and your email address is scrubbed from the account record.</li>
-        <li>Backups of the sealed workspace files are kept for <span class="sf-todo">[to be set: backup retention]</span>. After you delete, copies in backups stay sealed and unreadable because the keys are gone.</li>
-        <li>A record of operator actions is kept for security and accountability.</li>
+        <li>We keep no backup copies of your workspace. Deleting is immediate: the key is destroyed first, then the workspace folder is removed, including its queued posts and the safety copy a restore saves inside it. Your email address in the account record is replaced by an anonymous placeholder, and your sign-in sessions are removed. What stays is the record that a workspace number existed, its plan and storage figures, and what was done to it, with no content and no address.</li>
+        <li>The record of operator actions is kept for security and accountability.</li>
       </ul>
     </section>
     <section class="dp-section sf-legal" id="yours">

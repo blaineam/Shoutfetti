@@ -179,7 +179,7 @@ test('terms and privacy pages exist, are linked from every page footer, and matc
   for (const need of ['not end-to-end encryption', 'could technically read it', 'IP addresses', 'no advertising, no analytics', 'no admin read', 'Cloudflare', 'scrubbed', 'Move to another instance'])
     assert.ok(privacy.toLowerCase().includes(need.toLowerCase()), `privacy must cover: ${need}`);
   for (const text of [terms, privacy]) {
-    for (const bad of ['we do not log', 'no logs', 'zero-knowledge', 'we can never read', 'guarantee', 'hipaa', 'gdpr compliant', 'soc 2'])
+    for (const bad of ['we do not log', 'no logs', 'best-effort', 'zero-knowledge', 'we can never read', 'guarantee', 'hipaa', 'gdpr compliant', 'soc 2'])
       assert.ok(!text.toLowerCase().includes(bad), `legal text must not say: ${bad}`);
     assert.ok(!/\$\s?\d|\d\s?(usd|dollars)/i.test(text), 'legal text must show no price');
   }
@@ -188,10 +188,10 @@ test('terms and privacy pages exist, are linked from every page footer, and matc
 test('unset legal fields show as marked placeholders and are listed; set fields replace them', () => {
   const html = renderAll().get('terms/index.html')!;
   assert.equal(html.includes('sf-todo'), false, 'terms has no blanks once the owner values are set');
-  const blank = withData({ legal: { operatorName: '', contactEmail: '', policyEmail: '', governingLaw: '', effectiveDate: '', hostingLocation: '', backupRetention: '', logRetention: '' } });
-  assert.equal(legalPlaceholders(blank).length, 8);
+  const blank = withData({ legal: { operatorName: '', contactEmail: '', policyEmail: '', governingLaw: '', effectiveDate: '', hostingLocation: '' } });
+  assert.equal(legalPlaceholders(blank).length, 6);
   assert.ok(renderAll(blank).get('terms/index.html')!.includes('[to be set: governing law]'));
-  const filled = { operatorName: 'Example Operator', contactEmail: 'help@example.test', policyEmail: 'policy@example.test', governingLaw: 'Example State, USA', effectiveDate: '2026-12-11', hostingLocation: 'Example', backupRetention: '30 days', logRetention: '14 days' };
+  const filled = { operatorName: 'Example Operator', contactEmail: 'help@example.test', policyEmail: 'policy@example.test', governingLaw: 'Example State, USA', effectiveDate: '2026-12-11', hostingLocation: 'Example' };
   const done = renderAll(withData({ legal: filled }));
   assert.equal(legalPlaceholders(withData({ legal: filled })).length, 0);
   for (const page of ['terms/index.html', 'privacy/index.html']) {
