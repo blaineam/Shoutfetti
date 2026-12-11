@@ -2389,7 +2389,6 @@
   "Try the failed accounts again": "失敗したアカウントをもう一度試す",
   "Texting is not available on this plan yet.": "このプランでは、まだテキストメッセージを利用できません。",
   "A marketing desk for one-person businesses, run for you.": "一人で営むビジネスのためのマーケティングデスクを、こちらで運用します。",
-  "Accept the terms to continue.": "続けるには利用規約に同意してください。",
   "Active": "有効",
   "Are you sure? Deleting destroys the workspace's keys and cannot be undone.": "本当によろしいですか？削除するとワークスペースの鍵が破棄され、元に戻せません。",
   "Confirm the workspace.": "ワークスペースを確認してください。",
@@ -2400,7 +2399,6 @@
   "Email me a sign-in link": "ログイン用リンクをメールで送る",
   "Enter a valid email address.": "有効なメールアドレスを入力してください。",
   "Finish signing in": "ログインを完了",
-  "I accept the terms and the privacy notice.": "利用規約とプライバシーに関するお知らせに同意します。",
   "If that address can sign in, a link is on its way. It works once and expires in 15 minutes.": "このアドレスでログインできる場合は、リンクをお送りしました。リンクは一度だけ使え、15分で無効になります。",
   "If you did not ask for this, ignore this email. Nothing happens unless the link is opened.": "心当たりがない場合は、このメールを無視してください。リンクを開かない限り何も起こりません。",
   "Make an access token": "アクセストークンを作成",
@@ -2465,5 +2463,10 @@
   "Already have a workspace?": "すでにワークスペースをお持ちですか？",
   "Create a workspace": "ワークスペースを作成",
   "Enter your email address and we will send you a link that signs you in.": "メールアドレスを入力すると、サインインできるリンクをお送りします。",
-  "New here?": "はじめてですか？"
+  "New here?": "はじめてですか？",
+  "I accept the {terms} and the {privacy}.": "{terms}と{privacy}に同意します。",
+  "terms": "利用規約",
+  "privacy notice": "プライバシーに関するお知らせ",
+  "Sign-up opens soon. The terms and the privacy notice are being finished.": "登録はまもなく開始します。利用規約とプライバシーに関するお知らせを仕上げているところです。",
+  "Accept the terms and the privacy notice to continue.": "続けるには、利用規約とプライバシーに関するお知らせに同意してください。"
 }

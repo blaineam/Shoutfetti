@@ -47,17 +47,24 @@ export function supportNote(t: (k: string) => string): string {
   return `<p class="note">${escapeHtml(t(msg('Paid features are completely optional. Paying funds new features and the fixes each new device or operating system update requires. Shoutfetti is made and kept up by one person, in spare time, alongside more than twenty-four other apps, and it does not earn enough to live on. If you find it useful, your support is appreciated. The free app stays free either way, and self-hosting Shoutfetti stays free forever.')))}</p>`;
 }
 
-export function landing(language: string, signupOpen: boolean): string {
+/** The terms checkbox's words, with the two documents as links (a new tab, so the form is not lost). The order of the words is each language's own. */
+function accept(t: (k: string) => string): string {
+  const link = (href: string, label: string) => `<a href="${href}" target="_blank" rel="noopener">${escapeHtml(t(label))}</a>`;
+  const parts = t(msg('I accept the {terms} and the {privacy}.')).split(/(\{terms\}|\{privacy\})/);
+  return parts.map((p) => p === '{terms}' ? link('/terms/', msg('terms')) : p === '{privacy}' ? link('/privacy/', msg('privacy notice')) : escapeHtml(p)).join('');
+}
+
+export function landing(language: string, signupOpen: boolean, legal = true): string {
   const t = translator(language);
   const e = (m: string) => escapeHtml(t(m));
   return shell(language, 'Shoutfetti', `${steps(t, 1)}<h1>${e(msg('A marketing desk for one-person businesses, run for you.'))}</h1>
 <ul class="facts"><li>${e(msg('Your contacts, messages, flyers and posts in one private workspace.'))}</li>
 <li>${e(msg('Locked with a passphrase only you know. While it is locked, nobody at the service can read it.'))}</li>
 <li>${e(msg('Leave any time and take everything with you.'))}</li></ul>
-<form data-post="/cp/api/login" data-ok="${escapeHtml(t(msg('Check your email. If that address can sign in, a link is on its way. It works once and expires in 15 minutes.')))}" data-hide-on-ok>
+${legal ? `<form data-post="/cp/api/login" data-ok="${escapeHtml(t(msg('Check your email. If that address can sign in, a link is on its way. It works once and expires in 15 minutes.')))}" data-hide-on-ok>
 <label for="email">${e(msg('Your email address'))}</label><input id="email" name="email" type="email" autocomplete="email" required>
-<label class="row"><input type="checkbox" name="acceptTerms" value="yes" required> <span>${e(msg('I accept the terms and the privacy notice.'))}</span></label>
-<button type="submit">${e(signupOpen ? msg('Email me a link') : msg('Email me a sign-in link'))}</button><div class="msg" role="status"></div></form>
+<label class="row"><input type="checkbox" name="acceptTerms" value="yes" required> <span>${accept(t)}</span></label>
+<button type="submit">${e(signupOpen ? msg('Email me a link') : msg('Email me a sign-in link'))}</button><div class="msg" role="status"></div></form>` : `<p class="msg" role="status">${e(msg('Sign-up opens soon. The terms and the privacy notice are being finished.'))}</p>`}
 <div class="fine"><p class="note">${e(msg('If you lose both your passphrase and your recovery key, nobody can get your data back. That is the price of nobody else being able to read it.'))}</p>
 <p class="note">${e(msg('Already have a workspace?'))} <a href="/signin">${e(msg('Sign in'))}</a></p>
 <p class="note">${e(msg('This is not end-to-end encryption. While you are signed in and unlocked the service handles your data, so a person who runs it could in principle capture it then. Read what that means before you sign up.'))}</p></div>${supportNote(t)}`);

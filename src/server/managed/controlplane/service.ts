@@ -69,7 +69,7 @@ export class ControlPlane {
     const email = normalizeEmail(input.email);
     // Signing in needs no terms again, but then only an existing account is sent a link: a new address has to join (and accept the terms) first.
     const signinOnly = input.signin === true && input.acceptTerms !== true && input.purpose === 'customer';
-    if (input.acceptTerms !== true && !signinOnly) throw new UserError(msg('Accept the terms to continue.'));
+    if (input.acceptTerms !== true && !signinOnly) throw new UserError(msg('Accept the terms and the privacy notice to continue.'));
     if (!this.#byIp(input.ip) || !this.#byEmail(email)) throw new UserError(msg('Too many tries. Wait a minute.'), 429);
     void this.#sendLink(email, input.language, input.purpose, signinOnly).catch((error: Error) => console.error(`CONTROL PLANE: sign-in link failed: ${error.stack ?? error.message}`));
   }

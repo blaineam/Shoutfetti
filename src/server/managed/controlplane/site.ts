@@ -1,6 +1,6 @@
 // The public marketing site, served at the service's own address from a folder built ahead of time (`npm run site:build`, copied into
 // the image as `site/`). The URL space is read from the folder once at start, so a request can only ever name a file that was listed:
-// there is no path joining and so no way out of the folder. It needs no script, and its policy allows none.
+// there is no path joining and so no way out of the folder. It works without script; its policy allows only its own same-address file.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, extname } from 'node:path';
 
@@ -12,7 +12,7 @@ const TYPES: Record<string, string> = {
 /** Paths a visitor can never get from the site, whatever the folder holds: the app, the control plane and the sign-up and sign-in pages. */
 const RESERVED = /^\/(api|cp|join|signin|healthz)(\/|$)/;
 
-export const SITE_CSP = "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+export const SITE_CSP = "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
 export interface SiteFile { type: string; body: Buffer; html: boolean }
 
@@ -45,6 +45,9 @@ export class Site {
   }
 
   get available(): boolean { return this.#files.has('/'); }
+
+  /** Whether a page (a directory path with its trailing slash, such as /terms/) exists in the folder. */
+  has(path: string): boolean { return this.#files.has(path); }
 
   /** The file for a path, or a redirect to its trailing-slash form, or nothing. */
   lookup(path: string): { file: SiteFile } | { redirect: string } | null {

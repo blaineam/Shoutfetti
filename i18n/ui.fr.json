@@ -2389,7 +2389,6 @@
   "Try the failed accounts again": "Réessayer les comptes en échec",
   "Texting is not available on this plan yet.": "Les SMS ne sont pas encore disponibles avec cette offre.",
   "A marketing desk for one-person businesses, run for you.": "Un bureau de marketing pour les entreprises d'une seule personne, géré pour vous.",
-  "Accept the terms to continue.": "Acceptez les conditions pour continuer.",
   "Active": "Actif",
   "Are you sure? Deleting destroys the workspace's keys and cannot be undone.": "Êtes-vous sûr ? La suppression détruit les clés de l'espace de travail et ne peut pas être annulée.",
   "Confirm the workspace.": "Confirmez l'espace de travail.",
@@ -2400,7 +2399,6 @@
   "Email me a sign-in link": "Envoyez-moi un lien de connexion par e-mail",
   "Enter a valid email address.": "Saisissez une adresse e-mail valide.",
   "Finish signing in": "Terminer la connexion",
-  "I accept the terms and the privacy notice.": "J'accepte les conditions et l'avis de confidentialité.",
   "If that address can sign in, a link is on its way. It works once and expires in 15 minutes.": "Si cette adresse peut se connecter, un lien est en route. Il ne fonctionne qu'une fois et expire au bout de 15 minutes.",
   "If you did not ask for this, ignore this email. Nothing happens unless the link is opened.": "Si vous n'avez rien demandé, ignorez cet e-mail. Il ne se passe rien tant que le lien n'est pas ouvert.",
   "Make an access token": "Créer un jeton d'accès",
@@ -2465,5 +2463,10 @@
   "Already have a workspace?": "Vous avez déjà un espace ?",
   "Create a workspace": "Créer un espace",
   "Enter your email address and we will send you a link that signs you in.": "Saisissez votre adresse e-mail et nous vous enverrons un lien qui vous connecte.",
-  "New here?": "Nouveau ici ?"
+  "New here?": "Nouveau ici ?",
+  "I accept the {terms} and the {privacy}.": "J'accepte les {terms} et l'{privacy}.",
+  "terms": "conditions",
+  "privacy notice": "avis de confidentialité",
+  "Sign-up opens soon. The terms and the privacy notice are being finished.": "Les inscriptions ouvrent bientôt. Les conditions et l'avis de confidentialité sont en cours de finalisation.",
+  "Accept the terms and the privacy notice to continue.": "Acceptez les conditions et l'avis de confidentialité pour continuer."
 }

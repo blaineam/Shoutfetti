@@ -2389,7 +2389,6 @@
   "Try the failed accounts again": "重试失败的账号",
   "Texting is not available on this plan yet.": "此套餐暂不支持短信。",
   "A marketing desk for one-person businesses, run for you.": "为个人经营者准备的营销工作台，由我们为你运行。",
-  "Accept the terms to continue.": "请接受条款后继续。",
   "Active": "正常",
   "Are you sure? Deleting destroys the workspace's keys and cannot be undone.": "确定吗？删除会销毁该工作区的密钥，且无法撤销。",
   "Confirm the workspace.": "请确认工作区。",
@@ -2400,7 +2399,6 @@
   "Email me a sign-in link": "通过邮件发送登录链接给我",
   "Enter a valid email address.": "请输入有效的电子邮件地址。",
   "Finish signing in": "完成登录",
-  "I accept the terms and the privacy notice.": "我接受条款和隐私声明。",
   "If that address can sign in, a link is on its way. It works once and expires in 15 minutes.": "如果该地址可以登录，链接已在发送途中。链接只能使用一次，15 分钟后失效。",
   "If you did not ask for this, ignore this email. Nothing happens unless the link is opened.": "如果这不是你的操作，请忽略此邮件。除非打开链接，否则不会发生任何事。",
   "Make an access token": "生成访问令牌",
@@ -2465,5 +2463,10 @@
   "Already have a workspace?": "已经有工作区了？",
   "Create a workspace": "创建工作区",
   "Enter your email address and we will send you a link that signs you in.": "输入你的邮箱地址，我们会发给你一个可直接登录的链接。",
-  "New here?": "第一次来？"
+  "New here?": "第一次来？",
+  "I accept the {terms} and the {privacy}.": "我同意{terms}和{privacy}。",
+  "terms": "服务条款",
+  "privacy notice": "隐私声明",
+  "Sign-up opens soon. The terms and the privacy notice are being finished.": "注册即将开放。服务条款和隐私声明正在定稿。",
+  "Accept the terms and the privacy notice to continue.": "请先同意服务条款和隐私声明再继续。"
 }

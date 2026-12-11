@@ -5,7 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 make g+
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run build && mkdir -p dist/site && (if grep -q '"site:build"' package.json; then npm run site:build; fi) && npm prune --omit=dev
+RUN npm run build && mkdir -p dist/public-site && (if grep -q '"site:build"' package.json; then npm run site:build && cp -R site/dist/. dist/public-site/; fi) && npm prune --omit=dev
 
 FROM node:26-slim
 WORKDIR /app
@@ -20,8 +20,8 @@ COPY --from=build /app/scripts/make-send-key.ts ./scripts/make-send-key.ts
 COPY --from=build /app/assets ./assets
 COPY --from=build /app/i18n ./i18n
 COPY --from=build /app/web/dist ./web/dist
-# The public marketing site (built by `npm run site:build` when this checkout has it; empty otherwise, and the sign-up page is the front page).
-COPY --from=build /app/dist/site ./site
+# The public marketing site (built by `npm run site:build` into site/dist when this checkout has it; empty otherwise, and the sign-up page is the front page).
+COPY --from=build /app/dist/public-site ./public-site
 RUN mkdir /data /scratch && chown node:node /data /scratch
 USER node
 VOLUME /data

@@ -2389,7 +2389,6 @@
   "Try the failed accounts again": "Fehlgeschlagene Konten erneut versuchen",
   "Texting is not available on this plan yet.": "SMS-Versand ist in diesem Tarif noch nicht verfügbar.",
   "A marketing desk for one-person businesses, run for you.": "Ein Marketing-Schreibtisch für Ein-Personen-Unternehmen, für dich betrieben.",
-  "Accept the terms to continue.": "Akzeptiere die Bedingungen, um fortzufahren.",
   "Active": "Aktiv",
   "Are you sure? Deleting destroys the workspace's keys and cannot be undone.": "Bist du sicher? Beim Löschen werden die Schlüssel des Arbeitsbereichs vernichtet, das lässt sich nicht rückgängig machen.",
   "Confirm the workspace.": "Bestätige den Arbeitsbereich.",
@@ -2400,7 +2399,6 @@
   "Email me a sign-in link": "Anmeldelink per E-Mail senden",
   "Enter a valid email address.": "Gib eine gültige E-Mail-Adresse ein.",
   "Finish signing in": "Anmeldung abschließen",
-  "I accept the terms and the privacy notice.": "Ich akzeptiere die Bedingungen und den Datenschutzhinweis.",
   "If that address can sign in, a link is on its way. It works once and expires in 15 minutes.": "Wenn sich diese Adresse anmelden kann, ist ein Link unterwegs. Er funktioniert einmal und läuft nach 15 Minuten ab.",
   "If you did not ask for this, ignore this email. Nothing happens unless the link is opened.": "Wenn du das nicht angefordert hast, ignoriere diese E-Mail. Es passiert nichts, solange der Link nicht geöffnet wird.",
   "Make an access token": "Zugriffstoken erstellen",
@@ -2465,5 +2463,10 @@
   "Already have a workspace?": "Du hast schon einen Arbeitsbereich?",
   "Create a workspace": "Arbeitsbereich erstellen",
   "Enter your email address and we will send you a link that signs you in.": "Gib deine E-Mail-Adresse ein, dann schicken wir dir einen Link, der dich anmeldet.",
-  "New here?": "Neu hier?"
+  "New here?": "Neu hier?",
+  "I accept the {terms} and the {privacy}.": "Ich akzeptiere die {terms} und die {privacy}.",
+  "terms": "Nutzungsbedingungen",
+  "privacy notice": "Datenschutzerklärung",
+  "Sign-up opens soon. The terms and the privacy notice are being finished.": "Die Anmeldung öffnet bald. Die Nutzungsbedingungen und die Datenschutzerklärung werden gerade fertiggestellt.",
+  "Accept the terms and the privacy notice to continue.": "Akzeptiere die Nutzungsbedingungen und die Datenschutzerklärung, um fortzufahren."
 }

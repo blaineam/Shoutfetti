@@ -2389,7 +2389,6 @@
   "Try the failed accounts again": "Riprova gli account non riusciti",
   "Texting is not available on this plan yet.": "Gli SMS non sono ancora disponibili in questo piano.",
   "A marketing desk for one-person businesses, run for you.": "Una scrivania di marketing per attività di una sola persona, gestita per te.",
-  "Accept the terms to continue.": "Accetta i termini per continuare.",
   "Active": "Attivo",
   "Are you sure? Deleting destroys the workspace's keys and cannot be undone.": "Sei sicuro? L'eliminazione distrugge le chiavi dell'area di lavoro e non si può annullare.",
   "Confirm the workspace.": "Conferma l'area di lavoro.",
@@ -2400,7 +2399,6 @@
   "Email me a sign-in link": "Inviami un link di accesso via email",
   "Enter a valid email address.": "Inserisci un indirizzo email valido.",
   "Finish signing in": "Completa l'accesso",
-  "I accept the terms and the privacy notice.": "Accetto i termini e l'informativa sulla privacy.",
   "If that address can sign in, a link is on its way. It works once and expires in 15 minutes.": "Se questo indirizzo può accedere, un link è in arrivo. Funziona una sola volta e scade dopo 15 minuti.",
   "If you did not ask for this, ignore this email. Nothing happens unless the link is opened.": "Se non l'hai richiesto, ignora questa email. Non succede nulla finché il link non viene aperto.",
   "Make an access token": "Crea un token di accesso",
@@ -2465,5 +2463,10 @@
   "Already have a workspace?": "Hai già uno spazio di lavoro?",
   "Create a workspace": "Crea uno spazio di lavoro",
   "Enter your email address and we will send you a link that signs you in.": "Inserisci il tuo indirizzo email e ti invieremo un link che ti fa accedere.",
-  "New here?": "Sei nuovo?"
+  "New here?": "Sei nuovo?",
+  "I accept the {terms} and the {privacy}.": "Accetto i {terms} e l'{privacy}.",
+  "terms": "termini",
+  "privacy notice": "informativa sulla privacy",
+  "Sign-up opens soon. The terms and the privacy notice are being finished.": "La registrazione aprirà presto. I termini e l'informativa sulla privacy sono in fase di completamento.",
+  "Accept the terms and the privacy notice to continue.": "Accetta i termini e l'informativa sulla privacy per continuare."
 }

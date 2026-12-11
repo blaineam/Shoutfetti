@@ -30,6 +30,7 @@ export function createControlPlane(cp: ControlPlane) {
     'Content-Type': file.type, 'Content-Security-Policy': SITE_CSP, 'Referrer-Policy': 'no-referrer',
     'Cache-Control': file.html ? 'no-cache' : path.startsWith('/s/') ? 'public, max-age=86400' : 'public, max-age=3600',
   });
+  const legal = () => site.has('/terms/') && site.has('/privacy/');
   const language = (c: Context) => fromAcceptHeader(c.req.header('accept-language') ?? '');
   const ip = (c: Context) => c.req.header('cf-connecting-ip') ?? 'direct';
   const perWorkspace = rateLimiter(900, 60_000);
@@ -160,7 +161,7 @@ export function createControlPlane(cp: ControlPlane) {
         // The sign-up and sign-in pages are the service's own on its own address. Someone already signed in just goes to their workspace.
         if (path === '/join' || path === '/signin') {
           if (workspace) return c.redirect('/', 302);
-          return html(c, path === '/join' ? landing(language(c), cp.config.signup === 'open') : signin(language(c)));
+          return html(c, path === '/join' ? landing(language(c), cp.config.signup === 'open', legal()) : signin(language(c)));
         }
         // The marketing site: the front door for visitors, never a way past the workspace (a signed-in customer's own address stays theirs).
         if (site.available && (path !== '/' || !workspace)) {
@@ -172,7 +173,7 @@ export function createControlPlane(cp: ControlPlane) {
       if (!workspace) {
         const wantsPage = c.req.method === 'GET' && (c.req.header('accept') ?? '').includes('text/html');
         if (wantsPage && site.available && site.notFound) return siteResponse(c, site.notFound, '/404', 404);
-        if (wantsPage) return html(c, landing(language(c), cp.config.signup === 'open'));
+        if (wantsPage) return html(c, landing(language(c), cp.config.signup === 'open', legal()));
         return c.json({ error: translate(catalog('ui', language(c)), msg('Sign in first.')) }, 401);
       }
     } else {

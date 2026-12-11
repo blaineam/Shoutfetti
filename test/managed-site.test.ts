@@ -15,6 +15,8 @@ function site(): string {
   put('assets/site.css', 'body{color:#000}');
   put('robots.txt', 'User-agent: *');
   put('404.html', '<h1>Not here</h1>');
+  put('terms/index.html', '<h1>Terms</h1>');
+  put('privacy/index.html', '<h1>Privacy</h1>');
   put('api/secret.html', 'must never be served');
   put('join/index.html', 'must never shadow the sign-up page');
   put('.hidden/x.css', 'hidden');
@@ -27,7 +29,7 @@ test('visitors get the marketing site; a signed-in customer\'s address stays the
   const home = await h.req('/', { headers: { accept: 'text/html' } });
   assert.equal(home.status, 200);
   assert.match(await home.text(), /Front door/);
-  assert.match(home.headers.get('content-security-policy') ?? '', /script-src 'none'/);
+  assert.match(home.headers.get('content-security-policy') ?? '', /script-src 'self'/);
   assert.equal(home.headers.get('cache-control'), 'no-cache');
   const redirect = await h.req('/features', { headers: { accept: 'text/html' } });
   assert.equal(redirect.status, 301);
@@ -59,13 +61,29 @@ test('only listed files of allowed types are served, nothing reserved is shadowe
   assert.doesNotMatch(join, /must never shadow/);
   assert.match(join, /data-post="\/cp\/api\/login"/);
   assert.match(join, /name="acceptTerms"/);
+  assert.match(join, /<a href="\/terms\/" target="_blank" rel="noopener">/);
+  assert.match(join, /<a href="\/privacy\/" target="_blank" rel="noopener">/);
   assert.equal((await h.req('/', { method: 'POST', body: {} })).status, 401);
 });
 
-test('without a built site, the front page is still the sign-up page', async (t) => {
+test('without a built site there is no terms checkbox that links nowhere; sign-in still works', async (t) => {
   const h = await harness(t, { SHOUTFETTI_CP_SITE_DIR: '' });
   const home = await (await h.req('/', { headers: { accept: 'text/html' } })).text();
-  assert.match(home, /name="acceptTerms"/);
+  assert.doesNotMatch(home, /name="acceptTerms"/);
+  assert.match(home, /Sign-up opens soon/);
+  assert.match(home, /href="\/signin"/);
+  const german = await (await h.req('/join', { headers: { accept: 'text/html', 'accept-language': 'de' } })).text();
+  assert.doesNotMatch(german, /name="acceptTerms"/);
+});
+
+test('the terms checkbox links to the real pages in every language, in that language\'s word order', async (t) => {
+  const h = await harness(t, { SHOUTFETTI_CP_SITE_DIR: site() });
+  for (const lang of ['de', 'es', 'fr', 'it', 'ja', 'ko', 'pt-BR', 'zh-Hans']) {
+    const page = await (await h.req('/join', { headers: { accept: 'text/html', 'accept-language': lang } })).text();
+    assert.match(page, /<a href="\/terms\/" target="_blank" rel="noopener">[^<]+<\/a>/, lang);
+    assert.match(page, /<a href="\/privacy\/" target="_blank" rel="noopener">[^<]+<\/a>/, lang);
+    assert.doesNotMatch(page, /\{terms\}|\{privacy\}/, lang);
+  }
 });
 
 test('/signin sends a link to an existing account without asking for the terms again, and never creates an account', async (t) => {

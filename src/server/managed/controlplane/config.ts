@@ -61,7 +61,7 @@ export function loadCpConfig(env: NodeJS.ProcessEnv = process.env): CpConfig {
       : null,
     idleMs: Math.max(60_000, Number(env.SHOUTFETTI_CP_IDLE_MINUTES || 20) * 60_000),
     scratchBase: env.SHOUTFETTI_CP_SCRATCH || null,
-    siteDir: env.SHOUTFETTI_CP_SITE_DIR === undefined ? resolve(import.meta.dirname, '../../../../site') : env.SHOUTFETTI_CP_SITE_DIR || null,
+    siteDir: env.SHOUTFETTI_CP_SITE_DIR === undefined ? resolve(import.meta.dirname, '../../../../public-site') : env.SHOUTFETTI_CP_SITE_DIR || null,
     workerCommand: [process.execPath, '--disable-warning=ExperimentalWarning', resolve(import.meta.dirname, '../workspace-main.ts')],
   };
 }
