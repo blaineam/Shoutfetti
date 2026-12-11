@@ -13,14 +13,28 @@
       "key": "trial",
       "enabled": true,
       "priceCents": null,
-      "storageMB": 512
+      "storageMB": 512,
+      "allowance": {
+        "x": 14,
+        "youtube": 2,
+        "facebook": 30,
+        "instagram": 30,
+        "threads": 30
+      }
     },
     {
       "key": "starter",
       "enabled": true,
       "priceCents": 599,
       "priceYearCents": 5999,
-      "storageGB": 2
+      "storageGB": 2,
+      "allowance": {
+        "x": 100,
+        "youtube": 4,
+        "facebook": 120,
+        "instagram": 120,
+        "threads": 120
+      }
     },
     {
       "key": "pooled",
@@ -28,7 +42,13 @@
       "priceCents": 1299,
       "priceYearCents": 12999,
       "storageGB": 5,
-      "pooledPosts": 300
+      "allowance": {
+        "x": 300,
+        "youtube": 12,
+        "facebook": 300,
+        "instagram": 300,
+        "threads": 300
+      }
     }
   ],
   "legal": {

@@ -29,9 +29,10 @@
       ]
     },
     {
-      "id": "queue", "h": "4. Scheduled posts",
+      "id": "queue", "h": "4. Scheduled posts and connected networks",
       "p": [
-        "A scheduled post has to go out when you are not signed in. For that we hold the post, its pictures or files, the target account and the posting credential it needs, in a sealed queue that our sending process opens at send time. While a post is queued, the service holds it and could technically read it. It is removed after it is sent, when it fails after three tries, when you cancel it, 25 minutes after its time, or when you delete the workspace. Everything else in your workspace stays locked."
+        "A scheduled post has to go out when you are not signed in. For that we hold the post, its pictures or files, the target account and the posting credential it needs, in a sealed queue that our sending process opens at send time. While a post is queued, the service holds it and could technically read it. It is removed after it is sent, when it fails after three tries, when you cancel it, 25 minutes after its time, or when you delete the workspace. Everything else in your workspace stays locked.",
+        "When you connect X, YouTube, Facebook, Instagram or Threads, you sign in through our own developer apps. The access token is sealed in your workspace under your key, so we cannot read it while your workspace is locked. We do see the sign-in code and the token as they pass through the service while you connect or refresh. Posts go from your workspace straight to the network. This is not end-to-end encryption while your workspace is unlocked. We can switch a network off for everyone or for one workspace, and your plan's monthly allowance caps what you can send. Email, texting, Bluesky, LinkedIn, Pinterest, TikTok and SmartPost use your own accounts."
       ]
     },
     {

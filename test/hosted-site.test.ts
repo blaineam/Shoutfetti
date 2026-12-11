@@ -61,7 +61,6 @@ test('prices: the confirmed web prices show on the landing and pricing pages; un
   assert.equal(data.pricesConfirmed, true);
   const byKey = Object.fromEntries(data.plans.map((p) => [p.key, p]));
   assert.deepEqual([byKey.starter.priceCents, byKey.starter.priceYearCents, byKey.pooled.priceCents, byKey.pooled.priceYearCents], [599, 5999, 1299, 12999]);
-  assert.equal(byKey.pooled.pooledPosts, 300);
   assert.equal(byKey.trial.storageMB, 512);
   const pages = renderAll();
   for (const l of LOCALES) {
@@ -213,4 +212,21 @@ test('unset legal fields show as marked placeholders and are listed; set fields 
   const tmp = mkdtempSync(join(tmpdir(), 'hosted-'));
   writeFileSync(join(tmp, 'h.json'), JSON.stringify({ ...data, legal: { ...filled, contactEmail: 'not an email' } }));
   assert.throws(() => loadData(join(tmp, 'h.json')), /contactEmail/);
+});
+
+test('network allowances: the pricing page lists them per plan and network, never promises a network is live, and the legal text covers our developer apps', () => {
+  const html = renderAll().get('pricing/index.html')!;
+  assert.ok(html.includes('class="sf-allowance"'));
+  const rows = [...html.matchAll(/<tr><th scope="row">([^<]+)<\/th>((?:<td>[^<]+<\/td>)+)<\/tr>/g)].filter((m) => !m[2].includes('%'));
+  const byName = Object.fromEntries(rows.map((m) => [m[1], [...m[2].matchAll(/<td>([^<]+)<\/td>/g)].map((x) => x[1])]));
+  assert.deepEqual(byName['Trial'], ['14', '2', '30', '30', '30']);
+  assert.deepEqual(byName['Starter'], ['100', '4', '120', '120', '120']);
+  assert.deepEqual(byName['Pooled social'], ['300', '12', '300', '300', '300']);
+  const text = Object.values(en).join('\n').toLowerCase();
+  for (const bad of ['shared posting is still being built', 'pooled posts', 'are live', 'now live', 'fully approved']) assert.ok(!text.includes(bad), `copy must not say: ${bad}`);
+  assert.ok(en['pricing.networks.note'].includes('only after that network has approved our app'));
+  const priv = readFileSync(join(ROOT, 'site/src/legal/privacy.en.json'), 'utf8');
+  for (const need of ['sealed in your workspace under your key', 'sign-in code and the token', 'straight to the network', 'switch a network off', 'not end-to-end encryption while your workspace is unlocked'])
+    assert.ok(priv.includes(need), `privacy must say: ${need}`);
+  assert.ok(readFileSync(join(ROOT, 'site/src/legal/terms.en.json'), 'utf8').includes('switch a network off'));
 });

@@ -80,7 +80,7 @@
           </div>
           <div class="faq-item" id="networks">
             <h3 class="faq-q">Which social networks work?</h3>
-            <div class="faq-answer" id="a-networks"><p>Facebook, Instagram, X and YouTube, and SmartPost, have been tried with real accounts by the maker. TikTok, Bluesky, LinkedIn, Pinterest and Threads are beta: built from each network's published documentation and not yet tried on a real account. Each network has its own rules. For example, Google keeps YouTube videos private until it reviews your app.</p></div>
+            <div class="faq-answer" id="a-networks"><p>Facebook, Instagram, X and YouTube, and SmartPost, have been tried with real accounts by the maker. TikTok, Bluesky, LinkedIn, Pinterest and Threads are beta: built from each network's published documentation and not yet tried on a real account. Each network has its own rules. For example, Google keeps YouTube videos private until it reviews the app. Facebook, Instagram, Threads, X and YouTube sign in through our own developer apps, and each is switched on only after that network has approved the app, so one may not be available when you join.</p></div>
           </div>
         </div>
       </div>
@@ -110,7 +110,11 @@
         <div class="faq-list">
           <div class="faq-item" id="byo">
             <h3 class="faq-q">What does &quot;bring your own accounts&quot; mean?</h3>
-            <div class="faq-answer" id="a-byo"><p>You connect your own email service and your own developer app for each social network. The cost of sending, the registration and each network's rules stay between you and them. We charge only for running Shoutfetti. It also means your audience and your credentials are yours, not ours.</p></div>
+            <div class="faq-answer" id="a-byo"><p>You connect your own email service and your own social accounts, so every message goes out from them. For X, YouTube, Facebook, Instagram and Threads you sign in through our developer apps. For other networks you use a developer app of your own. The cost of sending, the registration and each network's rules stay between you and them. We charge only for running Shoutfetti. It also means your audience is yours, not ours.</p></div>
+          </div>
+          <div class="faq-item" id="ownapps">
+            <h3 class="faq-q">Do I sign in to networks through your apps?</h3>
+            <div class="faq-answer" id="a-ownapps"><p>For X, YouTube, Facebook, Instagram and Threads, yes, once each network has approved our app. The access token is sealed in your workspace under your key, so we cannot read it while your workspace is locked. We do see the sign-in code and token as they pass through the service when you connect or refresh. Posts go from your workspace straight to the network. This is not end-to-end encryption while your workspace is unlocked. We can switch a network off for everyone or for one workspace, and your plan's monthly allowance caps what you can send. Other networks, email and texting use your own accounts.</p></div>
           </div>
           <div class="faq-item" id="keys">
             <h3 class="faq-q">How are my keys stored?</h3>

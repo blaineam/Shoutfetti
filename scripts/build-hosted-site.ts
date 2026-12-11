@@ -17,7 +17,7 @@ export const LEGAL_PAGES = ['terms/', 'privacy/'] as const;
 export interface Legal { operatorName: string; contactEmail: string; policyEmail: string; governingLaw: string; effectiveDate: string; hostingLocation: string }
 
 /** priceCents is the monthly price and priceYearCents the yearly one, both in whole cents. The trial plan has neither. */
-export interface Plan { key: 'trial' | 'starter' | 'pooled'; enabled: boolean; priceCents: number | null; priceYearCents?: number | null; storageGB?: number; storageMB?: number; pooledPosts?: number }
+export interface Plan { key: 'trial' | 'starter' | 'pooled'; enabled: boolean; priceCents: number | null; priceYearCents?: number | null; storageGB?: number; storageMB?: number; allowance?: Record<'x' | 'youtube' | 'facebook' | 'instagram' | 'threads', number> }
 export interface HostedData {
   /** Where every "join" button goes (the control plane's sign-up), and where "Sign in" goes. Paths on the same origin. */
   signupPath: string; signinPath: string;
@@ -172,7 +172,7 @@ function picture(c: Ctx, name: string, sizes: [number, number], dims: [number, n
 const FAQ_GROUPS: { id: string; key: string; items: string[] }[] = [
   { id: 'edition', key: 'faq.g.edition', items: ['edition', 'why', 'open', 'networks'] },
   { id: 'security', key: 'faq.g.security', items: ['encrypted', 'notprotect', 'lost', 'others'] },
-  { id: 'accounts', key: 'faq.g.accounts', items: ['byo', 'keys'] },
+  { id: 'accounts', key: 'faq.g.accounts', items: ['byo', 'ownapps', 'keys'] },
   { id: 'texting', key: 'faq.g.texting', items: ['textoff', 'textself', 'textsoon'] },
   { id: 'leaving', key: 'faq.g.leaving', items: ['leave', 'stop', 'cost', 'help', 'optional'] },
 ];
@@ -186,6 +186,27 @@ function faqItem(c: Ctx, id: string): string {
 }
 
 /** The plan cards, driven by hosted.json: the trial plan, the paid plan (price only once confirmed) and self-hosting. */
+function allowanceTable(c: Ctx): string {
+  const { t, d } = c;
+  const nets: [keyof NonNullable<Plan['allowance']>, string][] = [['x', 'X'], ['youtube', 'YouTube'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['threads', 'Threads']];
+  const names: Record<Plan['key'], string> = { trial: t['pricing.plan.trial'], starter: t['pricing.plan.starter'], pooled: t['pricing.plan.pooled'] };
+  const plans = d.plans.filter((p) => p.enabled && p.allowance);
+  return `      <div class="sf-allowance">
+        <h3>${esc(t['pricing.allow.h'])}</h3>
+        <div class="dp-table-wrap">
+          <table class="dp-compare">
+            <caption>${esc(t['pricing.allow.caption'])}</caption>
+            <thead><tr><th scope="col">${esc(t['pricing.allow.plan'])}</th>${nets.map(([, n]) => `<th scope="col">${n}</th>`).join('')}</tr></thead>
+            <tbody>
+${plans.map((p) => `              <tr><th scope="row">${esc(names[p.key])}</th>${nets.map(([k]) => `<td>${new Intl.NumberFormat(c.l).format(p.allowance![k])}</td>`).join('')}</tr>`).join('\n')}
+            </tbody>
+          </table>
+        </div>
+        <p class="sf-note">${esc(t['pricing.allow.note'])}</p>
+        <p class="sf-note">${esc(t['pricing.networks.note'])}</p>
+      </div>`;
+}
+
 function planCards(c: Ctx): string {
   const { t, d } = c;
   const card = (p: Plan): string => {
@@ -198,9 +219,7 @@ function planCards(c: Ctx): string {
         : `<p class="dp-price sf-tbc">${esc(t['pricing.tbc'])}</p><p class="sf-tbc-note">${esc(t['pricing.tbc.note'])}</p>`;
     const storage = trial ? t['pricing.trial.storage'].replace('{mb}', String(p.storageMB)) : t['pricing.plan.storage'].replace('{gb}', String(p.storageGB));
     const pooled = p.key === 'pooled';
-    const bullets = trial || p.key === 'starter'
-      ? [storage, t['pricing.plan.byo'], t['pricing.plan.all'], t['pricing.plan.texting.off']]
-      : [storage, t['pricing.plan.pooled.posts'].replace('{n}', String(p.pooledPosts)), t['pricing.plan.email'], t['pricing.plan.all'], t['pricing.plan.texting.off']];
+    const bullets = [storage, t['pricing.plan.allowance'], t['pricing.plan.email'], t['pricing.plan.all'], t['pricing.plan.texting.off']];
     const name = trial ? t['pricing.plan.trial'] : pooled ? t['pricing.plan.pooled'] : t['pricing.plan.starter'];
     const blurb = trial ? t['pricing.plan.trial.p'] : pooled ? t['pricing.plan.pooled.p'] : t['pricing.plan.starter.p'];
     return `        <div class="dp-plan${trial ? ' is-featured' : ''}">
@@ -210,7 +229,7 @@ function planCards(c: Ctx): string {
           <p>${esc(blurb)}</p>
           <ul class="sf-points">
 ${bullets.map((b) => `            <li>${esc(b)}</li>`).join('\n')}
-          </ul>${pooled ? `\n          <p class="sf-tbc-note">${esc(t['pricing.pooled.soon'])}</p>` : ''}
+          </ul>
           <div class="sf-plan-cta">${cta(c)}</div>
         </div>`;
   };
@@ -228,6 +247,7 @@ ${d.plans.filter((p) => p.enabled).map(card).join('\n')}
           <div class="sf-plan-cta"><a class="learn-more" href="${esc(d.repoUrl)}" target="_blank" rel="noopener noreferrer">${esc(t['cta.self'])}</a></div>
         </div>
       </div>
+${allowanceTable(c)}
       <p class="dp-lede sf-billing-later">${esc(t['pricing.billing.later'])}</p>`;
 }
 
@@ -374,7 +394,7 @@ function pagePricing(c: Ctx): string {
   const { t } = c;
   const rows: [string, string, string][] = [
     ['cmp.cost', 'cmp.cost.self', 'cmp.cost.hosted'], ['cmp.runs', 'cmp.runs.self', 'cmp.runs.hosted'], ['cmp.data', 'cmp.data.self', 'cmp.data.hosted'],
-    ['cmp.read', 'cmp.read.self', 'cmp.read.hosted'], ['cmp.accounts', 'cmp.accounts.both', 'cmp.accounts.both'], ['cmp.texting', 'cmp.texting.self', 'cmp.texting.hosted'],
+    ['cmp.read', 'cmp.read.self', 'cmp.read.hosted'], ['cmp.accounts', 'cmp.accounts.both', 'cmp.accounts.hosted'], ['cmp.texting', 'cmp.texting.self', 'cmp.texting.hosted'],
     ['cmp.setup', 'cmp.setup.self', 'cmp.setup.hosted'], ['cmp.help', 'cmp.help.self', 'cmp.help.hosted'], ['cmp.leave', 'cmp.leave.self', 'cmp.leave.hosted'],
   ];
   return head(c, t['pricing.title'], t['pricing.description']) + nav(c) + `  <main id="main">
