@@ -1,0 +1,58 @@
+// Control-plane settings, all from the environment so the same container runs on a NAS or a cloud host.
+import { resolve } from 'node:path';
+import { parseMasterKey } from '../keys.ts';
+
+export interface CpConfig {
+  /** The public https address people type. Cookies and the proxy's Host header use it. */
+  origin: string;
+  host: string;
+  port: number;
+  root: string;
+  master: Buffer;
+  /** open: anyone may sign up. closed: only existing accounts can sign in. */
+  signup: 'open' | 'closed';
+  /** A plan key every new workspace is comped onto until billing exists. null: a new workspace waits for the operator to comp it. */
+  defaultPlan: string | null;
+  /** Operator email addresses (lowercase). Empty means the admin view is off. */
+  operators: string[];
+  smtp: { host: string; port: number; security: 'tls' | 'starttls' | 'none'; username: string; password: string; from: string } | null;
+  idleMs: number;
+  /** Where decrypted scratch copies live: a tmpfs mount in a container. */
+  scratchBase: string | null;
+  /** How a workspace process is started. Overridden in tests. */
+  workerCommand: string[];
+}
+
+const emailOk = (value: string) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value);
+
+export function loadCpConfig(env: NodeJS.ProcessEnv = process.env): CpConfig {
+  const url = new URL(env.SHOUTFETTI_CP_ORIGIN || '');
+  const local = url.hostname === 'localhost' || url.hostname.endsWith('.localhost');
+  if (url.protocol !== 'https:' && !local) throw new Error('SHOUTFETTI_CP_ORIGIN must use https:// unless it is localhost.');
+  if (!env.SHOUTFETTI_MANAGED_ROOT) throw new Error('SHOUTFETTI_MANAGED_ROOT must name the folder that holds every workspace.');
+  const signup = env.SHOUTFETTI_CP_SIGNUP === 'open' ? 'open' : 'closed';
+  const smtpHost = env.SHOUTFETTI_CP_SMTP_HOST;
+  const from = env.SHOUTFETTI_CP_MAIL_FROM ?? '';
+  if (smtpHost && !emailOk(from)) throw new Error('SHOUTFETTI_CP_MAIL_FROM must be an email address when SMTP is set.');
+  const security = env.SHOUTFETTI_CP_SMTP_SECURITY ?? 'starttls';
+  if (!['tls', 'starttls', 'none'].includes(security)) throw new Error('SHOUTFETTI_CP_SMTP_SECURITY must be tls, starttls or none.');
+  return {
+    origin: url.origin,
+    host: env.SHOUTFETTI_CP_HOST || '127.0.0.1',
+    port: Number(env.SHOUTFETTI_CP_PORT || 8800),
+    root: resolve(env.SHOUTFETTI_MANAGED_ROOT),
+    master: parseMasterKey(env.SHOUTFETTI_MANAGED_MASTER_KEY),
+    signup,
+    defaultPlan: env.SHOUTFETTI_CP_DEFAULT_PLAN || null,
+    operators: (env.SHOUTFETTI_CP_OPERATORS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(emailOk),
+    smtp: smtpHost
+      ? {
+          host: smtpHost, port: Number(env.SHOUTFETTI_CP_SMTP_PORT || 587), security: security as 'tls' | 'starttls' | 'none',
+          username: env.SHOUTFETTI_CP_SMTP_USER ?? '', password: env.SHOUTFETTI_CP_SMTP_PASSWORD ?? '', from,
+        }
+      : null,
+    idleMs: Math.max(60_000, Number(env.SHOUTFETTI_CP_IDLE_MINUTES || 20) * 60_000),
+    scratchBase: env.SHOUTFETTI_CP_SCRATCH || null,
+    workerCommand: [process.execPath, '--disable-warning=ExperimentalWarning', resolve(import.meta.dirname, '../workspace-main.ts')],
+  };
+}

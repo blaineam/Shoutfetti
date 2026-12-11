@@ -21,6 +21,7 @@
     "stop": "node --disable-warning=ExperimentalWarning scripts/service.ts stop",
     "status": "node --disable-warning=ExperimentalWarning scripts/service.ts status",
     "serve": "node --disable-warning=ExperimentalWarning src/server/index.ts",
+    "controlplane": "SHOUTFETTI_MODE=managed node --disable-warning=ExperimentalWarning src/server/index.ts",
     "demo": "node --disable-warning=ExperimentalWarning scripts/demo.ts",
     "cli": "node --disable-warning=ExperimentalWarning bin/shoutfetti.js",
     "typecheck": "tsc --noEmit",

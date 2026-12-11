@@ -1,0 +1,205 @@
+// The control plane's HTTP surface: sign-in and the customer's account, the operator view, and the proxy that hands every other request
+// to exactly one workspace's process. See router.ts for how each route is tied to a tenant before its handler runs.
+import { setCookie } from 'hono/cookie';
+import type { Context } from 'hono';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { UserError } from '../../normalize.ts';
+import { fromAcceptHeader, msg, translate } from '../../../shared/i18n/core.ts';
+import { catalog } from '../../i18n.ts';
+import { QuotaExceeded } from '../usage.ts';
+import { PAGE_JS } from './assets.ts';
+import { account, adminPage, enter, escapeHtml, landing, paused } from './pages.ts';
+import { PoolFull } from './pool.ts';
+import { Router } from './router.ts';
+import { audit } from './db.ts';
+import { ADMIN_SESSION_MS, type ControlPlane, rateLimiter, type Tenant } from './service.ts';
+
+const HOP = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade', 'host', 'content-length']);
+/** Uploads count against the plan's storage before they are forwarded. */
+const UPLOADS = new Set(['/api/media', '/api/social/media']);
+const CSP = "default-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+
+export function createControlPlane(cp: ControlPlane) {
+  const secure = cp.config.origin.startsWith('https:');
+  const cookies = { customer: secure ? '__Host-sfcp' : 'sfcp', admin: secure ? '__Host-sfadmin' : 'sfadmin', secure };
+  const r = new Router(cp, cookies);
+  const app = r.app;
+  const language = (c: Context) => fromAcceptHeader(c.req.header('accept-language') ?? '');
+  const ip = (c: Context) => c.req.header('cf-connecting-ip') ?? 'direct';
+  const perWorkspace = rateLimiter(900, 60_000);
+  const json = async <T>(c: Context): Promise<T> => {
+    const value = await c.req.json().catch(() => null);
+    if (!value || typeof value !== 'object') throw new UserError(msg('The request was empty.'));
+    return value as T;
+  };
+  const html = (c: Context, page: string, status: ContentfulStatusCode = 200) => c.html(page, status, { 'Cache-Control': 'no-store', 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
+
+  app.onError((error, c) => {
+    const lang = language(c);
+    if (error instanceof UserError) return c.json({ error: translate(catalog('ui', lang), error.message) }, error.status as ContentfulStatusCode);
+    if (error instanceof SyntaxError) return c.json({ error: translate(catalog('ui', lang), msg('The request was not valid JSON.')) }, 400);
+    console.error(error.stack);
+    return c.json({ error: translate(catalog('ui', lang), msg('Something went wrong on the server.')) }, 500);
+  });
+  app.use('*', async (c, next) => {
+    await next();
+    c.header('X-Content-Type-Options', 'nosniff');
+    if (secure) c.header('Strict-Transport-Security', 'max-age=31536000');
+  });
+
+  // ---- public ----
+  r.public('get', '/cp/page.js', (c) => c.body(PAGE_JS, 200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=300' }));
+  r.public('get', '/cp/enter', (c) => html(c, enter(language(c))));
+  r.public('get', '/cp/healthz', (c) => c.json({ ok: true }));
+  r.public('post', '/cp/api/login', async (c) => {
+    const body = await json<{ email?: unknown; acceptTerms?: unknown }>(c);
+    cp.requestLink({ email: body.email, acceptTerms: body.acceptTerms, language: language(c), purpose: 'customer', ip: ip(c) });
+    return c.json({ ok: true });
+  });
+  r.public('post', '/cp/api/redeem', async (c) => {
+    const { session, maxAge } = cp.redeem(String((await json<{ token?: unknown }>(c)).token ?? ''), 'customer');
+    setCookie(c, cookies.customer, session, { httpOnly: true, sameSite: 'Strict', secure, path: '/', maxAge });
+    return c.json({ ok: true });
+  });
+  r.public('get', '/cp/admin', (c) => html(c, adminPage(language(c), cp.adminOfSession(c.req.header('cookie')?.match(new RegExp(`${cookies.admin}=([^;]+)`))?.[1]) !== null)));
+  r.public('get', '/cp/admin/enter', (c) => html(c, enter(language(c)).replace('data-purpose="customer"', 'data-purpose="admin"').replace('/cp/api/redeem', '/cp/admin/api/redeem')));
+  r.public('post', '/cp/admin/api/login', async (c) => {
+    const body = await json<{ email?: unknown; acceptTerms?: unknown }>(c);
+    cp.requestLink({ email: body.email, acceptTerms: body.acceptTerms, language: language(c), purpose: 'admin', ip: ip(c) });
+    return c.json({ ok: true });
+  });
+  r.public('post', '/cp/admin/api/redeem', async (c) => {
+    const { session } = cp.redeem(String((await json<{ token?: unknown }>(c)).token ?? ''), 'admin');
+    setCookie(c, cookies.admin, session, { httpOnly: true, sameSite: 'Strict', secure, path: '/', maxAge: ADMIN_SESSION_MS / 1000 });
+    return c.json({ ok: true });
+  });
+
+  // ---- customer ----
+  r.customer('get', '/cp/account', (c, t) => {
+    const plan = cp.meter.planOf(t.workspace.id);
+    return html(c, account(language(c), { email: t.account.email, workspace: t.workspace.name, status: t.workspace.status, plan: plan?.key ?? null }));
+  });
+  r.customer('get', '/cp/api/me', (c, t) => c.json({
+    email: t.account.email, workspace: { name: t.workspace.name, status: t.workspace.status }, plan: cp.meter.planOf(t.workspace.id)?.key ?? null,
+    storageBytes: cp.meter.used(t.workspace.id, 'storageBytes'), texting: false,
+  }));
+  r.customer('post', '/cp/api/tokens', async (c, t) => c.json({ token: cp.createToken(t, (await json<{ name?: unknown }>(c)).name) }, 201));
+  r.customer('get', '/cp/api/tokens', (c, t) => c.json(cp.listTokens(t)));
+  r.customer('post', '/cp/api/tokens/revoke', async (c, t) => {
+    cp.revokeToken(t, Number((await json<{ id?: unknown }>(c)).id));
+    return c.json({ ok: true });
+  });
+  r.customer('post', '/cp/api/logout', (c) => {
+    r.endCustomer(c);
+    return c.json({ ok: true });
+  });
+  r.customer('post', '/cp/api/workspace/delete', async (c, t) => {
+    // Typing the address is the confirmation. Only the tenant's own workspace can be named: it comes from the session, not the request.
+    if (String((await json<{ confirm?: unknown }>(c)).confirm ?? '').trim().toLowerCase() !== t.account.email) {
+      throw new UserError(msg('Type your email address exactly to confirm.'));
+    }
+    await cp.destroy(t.workspace.id, t.account.email);
+    r.endCustomer(c);
+    return c.json({ ok: true });
+  });
+
+  // ---- admin: metadata and lifecycle, never content ----
+  r.admin('get', '/cp/admin/api/overview', (c) => c.json(cp.overview()));
+  r.admin('get', '/cp/admin/api/audit', (c) => c.json(cp.auditLog()));
+  const target = async (c: Context): Promise<number> => {
+    const id = Number(c.req.param('id'));
+    // Typing the id again guards against a mis-click on a destructive action.
+    if (!Number.isSafeInteger(id) || String((await json<{ confirm?: unknown }>(c)).confirm) !== String(id)) throw new UserError(msg('Confirm the workspace.'));
+    return id;
+  };
+  r.admin('post', '/cp/admin/api/workspaces/:id/suspend', async (c, who) => { const id = await target(c); await cp.suspend(id, who, 'operator'); return c.json({ ok: true }); });
+  r.admin('post', '/cp/admin/api/workspaces/:id/resume', async (c, who) => { const id = await target(c); cp.resume(id, who); return c.json({ ok: true }); });
+  r.admin('post', '/cp/admin/api/workspaces/:id/delete', async (c, who) => { const id = await target(c); await cp.destroy(id, who); return c.json({ ok: true }); });
+  r.admin('post', '/cp/admin/api/workspaces/:id/comp', async (c, who) => {
+    const body = await json<{ plan?: unknown; reason?: unknown }>(c);
+    const id = Number(c.req.param('id'));
+    if (!Number.isSafeInteger(id)) throw new UserError(msg('Confirm the workspace.'));
+    cp.comp(id, String(body.plan ?? ''), String(body.reason ?? ''), who);
+    return c.json({ ok: true });
+  });
+  r.admin('post', '/cp/admin/api/workspaces/:id/host', async (c, who) => {
+    const id = Number(c.req.param('id'));
+    await cp.addHost(id, String((await json<{ hostname?: unknown }>(c)).hostname ?? ''), who);
+    return c.json({ ok: true });
+  });
+
+  // ---- proxy: everything else ----
+  r.proxy(async (c) => {
+    const host = (c.req.header('host') ?? '').toLowerCase();
+    const own = host === new URL(cp.config.origin).host;
+    let tenant: Tenant | null = null;
+    let workspace: Tenant['workspace'] | null = null;
+    let mode: 's' | 'a' = 's';
+    if (own) {
+      tenant = r.tenantOf(c);
+      workspace = tenant?.workspace ?? null;
+      if (!workspace) {
+        const wantsPage = c.req.method === 'GET' && (c.req.header('accept') ?? '').includes('text/html');
+        if (wantsPage) return html(c, landing(language(c), cp.config.signup === 'open'));
+        return c.json({ error: translate(catalog('ui', language(c)), msg('Sign in first.')) }, 401);
+      }
+    } else {
+      // A customer's own hostname: public pages only. A session cookie is never read here, and the workspace gets no session from us.
+      workspace = cp.workspaceOfHost(host.replace(/:\d+$/, ''));
+      if (!workspace) return c.text(msg('Unknown host.'), 421);
+      mode = 'a';
+    }
+    if (workspace.status === 'suspended') {
+      return mode === 's' && c.req.header('accept')?.includes('text/html')
+        ? html(c, paused(language(c), 'suspended'), 503) : c.json({ error: translate(catalog('ui', language(c)), msg('This workspace is paused. Nothing has been deleted. Contact the operator.')) }, 503);
+    }
+    if (mode === 's' && !cp.meter.planOf(workspace.id)) {
+      return c.req.header('accept')?.includes('text/html')
+        ? html(c, paused(language(c), 'plan'), 402) : c.json({ error: translate(catalog('ui', language(c)), msg('Your workspace is waiting for a plan. Nothing has been lost. The operator will set one up.')) }, 402);
+    }
+    if (!perWorkspace(`ws${workspace.id}`)) return c.json({ error: translate(catalog('ui', language(c)), msg('Too many tries. Wait a minute.')) }, 429);
+    const url = new URL(c.req.url);
+    if (mode === 's' && c.req.method === 'POST' && UPLOADS.has(url.pathname)) {
+      const size = Number(c.req.header('content-length'));
+      if (!Number.isSafeInteger(size) || size < 0) throw new UserError(msg('The request was empty.'), 411);
+      try {
+        cp.meter.consume(workspace.id, 'storageBytes', size);
+      } catch (error) {
+        if (error instanceof QuotaExceeded) throw new UserError(msg('This plan has used up its storage.'), 413);
+        throw error;
+      }
+    }
+    const headers = new Headers();
+    for (const [name, value] of c.req.raw.headers) {
+      const n = name.toLowerCase();
+      if (HOP.has(n) || n.startsWith('x-sf-') || n === 'cookie' || n === 'authorization') continue;
+      headers.set(name, value);
+    }
+    // The app inside only knows its public address (and, for public pages, the workspace's own host).
+    headers.set('x-sf-host', mode === 's' ? new URL(cp.config.origin).host : host);
+    if (c.req.header('content-length')) headers.set('content-length', c.req.header('content-length')!);
+    let running;
+    try {
+      running = await cp.pool.ensure(workspace.id, workspace.name);
+    } catch (error) {
+      if (error instanceof PoolFull) return c.json({ error: translate(catalog('ui', language(c)), msg('The service is busy. Try again in a moment.')) }, 503, { 'Retry-After': '10' });
+      console.error(`CONTROL PLANE: workspace ${workspace.id} did not start: ${(error as Error).message}`);
+      return c.json({ error: translate(catalog('ui', language(c)), msg('Something went wrong on the server.')) }, 502);
+    }
+    if (mode === 's') cp.db.prepare('UPDATE cp_workspaces SET last_seen = ? WHERE id = ? AND coalesce(last_seen, 0) < ?').run(cp.clock(), workspace.id, cp.clock() - 60_000);
+    let answer: Response;
+    try {
+      const hasBody = c.req.method !== 'GET' && c.req.method !== 'HEAD';
+      answer = await cp.pool.call(running, mode, c.req.method, url.pathname + url.search, { headers, body: hasBody ? c.req.raw.body : null, signal: c.req.raw.signal });
+    } catch (error) {
+      console.error(`CONTROL PLANE: workspace ${workspace.id}: ${(error as Error).message}`);
+      return c.json({ error: translate(catalog('ui', language(c)), msg('Something went wrong on the server.')) }, 502);
+    }
+    const out = new Headers(answer.headers);
+    for (const name of ['set-cookie', 'x-sf-workspace', 'transfer-encoding', 'connection', 'keep-alive']) out.delete(name);
+    return new Response(answer.body, { status: answer.status, headers: out });
+  });
+
+  void audit; void escapeHtml;
+  return { app, table: r.table, fetch: (request: Request) => app.fetch(request) };
+}

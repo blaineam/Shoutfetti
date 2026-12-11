@@ -73,3 +73,20 @@ test('a shared app for one network is its own quota, with no migration, and a qu
   assert.throws(() => m.consume(1, 'pooledPosts:meta'), QuotaExceeded);
   assert.throws(() => m.consume(1, 'pooledPosts:x'), QuotaExceeded);
 });
+
+test('a comp gives a plan with no price, with a reason, and a paid assignment still refuses an unpriced plan', async () => {
+  const { DB } = await import('../src/server/db.ts');
+  const { UsageMeter: Meter } = await import('../src/server/managed/usage.ts');
+  const db = new DB(':memory:');
+  const meter = new Meter(db);
+  assert.throws(() => meter.assign(1, 'starter'), /no confirmed price/);
+  assert.equal(meter.planOf(1), null);
+  assert.throws(() => meter.comp(1, 'starter', ' '), /reason/);
+  meter.comp(1, 'starter', 'owner');
+  assert.equal(meter.planOf(1)?.key, 'starter');
+  meter.consume(1, 'storageBytes', 10);
+  meter.measure(1, 'storageBytes', 4);
+  assert.equal(meter.used(1, 'storageBytes'), 4);
+  assert.equal(meter.planOf(2), null);
+  assert.throws(() => meter.consume(2, 'storageBytes', 1), /allowance/);
+});

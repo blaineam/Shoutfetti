@@ -13,6 +13,28 @@ cannot read or use them, and deleting a workspace destroys them (see [keys](MANA
 Two things were global and are not any more: the workspace id (now `db.workspace`) and, in managed mode, the passphrase vault
 (replaced by the key service). Nothing else needed to move.
 
+### What server-held-key storage protects, and what it does not
+
+In the managed edition a credential is sealed (AES-256-GCM) with the **workspace's secrets key**, derived from the operator's master key
+and that workspace's salt. The control plane starts the workspace's process and hands it that key; the process unseals a credential
+when it needs to use it (to send a mail, to call a network).
+
+Protects:
+
+- A stolen disk, volume snapshot or backup of the data folders, without the master key: every credential in them is sealed.
+- One customer's credentials being read or used from another customer's workspace: separate files, separate keys, separate processes
+  (tests open one workspace's file with another's key and it fails).
+- Credentials of a deleted workspace: its salt is destroyed first, so nothing left in a backup can be unsealed.
+- The master key reaching a workspace process: it never does.
+
+Does **not** protect:
+
+- **Us.** The server holds the master key and unseals a credential to use it, so the operator, or anyone who controls the running
+  server, can use or read every customer's credentials. Tell customers this in the terms, and tell them to give each key only the
+  rights Shoutfetti needs (a restricted, revocable key where the provider has one), and to revoke it if they leave.
+- A credential in memory while the workspace runs, or sent to a provider; logs we write; the provider's own handling.
+- A customer's weak email account: it signs them in ([sign-in](MANAGED-CONTROLPLANE.md#sign-up-and-sign-in)).
+
 ## The model: bring your own
 
 Decided by the owner on 2026-12-10: **customers bring their own credentials**, texting, email and social. **The managed edition launches
@@ -95,7 +117,7 @@ Nothing about launch has to change when a shared app is switched on for a networ
   quotas on a plan with no schema change (`test/managed-usage.test.ts` proves it). A quota with no known unit cost is refused by the
   margin check, so a shared network cannot be put on a plan without its cost being entered first.
 - **The callback address** for a shared app is one fixed address on the managed domain, with a signed workspace in `state` (see
-  [request routing](MANAGED.md#request-routing-not-built)). A customer-owned app keeps using the workspace's own origin. Both can exist at once.
+  [request routing](MANAGED.md#request-routing)). A customer-owned app keeps using the workspace's own origin. Both can exist at once.
 - **A customer can switch between own and shared** by reconnecting their accounts; nothing else moves.
 - Not built: the control-plane secret store, the callback router, any `shared` record, and any plan that includes a shared network.
 

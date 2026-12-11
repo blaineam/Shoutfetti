@@ -16,7 +16,8 @@ import { CloudSender } from './edge/cloud.ts';
 import { EdgeSync } from './edge/sync.ts';
 import { EmailSender } from './email/sender.ts';
 import { makeEmailContext, purgeOldEmail } from './email/status.ts';
-import { type DB, MIGRATIONS_COUNT, openDb } from './db.ts';
+import { createWorkspace, type DB, MIGRATIONS_COUNT, openDb } from './db.ts';
+import { MANAGED_POLICY } from './managed/store.ts';
 import { finishKey, purgeMigrationLeftovers } from './migration.ts';
 import { UserError } from './normalize.ts';
 import { purgePlans } from './plans.ts';
@@ -77,6 +78,11 @@ export interface Options {
   clock?: () => number;
   notice?: Notice | null;
   log?: (line: string) => void;
+  /**
+   * Managed edition only: this process IS one workspace. Its keys come from the control plane (never typed in, never on disk), so it
+   * starts unlocked and cannot be locked, protected or re-keyed from inside. Self-hosted installs never set this.
+   */
+  managed?: { keys: Keys; id: number; name: string };
 }
 
 interface Services {
@@ -115,6 +121,8 @@ export class Runtime {
   #passkeyChallenges = new Map<string, number>();
   #busy = false;
   readonly outer: Hono;
+  readonly #managed: Options['managed'] | null;
+  #raw: DB | null = null;
 
   constructor(options: Options) {
     this.vault = options.vault;
@@ -124,6 +132,7 @@ export class Runtime {
     this.#notice = options.notice === undefined ? null : options.notice;
     this.#log = options.log ?? ((line) => console.log(line));
     this.#lastActive = this.clock();
+    this.#managed = options.managed ?? null;
     const mode = this.vault.mode;
     this.base = loadConfig(this.env, { locked: mode === 'encrypted' || mode === 'interrupted' });
     this.outer = this.#routes();
@@ -136,6 +145,12 @@ export class Runtime {
   // ---- Starting ----------------------------------------------------------------------------
 
   async start(): Promise<void> {
+    if (this.#managed) {
+      setFileKey(this.#managed.keys.files);
+      this.#run(this.#managed.keys);
+      if (this.#useTimers) this.#timers.push(setInterval(() => void this.watch(), 30_000));
+      return;
+    }
     const mode = this.vault.mode;
     if (mode === 'unprotected' || (mode === 'fresh' && this.env.SHOUTFETTI_ENCRYPTION === 'off')) {
       this.#run(null);
@@ -175,10 +190,17 @@ export class Runtime {
 
   #run(keys: Keys | null): void {
     const { dataDir } = this.vault;
-    const db = openDb(dataDir, MIGRATIONS_COUNT, keys?.database ?? null);
+    let db = openDb(dataDir, MIGRATIONS_COUNT, keys?.database ?? null);
     let box: SecretBox;
     let edgeKey: string | null = null;
-    if (keys) {
+    const managed = this.#managed;
+    if (managed) {
+      // This workspace's own file, under its own workspace id and the managed policy (texting off). Its credentials are sealed with
+      // the key the control plane derived for it, not one stored in the file.
+      this.#raw = db;
+      db = createWorkspace(db, managed.id, managed.name, MANAGED_POLICY);
+      box = new SecretBox(managed.keys.secrets);
+    } else if (keys) {
       // Keys that used to be files beside the data live inside it now. A new one (from "npm run setup") is taken in and its file wiped.
       const loose = join(dataDir, 'edge.key');
       if (existsSync(loose)) {
@@ -191,7 +213,7 @@ export class Runtime {
       finishKey(dataDir, db);
       box = SecretBox.fromDataDir(dataDir);
     }
-    const config = keys ? loadConfig(this.env, { edgeKey }) : this.base;
+    const config = keys && !managed ? loadConfig(this.env, { edgeKey }) : this.base;
     this.services = this.#services(db, config, box);
     this.state = keys ? 'unlocked' : 'unprotected';
     this.error = null;
@@ -199,7 +221,7 @@ export class Runtime {
     this.#lastActive = this.clock();
     if (this.#useTimers) this.#timers.push(...this.#schedule(this.services));
     this.services.housekeeping();
-    const code = newSetupCode(db);
+    const code = managed ? null : newSetupCode(db);
     if (code) this.#log(`\n  First-time setup code: ${code}\n`);
     this.#log(this.state === 'unlocked' ? 'Your data is encrypted and unlocked.' : 'WARNING: your data is NOT encrypted. Open Settings › Security to protect it.');
   }
@@ -242,7 +264,8 @@ export class Runtime {
           purgeOld(db, Date.now());
           purgeOldEmail(db, Date.now());
           purgeOldChat(db);
-          const made = backupIfDue(db, this.vault.dataDir, config.backupDir, this.vault.store());
+          // A managed workspace is backed up by the operator (data folder and salt, apart from the master key), not by itself.
+          const made = this.#managed ? null : backupIfDue(db, this.vault.dataDir, config.backupDir, this.vault.store());
           if (made) this.#log(`Backup saved: ${made}`);
           this.#rememberDue(db);
         } catch (error) {
@@ -283,6 +306,8 @@ export class Runtime {
       try {
         s.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
         s.db.close();
+        this.#raw?.close();
+        this.#raw = null;
       } catch { /* closed already */ }
     }
   }
@@ -309,7 +334,7 @@ export class Runtime {
   }
 
   async lock(): Promise<void> {
-    if (this.state !== 'unlocked') return;
+    if (this.state !== 'unlocked' || this.#managed) return;
     const db = this.services?.db;
     if (db) this.#rememberDue(db);
     const publisher = this.services?.publisher;
@@ -360,7 +385,24 @@ export class Runtime {
     };
   }
 
+  /** When the next scheduled post or send is due (ms), or null. The control plane uses it to wake an idle workspace. */
+  dueAt(): number | null {
+    const db = this.services?.db;
+    if (!db) return null;
+    const row = db.prepare(`SELECT min(scheduled_at) AS t FROM social_posts WHERE workspace_id = ${db.workspace} AND state IN ('queued','scheduled')`).get();
+    const run = db.prepare("SELECT min(next_at) AS t FROM runs WHERE state IN ('scheduled','sending','paused') AND next_at > 0").get();
+    const times = [row?.t, run?.t].filter((t) => typeof t === 'number' && t > 0) as number[];
+    return times.length ? Math.min(...times) : null;
+  }
+
   controls(): Controls {
+    if (this.#managed) {
+      const refuse = () => { throw new UserError(msg('The service looks after this for you.'), 403); };
+      return {
+        status: () => this.status(), protect: refuse, lock: async () => undefined, changePassphrase: refuse, newRecovery: refuse,
+        addKeyfile: refuse, removeKeyfile: refuse, setAutolock: refuse, addPasskey: refuse, removePasskey: refuse,
+      };
+    }
     return {
       status: () => this.status(),
       protect: (passphrase) => this.protect(passphrase),

@@ -198,6 +198,21 @@ Set as environment variables.
 | `SHOUTFETTI_PORT` | `8787` | Port to listen on. |
 | `SHOUTFETTI_EDGE_URL` | none | The address of your [Cloudflare Worker](CLOUDFLARE.md), when the public pages live there. Needs `edge.key` in the data folder. Setup saves it in `config.json`. |
 | `SHOUTFETTI_REDIRECT_BASE` | the address above | An `https://` address (with a path, if you like) that networks send people back to after they sign in, when they will not take your own address. The desktop app's relay page uses it ([Desktop app](DESKTOP.md#networks-that-need-https)). |
+| `SHOUTFETTI_PUBLIC_ORIGIN` | the address above | Managed edition only, set by the control plane for a workspace that has its own hostname: the `https://` address its public pages and links use. Self-hosted installs leave it alone ([control plane](MANAGED-CONTROLPLANE.md)). |
+| `SHOUTFETTI_CP_ORIGIN` | none (required) | Managed edition control plane: its public `https://` address. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
+| `SHOUTFETTI_CP_HOST` | `127.0.0.1` | Control plane: the address it listens on. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
+| `SHOUTFETTI_CP_PORT` | `8800` | Control plane: the port it listens on. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
+| `SHOUTFETTI_CP_SIGNUP` | `closed` | Control plane: `open` lets anyone sign up; `closed` lets only existing accounts sign in. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
+| `SHOUTFETTI_CP_DEFAULT_PLAN` | none | Control plane: a plan key every new workspace is comped onto until billing exists. Blank: new workspaces wait for the operator. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
+| `SHOUTFETTI_CP_OPERATORS` | none | Control plane: comma-separated email addresses allowed into the operator view. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
+| `SHOUTFETTI_CP_SMTP_HOST` | none | Control plane: the operator's mail server for sign-in links. Without it no link can be sent. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
+| `SHOUTFETTI_CP_SMTP_PORT` | `587` | Control plane: that mail server's port. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
+| `SHOUTFETTI_CP_SMTP_SECURITY` | `starttls` | Control plane: `tls`, `starttls` or `none`. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
+| `SHOUTFETTI_CP_SMTP_USER` | none | Control plane: the mail server's user name. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
+| `SHOUTFETTI_CP_SMTP_PASSWORD` | none | Control plane: the mail server's password (give it as a secret, not on a command line). See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
+| `SHOUTFETTI_CP_MAIL_FROM` | none | Control plane: the address sign-in links come from (required with a mail server). See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
+| `SHOUTFETTI_CP_IDLE_MINUTES` | `20` | Control plane: minutes without a request before a workspace's process is stopped. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
+| `SHOUTFETTI_CP_SCRATCH` | the managed root | Control plane: where workspaces keep short-lived decrypted copies; use a memory-backed mount in a container. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
 | `SHOUTFETTI_DESKTOP_TOKEN` | not set | Set only by the desktop app, which starts the server with a secret that only its own window has. Do not set it yourself ([Desktop app](DESKTOP.md#how-it-is-kept-safe)). |
 | `SHOUTFETTI_HOST` | `127.0.0.1` | Interface to listen on. The default is this computer only. |
 | `SHOUTFETTI_DATA` | `~/.shoutfetti` | Database and keys. |

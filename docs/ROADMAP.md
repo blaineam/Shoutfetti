@@ -109,6 +109,7 @@ Self-hosting stays free and open source. The managed edition is the same app run
 - [ ] [Credentials and developer apps](MANAGED-CREDENTIALS.md): decide which networks get a shared Shoutfetti app (owner applies, reviews take months)
 - [ ] [Texting policy](MANAGED-TEXTING-POLICY.md): carrier registration, abuse handling and the multi-level-marketing gate before any customer texts
 - [x] Per-tenant usage meter, hard quotas and plan table with a margin check (no prices set)
+- [x] [Control plane](MANAGED-CONTROLPLANE.md): sign-up, sign-in, one process per workspace, routing, lifecycle, operator view, cross-tenant tests (built; passkey sign-in and per-workspace hostnames still to do)
 - [ ] [Sign-up and billing](MANAGED-BILLING.md): open, paid from the start, customers bring their own keys; Stripe after the owner confirms prices
 - [ ] Terms, privacy and an operator-access policy for the managed edition
 

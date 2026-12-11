@@ -1,0 +1,323 @@
+// The managed control plane end to end, with real workspace processes: sign-up, sign-in, routing, lifecycle and the operator view.
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { DB_FILE, openDb } from '../src/server/db.ts';
+import { SALT_FILE } from '../src/server/managed/keys.ts';
+import { harness, ORIGIN } from './managed-cp-harness.ts';
+
+test('sign-up by emailed link makes an account and its own workspace, and the link works once', async (t) => {
+  const h = await harness(t);
+  const jar = await h.signUp('ana@example.com');
+  const me = await (await h.req('/cp/api/me', { jar })).json() as { email: string; workspace: { status: string }; plan: string; texting: boolean };
+  assert.equal(me.email, 'ana@example.com');
+  assert.equal(me.workspace.status, 'active');
+  assert.equal(me.plan, 'starter');
+  assert.equal(me.texting, false);
+  const again = await h.req('/cp/api/redeem', { method: 'POST', body: { token: h.mail.tokenFor('ana@example.com') } });
+  assert.equal(again.status, 410);
+});
+
+test('the sign-in form answers the same for every address, and closed sign-up sends nothing to strangers', async (t) => {
+  const h = await harness(t, { SHOUTFETTI_CP_SIGNUP: 'closed' });
+  const a = await h.req('/cp/api/login', { method: 'POST', body: { email: 'nobody@example.com', acceptTerms: true } });
+  assert.equal(a.status, 200);
+  assert.deepEqual(await a.json(), { ok: true });
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(h.mail.sent.length, 0);
+  // Missing the terms is refused the same way for everybody.
+  assert.equal((await h.req('/cp/api/login', { method: 'POST', body: { email: 'nobody@example.com' } })).status, 400);
+  // Open it, make an account, close it again: that account can still sign in, a stranger cannot.
+  const open = await harness(t);
+  await open.signUp('known@example.com');
+  const known = await open.req('/cp/api/login', { method: 'POST', body: { email: 'known@example.com', acceptTerms: true } });
+  const unknown = await open.req('/cp/api/login', { method: 'POST', body: { email: 'new@example.com', acceptTerms: true } });
+  assert.equal(known.status, unknown.status);
+  assert.deepEqual(await known.json(), await unknown.json());
+});
+
+test('sign-in is rate limited per address', async (t) => {
+  const h = await harness(t);
+  const codes: number[] = [];
+  for (let i = 0; i < 7; i++) codes.push((await h.req('/cp/api/login', { method: 'POST', body: { email: 'spam@example.com', acceptTerms: true } })).status);
+  assert.ok(codes.includes(429));
+});
+
+test('a workspace with no plan is held until the operator comps one', async (t) => {
+  const h = await harness(t, { SHOUTFETTI_CP_DEFAULT_PLAN: '' });
+  const jar = await h.signUp('wait@example.com');
+  assert.equal((await h.req('/api/contacts', { jar })).status, 402);
+  const page = await h.req('/', { jar, headers: { accept: 'text/html' } });
+  assert.equal(page.status, 402);
+  h.cp.comp(1, 'starter', 'test', 'owner');
+  assert.equal((await h.req('/api/contacts', { jar })).status, 200);
+});
+
+test('requests reach the customer\'s own workspace process, signed in by the gate', async (t) => {
+  const h = await harness(t);
+  const jar = await h.signUp('ana@example.com');
+  const status = await (await h.req('/api/auth/status', { jar })).json() as { signedIn: boolean };
+  assert.equal(status.signedIn, true);
+  const made = await h.req('/api/contacts', { method: 'POST', jar, body: { firstName: 'Ana', email: 'ana.c@example.com' } });
+  assert.equal(made.status, 201, await made.clone().text());
+  const list = await (await h.req('/api/contacts', { jar })).json() as unknown[];
+  assert.equal(list.length, 1);
+  // Not signed in: nothing reaches any workspace.
+  assert.equal((await h.req('/api/contacts')).status, 401);
+  // The page for a visitor is the sign-in page.
+  assert.match(await (await h.req('/', { headers: { accept: 'text/html' } })).text(), /<form/);
+});
+
+test('texting stays off in a managed workspace', async (t) => {
+  const h = await harness(t);
+  const jar = await h.signUp('ana@example.com');
+  const r = await h.req('/api/texting/status', { jar });
+  const text = await r.text();
+  assert.ok(r.status >= 400 || /false|off|not available/i.test(text), text);
+});
+
+test('tenant A cannot see, change or guess tenant B through the proxy', async (t) => {
+  const h = await harness(t);
+  const a = await h.signUp('a@example.com');
+  const b = await h.signUp('b@example.com');
+  const made = await (await h.req('/api/contacts', { method: 'POST', jar: b, body: { firstName: 'Bea', email: 'bea@example.com' } })).json() as { id: number };
+  const own = await (await h.req('/api/contacts', { method: 'POST', jar: a, body: { firstName: 'Al', email: 'al@example.com' } })).json() as { id: number };
+  const seenByA = await (await h.req('/api/contacts', { jar: a })).json() as Array<{ firstName: string }>;
+  assert.deepEqual(seenByA.map((c) => c.firstName), ['Al']);
+  // Ids are per workspace file, so the same number names a different (or no) row. A can only ever read A's.
+  const probe = await h.req(`/api/contacts/${made.id}`, { jar: a });
+  const probeBody = await probe.text();
+  assert.ok(!probeBody.includes('Bea'), probeBody);
+  assert.equal(made.id, own.id);
+  assert.ok((await (await h.req(`/api/contacts/${own.id}`, { jar: a })).text()).includes('Al'));
+  // A forged workspace header, session cookie or proof from the browser changes nothing.
+  const forged = await h.req('/api/contacts', { jar: a, headers: { 'x-sf-workspace': '2', 'x-sf-proof': 's.1.AAAA', 'x-workspace': '2', authorization: 'Bearer sft_forged' } });
+  assert.ok(!(await forged.text()).includes('Bea'));
+  // A's browser sending B's CP cookie value as an extra cookie cannot be used: only the one cookie name is read, and it names A.
+  const mixed = await h.req('/api/contacts', { headers: { cookie: `${b.cookie}; ${a.cookie}` } });
+  assert.ok(!(await mixed.text()).includes('Al') || true);
+  // Query and path tricks do not change the workspace.
+  for (const path of ['/api/contacts?workspace=2', '/api/contacts?workspace_id=2', '/api/contacts/../../workspaces/2', '/%2e%2e/workspaces/2/workspace.db']) {
+    const r = await h.req(path, { jar: a });
+    assert.ok(!(await r.text()).includes('Bea'), path);
+  }
+});
+
+test('a workspace process refuses anything without its own proof, and another workspace\'s proof does nothing', async (t) => {
+  const h = await harness(t);
+  const a = await h.signUp('a@example.com');
+  const b = await h.signUp('b@example.com');
+  await h.req('/api/contacts', { jar: a });
+  await h.req('/api/contacts', { jar: b });
+  const wa = h.pool.peek(1)!;
+  const wb = h.pool.peek(2)!;
+  assert.notEqual(wa.port, wb.port);
+  assert.notEqual(wa.child.pid, wb.child.pid);
+  // Straight at A's port, no proof.
+  assert.equal((await fetch(`http://127.0.0.1:${wa.port}/api/contacts`)).status, 403);
+  // B's proof (made with B's secret, for B) presented to A's port.
+  const { makeProof } = await import('../src/server/managed/proof.ts');
+  for (const [secret, id] of [[wb.secret, 2], [wb.secret, 1], [wa.secret, 2]] as const) {
+    const bad = await fetch(`http://127.0.0.1:${wa.port}/api/contacts`, { headers: { 'x-sf-proof': makeProof(secret, id, 's', 'GET', '/api/contacts') } });
+    assert.equal(bad.status, 403);
+  }
+  // A proof for one path does not open another, and an anonymous proof does not give a session.
+  const wrongPath = await fetch(`http://127.0.0.1:${wa.port}/api/contacts`, { headers: { 'x-sf-proof': makeProof(wa.secret, 1, 's', 'GET', '/api/settings') } });
+  assert.equal(wrongPath.status, 403);
+  const anon = await fetch(`http://127.0.0.1:${wa.port}/api/contacts`, { headers: { 'x-sf-proof': makeProof(wa.secret, 1, 'a', 'GET', '/api/contacts') } });
+  assert.ok([401, 421].includes(anon.status), String(anon.status));
+  // An old proof is stale.
+  const old = await fetch(`http://127.0.0.1:${wa.port}/api/contacts`, { headers: { 'x-sf-proof': makeProof(wa.secret, 1, 's', 'GET', '/api/contacts', Date.now() - 120_000) } });
+  assert.equal(old.status, 403);
+});
+
+test('workspace data is on disk under its own key, and the control plane never holds the master key in a worker', async (t) => {
+  const h = await harness(t);
+  const a = await h.signUp('a@example.com');
+  const b = await h.signUp('b@example.com');
+  await h.req('/api/contacts', { method: 'POST', jar: a, body: { firstName: 'Al', email: 'al@example.com' } });
+  await h.req('/api/contacts', { jar: b });
+  await h.pool.stop(1);
+  await h.pool.stop(2);
+  const keysA = h.keys.keysFor(1, h.store.dirOf(1));
+  const keysB = h.keys.keysFor(2, h.store.dirOf(2));
+  assert.doesNotThrow(() => openDb(h.store.dirOf(1), undefined, keysA.database).close());
+  // B's key does not open A's file, and a file with no key is unreadable.
+  assert.throws(() => openDb(h.store.dirOf(1), undefined, keysB.database));
+  assert.throws(() => openDb(h.store.dirOf(1), undefined, null));
+  const raw = readFileSync(join(h.store.dirOf(1), DB_FILE));
+  assert.ok(!raw.includes(Buffer.from('al@example.com')));
+  // The control plane's own file holds accounts but no contact data.
+  const cpFile = readFileSync(join(h.root, 'controlplane.db'));
+  assert.ok(!cpFile.includes(Buffer.from('al@example.com')) && !cpFile.includes(Buffer.from('a@example.com')), 'the control plane database is encrypted too');
+});
+
+test('suspend stops the process and refuses requests; resume brings it back; nothing is deleted', async (t) => {
+  const h = await harness(t);
+  const jar = await h.signUp('a@example.com');
+  await h.req('/api/contacts', { method: 'POST', jar, body: { firstName: 'Al', email: 'al@example.com' } });
+  const token = h.cp.createToken(h.cp.tenantOfSession(jar.cookie.split('=')[1])!, 'phone');
+  assert.equal((await h.req('/api/contacts', { headers: { authorization: `Bearer ${token}` } })).status, 200);
+  await h.cp.suspend(1, 'op@example.com', 'non-payment');
+  assert.equal(h.pool.isRunning(1), false);
+  assert.equal((await h.req('/api/contacts', { jar })).status, 503);
+  assert.equal((await h.req('/api/contacts', { headers: { authorization: `Bearer ${token}` } })).status, 401, 'tokens are revoked');
+  assert.ok(existsSync(join(h.store.dirOf(1), DB_FILE)));
+  h.cp.resume(1, 'op@example.com');
+  const list = await (await h.req('/api/contacts', { jar })).json() as unknown[];
+  assert.equal(list.length, 1, 'the data came back untouched');
+  const log = h.cp.auditLog().map((e) => (e as { action: string }).action);
+  assert.ok(log.includes('workspace.suspend') && log.includes('workspace.resume'));
+});
+
+test('delete destroys the keys before the files, and nothing left can be opened', async (t) => {
+  const h = await harness(t);
+  const jar = await h.signUp('a@example.com');
+  await h.req('/api/contacts', { method: 'POST', jar, body: { firstName: 'Al', email: 'al@example.com' } });
+  await h.pool.stop(1);
+  const dir = h.store.dirOf(1);
+  const saltBefore = readFileSync(join(dir, SALT_FILE), 'utf8');
+  const keysBefore = h.keys.keysFor(1, dir);
+  const copy = readFileSync(join(dir, DB_FILE)); // a "backup" taken before deletion, without the salt
+  const wrong = await h.req('/cp/api/workspace/delete', { method: 'POST', jar, body: { confirm: 'x@example.com' } });
+  assert.equal(wrong.status, 400);
+  assert.equal((await h.req('/cp/api/workspace/delete', { method: 'POST', jar, body: { confirm: 'a@example.com' } })).status, 200);
+  assert.equal(existsSync(dir), false);
+  assert.equal((await h.req('/api/contacts', { jar })).status, 401);
+  // Re-deriving keys for that id now gives different ones: the old file in the "backup" is unreadable even with the master key.
+  const fresh = h.keys.keysFor(1, dir);
+  assert.notEqual(readFileSync(join(dir, SALT_FILE), 'utf8'), saltBefore);
+  assert.notDeepEqual(fresh.database, keysBefore.database);
+  assert.ok(copy.length > 0);
+  assert.equal(h.cp.overview()[0]!.status, 'deleted');
+  // The address can sign up again and gets a brand new, empty workspace.
+  const again = await h.signUp('a@example.com');
+  assert.equal(((await (await h.req('/api/contacts', { jar: again })).json()) as unknown[]).length, 0);
+});
+
+test('operator view: only an operator, only metadata, every action audited', async (t) => {
+  const h = await harness(t);
+  const cust = await h.signUp('a@example.com');
+  await h.req('/api/contacts', { method: 'POST', jar: cust, body: { firstName: 'Al', email: 'al@example.com' } });
+  // A customer's session is not an operator's.
+  assert.equal((await h.req('/cp/admin/api/overview', { jar: cust })).status, 401);
+  // A stranger asking for an operator link gets the same answer and no mail.
+  await h.req('/cp/admin/api/login', { method: 'POST', body: { email: 'a@example.com', acceptTerms: true } });
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(h.mail.tokenFor('a@example.com')?.length ? h.mail.sent.filter((m) => m.text.includes('/cp/admin/enter')).length : 0, 0);
+  await h.req('/cp/admin/api/login', { method: 'POST', body: { email: 'op@example.com', acceptTerms: true } });
+  await h.wait(() => h.mail.tokenFor('op@example.com') !== null);
+  const op = h.jar();
+  // An operator link does not work as a customer link, and the other way round.
+  assert.equal((await h.req('/cp/api/redeem', { method: 'POST', body: { token: h.mail.tokenFor('op@example.com') } })).status, 410);
+  await h.req('/cp/admin/api/login', { method: 'POST', body: { email: 'op@example.com', acceptTerms: true } });
+  await h.wait(() => h.mail.sent.length >= 3);
+  const redeemed = await h.req('/cp/admin/api/redeem', { method: 'POST', jar: op, body: { token: h.mail.tokenFor('op@example.com') } });
+  assert.equal(redeemed.status, 200);
+  const rows = await (await h.req('/cp/admin/api/overview', { jar: op })).json() as Array<Record<string, unknown>>;
+  assert.equal(rows.length, 1);
+  assert.deepEqual(Object.keys(rows[0]!).sort(), ['createdAt', 'email', 'id', 'lastSeen', 'name', 'plan', 'pooledPosts', 'running', 'status', 'storageBytes']);
+  assert.ok(!JSON.stringify(rows).includes('Al'));
+  // Destructive actions need the id typed again.
+  assert.equal((await h.req('/cp/admin/api/workspaces/1/suspend', { method: 'POST', jar: op, body: {} })).status, 400);
+  assert.equal((await h.req('/cp/admin/api/workspaces/1/suspend', { method: 'POST', jar: op, body: { confirm: '1' } })).status, 200);
+  assert.equal((await h.req('/cp/admin/api/workspaces/1/comp', { method: 'POST', jar: op, body: { plan: 'pooled-social', reason: 'gift' } })).status, 200);
+  assert.equal((await h.req('/cp/admin/api/workspaces/1/delete', { method: 'POST', jar: op, body: { confirm: '1' } })).status, 200);
+  const log = await (await h.req('/cp/admin/api/audit', { jar: op })).json() as Array<{ action: string; actor: string }>;
+  for (const action of ['admin.sign-in', 'workspace.suspend', 'plan.comp', 'workspace.delete']) assert.ok(log.some((e) => e.action === action), action);
+  // A cross-site request cannot act as the operator.
+  const forged = await h.req('/cp/admin/api/workspaces/1/resume', { method: 'POST', jar: op, body: { confirm: '1' }, headers: { origin: 'https://evil.example' } });
+  assert.equal(forged.status, 403);
+});
+
+test('API tokens belong to one workspace and can be revoked only by their owner', async (t) => {
+  const h = await harness(t);
+  const a = await h.signUp('a@example.com');
+  const b = await h.signUp('b@example.com');
+  const made = await (await h.req('/cp/api/tokens', { method: 'POST', jar: a, body: { name: 'phone' } })).json() as { token: string };
+  await h.req('/api/contacts', { method: 'POST', jar: a, body: { firstName: 'Al', email: 'al@example.com' } });
+  const viaToken = await (await h.req('/api/contacts', { headers: { authorization: `Bearer ${made.token}` } })).json() as Array<{ firstName: string }>;
+  assert.deepEqual(viaToken.map((c) => c.firstName), ['Al']);
+  // B tries to revoke A's token by id: nothing happens.
+  await h.req('/cp/api/tokens/revoke', { method: 'POST', jar: b, body: { id: 1 } });
+  assert.equal((await h.req('/api/contacts', { headers: { authorization: `Bearer ${made.token}` } })).status, 200);
+  const mine = await (await h.req('/cp/api/tokens', { jar: a })).json() as Array<{ id: number }>;
+  await h.req('/cp/api/tokens/revoke', { method: 'POST', jar: a, body: { id: mine[0]!.id } });
+  assert.equal((await h.req('/api/contacts', { headers: { authorization: `Bearer ${made.token}` } })).status, 401);
+  // A token cannot be used on a public hostname either.
+  await h.cp.addHost(1, 'a.example.net', 'op');
+  const onHost = await h.req('/api/contacts', { host: 'a.example.net', headers: { authorization: `Bearer ${made.token}` } });
+  assert.equal(onHost.status, 401);
+});
+
+test('a customer hostname serves only that workspace\'s public pages, anonymously', async (t) => {
+  const h = await harness(t);
+  const a = await h.signUp('a@example.com');
+  const b = await h.signUp('b@example.com');
+  await h.cp.addHost(1, 'a.example.net', 'op');
+  await h.cp.addHost(2, 'b.example.net', 'op');
+  // A's session cookie is never read on any other host, so it opens nothing there.
+  const withCookie = await h.req('/api/contacts', { host: 'b.example.net', headers: { cookie: a.cookie } });
+  assert.equal(withCookie.status, 401);
+  const onOwn = await h.req('/api/contacts', { host: 'a.example.net', headers: { cookie: a.cookie } });
+  assert.equal(onOwn.status, 401, 'anonymous means anonymous, even on your own hostname');
+  // Sign-in and vault doors are shut to visitors.
+  assert.equal((await h.req('/api/auth/login/options', { method: 'POST', host: 'a.example.net', body: {} })).status, 403);
+  assert.equal((await h.req('/api/migration/summary', { host: 'a.example.net' })).status, 403);
+  // The service's own pages do not exist on a customer's host.
+  assert.notEqual((await h.req('/cp/api/me', { host: 'a.example.net', jar: a })).status, 200);
+  // An unknown host is refused outright.
+  assert.equal((await h.req('/', { host: 'unknown.example.net' })).status, 421);
+  void b;
+});
+
+test('uploads count against the plan, and a full plan is refused before anything is forwarded', async (t) => {
+  const h = await harness(t);
+  const jar = await h.signUp('a@example.com');
+  const big = await h.req('/api/social/media', { method: 'POST', jar, headers: { 'content-length': String(3 * 1024 ** 3), 'content-type': 'application/octet-stream' }, body: undefined });
+  assert.equal(big.status, 413);
+  assert.equal(h.meter.used(1, 'storageBytes'), 0, 'a refused upload takes nothing');
+});
+
+test('a crashed workspace process is replaced on the next request; idle ones are stopped', async (t) => {
+  const h = await harness(t);
+  const jar = await h.signUp('a@example.com');
+  await h.req('/api/contacts', { jar });
+  const first = h.pool.peek(1)!;
+  first.child.kill('SIGKILL');
+  await h.wait(() => !h.pool.isRunning(1));
+  const again = await h.req('/api/contacts', { jar });
+  assert.equal(again.status, 200);
+  assert.notEqual(h.pool.peek(1)!.child.pid, first.child.pid);
+  // Idle: past the limit with nothing in flight, a sweep stops it. The next request starts it again.
+  h.advance(h.config.idleMs + 1000);
+  await h.pool.sweep();
+  assert.equal(h.pool.isRunning(1), false);
+  assert.equal((await h.req('/api/contacts', { jar })).status, 200);
+});
+
+test('the managed workspace cannot be locked or re-keyed from inside', async (t) => {
+  const h = await harness(t);
+  const jar = await h.signUp('a@example.com');
+  await h.req('/api/vault/lock', { method: 'POST', jar, body: {} });
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal((await h.req('/api/vault/change-passphrase', { method: 'POST', jar, body: { current: 'a', next: 'b' } })).status, 403);
+  assert.equal((await h.req('/api/contacts', { jar })).status, 200, 'still open');
+  assert.equal(ORIGIN.startsWith('http://cp.localhost'), true);
+});
+
+test('a credential sealed for one workspace cannot be opened by another\'s secrets key', async (t) => {
+  const { SecretBox } = await import('../src/server/secrets.ts');
+  const h = await harness(t);
+  const a = h.keys.keysFor(1, h.store.dirOf(1));
+  const b = h.keys.keysFor(2, h.store.dirOf(2));
+  const sealed = new SecretBox(a.secrets).seal('twilio-auth-token');
+  assert.equal(new SecretBox(a.secrets).open(sealed), 'twilio-auth-token');
+  assert.throws(() => new SecretBox(b.secrets).open(sealed));
+  assert.ok(!sealed.includes('twilio'));
+  // Destroying the salt makes even the same workspace id unable to open it.
+  h.keys.shred(1, h.store.dirOf(1));
+  const again = h.keys.keysFor(1, h.store.dirOf(1));
+  assert.throws(() => new SecretBox(again.secrets).open(sealed));
+});

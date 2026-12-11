@@ -4,7 +4,7 @@ Status: **foundation built, not a product yet.** Self-hosting stays free and ope
 runs. The managed edition is a way for someone who does not want to run a server to use Shoutfetti on ours. It is **paid from the start, with open sign-up**, and customers **bring their own** texting, email and social-network credentials: we never front a variable cost. It is a different thing
 from [Hosted mode](HOSTED.md), which runs your own copy in your own Cloudflare account.
 
-Related: [credentials and developer apps](MANAGED-CREDENTIALS.md), [texting policy](MANAGED-TEXTING-POLICY.md), [billing design](MANAGED-BILLING.md).
+Related: [the control plane](MANAGED-CONTROLPLANE.md), [credentials and developer apps](MANAGED-CREDENTIALS.md), [texting policy](MANAGED-TEXTING-POLICY.md), [billing design](MANAGED-BILLING.md).
 
 ## What exists today
 
@@ -19,7 +19,8 @@ Related: [credentials and developer apps](MANAGED-CREDENTIALS.md), [texting poli
 | Texting off for managed workspaces | **Built** (a policy on the database handle), see the [texting policy](MANAGED-TEXTING-POLICY.md). |
 | Per-workspace credentials | **Already true** once each workspace has its own database; see [credentials](MANAGED-CREDENTIALS.md). |
 | Per-tenant usage meter, hard quotas and a plan table | **Built** (`src/server/managed/usage.ts`, `test/managed-usage.test.ts`): a control-plane meter, atomic hard quotas, and a margin check. Not yet wired to a pooled provider, because none exists. No prices are set. |
-| Sign-up, sign-in to a workspace, routing a request to its workspace, billing | **Not built.** Design only. |
+| Control plane: sign-up by emailed link, customer sign-in, routing each request to one workspace process, lifecycle (suspend, delete with crypto-shred, comp), operator view, cross-tenant tests | **Built, tested locally, not run in production.** See [the control plane](MANAGED-CONTROLPLANE.md). |
+| Billing | **Not built.** Design only; a plan field and a manual comp exist. |
 
 ## The decision: a database for each workspace
 
@@ -99,22 +100,18 @@ Does **not** protect:
 Operator access must be an explicit written policy (who can open a workspace, why, logged), not a convenience. That policy is a
 decision for the owner (see the report that came with this change).
 
-## Request routing (not built)
+## Request routing
 
-A request must find its workspace before any code touches data. The plan:
-
-1. Each workspace has its own origin: `https://<name>.<managed domain>`. Passkeys are bound to the origin, so this also keeps
-   passkeys from being usable across workspaces. A shared origin with a path prefix is rejected for that reason.
-2. A small front process (the control plane) maps the origin to a workspace id, opens that workspace's process through
-   `WorkspaceStore`, and proxies to it. The control plane holds the registry (workspace id, name, plan, flags) in its own database,
-   **never** in a workspace's file, so a customer cannot change their own plan or flags.
-3. The workspace process is today's app, started with that workspace's folder as `SHOUTFETTI_DATA` and its keys from the key service
-   instead of a typed passphrase. The vault would take its data key from the key service (a small change to `Vault`/`Runtime`).
-4. Inbound webhooks and OAuth callbacks (see credentials) carry the workspace in a signed `state` or a per-workspace path.
+Built: see [the control plane](MANAGED-CONTROLPLANE.md). One process per workspace (this document's reason: the media file key is process-wide),
+started by the control plane with that workspace's keys on its standard input, reached only over loopback with a per-process proof.
+The control plane's registry (accounts, plan, status) is in its own database, never in a workspace's file, so a customer cannot change
+their own plan or flags. Two changes to the first plan: customers reach the app on the **service's own address** (a session or token
+chooses the workspace, so the passkey origin is not what separates tenants), and a customer's **own hostname** serves only their public
+pages, anonymously. Still to do: inbound webhooks and OAuth callbacks carrying the workspace in a signed `state`.
 
 ## Operating it
 
 - Back up each workspace folder and its salt separately from the master key. Test restores.
 - Rotate the master key by re-deriving: new key, re-seal each workspace's database key (`PRAGMA rekey`), in a maintenance job. Not built.
-- Limits per workspace: the meter and quotas are built (`usage.ts`) and live in the control plane's own file. Wiring them to storage uploads and to any pooled provider is not done; the API rate limit is not built.
-- Abuse handling (suspend a workspace without reading it: stop its process and revoke its tokens) belongs in the control plane. Not built.
+- Limits per workspace: the meter and quotas are built (`usage.ts`) and live in the control plane's own file. Storage uploads are counted against the plan at the proxy and storage is re-measured from disk, and each workspace has a request rate limit; wiring to a pooled provider is not done because none exists.
+- Abuse handling: **built**. Suspend stops the workspace's process and revokes its tokens without reading anything ([lifecycle](MANAGED-CONTROLPLANE.md#lifecycle)).

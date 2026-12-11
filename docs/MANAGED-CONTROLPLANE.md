@@ -1,0 +1,128 @@
+# The managed control plane
+
+Status (2026-12-11): **built and tested locally; not yet run in production.** It is the front door of the managed edition: sign-up,
+sign-in, routing each request to exactly one customer's workspace, and the operator's view. Self-hosted installs never run any of it:
+nothing here starts unless `SHOUTFETTI_MODE=managed`.
+
+Related: [managed edition](MANAGED.md) (what the keys protect), [credentials](MANAGED-CREDENTIALS.md), [texting policy](MANAGED-TEXTING-POLICY.md),
+[billing design](MANAGED-BILLING.md), [moving to the cloud](CLOUD-MIGRATION.md).
+
+## The shape
+
+```
+browser / phone app ──https──> control plane (one process, holds the master key)
+                                   │  its own small encrypted database: accounts, workspace id, plan, status, audit
+                                   │  resolves the tenant (session, token or hostname), then forwards over loopback with a proof
+                                   ├──> workspace 1 process (keys on stdin, own port, own scratch folder, own database file)
+                                   ├──> workspace 2 process
+                                   └──> ...
+```
+
+- **One process per workspace.** The media file key (`vault/storage.ts` `setFileKey`) is process-wide, so tenants cannot share a
+  process. Each workspace process also has its own memory, its own scratch folder and its own database file, and it is stopped when idle.
+- **The master key stays in the control plane.** A workspace process receives only the three keys derived for it (database, files,
+  secrets) on its standard input: not in its environment, not on a command line (a test checks `ps` for the master key). A compromised
+  workspace process cannot derive another workspace's keys.
+- **The control plane holds no content.** Its database (`controlplane.db`, encrypted under a key derived from the master key) has
+  accounts, workspace ids and names, plan comps, API-token hashes, hostnames and an audit log. It never opens a workspace's database.
+
+## How a request finds its workspace
+
+The tenant is resolved **before any handler runs**, and a handler can only get a workspace from that resolution, never from the path,
+query, body or a header.
+
+| Request arrives on | Who it is | What reaches the workspace |
+| --- | --- | --- |
+| The service's own address, with the sign-in cookie | The customer, from the session | The customer's own workspace, signed in by the workspace's gate |
+| The service's own address, with `Authorization: Bearer sfc_...` | The customer, from the token (for phone and desktop apps) | The same |
+| A customer's own hostname (set by the operator) | A visitor, never a customer: **no session cookie is read there** | The workspace's public pages only, anonymously. Sign-in, vault, security and migration doors are shut to visitors |
+| Any other hostname | Nobody | Refused (421) |
+
+A workspace process listens on `127.0.0.1` only and answers nothing without a proof: an HMAC, made with a secret only that process and
+the control plane know, over the workspace id, the mode (signed-in or anonymous), the method and the path, valid for a minute. A
+proof for workspace B is useless on A's port; so is one for another path or an expired one. The control plane also checks that the
+answer names the workspace it asked, and replaces the process on any mismatch.
+
+Every control-plane route is declared in `router.ts` with a kind (`public`, `customer`, `admin`, `proxy`), and `test/managed-routes.test.ts`
+fails if a route is added around it, if the public list changes without review, if customer or proxy code reads a workspace from the
+request, if an operator route can open a workspace, or if any signed-in route answers a request that is not signed in.
+
+## Sign-up and sign-in
+
+- **Email link, one form.** The form asks for an email address and the terms; it answers the same whether or not the address has an
+  account, and sends the mail after answering, so neither the reply nor its timing shows who is a customer. A link is a random
+  token, stored hashed, valid 15 minutes, used once (atomically), and it travels in the URL fragment so it is not sent to any server
+  or logged until the customer presses the button.
+- **Passkeys are not built for the control plane yet.** The workspace's own passkey screens are not used in the managed edition (the
+  gate signs the customer in). Sign-in strength is therefore the strength of the customer's email account. Adding a passkey to the
+  control plane's sessions is the next hardening step (decision below).
+- Sign-up is `SHOUTFETTI_CP_SIGNUP=open`; the default is `closed` (existing accounts only), so nothing is open by accident.
+- Rate limits: 10 sign-in requests per address of origin per 15 minutes, 5 per email address per hour (in memory; a restart resets them).
+- Mail goes through the **operator's** SMTP settings (see [running it](#running-it)). With none set, no link can be sent (it logs that, never the link).
+
+## Lifecycle
+
+| Action | Who | What happens |
+| --- | --- | --- |
+| Create | Sign-up | A workspace row. Its folder, keys and database are made when its process first starts |
+| Suspend | Operator (non-payment, abuse) | Status `suspended`, API tokens revoked, process stopped. Nothing is read or deleted. Requests get 503 |
+| Resume | Operator | Back to `active` |
+| Export | Customer | The app's own "Move to another instance" (a bundle sealed by a passphrase the customer chooses), reached through the proxy |
+| Delete | Customer (types their email) or operator (types the id) | Process stopped, **salt destroyed first**, then the folder removed, tokens and hostnames dropped; the account's address is scrubbed. The same address can sign up again for a new empty workspace |
+| Comp | Operator | A plan with no payment behind it, with a recorded reason. New workspaces get `SHOUTFETTI_CP_DEFAULT_PLAN` until billing exists; with none set they wait for a comp |
+| Idle stop | Automatic | After `SHOUTFETTI_CP_IDLE_MINUTES` (default 20) with nothing in flight. The workspace reports its next scheduled work first, and the control plane wakes it when that is due (only a timestamp is kept) |
+| Health | Automatic | Checked every 15 s; two misses and the process is replaced on the next request |
+
+**Quotas on real requests:** a workspace with no plan is held (402) and cannot use the app. Uploads to `/api/media` and
+`/api/social/media` are counted against the plan's storage before they are forwarded and refused (413) past the limit; storage is also
+re-measured from the disk every minute so deletions give space back. Each workspace is rate limited (900 requests a minute).
+The pooled-social quotas exist in the meter and are not exercised because nothing is pooled.
+
+## The operator view
+
+`/cp/admin`, reachable only for the email addresses in `SHOUTFETTI_CP_OPERATORS`, by the same kind of emailed link, with its own
+cookie and an 8-hour session. It lists workspaces (id, email, status, plan, storage, running), suspends, resumes, deletes (typing the id
+again), comps, and shows the audit log. It has **no route that opens a workspace**, no content, and every action is written to the audit
+log with who did it. Operators can read customer content only by the ordinary means any operator of a server has (the process
+memory and keys are on the same machine): see [what the managed edition does not protect](MANAGED.md#what-the-managed-edition-protects-and-what-it-does-not).
+Put the admin path behind a second factor at the edge (for example Cloudflare Access on `/cp/admin*`) before opening sign-up.
+
+## Bring-your-own credentials
+
+A customer enters their Twilio or Telnyx keys, mail server, SmartPost token and network apps in the app's own settings, exactly as a
+self-hosting owner does. In a managed workspace they are sealed with **that workspace's secrets key** (derived from the master key and
+the workspace's salt, `SecretBox` over `keys.secrets`), not with a key stored in the file. See
+[what server-held-key storage protects](MANAGED-CREDENTIALS.md#what-server-held-key-storage-protects-and-what-it-does-not).
+
+## Running it
+
+One container, configured by environment (no NAS-only assumptions):
+
+| Variable | Meaning |
+| --- | --- |
+| `SHOUTFETTI_MODE=managed` | Starts the control plane instead of the single-owner server |
+| `SHOUTFETTI_CP_ORIGIN` | The public https address (cookies and the apps inside use it) |
+| `SHOUTFETTI_MANAGED_ROOT` | The data folder: control-plane database, `workspaces/<id>/`, scratch |
+| `SHOUTFETTI_MANAGED_MASTER_KEY` | 32 random bytes, base64. **Supplied from outside the data folder** (a 0600 file read by the compose project, or a secrets manager), never printed, never in the repository |
+| `SHOUTFETTI_CP_SIGNUP` | `open` or `closed` (default) |
+| `SHOUTFETTI_CP_DEFAULT_PLAN` | A plan key every new workspace is comped onto until billing exists (blank: they wait) |
+| `SHOUTFETTI_CP_OPERATORS` | Comma-separated operator email addresses |
+| `SHOUTFETTI_CP_SMTP_HOST`, `SHOUTFETTI_CP_SMTP_PORT`, `SHOUTFETTI_CP_SMTP_SECURITY`, `SHOUTFETTI_CP_SMTP_USER`, `SHOUTFETTI_CP_SMTP_PASSWORD`, `SHOUTFETTI_CP_MAIL_FROM` | The operator's sender |
+| `SHOUTFETTI_CP_SCRATCH` | Base for decrypted scratch copies; use a tmpfs mount in a container |
+| `SHOUTFETTI_CP_IDLE_MINUTES`, `SHOUTFETTI_CP_HOST`, `SHOUTFETTI_CP_PORT` | Idle limit; bind address (default loopback); port (default 8800) |
+
+`npm run controlplane` starts it. Behind Cloudflare, only the tunnel reaches it, and rate limits key on `cf-connecting-ip` as in the
+self-hosted server. Back up `workspaces/` and `controlplane.db` **separately from the master key and from each workspace's `workspace.salt`**,
+and test a restore.
+
+## What is not built (stated plainly)
+
+- **Passkeys for control-plane sign-in**; today it is the emailed link.
+- **Per-workspace hostnames in the UI**: the operator adds one by API (`POST /cp/admin/api/workspaces/:id/host`) and creates the DNS/tunnel route by hand. Until a workspace has a hostname, its public pages (sign-up forms, unsubscribe links, short links) have no address, so email links that need them do not work. With one tunnel hostname, the signed-in app works and the public pages do not.
+- **A customer-facing account screen inside the app's own UI** (`/cp/account` is a separate page; the app has no link to it).
+- **The app's own Security and Vault settings** still show in the interface; in a managed workspace they refuse with "The service looks after this for you."
+- **API tokens are all-powerful** (`sfc_`): they act as the signed-in customer. Scoped tokens are not built.
+- **Billing**: a plan field and a manual comp, nothing else. No payment code.
+- **Master-key rotation, KMS-backed keys, cross-host failover** ([managed edition](MANAGED.md#operating-it)).
+- **Meter wiring beyond storage**: pooled posts and pooled media are metered by the meter but nothing pooled exists to meter.
+- **Texting stays off** for every managed workspace ([policy](MANAGED-TEXTING-POLICY.md)).

@@ -1,0 +1,85 @@
+// A real control plane for tests: a temp root, a random master key, a captured mailbox, and REAL workspace processes.
+import { randomBytes } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { TestContext } from 'node:test';
+import { LocalKeyService } from '../src/server/managed/keys.ts';
+import { createControlPlane } from '../src/server/managed/controlplane/app.ts';
+import { loadCpConfig } from '../src/server/managed/controlplane/config.ts';
+import { openCpDb } from '../src/server/managed/controlplane/db.ts';
+import type { Mailer } from '../src/server/managed/controlplane/mail.ts';
+import { WorkerPool } from '../src/server/managed/controlplane/pool.ts';
+import { ControlPlane } from '../src/server/managed/controlplane/service.ts';
+import { WorkspaceStore } from '../src/server/managed/store.ts';
+import { UsageMeter } from '../src/server/managed/usage.ts';
+
+export const ORIGIN = 'http://cp.localhost:8800';
+export const HOST = 'cp.localhost:8800';
+
+export class Mailbox implements Mailer {
+  sent: Array<{ to: string; subject: string; text: string }> = [];
+  async send(m: { to: string; subject: string; text: string }) { this.sent.push(m); }
+  /** The token from the last link sent to an address. */
+  tokenFor(to: string): string | null {
+    const mail = [...this.sent].reverse().find((m) => m.to === to);
+    return mail ? /#([\w-]+)/.exec(mail.text)?.[1] ?? null : null;
+  }
+}
+
+export async function harness(t: TestContext, extra: Record<string, string> = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'sf-cp-'));
+  const master = randomBytes(32);
+  const env = {
+    SHOUTFETTI_MODE: 'managed', SHOUTFETTI_CP_ORIGIN: ORIGIN, SHOUTFETTI_MANAGED_ROOT: root, SHOUTFETTI_MANAGED_MASTER_KEY: master.toString('base64'),
+    SHOUTFETTI_CP_SIGNUP: 'open', SHOUTFETTI_CP_DEFAULT_PLAN: 'starter', SHOUTFETTI_CP_OPERATORS: 'op@example.com', ...extra,
+  };
+  const config = loadCpConfig(env);
+  const keys = new LocalKeyService(master);
+  const store = new WorkspaceStore(config.root, keys);
+  const db = openCpDb(config.root, config.master);
+  const meter = new UsageMeter(db);
+  let clock = Date.now();
+  const mail = new Mailbox();
+  const pool: WorkerPool = new WorkerPool(config, keys, {
+    publicOrigin: (id) => cp.publicOriginOf(id),
+    due: (id, dueAt) => void db.prepare('UPDATE cp_workspaces SET next_due = ? WHERE id = ?').run(dueAt, id),
+  }, { clock: () => clock });
+  const cp: ControlPlane = new ControlPlane({ db, meter, config, store, pool, mailer: mail });
+  const web = createControlPlane(cp);
+  t.after(async () => {
+    await pool.stopAll();
+    store.closeAll();
+    db.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  const jar = (): Jar => ({ cookie: '' });
+  /** A browser: remembers the cookie it was given. */
+  type Jar = { cookie: string };
+  async function req(path: string, o: { method?: string; jar?: Jar; host?: string; body?: unknown; headers?: Record<string, string> } = {}) {
+    const method = o.method ?? 'GET';
+    const headers: Record<string, string> = { host: o.host ?? HOST, accept: 'application/json', ...(o.headers ?? {}) };
+    if (method !== 'GET' && !headers.origin) headers.origin = ORIGIN;
+    if (o.body !== undefined) headers['content-type'] = 'application/json';
+    if (o.jar?.cookie) headers.cookie = o.jar.cookie;
+    const res = await web.fetch(new Request(`http://${o.host ?? HOST}${path}`, { method, headers, body: o.body === undefined ? undefined : JSON.stringify(o.body) }));
+    const set = res.headers.get('set-cookie');
+    if (set && o.jar) o.jar.cookie = set.split(';')[0]!;
+    return res;
+  }
+  async function wait(predicate: () => boolean, ms = 3000) {
+    for (let waited = 0; !predicate() && waited < ms; waited += 20) await new Promise((r) => setTimeout(r, 20));
+  }
+  /** Signs a new customer up through the real flow and returns their browser. */
+  async function signUp(email: string): Promise<Jar> {
+    const r = await req('/cp/api/login', { method: 'POST', body: { email, acceptTerms: true } });
+    if (r.status !== 200) throw new Error(`login ${r.status}`);
+    await wait(() => mail.tokenFor(email) !== null);
+    const j = jar();
+    const done = await req('/cp/api/redeem', { method: 'POST', jar: j, body: { token: mail.tokenFor(email) } });
+    if (done.status !== 200) throw new Error(`redeem ${done.status}`);
+    return j;
+  }
+  return { cp, web, req, signUp, mail, jar, root, master, keys, store, pool, db, meter, config, wait, advance: (ms: number) => { clock += ms; } };
+}

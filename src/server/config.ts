@@ -166,7 +166,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, { edgeKey, lock
     redirectBase,
     redirectRelay: Boolean(base),
     desktop: Boolean(env.SHOUTFETTI_DESKTOP_TOKEN),
-    publicOrigin: edge?.url ?? url.origin,
+    publicOrigin: edge?.url ?? (env.SHOUTFETTI_PUBLIC_ORIGIN ? publicOriginOf(env.SHOUTFETTI_PUBLIC_ORIGIN) : url.origin),
     edge,
     rpID: url.hostname,
     port,
@@ -186,6 +186,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, { edgeKey, lock
     smartpostApi: smartpostApi.origin,
     socialSimulated: socialSimulated || metaSimulated || xSimulated || googleSimulated || tiktokSimulated,
   };
+}
+
+/** A separate public address (managed edition: the workspace's own hostname for sign-up pages and links). https, or localhost for tests. */
+function publicOriginOf(value: string): string {
+  const url = new URL(value);
+  if (url.protocol !== 'https:' && !(url.hostname === 'localhost' || url.hostname.endsWith('.localhost'))) throw new Error('SHOUTFETTI_PUBLIC_ORIGIN must use https://.');
+  return url.origin;
 }
 
 /** The address to give a network as the place people come back to after signing in. */

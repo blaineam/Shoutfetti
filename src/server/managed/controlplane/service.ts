@@ -1,0 +1,269 @@
+// The control plane's logic, with no HTTP in it: accounts, sign-in links, sessions, tokens, workspace lifecycle, comps and the audit
+// log. It knows who the customers are and nothing they make: it never opens a workspace's database.
+import { createHash, randomBytes } from 'node:crypto';
+import { UserError } from '../../normalize.ts';
+import type { DB } from '../../db.ts';
+import { msg } from '../../../shared/i18n/core.ts';
+import type { WorkspaceStore } from '../store.ts';
+import { UsageMeter } from '../usage.ts';
+import type { CpConfig } from './config.ts';
+import { type Account, audit, type Workspace, workspaceOf } from './db.ts';
+import type { Mailer } from './mail.ts';
+import type { WorkerPool } from './pool.ts';
+
+const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+export const LINK_MS = 15 * 60_000;
+export const SESSION_MS = 30 * 24 * 3600_000;
+export const ADMIN_SESSION_MS = 8 * 3600_000;
+export const TOKEN_PREFIX = 'sfc_';
+
+export function rateLimiter(limit: number, windowMs: number, clock: () => number = Date.now) {
+  const hits = new Map<string, number[]>();
+  return (key: string): boolean => {
+    const cutoff = clock() - windowMs;
+    if (hits.size > 10_000) hits.clear();
+    const recent = (hits.get(key) ?? []).filter((t) => t > cutoff);
+    recent.push(clock());
+    hits.set(key, recent);
+    return recent.length <= limit;
+  };
+}
+
+export const normalizeEmail = (value: unknown): string => {
+  const email = String(value ?? '').trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) throw new UserError(msg('Enter a valid email address.'));
+  return email;
+};
+
+export interface Tenant { account: Account; workspace: Workspace }
+export type Via = 'session' | 'token';
+
+export class ControlPlane {
+  readonly db: DB;
+  readonly meter: UsageMeter;
+  readonly config: CpConfig;
+  readonly store: WorkspaceStore;
+  readonly pool: WorkerPool;
+  readonly mailer: Mailer;
+  readonly clock: () => number;
+  readonly #byIp = rateLimiter(10, 15 * 60_000);
+  readonly #byEmail = rateLimiter(5, 60 * 60_000);
+
+  constructor(o: { db: DB; meter: UsageMeter; config: CpConfig; store: WorkspaceStore; pool: WorkerPool; mailer: Mailer; clock?: () => number }) {
+    this.clock = o.clock ?? Date.now;
+    this.db = o.db; this.meter = o.meter; this.config = o.config; this.store = o.store; this.pool = o.pool; this.mailer = o.mailer;
+  }
+
+  // ---- Sign-in links -------------------------------------------------------------------------
+
+  /**
+   * Always answers the same, whether or not the address has an account, so the form cannot be used to find out who is a customer.
+   * The mail is sent after the answer, so timing says nothing either. A new address gets a link only while sign-up is open.
+   */
+  requestLink(input: { email: unknown; acceptTerms: unknown; language: string; purpose: 'customer' | 'admin'; ip: string }): void {
+    const email = normalizeEmail(input.email);
+    if (input.acceptTerms !== true) throw new UserError(msg('Accept the terms to continue.'));
+    if (!this.#byIp(input.ip) || !this.#byEmail(email)) throw new UserError(msg('Too many tries. Wait a minute.'), 429);
+    void this.#sendLink(email, input.language, input.purpose).catch((error: Error) => console.error(`CONTROL PLANE: sign-in link failed: ${error.message}`));
+  }
+
+  async #sendLink(email: string, language: string, purpose: 'customer' | 'admin'): Promise<void> {
+    if (purpose === 'admin') {
+      if (!this.config.operators.includes(email)) return;
+    } else {
+      const known = this.db.prepare('SELECT 1 FROM cp_accounts WHERE email = ?').get(email);
+      if (!known && this.config.signup !== 'open') return;
+    }
+    const token = randomBytes(32).toString('base64url');
+    this.db.prepare('DELETE FROM cp_links WHERE expires_at < ?').run(this.clock());
+    this.db.prepare('INSERT INTO cp_links (hash, email, purpose, accepted_terms, language, expires_at) VALUES (?, ?, ?, 1, ?, ?)')
+      .run(hash(token), email, purpose, language.slice(0, 8), this.clock() + LINK_MS);
+    const path = purpose === 'admin' ? '/cp/admin/enter' : '/cp/enter';
+    await this.mailer.send({
+      to: email, subject: msg('Your Shoutfetti sign-in link'),
+      text: `${msg('Open this link to sign in to Shoutfetti. It works once and expires in 15 minutes.')}\n\n${this.config.origin}${path}#${token}\n\n${msg('If you did not ask for this, ignore this email. Nothing happens unless the link is opened.')}`,
+    });
+  }
+
+  /** Uses a link up (once, atomically). A customer link makes the account, and its workspace, the first time. */
+  redeem(token: string, purpose: 'customer' | 'admin'): { session: string; maxAge: number; created: boolean } {
+    const row = this.db.prepare('DELETE FROM cp_links WHERE hash = ? AND purpose = ? RETURNING email, accepted_terms, language, expires_at').get(hash(String(token)), purpose);
+    if (!row || Number(row.expires_at) < this.clock()) throw new UserError(msg('That link has expired or was already used. Ask for a new one.'), 410);
+    const email = String(row.email);
+    const session = randomBytes(32).toString('base64url');
+    if (purpose === 'admin') {
+      if (!this.config.operators.includes(email)) throw new UserError(msg('That link has expired or was already used. Ask for a new one.'), 410);
+      this.db.prepare("INSERT INTO cp_sessions (hash, kind, admin_email, created_at, expires_at) VALUES (?, 'admin', ?, ?, ?)")
+        .run(hash(session), email, this.clock(), this.clock() + ADMIN_SESSION_MS);
+      audit(this.db, email, 'admin.sign-in', null);
+      return { session, maxAge: ADMIN_SESSION_MS / 1000, created: false };
+    }
+    let account = this.db.prepare('SELECT id FROM cp_accounts WHERE email = ?').get(email);
+    let created = false;
+    if (!account) {
+      if (this.config.signup !== 'open') throw new UserError(msg('Sign-up is closed right now.'), 403);
+      const id = Number(this.db.prepare('INSERT INTO cp_accounts (email, created_at, terms_at, language) VALUES (?, ?, ?, ?) RETURNING id')
+        .get(email, this.clock(), this.clock(), String(row.language))!.id);
+      account = { id };
+      created = true;
+      this.createWorkspace(id, 'My business', 'signup');
+    }
+    this.db.prepare('DELETE FROM cp_sessions WHERE expires_at < ?').run(this.clock());
+    this.db.prepare("INSERT INTO cp_sessions (hash, account_id, kind, created_at, expires_at) VALUES (?, ?, 'customer', ?, ?)")
+      .run(hash(session), Number(account.id), this.clock(), this.clock() + SESSION_MS);
+    return { session, maxAge: SESSION_MS / 1000, created };
+  }
+
+  // ---- Who is this request? ------------------------------------------------------------------
+
+  /** The account and its one live workspace for a browser session, or null. This is the ONLY way a customer request names a workspace. */
+  tenantOfSession(token: string | undefined): Tenant | null {
+    if (!token) return null;
+    const row = this.db.prepare("SELECT account_id FROM cp_sessions WHERE hash = ? AND kind = 'customer' AND expires_at > ?").get(hash(token), this.clock());
+    return row ? this.#tenant(Number(row.account_id)) : null;
+  }
+
+  tenantOfToken(token: string): Tenant | null {
+    if (!token.startsWith(TOKEN_PREFIX)) return null;
+    const row = this.db.prepare('SELECT t.hash, w.account_id FROM cp_tokens t JOIN cp_workspaces w ON w.id = t.workspace_id WHERE t.hash = ? AND t.revoked_at IS NULL').get(hash(token));
+    if (!row) return null;
+    this.db.prepare('UPDATE cp_tokens SET last_used_at = ? WHERE hash = ?').run(this.clock(), String(row.hash));
+    return this.#tenant(Number(row.account_id));
+  }
+
+  #tenant(accountId: number): Tenant | null {
+    const account = this.db.prepare('SELECT id, email, created_at, language FROM cp_accounts WHERE id = ?').get(accountId);
+    const ws = this.db.prepare("SELECT * FROM cp_workspaces WHERE account_id = ? AND status != 'deleted' ORDER BY id LIMIT 1").get(accountId);
+    if (!account || !ws) return null;
+    return { account: { id: Number(account.id), email: String(account.email), createdAt: Number(account.created_at), language: String(account.language) }, workspace: workspaceOf(ws) };
+  }
+
+  /** A workspace by the hostname it is served on. Such a hostname is public: it never carries a customer's session. */
+  workspaceOfHost(hostname: string): Workspace | null {
+    const row = this.db.prepare("SELECT w.* FROM cp_hosts h JOIN cp_workspaces w ON w.id = h.workspace_id WHERE h.hostname = ? AND w.status != 'deleted'").get(hostname.toLowerCase());
+    return row ? workspaceOf(row) : null;
+  }
+
+  publicOriginOf(id: number): string | null {
+    const row = this.db.prepare('SELECT hostname FROM cp_hosts WHERE workspace_id = ? ORDER BY hostname LIMIT 1').get(id);
+    return row ? `https://${String(row.hostname)}` : null;
+  }
+
+  adminOfSession(token: string | undefined): string | null {
+    if (!token) return null;
+    const row = this.db.prepare("SELECT admin_email FROM cp_sessions WHERE hash = ? AND kind = 'admin' AND expires_at > ?").get(hash(token), this.clock());
+    return row && this.config.operators.includes(String(row.admin_email)) ? String(row.admin_email) : null;
+  }
+
+  endSession(token: string): void {
+    this.db.prepare('DELETE FROM cp_sessions WHERE hash = ?').run(hash(token));
+  }
+
+  // ---- Tokens for the phone and desktop apps --------------------------------------------------
+
+  createToken(t: Tenant, name: unknown): string {
+    const label = String(name ?? '').trim().slice(0, 60);
+    if (!label) throw new UserError(msg('Give the token a name.'));
+    const token = `${TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`;
+    this.db.prepare('INSERT INTO cp_tokens (hash, workspace_id, name, created_at) VALUES (?, ?, ?, ?)').run(hash(token), t.workspace.id, label, this.clock());
+    audit(this.db, t.account.email, 'token.create', t.workspace.id, label);
+    return token;
+  }
+  listTokens(t: Tenant) {
+    return this.db.prepare('SELECT rowid AS id, name, created_at AS createdAt, last_used_at AS lastUsedAt FROM cp_tokens WHERE workspace_id = ? AND revoked_at IS NULL ORDER BY created_at').all(t.workspace.id);
+  }
+  revokeToken(t: Tenant, rowid: number): void {
+    // Scoped by the tenant's workspace: another tenant's token id does nothing.
+    this.db.prepare('UPDATE cp_tokens SET revoked_at = ? WHERE rowid = ? AND workspace_id = ? AND revoked_at IS NULL').run(this.clock(), rowid, t.workspace.id);
+    audit(this.db, t.account.email, 'token.revoke', t.workspace.id);
+  }
+
+  // ---- Workspace lifecycle -------------------------------------------------------------------
+
+  createWorkspace(accountId: number, name: string, actor: string): Workspace {
+    const row = this.db.prepare('INSERT INTO cp_workspaces (account_id, name, created_at) VALUES (?, ?, ?) RETURNING *').get(accountId, name.slice(0, 80), this.clock())!;
+    const ws = workspaceOf(row);
+    audit(this.db, actor, 'workspace.create', ws.id);
+    if (this.config.defaultPlan) this.comp(ws.id, this.config.defaultPlan, 'default plan until billing exists', 'system');
+    return ws;
+  }
+
+  /** A manual plan with no payment behind it: the owner's own workspace, a gift, or the launch default. Always recorded. */
+  comp(id: number, plan: string, reason: string, actor: string): void {
+    this.#must(id);
+    this.meter.comp(id, plan, reason);
+    audit(this.db, actor, 'plan.comp', id, `${plan}: ${reason}`);
+  }
+
+  #must(id: number): Workspace {
+    const row = this.db.prepare('SELECT * FROM cp_workspaces WHERE id = ?').get(id);
+    if (!row) throw new UserError(msg('No such workspace.'), 404);
+    return workspaceOf(row);
+  }
+
+  async suspend(id: number, actor: string, reason: string): Promise<void> {
+    const ws = this.#must(id);
+    if (ws.status === 'deleted') throw new UserError(msg('That workspace was deleted.'), 409);
+    this.db.prepare("UPDATE cp_workspaces SET status = 'suspended' WHERE id = ?").run(id);
+    this.db.prepare('UPDATE cp_tokens SET revoked_at = coalesce(revoked_at, ?) WHERE workspace_id = ?').run(this.clock(), id);
+    audit(this.db, actor, 'workspace.suspend', id, reason);
+    // Stopping the process ends everything it was doing. Nothing in it is read.
+    await this.pool.stop(id);
+  }
+
+  resume(id: number, actor: string): void {
+    const ws = this.#must(id);
+    if (ws.status !== 'suspended') throw new UserError(msg('That workspace is not suspended.'), 409);
+    this.db.prepare("UPDATE cp_workspaces SET status = 'active' WHERE id = ?").run(id);
+    audit(this.db, actor, 'workspace.resume', id);
+  }
+
+  /** Deleting shreds the keys first (so no copy of the data can be opened again), then removes the files. */
+  async destroy(id: number, actor: string): Promise<void> {
+    const ws = this.#must(id);
+    if (ws.status === 'deleted') return;
+    this.db.prepare("UPDATE cp_workspaces SET status = 'deleted', next_due = NULL WHERE id = ?").run(id);
+    this.db.prepare('DELETE FROM cp_tokens WHERE workspace_id = ?').run(id);
+    this.db.prepare('DELETE FROM cp_hosts WHERE workspace_id = ?').run(id);
+    await this.pool.stop(id);
+    this.store.destroy(id);
+    // The customer's sign-in is not needed once nothing is left to sign in to.
+    const left = this.db.prepare("SELECT 1 FROM cp_workspaces WHERE account_id = ? AND status != 'deleted'").get(ws.accountId);
+    if (!left) {
+      this.db.prepare('DELETE FROM cp_sessions WHERE account_id = ?').run(ws.accountId);
+      this.db.prepare('UPDATE cp_accounts SET email = ? WHERE id = ?').run(`deleted-${id}-${randomBytes(6).toString('hex')}@invalid`, ws.accountId);
+    }
+    audit(this.db, actor, 'workspace.delete', id, 'keys shredded');
+  }
+
+  /** Gives a workspace a public hostname for its sign-up pages and links. Its process restarts so it learns the new address. */
+  async addHost(id: number, hostname: string, actor: string): Promise<void> {
+    const host = hostname.trim().toLowerCase();
+    if (!/^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(host)) throw new UserError(msg('That is not a valid host name.'));
+    if (new URL(this.config.origin).hostname === host) throw new UserError(msg('That host name is the service itself.'));
+    this.#must(id);
+    this.db.prepare('INSERT INTO cp_hosts (hostname, workspace_id) VALUES (?, ?)').run(host, id);
+    audit(this.db, actor, 'host.add', id, host);
+    await this.pool.stop(id);
+  }
+
+  // ---- Operator view: metadata only ----------------------------------------------------------
+
+  /** One row per workspace: who, status, plan, usage, running or not. Nothing a customer made. */
+  overview() {
+    return this.db.prepare('SELECT w.*, a.email FROM cp_workspaces w JOIN cp_accounts a ON a.id = w.account_id ORDER BY w.id').all().map((r) => {
+      const ws = workspaceOf(r);
+      const plan = this.meter.planOf(ws.id);
+      return {
+        id: ws.id, email: String(r.email), name: ws.name, status: ws.status, createdAt: ws.createdAt, lastSeen: ws.lastSeen, running: this.pool.isRunning(ws.id),
+        plan: plan?.key ?? null,
+        storageBytes: this.meter.used(ws.id, 'storageBytes'),
+        pooledPosts: this.meter.used(ws.id, 'pooledPosts'),
+      };
+    });
+  }
+
+  auditLog(limit = 200) {
+    return this.db.prepare('SELECT at, actor, action, workspace_id AS workspaceId, detail FROM cp_audit ORDER BY id DESC LIMIT ?').all(limit);
+  }
+}

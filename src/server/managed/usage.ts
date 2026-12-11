@@ -74,7 +74,8 @@ export class UsageMeter {
     db.exec(`CREATE TABLE IF NOT EXISTS usage (
       workspace_id INTEGER NOT NULL, period TEXT NOT NULL, metric TEXT NOT NULL, amount INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (workspace_id, period, metric));
-      CREATE TABLE IF NOT EXISTS plan_of (workspace_id INTEGER PRIMARY KEY, plan TEXT NOT NULL, at TEXT NOT NULL);`);
+      CREATE TABLE IF NOT EXISTS plan_of (workspace_id INTEGER PRIMARY KEY, plan TEXT NOT NULL, at TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS plan_comp (workspace_id INTEGER PRIMARY KEY, plan TEXT NOT NULL, reason TEXT NOT NULL, at TEXT NOT NULL);`);
   }
 
   /** Assigning a plan with no confirmed price is refused, so nobody can be put on a plan we cannot bill. */
@@ -86,9 +87,27 @@ export class UsageMeter {
       .run(workspaceId, planKey, now());
   }
 
+  /**
+   * A manual plan with no price behind it (the owner's own workspace, a gift, the launch default before billing exists). It is the
+   * operator's explicit act and it is recorded with a reason. A paid assignment (`assign`) wins over a comp once billing exists.
+   */
+  comp(workspaceId: number, planKey: string, reason: string): void {
+    if (!this.#plans.has(planKey)) throw new Error(`Unknown plan ${planKey}.`);
+    if (!reason.trim()) throw new Error('A comp needs a reason.');
+    this.#db.prepare('INSERT INTO plan_comp (workspace_id, plan, reason, at) VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET plan = excluded.plan, reason = excluded.reason, at = excluded.at')
+      .run(workspaceId, planKey, reason.slice(0, 200), now());
+  }
+
   planOf(workspaceId: number): Plan | null {
-    const row = this.#db.prepare('SELECT plan FROM plan_of WHERE workspace_id = ?').get(workspaceId);
+    const row = this.#db.prepare('SELECT plan FROM plan_of WHERE workspace_id = ?').get(workspaceId)
+      ?? this.#db.prepare('SELECT plan FROM plan_comp WHERE workspace_id = ?').get(workspaceId);
     return row ? this.#plans.get(String(row.plan)) ?? null : null;
+  }
+
+  /** Sets the stored amount to what was measured (storage is counted from the disk, so deletions give space back). */
+  measure(workspaceId: number, metric: 'storageBytes', amount: number): void {
+    this.#db.prepare("INSERT INTO usage (workspace_id, period, metric, amount) VALUES (?, 'ever', ?, ?) ON CONFLICT DO UPDATE SET amount = excluded.amount")
+      .run(workspaceId, metric, Math.max(0, Math.floor(amount)));
   }
 
   used(workspaceId: number, metric: Metric): number {
