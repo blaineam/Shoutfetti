@@ -103,7 +103,7 @@ One container, configured by environment (no NAS-only assumptions):
 | `SHOUTFETTI_MODE=managed` | Starts the control plane instead of the single-owner server |
 | `SHOUTFETTI_CP_ORIGIN` | The public https address (cookies and the apps inside use it) |
 | `SHOUTFETTI_MANAGED_ROOT` | The data folder: control-plane database, `workspaces/<id>/`, scratch |
-| `SHOUTFETTI_MANAGED_MASTER_KEY` | 32 random bytes, base64. **Supplied from outside the data folder** (a 0600 file read by the compose project, or a secrets manager), never printed, never in the repository |
+| `SHOUTFETTI_MANAGED_MASTER_KEY_FILE` (or `SHOUTFETTI_MANAGED_MASTER_KEY`) | A file with, or the value of, 32 random bytes in base64. The file is preferred (it stays out of the environment and `docker inspect`). **Supplied from outside the data folder** (a 0600 file read by the compose project, or a secrets manager), never printed, never in the repository |
 | `SHOUTFETTI_CP_SIGNUP` | `open` or `closed` (default) |
 | `SHOUTFETTI_CP_DEFAULT_PLAN` | A plan key every new workspace is comped onto until billing exists (blank: they wait) |
 | `SHOUTFETTI_CP_OPERATORS` | Comma-separated operator email addresses |
@@ -111,7 +111,7 @@ One container, configured by environment (no NAS-only assumptions):
 | `SHOUTFETTI_CP_SCRATCH` | Base for decrypted scratch copies; use a tmpfs mount in a container |
 | `SHOUTFETTI_CP_IDLE_MINUTES`, `SHOUTFETTI_CP_HOST`, `SHOUTFETTI_CP_PORT` | Idle limit; bind address (default loopback); port (default 8800) |
 
-`npm run controlplane` starts it. Behind Cloudflare, only the tunnel reaches it, and rate limits key on `cf-connecting-ip` as in the
+`npm run controlplane` starts it. A ready compose project (control plane and tunnel, no published ports, tmpfs scratch, the key mounted read-only) is in `deploy/managed/`. Behind Cloudflare, only the tunnel reaches it, and rate limits key on `cf-connecting-ip` as in the
 self-hosted server. Back up `workspaces/` and `controlplane.db` **separately from the master key and from each workspace's `workspace.salt`**,
 and test a restore.
 

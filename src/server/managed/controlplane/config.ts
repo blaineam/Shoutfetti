@@ -1,4 +1,5 @@
 // Control-plane settings, all from the environment so the same container runs on a NAS or a cloud host.
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseMasterKey } from '../keys.ts';
 
@@ -41,7 +42,8 @@ export function loadCpConfig(env: NodeJS.ProcessEnv = process.env): CpConfig {
     host: env.SHOUTFETTI_CP_HOST || '127.0.0.1',
     port: Number(env.SHOUTFETTI_CP_PORT || 8800),
     root: resolve(env.SHOUTFETTI_MANAGED_ROOT),
-    master: parseMasterKey(env.SHOUTFETTI_MANAGED_MASTER_KEY),
+    // A file (0600, outside the data folder, mounted read-only) keeps the key out of `docker inspect` and the environment.
+    master: parseMasterKey(env.SHOUTFETTI_MANAGED_MASTER_KEY_FILE ? readFileSync(env.SHOUTFETTI_MANAGED_MASTER_KEY_FILE, 'utf8') : env.SHOUTFETTI_MANAGED_MASTER_KEY),
     signup,
     defaultPlan: env.SHOUTFETTI_CP_DEFAULT_PLAN || null,
     operators: (env.SHOUTFETTI_CP_OPERATORS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(emailOk),

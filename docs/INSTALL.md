@@ -199,6 +199,7 @@ Set as environment variables.
 | `SHOUTFETTI_EDGE_URL` | none | The address of your [Cloudflare Worker](CLOUDFLARE.md), when the public pages live there. Needs `edge.key` in the data folder. Setup saves it in `config.json`. |
 | `SHOUTFETTI_REDIRECT_BASE` | the address above | An `https://` address (with a path, if you like) that networks send people back to after they sign in, when they will not take your own address. The desktop app's relay page uses it ([Desktop app](DESKTOP.md#networks-that-need-https)). |
 | `SHOUTFETTI_PUBLIC_ORIGIN` | the address above | Managed edition only, set by the control plane for a workspace that has its own hostname: the `https://` address its public pages and links use. Self-hosted installs leave it alone ([control plane](MANAGED-CONTROLPLANE.md)). |
+| `SHOUTFETTI_MANAGED_MASTER_KEY_FILE` | none | Control plane: a file holding the master key (32 random bytes, base64), kept outside the data folder, mode 0600. Preferred over `SHOUTFETTI_MANAGED_MASTER_KEY`. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
 | `SHOUTFETTI_CP_ORIGIN` | none (required) | Managed edition control plane: its public `https://` address. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
 | `SHOUTFETTI_CP_HOST` | `127.0.0.1` | Control plane: the address it listens on. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
 | `SHOUTFETTI_CP_PORT` | `8800` | Control plane: the port it listens on. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |

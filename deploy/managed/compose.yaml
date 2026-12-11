@@ -1,0 +1,54 @@
+# The managed control plane as one container, plus a tunnel. Separate from any self-hosted Shoutfetti: its own data volume, its own key.
+# Copy .env.example to .env, create secrets/master.key (see README.md), then: docker compose up -d --build
+services:
+  controlplane:
+    build: ../..
+    restart: unless-stopped
+    command: ["node", "--disable-warning=ExperimentalWarning", "src/server/index.ts"]
+    environment:
+      SHOUTFETTI_MODE: managed
+      SHOUTFETTI_MANAGED_ROOT: /data
+      SHOUTFETTI_MANAGED_MASTER_KEY_FILE: /run/secrets/master_key
+      SHOUTFETTI_CP_ORIGIN: ${SHOUTFETTI_CP_ORIGIN:?Set the public https address in .env}
+      SHOUTFETTI_CP_HOST: 0.0.0.0
+      SHOUTFETTI_CP_PORT: "8800"
+      SHOUTFETTI_CP_SIGNUP: ${SHOUTFETTI_CP_SIGNUP:-closed}
+      SHOUTFETTI_CP_DEFAULT_PLAN: ${SHOUTFETTI_CP_DEFAULT_PLAN:-}
+      SHOUTFETTI_CP_OPERATORS: ${SHOUTFETTI_CP_OPERATORS:-}
+      SHOUTFETTI_CP_SMTP_HOST: ${SHOUTFETTI_CP_SMTP_HOST:-}
+      SHOUTFETTI_CP_SMTP_PORT: ${SHOUTFETTI_CP_SMTP_PORT:-587}
+      SHOUTFETTI_CP_SMTP_SECURITY: ${SHOUTFETTI_CP_SMTP_SECURITY:-starttls}
+      SHOUTFETTI_CP_SMTP_USER: ${SHOUTFETTI_CP_SMTP_USER:-}
+      SHOUTFETTI_CP_SMTP_PASSWORD: ${SHOUTFETTI_CP_SMTP_PASSWORD:-}
+      SHOUTFETTI_CP_MAIL_FROM: ${SHOUTFETTI_CP_MAIL_FROM:-}
+      SHOUTFETTI_CP_SCRATCH: /scratch
+      TZ: ${TZ:-America/New_York}
+    volumes:
+      - ./data:/data
+    secrets:
+      - master_key
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    # Decrypted temporary copies (one folder per workspace) stay in memory.
+    tmpfs:
+      - /scratch:size=2g,mode=0700,uid=1000,gid=1000
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8800/cp/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 60s
+    # No ports are published: only the tunnel reaches it.
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Set the tunnel token from the Cloudflare dashboard in .env}
+    depends_on:
+      - controlplane
+
+secrets:
+  master_key:
+    file: ./secrets/master.key
