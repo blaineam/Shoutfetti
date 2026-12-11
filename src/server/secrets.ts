@@ -6,6 +6,10 @@ import type { DB } from './db.ts';
 import { UserError } from './normalize.ts';
 import { msg } from '../shared/i18n/core.ts';
 
+/** What stands in for a client secret the workspace never holds. */
+export const SHARED_SEALED = 'shared:';
+export const SHARED_PLACEHOLDER = 'shoutfetti-shared:';
+
 export class SecretBox {
   #key: Buffer;
 
@@ -51,6 +55,9 @@ export class SecretBox {
   }
 
   open(sealed: string): string {
+    // An app the service itself provides (hosted edition): the secret is not here. What comes back is a stand-in that only the control
+    // plane's request relay recognises and swaps for the real one, on a request to that network's own token address.
+    if (sealed.startsWith(SHARED_SEALED)) return `${SHARED_PLACEHOLDER}${sealed.slice(SHARED_SEALED.length)}`;
     const data = Buffer.from(sealed, 'base64');
     try {
       const decipher = createDecipheriv('aes-256-gcm', this.#key, data.subarray(0, 12));

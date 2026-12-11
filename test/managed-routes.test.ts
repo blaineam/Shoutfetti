@@ -22,6 +22,7 @@ test('every route has a kind, and the public ones are exactly the reviewed list'
   const { table } = createControlPlane(h.cp);
   assert.ok(table.length > 15);
   assert.deepEqual(table.filter((r) => r.kind === 'public').map((r) => `${r.method} ${r.path}`).sort(), [...PUBLIC].sort());
+  assert.deepEqual(table.filter((r) => r.kind === 'internal').map((r) => `${r.method} ${r.path}`).sort(), ['POST /cp/internal/shared/consume', 'POST /cp/internal/shared/relay'], 'the workspace-only routes are exactly the reviewed list');
   assert.equal(table.filter((r) => r.kind === 'proxy').length, 1, 'one proxy, and it is the last route');
   assert.equal(table.at(-1)!.kind, 'proxy');
 });
@@ -68,7 +69,7 @@ test('every customer and operator route refuses a request that is not signed in'
 test('the service\'s own routes do not exist on any other host', async (t) => {
   const h = await harness(t);
   const { table } = createControlPlane(h.cp);
-  for (const route of table.filter((r) => r.kind !== 'proxy')) {
+  for (const route of table.filter((r) => r.kind !== 'proxy' && r.kind !== 'internal')) {
     const res = await h.req(route.path.replace(':id', '1'), { method: route.method, host: 'evil.example.net', body: route.method === 'GET' ? undefined : {} });
     assert.equal(res.status, 421, `${route.method} ${route.path}`);
   }

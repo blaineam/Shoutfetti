@@ -8,7 +8,7 @@ import { audit, type DB } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import type { SecretBox } from '../secrets.ts';
 import { accountsOf, holdPostsFor, pickAccount, updateAccount, upsertAccount } from './multi.ts';
-import { read, write } from './settings.ts';
+import { read, write, isProvided } from './settings.ts';
 import { SocialError } from './smartpost.ts';
 import { pkce, X, type XTokens } from './x.ts';
 
@@ -48,7 +48,7 @@ export function xStatus(db: DB, config: Config) {
   const list = xAccounts(db);
   const account = list[0];
   return {
-    appSaved: Boolean(saved), clientId: saved?.clientId ?? '', connected: list.length > 0, username: account?.username ?? '',
+    appSaved: Boolean(saved), shared: isProvided('xApp'), clientId: saved?.clientId ?? '', connected: list.length > 0, username: account?.username ?? '',
     accounts: list.map((a) => ({ id: a.id, name: `@${a.username}` })),
     redirectUri: xRedirectUri(config), problem: read(db, 'xProblem', ''),
   };

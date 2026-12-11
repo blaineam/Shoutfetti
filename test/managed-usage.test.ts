@@ -103,6 +103,6 @@ test('the confirmed prices pass the 30% worst-case margin on the planning costs,
     const w = worstCase(plan, PLANNING_COSTS, FIXED_CENTS, PAYMENT_FEE);
     assert.ok(w.monthly <= plan.priceCents! * 0.7 && w.yearly! <= plan.yearlyCents! * 0.7, key);
   }
-  // A dearer post would break the pooled plan: the check is real.
-  assert.ok(planProblems(byKey.get('pooled-social')!, { ...PLANNING_COSTS, pooledPosts: 3 }, FIXED_CENTS, 0.3, PAYMENT_FEE).length > 0);
+  // A dearer X post would break the pooled plan: the check is real.
+  assert.ok(planProblems(byKey.get('pooled-social')!, { ...PLANNING_COSTS, 'pooledPosts:x': 3 }, FIXED_CENTS, 0.3, PAYMENT_FEE).length > 0);
 });

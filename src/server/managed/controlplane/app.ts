@@ -10,6 +10,8 @@ import { QuotaExceeded } from '../usage.ts';
 import { PAGE_JS } from './assets.ts';
 import { account, adminPage, enter, escapeHtml, landing, paused, signin } from './pages.ts';
 import { PoolFull } from './pool.ts';
+import { NETWORK_LABEL, SHARED_NETWORKS, type SharedNetwork } from './shared-apps.ts';
+import { X_LINK_UNITS } from '../usage.ts';
 import { Router } from './router.ts';
 import { Site, SITE_CSP, type SiteFile } from './site.ts';
 import { audit } from './db.ts';
@@ -131,6 +133,48 @@ export function createControlPlane(cp: ControlPlane) {
     if (!Number.isSafeInteger(id) || String((await json<{ confirm?: unknown }>(c)).confirm) !== String(id)) throw new UserError(msg('Confirm the workspace.'));
     return id;
   };
+  // The service's own developer apps: one off switch per network, and a block for one workspace and one network. Every use is audited.
+  const network = (value: unknown): SharedNetwork => {
+    if (!(SHARED_NETWORKS as readonly string[]).includes(String(value))) throw new UserError(msg('Unknown network.'), 400);
+    return String(value) as SharedNetwork;
+  };
+  r.admin('get', '/cp/admin/api/shared', (c) => c.json(cp.shared?.switches() ?? []));
+  r.admin('post', '/cp/admin/api/shared/:network/switch', async (c, who) => {
+    const n = network(c.req.param('network'));
+    const body = await json<{ off?: unknown; reason?: unknown }>(c);
+    cp.shared!.setSwitch(n, body.off === true, String(body.reason ?? ''));
+    audit(cp.db, who, body.off === true ? 'shared.off' : 'shared.on', null, `${NETWORK_LABEL[n]}: ${String(body.reason ?? '').slice(0, 100)}`);
+    return c.json({ ok: true });
+  });
+  r.admin('post', '/cp/admin/api/workspaces/:id/shared/:network/:action', async (c, who) => {
+    const id = Number(c.req.param('id'));
+    const n = network(c.req.param('network'));
+    const action = String(c.req.param('action'));
+    if (!Number.isSafeInteger(id) || !['block', 'unblock'].includes(action)) throw new UserError(msg('Unknown action.'), 400);
+    const body = await json<{ reason?: unknown }>(c);
+    if (action === 'block') cp.shared!.block(id, n, String(body.reason ?? '')); else cp.shared!.unblock(id, n);
+    audit(cp.db, who, `shared.${action}`, id, `${NETWORK_LABEL[n]}: ${String(body.reason ?? '').slice(0, 100)}`);
+    return c.json({ ok: true });
+  });
+  // A workspace process asks to post through a shared app (one unit of that network's allowance), or to have a token request relayed.
+  r.internal('/cp/internal/shared/consume', async (c, id) => {
+    const body = await json<{ network?: unknown; units?: unknown }>(c);
+    const n = network(body.network);
+    if (!cp.shared) throw new UserError(msg('The service does not have a {network} app set up yet.', { network: NETWORK_LABEL[n] }), 503);
+    const units = n === 'x' && body.units === X_LINK_UNITS ? X_LINK_UNITS : 1;
+    cp.shared.consume(id, n, units);
+    return c.json({ ok: true });
+  });
+  r.internal('/cp/internal/shared/relay', async (c, id) => {
+    if (!cp.shared) throw new UserError(msg('That request was refused.'), 403);
+    const body = await json<{ method?: unknown; url?: unknown; headers?: unknown; body?: unknown }>(c);
+    const headers = (typeof body.headers === 'object' && body.headers ? body.headers : {}) as Record<string, unknown>;
+    const answer = await cp.shared.relay(id, {
+      method: String(body.method ?? 'GET'), url: String(body.url ?? ''), body: String(body.body ?? ''),
+      headers: Object.fromEntries(Object.entries(headers).map(([k, v]) => [k, String(v)])),
+    });
+    return c.json(answer);
+  });
   r.admin('post', '/cp/admin/api/workspaces/:id/suspend', async (c, who) => { const id = await target(c); await cp.suspend(id, who, 'operator'); return c.json({ ok: true }); });
   r.admin('post', '/cp/admin/api/workspaces/:id/resume', async (c, who) => { const id = await target(c); cp.resume(id, who); return c.json({ ok: true }); });
   r.admin('post', '/cp/admin/api/workspaces/:id/delete', async (c, who) => { const id = await target(c); await cp.destroy(id, who); return c.json({ ok: true }); });
@@ -152,6 +196,7 @@ export function createControlPlane(cp: ControlPlane) {
     return c.json({ ok: true });
   });
 
+  const url0 = (c: Context) => new URL(c.req.url);
   // ---- proxy: everything else ----
   r.proxy(async (c) => {
     const host = (c.req.header('host') ?? '').toLowerCase();
@@ -175,6 +220,13 @@ export function createControlPlane(cp: ControlPlane) {
           if (hit && 'redirect' in hit) return c.redirect(hit.redirect, 301);
           if (hit) return siteResponse(c, hit.file, path);
         }
+      }
+      // A network sends the person back here from another site, and the sign-in cookie is not sent on that first step. A page that sends
+      // them on once from here (same site) carries it, so the workspace sees who it is. Only once: a person truly signed out sees the sign-in page.
+      if (!workspace && c.req.method === 'GET' && /^\/api\/social\/[a-z]+\/callback$/.test(path) && !url0(c).searchParams.has('sfr')) {
+        const next = url0(c);
+        next.searchParams.set('sfr', '1');
+        return html(c, `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${escapeHtml(next.pathname + next.search)}"><title>Shoutfetti</title><p>…</p>`);
       }
       if (!workspace) {
         const wantsPage = c.req.method === 'GET' && (c.req.header('accept') ?? '').includes('text/html');

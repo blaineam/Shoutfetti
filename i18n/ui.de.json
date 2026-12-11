@@ -2511,5 +2511,19 @@
   "We ask for a press so email scanners cannot use your link up.": "Wir verlangen einen Klick, damit E-Mail-Scanner deinen Link nicht verbrauchen können.",
   "You are one press away.": "Nur noch ein Klick.",
   "You asked to create a workspace for {email}. Press the button to finish.": "Du möchtest einen Arbeitsbereich für {email} anlegen. Drücke die Taste, um fertig zu werden.",
-  "You asked to sign in as {email}. Press the button to finish.": "Du möchtest dich als {email} anmelden. Drücke die Taste, um fertig zu werden."
+  "You asked to sign in as {email}. Press the button to finish.": "Du möchtest dich als {email} anmelden. Drücke die Taste, um fertig zu werden.",
+  "Forbidden": "Nicht erlaubt",
+  "Posting to {network} through the service is switched off for now. Nothing was sent.": "Das Veröffentlichen auf {network} über den Dienst ist vorerst ausgeschaltet. Es wurde nichts gesendet.",
+  "Posting to {network} through the service is switched off for your workspace. Contact the operator.": "Das Veröffentlichen auf {network} über den Dienst ist für deinen Arbeitsbereich ausgeschaltet. Wende dich an den Betreiber.",
+  "That request was refused.": "Diese Anfrage wurde abgelehnt.",
+  "The service could not be reached to approve this post. It will not be sent. Try again in a few minutes.": "Der Dienst war nicht erreichbar, um diesen Beitrag zu genehmigen. Er wird nicht gesendet. Versuche es in ein paar Minuten erneut.",
+  "The service could not finish signing in to the network. Try again in a few minutes.": "Der Dienst konnte die Anmeldung beim Netzwerk nicht abschließen. Versuche es in ein paar Minuten erneut.",
+  "The service does not have a {network} app set up yet.": "Der Dienst hat noch keine App für {network} eingerichtet.",
+  "This month’s allowance for {network} posts on your plan is used up. It starts again on the 1st.": "Das Monatskontingent für {network}-Beiträge in deinem Tarif ist aufgebraucht. Es beginnt am 1. von neuem.",
+  "This post was not approved.": "Dieser Beitrag wurde nicht genehmigt.",
+  "This service provides the developer app for this network. Press Connect instead.": "Dieser Dienst stellt die Entwickler-App für dieses Netzwerk bereit. Tippe stattdessen auf Verbinden.",
+  "Unknown action.": "Unbekannte Aktion.",
+  "Unknown network.": "Unbekanntes Netzwerk.",
+  "Your plan does not include posting to {network} through the service.": "Dein Tarif enthält kein Veröffentlichen auf {network} über den Dienst.",
+  "{network} is at its limit for everyone right now. Try again later. Nothing was sent.": "{network} hat gerade für alle sein Limit erreicht. Versuche es später erneut. Es wurde nichts gesendet."
 }

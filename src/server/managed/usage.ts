@@ -35,20 +35,35 @@ export const PLANNING_COSTS: UnitCosts = Object.freeze({
   storageBytes: 3 / GB,
   // Cents per byte of the pooled media a customer may post in a month: $0.09 per GB, the usual cloud egress rate, as the worst case.
   pooledMediaBytes: 9 / GB,
-  // Cents per pooled post: 1 cent, generous for the shared app's API, compute and checking (the networks charge nothing per post; X is never pooled).
+  // Cents per pooled post (the generic quota, used by a plan that sets one): 1 cent for compute and checking.
   pooledPosts: 1,
+  // The service's own developer apps, per unit of each network's allowance (see docs/MANAGED-CREDENTIALS.md).
+  // X bills the developer account for every post: $0.015 a post, and $0.20 for a post that contains a link, so a post with a link
+  // counts as 14 units here (0.20 / 0.015 = 13.3, rounded up) and a unit is 1.5 cents. Read from X's own price page on 2026-12-11;
+  // the English page did not load, so confirm the figures in the developer console before relying on them.
+  'pooledPosts:x': 1.5,
+  // Posting through YouTube, Facebook, Instagram and Threads costs nothing per post: what they cost is the project's quota and its
+  // standing with the network, which the per-network caps protect rather than the price.
+  'pooledPosts:youtube': 0,
+  'pooledPosts:meta': 0,
+  'pooledPosts:instagram': 0,
+  'pooledPosts:threads': 0,
 });
 /** Per customer per month, apart from usage: the sign-in mail (about 10 a month at $0.10 per 1,000 sent is 0.1 cent, rounded up to 1) and 100 cents for the share of the server and its upkeep. */
 export const FIXED_CENTS = 101;
 /** The payment processor's cut of every charge: 2.9% and 30 cents. */
 export const PAYMENT_FEE = Object.freeze({ rate: 0.029, flatCents: 30 });
 
+/** What a post through a shared app uses from the allowance: one unit, except an X post with a link, which X bills 13 times as much. */
+export const X_LINK_UNITS = 14;
+
 /** Owner-confirmed prices (2026-12-11). The trial stays unpriced: it is free, and a hard ceiling is what bounds it. */
 export const DEFAULT_PLANS: readonly Plan[] = Object.freeze([
   // The launch plan until billing exists: a small hard ceiling, so open sign-up cannot cost more than this per customer.
-  { key: 'trial', priceCents: null, quota: { storageBytes: 512 * 1024 ** 2 } },
-  { key: 'starter', priceCents: 599, yearlyCents: 5999, quota: { storageBytes: 2 * 1024 ** 3 } },
-  { key: 'pooled-social', priceCents: 1299, yearlyCents: 12999, quota: { storageBytes: 5 * 1024 ** 3, pooledPosts: 300, pooledMediaBytes: 3 * 1024 ** 3 } },
+  // A shared-app post here is a handful, to try it: X 14 units is one post with a link, or fourteen without.
+  { key: 'trial', priceCents: null, quota: { storageBytes: 512 * 1024 ** 2, 'pooledPosts:x': 14, 'pooledPosts:youtube': 2, 'pooledPosts:meta': 30, 'pooledPosts:instagram': 30, 'pooledPosts:threads': 30 } },
+  { key: 'starter', priceCents: 599, yearlyCents: 5999, quota: { storageBytes: 2 * 1024 ** 3, 'pooledPosts:x': 100, 'pooledPosts:youtube': 4, 'pooledPosts:meta': 120, 'pooledPosts:instagram': 120, 'pooledPosts:threads': 120 } },
+  { key: 'pooled-social', priceCents: 1299, yearlyCents: 12999, quota: { storageBytes: 5 * 1024 ** 3, pooledMediaBytes: 3 * 1024 ** 3, 'pooledPosts:x': 300, 'pooledPosts:youtube': 12, 'pooledPosts:meta': 300, 'pooledPosts:instagram': 300, 'pooledPosts:threads': 300 } },
 ]);
 
 /** Worst-case monthly cost of a plan in cents (every quota fully used). */

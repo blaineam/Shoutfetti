@@ -13,6 +13,7 @@ import { WorkerPool } from '../src/server/managed/controlplane/pool.ts';
 import { ControlPlane } from '../src/server/managed/controlplane/service.ts';
 import { WorkspaceStore } from '../src/server/managed/store.ts';
 import { UsageMeter } from '../src/server/managed/usage.ts';
+import { SharedApps } from '../src/server/managed/controlplane/shared-apps.ts';
 
 export const ORIGIN = 'http://cp.localhost:8800';
 export const HOST = 'cp.localhost:8800';
@@ -43,12 +44,14 @@ export async function harness(t: TestContext, extra: Record<string, string> = {}
   const meter = new UsageMeter(db);
   let clock = Date.now();
   const mail = new Mailbox();
+  const shared = new SharedApps({ db, meter, dir: config.sharedAppsDir === '/run/secrets' ? null : config.sharedAppsDir, caps: config.caps, clock: () => clock });
   const pool: WorkerPool = new WorkerPool(config, {
     publicOrigin: (id) => cp.publicOriginOf(id),
+    sharedApps: () => shared.publicIds(),
     texting: (id) => cp.textingOf(id),
     due: (id, dueAt) => void db.prepare('UPDATE cp_workspaces SET next_due = ? WHERE id = ?').run(dueAt, id),
   }, { clock: () => clock });
-  const cp: ControlPlane = new ControlPlane({ db, meter, config, store, pool, licensing, mailer: mail });
+  const cp: ControlPlane = new ControlPlane({ db, meter, config, store, pool, shared, licensing, mailer: mail });
   const web = createControlPlane(cp);
   t.after(async () => {
     await pool.stopAll();
@@ -96,5 +99,5 @@ export async function harness(t: TestContext, extra: Record<string, string> = {}
   async function unlock(j: Jar, passphrase = PASSPHRASE) {
     return req('/api/vault/unlock', { method: 'POST', jar: j, body: { passphrase } });
   }
-  return { cp, web, req, signUp, protect, unlock, mail, jar, root, master, keys, store, pool, db, meter, config, wait, advance: (ms: number) => { clock += ms; } };
+  return { shared, cp, web, req, signUp, protect, unlock, mail, jar, root, master, keys, store, pool, db, meter, config, wait, advance: (ms: number) => { clock += ms; } };
 }

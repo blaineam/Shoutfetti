@@ -7,12 +7,22 @@ import type { SecretBox } from '../secrets.ts';
 import { storageUsed } from './media.ts';
 import { SmartPost, SocialError } from './smartpost.ts';
 
+/** Hosted edition: the service's own developer apps, by the settings key an app would be saved under. Customers cannot save their own. */
+const provided = new Map<string, unknown>();
+export function provideApps(apps: Record<string, unknown>): void {
+  provided.clear();
+  for (const [key, value] of Object.entries(apps)) provided.set(key, value);
+}
+export const isProvided = (key: string) => provided.has(key);
+
 export function read<T>(db: DB, key: string, fallback: T): T {
+  if (provided.has(key)) return provided.get(key) as T;
   const row = db.prepare('SELECT value FROM social WHERE key = ?').get(key);
   return row ? (JSON.parse(row.value as string) as T) : fallback;
 }
 
 export function write(db: DB, key: string, value: unknown): void {
+  if (provided.has(key)) throw new UserError(msg('This service provides the developer app for this network. Press Connect instead.'), 409);
   db.prepare('INSERT INTO social (key, value) VALUES (?, ?) ON CONFLICT DO UPDATE SET value = excluded.value')
     .run(key, JSON.stringify(value));
 }

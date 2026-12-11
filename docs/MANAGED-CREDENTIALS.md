@@ -34,12 +34,52 @@ Ask for, and document to customers, only what publishing needs, so a leaked queu
 | LinkedIn / Pinterest / Threads / TikTok / YouTube | Only the publish scope each offers (post/share, pin write, content publish, video upload); no analytics, messaging or account management |
 | SmartPost | A token limited to creating and following posts |
 
-## The model: bring your own
+## The hosted edition uses the service's own apps
 
-Decided by the owner on 2026-12-10: **customers bring their own credentials**, texting, email and social. **The managed edition launches
-with bring-your-own-app (BYOA) for every network.** We never front a variable cost. A shared Shoutfetti app per network is a later option,
-because it makes onboarding much easier; the design below keeps it ready so that switching one on needs no migration. No shared-app
-flow is built.
+Changed by the owner on 2026-12-11. For the hosted edition the service runs **one developer app per network: Meta (Facebook), Instagram,
+Threads, YouTube and X**, and every workspace signs in through them. The Social accounts screen shows only *Connect* and the connection's
+state: there is no client ID or secret form. Text, email, Bluesky, LinkedIn, Pinterest, TikTok and SmartPost stay the customer's own
+(texting off by default). **Self-hosted keeps bring-your-own for every network**, unchanged.
+
+### Where the secrets are, and who can read them
+
+* Each app's secret is a root-only file on the host: `deploy/managed/secrets/shared_<network>`, with `{"clientId":"...","clientSecret":"..."}`.
+  Compose mounts them read-only under `/run/secrets/`. They are never an environment variable, a command line, a log line, a workspace folder or chat.
+* A workspace process is told only the public client IDs. It never has a secret: its settings hold the stand-in `shared:<network>`, and its
+  fetch sends the one request that needs a secret (a token exchange or refresh) to the control plane, which checks it is that network's own token
+  address, swaps the real secret in, and returns the answer with any echoed secret removed. Everything else (posting, uploads) goes straight from the workspace
+  to the network with the customer's own token.
+* The workspace proves itself to the service with its own secret (a proof for calling, which the workspace's own door refuses, and the
+  service refuses a proof made for entering). Calls are accepted only over loopback.
+
+### Tokens and sign-in
+
+The sign-in return address is the workspace's own `/api/social/<network>/callback` on the service's public address, one per network (listed in
+the [release notes for the owner](MANAGED-PRICING.md#shared-apps-what-the-owner-must-do)). State and the PKCE verifier are stored in the workspace
+that started the sign-in, so a return only works for the workspace that is signed in. Tokens are sealed under the customer's key like any
+credential, so while a workspace is locked the operator cannot read one. **Honest limit:** while a workspace is unlocked, the operator's own
+code runs it, and the control plane sees the code and token in transit during an exchange. This is not end-to-end encryption.
+
+### Limits, switches and abuse
+
+* Every plan, the trial included, has a monthly allowance per network (`pooledPosts:<network>`); a post uses 1 unit, an X post with a link 14.
+* Whole-service ceilings protect the developer accounts: YouTube uploads per day, X units per month (`SHOUTFETTI_CP_CAP_YOUTUBE_PER_DAY`, `SHOUTFETTI_CP_CAP_X_PER_MONTH`).
+* An operator can switch a network off for everyone, or off for one workspace (admin routes, audited). A switched-off, capped or
+  out-of-allowance post fails with a plain message and nothing is sent.
+* Caps are kept by the operator's own workspace code and the service, not by a network proxy: this is a guard against accidents and
+  abuse by ordinary customers, not against someone who has modified the code, which only the operator can run.
+* Token requests are limited to 30 an hour per workspace and network.
+
+### Network approval
+
+Meta needs the app in **Live** mode with **Advanced access** to each permission, app review and business verification before anyone but the
+developers can sign in. YouTube needs Google's OAuth verification and a YouTube API audit or uploads stay private; the default quota is
+10,000 units a day. X pay-per-use bills the developer account for every post. The service cannot ship these networks to customers until the
+owner has those approvals.
+
+## Historical: the bring-your-own decision of 2026-12-10
+
+This section is the earlier decision, kept as the record. **For the hosted edition it is replaced by the section above**; self-hosted still works this way.
 
 ## Two kinds of credential
 

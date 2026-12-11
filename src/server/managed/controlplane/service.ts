@@ -13,6 +13,7 @@ import { type Account, audit, type Workspace, workspaceOf } from './db.ts';
 import type { Licensing } from './licensing.ts';
 import type { Mailer } from './mail.ts';
 import type { WorkerPool } from './pool.ts';
+import type { SharedApps } from './shared-apps.ts';
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 export const LINK_MS = 15 * 60_000;
@@ -50,11 +51,14 @@ export class ControlPlane {
   readonly mailer: Mailer;
   readonly clock: () => number;
   readonly licensing: Licensing | null;
+  /** The service's own developer apps, or null where none is set up. */
+  readonly shared: SharedApps | null;
   readonly #byIp = rateLimiter(10, 15 * 60_000);
   readonly #byEmail = rateLimiter(5, 60 * 60_000);
 
-  constructor(o: { db: DB; meter: UsageMeter; config: CpConfig; store: WorkspaceStore; pool: WorkerPool; mailer: Mailer; licensing?: Licensing | null; clock?: () => number }) {
+  constructor(o: { db: DB; meter: UsageMeter; config: CpConfig; store: WorkspaceStore; pool: WorkerPool; mailer: Mailer; licensing?: Licensing | null; shared?: SharedApps | null; clock?: () => number }) {
     this.licensing = o.licensing ?? null;
+    this.shared = o.shared ?? null;
     this.clock = o.clock ?? Date.now;
     this.db = o.db; this.meter = o.meter; this.config = o.config; this.store = o.store; this.pool = o.pool; this.mailer = o.mailer;
   }

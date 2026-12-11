@@ -37,7 +37,8 @@ export function makeGate(o: GateOptions): (request: Request) => Promise<Response
   return async (request) => {
     const url = new URL(request.url);
     const mode = checkProof(o.secret, o.id, request.headers.get(PROOF_HEADER), request.method, url.pathname + url.search);
-    if (!mode) return refuse(403, 'Forbidden');
+    // A proof made by a workspace process (to call the control plane) is never good for entering one.
+    if (!mode || mode === 'c') return refuse(403, 'Forbidden');
     // The address the visitor used, as the control plane saw it (a request over loopback carries 127.0.0.1, which the app would refuse).
     const host = request.headers.get('x-sf-host') || url.host;
     const headers = new Headers(request.headers);

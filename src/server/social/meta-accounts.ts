@@ -8,7 +8,7 @@ import { audit, type DB } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import type { SecretBox } from '../secrets.ts';
 import { Meta } from './meta.ts';
-import { read, write } from './settings.ts';
+import { read, write, isProvided } from './settings.ts';
 import { SocialError } from './smartpost.ts';
 
 interface App {
@@ -60,10 +60,10 @@ export function metaStatus(db: DB, config: Config) {
   const saved = app(db);
   const igSaved = instagramApp(db);
   return {
-    appSaved: Boolean(saved), appId: saved?.appId ?? '', connected: directAccounts(db).filter((a) => a.login !== 'instagram').length, redirectUri: redirectUri(config),
+    appSaved: Boolean(saved), shared: isProvided('metaApp'), appId: saved?.appId ?? '', connected: directAccounts(db).filter((a) => a.login !== 'instagram').length, redirectUri: redirectUri(config),
     problem: read(db, 'metaProblem', ''),
     instagram: {
-      appSaved: Boolean(igSaved), appId: igSaved?.appId ?? '', connected: directAccounts(db).filter((a) => a.login === 'instagram').length,
+      appSaved: Boolean(igSaved), shared: isProvided('metaIgApp'), appId: igSaved?.appId ?? '', connected: directAccounts(db).filter((a) => a.login === 'instagram').length,
       redirectUri: instagramRedirectUri(config), problem: read(db, 'metaIgProblem', ''),
     },
   };

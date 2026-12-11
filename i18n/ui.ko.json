@@ -2511,5 +2511,19 @@
   "We ask for a press so email scanners cannot use your link up.": "메일 스캐너가 링크를 소진하지 못하도록 버튼을 한 번 누르게 합니다.",
   "You are one press away.": "버튼만 누르면 됩니다.",
   "You asked to create a workspace for {email}. Press the button to finish.": "{email}의 워크스페이스를 만들도록 요청하셨습니다. 버튼을 눌러 마무리하세요.",
-  "You asked to sign in as {email}. Press the button to finish.": "{email}(으)로 로그인하도록 요청하셨습니다. 버튼을 눌러 마무리하세요."
+  "You asked to sign in as {email}. Press the button to finish.": "{email}(으)로 로그인하도록 요청하셨습니다. 버튼을 눌러 마무리하세요.",
+  "Forbidden": "허용되지 않음",
+  "Posting to {network} through the service is switched off for now. Nothing was sent.": "서비스를 통한 {network} 게시는 현재 꺼져 있습니다. 아무것도 전송되지 않았습니다.",
+  "Posting to {network} through the service is switched off for your workspace. Contact the operator.": "서비스를 통한 {network} 게시가 내 워크스페이스에서 꺼져 있습니다. 운영자에게 문의하세요.",
+  "That request was refused.": "해당 요청이 거부되었습니다.",
+  "The service could not be reached to approve this post. It will not be sent. Try again in a few minutes.": "서비스에 연결할 수 없어 이 게시물을 승인하지 못했습니다. 전송되지 않습니다. 몇 분 후 다시 시도하세요.",
+  "The service could not finish signing in to the network. Try again in a few minutes.": "서비스가 네트워크 로그인을 완료하지 못했습니다. 몇 분 후 다시 시도하세요.",
+  "The service does not have a {network} app set up yet.": "서비스에 아직 {network} 앱이 설정되어 있지 않습니다.",
+  "This month’s allowance for {network} posts on your plan is used up. It starts again on the 1st.": "요금제의 {network} 게시 월간 한도를 모두 사용했습니다. 1일에 다시 시작됩니다.",
+  "This post was not approved.": "이 게시물은 승인되지 않았습니다.",
+  "This service provides the developer app for this network. Press Connect instead.": "이 서비스가 이 네트워크의 개발자 앱을 제공합니다. 대신 연결을 누르세요.",
+  "Unknown action.": "알 수 없는 동작입니다.",
+  "Unknown network.": "알 수 없는 네트워크입니다.",
+  "Your plan does not include posting to {network} through the service.": "요금제에 서비스를 통한 {network} 게시가 포함되어 있지 않습니다.",
+  "{network} is at its limit for everyone right now. Try again later. Nothing was sent.": "{network}이(가) 지금 모든 사용자의 한도에 도달했습니다. 나중에 다시 시도하세요. 아무것도 전송되지 않았습니다."
 }

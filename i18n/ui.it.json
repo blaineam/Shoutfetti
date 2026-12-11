@@ -2511,5 +2511,19 @@
   "We ask for a press so email scanners cannot use your link up.": "Chiediamo una pressione perché gli scanner della posta non consumino il tuo link.",
   "You are one press away.": "Manca solo una pressione.",
   "You asked to create a workspace for {email}. Press the button to finish.": "Hai chiesto di creare uno spazio di lavoro per {email}. Premi il pulsante per finire.",
-  "You asked to sign in as {email}. Press the button to finish.": "Hai chiesto di accedere come {email}. Premi il pulsante per finire."
+  "You asked to sign in as {email}. Press the button to finish.": "Hai chiesto di accedere come {email}. Premi il pulsante per finire.",
+  "Forbidden": "Vietato",
+  "Posting to {network} through the service is switched off for now. Nothing was sent.": "La pubblicazione su {network} tramite il servizio è disattivata per ora. Non è stato inviato nulla.",
+  "Posting to {network} through the service is switched off for your workspace. Contact the operator.": "La pubblicazione su {network} tramite il servizio è disattivata per il tuo spazio di lavoro. Contatta l’operatore.",
+  "That request was refused.": "La richiesta è stata rifiutata.",
+  "The service could not be reached to approve this post. It will not be sent. Try again in a few minutes.": "Impossibile contattare il servizio per approvare questo post. Non verrà inviato. Riprova tra qualche minuto.",
+  "The service could not finish signing in to the network. Try again in a few minutes.": "Il servizio non ha potuto completare l’accesso alla rete. Riprova tra qualche minuto.",
+  "The service does not have a {network} app set up yet.": "Il servizio non ha ancora configurato un’app per {network}.",
+  "This month’s allowance for {network} posts on your plan is used up. It starts again on the 1st.": "La quota mensile di post su {network} del tuo piano è esaurita. Ricomincia il giorno 1.",
+  "This post was not approved.": "Questo post non è stato approvato.",
+  "This service provides the developer app for this network. Press Connect instead.": "Questo servizio fornisce l’app sviluppatore per questa rete. Premi invece Collega.",
+  "Unknown action.": "Azione sconosciuta.",
+  "Unknown network.": "Rete sconosciuta.",
+  "Your plan does not include posting to {network} through the service.": "Il tuo piano non include la pubblicazione su {network} tramite il servizio.",
+  "{network} is at its limit for everyone right now. Try again later. Nothing was sent.": "{network} ha raggiunto il limite per tutti in questo momento. Riprova più tardi. Non è stato inviato nulla."
 }

@@ -2511,5 +2511,19 @@
   "We ask for a press so email scanners cannot use your link up.": "Nous demandons un appui pour que les scanners de courrier ne consomment pas votre lien.",
   "You are one press away.": "Plus qu’un appui.",
   "You asked to create a workspace for {email}. Press the button to finish.": "Vous avez demandé à créer un espace de travail pour {email}. Appuyez sur le bouton pour terminer.",
-  "You asked to sign in as {email}. Press the button to finish.": "Vous avez demandé à vous connecter en tant que {email}. Appuyez sur le bouton pour terminer."
+  "You asked to sign in as {email}. Press the button to finish.": "Vous avez demandé à vous connecter en tant que {email}. Appuyez sur le bouton pour terminer.",
+  "Forbidden": "Interdit",
+  "Posting to {network} through the service is switched off for now. Nothing was sent.": "La publication sur {network} via le service est désactivée pour le moment. Rien n’a été envoyé.",
+  "Posting to {network} through the service is switched off for your workspace. Contact the operator.": "La publication sur {network} via le service est désactivée pour votre espace de travail. Contactez l’opérateur.",
+  "That request was refused.": "Cette requête a été refusée.",
+  "The service could not be reached to approve this post. It will not be sent. Try again in a few minutes.": "Le service n’a pas pu être joint pour approuver cette publication. Elle ne sera pas envoyée. Réessayez dans quelques minutes.",
+  "The service could not finish signing in to the network. Try again in a few minutes.": "Le service n’a pas pu terminer la connexion au réseau. Réessayez dans quelques minutes.",
+  "The service does not have a {network} app set up yet.": "Le service n’a pas encore configuré d’application pour {network}.",
+  "This month’s allowance for {network} posts on your plan is used up. It starts again on the 1st.": "Le quota mensuel de publications {network} de votre offre est épuisé. Il repart le 1er.",
+  "This post was not approved.": "Cette publication n’a pas été approuvée.",
+  "This service provides the developer app for this network. Press Connect instead.": "Ce service fournit l’application développeur de ce réseau. Appuyez plutôt sur Connecter.",
+  "Unknown action.": "Action inconnue.",
+  "Unknown network.": "Réseau inconnu.",
+  "Your plan does not include posting to {network} through the service.": "Votre offre n’inclut pas la publication sur {network} via le service.",
+  "{network} is at its limit for everyone right now. Try again later. Nothing was sent.": "{network} a atteint sa limite pour tout le monde en ce moment. Réessayez plus tard. Rien n’a été envoyé."
 }

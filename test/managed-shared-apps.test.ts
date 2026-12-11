@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { makeProof, PROOF_HEADER, WORKSPACE_HEADER } from '../src/server/managed/proof.ts';
+import { SharedClient } from '../src/server/managed/shared-client.ts';
+import { SHARED_PLACEHOLDER } from '../src/server/secrets.ts';
+import { harness } from './managed-cp-harness.ts';
+
+const SECRET = 'THE-REAL-SECRET-VALUE-0123456789';
+function appsDir(t: { after: (f: () => void) => void }, which: string[] = ['x', 'youtube', 'meta']) {
+  const dir = mkdtempSync(join(tmpdir(), 'sf-shared-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const n of which) writeFileSync(join(dir, `shared_${n}`), JSON.stringify({ clientId: `id-${n}-12345`, clientSecret: `${SECRET}-${n}` }), { mode: 0o600 });
+  return dir;
+}
+
+test('the shared apps: the child is told only public ids, its app settings read as saved and the service\'s own, and it cannot save its own', async (t) => {
+  const h = await harness(t, { SHOUTFETTI_CP_SHARED_DIR: appsDir(t) });
+  const jar = await h.signUp('a@example.com');
+  assert.deepEqual(h.shared.offered().sort(), ['meta', 'x', 'youtube']);
+  assert.equal(JSON.stringify(h.shared.publicIds()).includes(SECRET), false);
+  const status = ((await (await h.req('/api/social', { jar })).json()) as { x: { appSaved: boolean; shared: boolean; clientId: string } }).x;
+  assert.equal(status.appSaved, true);
+  assert.equal(status.shared, true);
+  assert.equal(status.clientId, 'id-x-12345');
+  const save = await h.req('/api/social/x/app', { method: 'PUT', jar, body: { clientId: 'own-client-id-1', clientSecret: 'own-client-secret-1' } });
+  assert.equal(save.status, 409);
+  // The workspace's own folder never holds the secret, and its environment never had it.
+  const { spawnSync } = await import('node:child_process');
+  assert.equal(spawnSync('grep', ['-rl', SECRET, h.store.dirOf(1)], { encoding: 'utf8' }).stdout.trim(), '', 'the secret is not in the workspace folder');
+});
+
+test('the relay swaps the stand-in for the real secret only on that network\'s own token request, and refuses everything else', async (t) => {
+  const h = await harness(t, { SHOUTFETTI_CP_SHARED_DIR: appsDir(t) });
+  const seen: Array<{ url: string; auth: string | null; body: string }> = [];
+  const fake = (async (url: string, init: RequestInit) => {
+    seen.push({ url: String(url), auth: new Headers(init.headers).get('authorization'), body: String(init.body ?? '') });
+    return new Response(JSON.stringify({ access_token: 'a', echo: SECRET + '-x' }), { status: 200, headers: { 'content-type': 'application/json' } });
+  }) as unknown as typeof fetch;
+  const { SharedApps } = await import('../src/server/managed/controlplane/shared-apps.ts');
+  const apps = new SharedApps({ db: h.db, meter: h.meter, dir: appsDir(t), fetch: fake });
+  const basic = `Basic ${Buffer.from(`id-x-12345:${SHARED_PLACEHOLDER}x`).toString('base64')}`;
+  const ok = await apps.relay(1, { method: 'POST', url: 'https://api.x.com/2/oauth2/token', headers: { authorization: basic, 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=authorization_code&code=abc' });
+  assert.equal(ok.status, 200);
+  assert.equal(Buffer.from(seen[0]!.auth!.slice(6), 'base64').toString(), `id-x-12345:${SECRET}-x`);
+  assert.ok(!ok.body.includes(SECRET), 'a secret echoed back is removed');
+  // Google: in the body, form-encoded.
+  await apps.relay(1, { method: 'POST', url: 'https://oauth2.googleapis.com/token', headers: {}, body: `client_secret=${encodeURIComponent(SHARED_PLACEHOLDER + 'youtube')}&code=c` });
+  assert.ok(seen[1]!.body.includes(`${SECRET}-youtube`));
+  // Meta: in the query string.
+  await apps.relay(1, { method: 'GET', url: `https://graph.facebook.com/v21.0/oauth/access_token?client_secret=${encodeURIComponent(SHARED_PLACEHOLDER + 'meta')}&code=c`, headers: {}, body: '' });
+  assert.ok(seen[2]!.url.includes(encodeURIComponent(`${SECRET}-meta`)));
+  const sent = seen.length;
+  // Refused: another host, the wrong network's address, a path that is not a token request, two networks at once. Nothing is sent.
+  for (const bad of [
+    { method: 'POST', url: 'https://evil.example/2/oauth2/token', headers: { authorization: basic }, body: '' },
+    { method: 'POST', url: 'https://oauth2.googleapis.com/token', headers: { authorization: basic }, body: '' },
+    { method: 'POST', url: 'https://api.x.com/2/tweets', headers: { authorization: basic }, body: '' },
+    { method: 'POST', url: 'https://api.x.com/2/oauth2/token', headers: {}, body: `a=${SHARED_PLACEHOLDER}x&b=${SHARED_PLACEHOLDER}youtube` },
+    { method: 'POST', url: 'https://api.x.com/2/oauth2/token', headers: {}, body: `a=${SHARED_PLACEHOLDER}nope` },
+  ] as Array<{ method: string; url: string; headers: Record<string, string>; body: string }>) await assert.rejects(() => apps.relay(1, bad), /refused/);
+  assert.equal(seen.length, sent);
+});
+
+test('limits: the plan\'s allowance, the whole service\'s ceiling, a network switch and a block for one workspace', async (t) => {
+  const h = await harness(t, { SHOUTFETTI_CP_SHARED_DIR: appsDir(t), SHOUTFETTI_CP_CAP_YOUTUBE_PER_DAY: '3', SHOUTFETTI_CP_CAP_X_PER_MONTH: '40' });
+  await h.signUp('a@example.com');
+  await h.signUp('b@example.com');
+  const { SharedApps } = await import('../src/server/managed/controlplane/shared-apps.ts');
+  const apps = new SharedApps({ db: h.db, meter: h.meter, dir: appsDir(t), caps: { perDay: { youtube: 3 }, perMonth: { x: 40 } }, clock: () => Date.now() });
+  // Starter has 4 YouTube uploads a month, but the service-wide day cap here is 3.
+  for (let i = 0; i < 3; i++) apps.consume(1, 'youtube', 1);
+  assert.throws(() => apps.consume(2, 'youtube', 1), /limit for everyone/);
+  // X: a post with a link is 14 units; starter allows 100.
+  for (let i = 0; i < 2; i++) apps.consume(1, 'x', 14);
+  assert.throws(() => apps.consume(1, 'x', 14), /limit for everyone/, 'the service-wide month cap (40) is hit before the plan\'s 100');
+  // The plan's own allowance, with no service cap in the way.
+  const roomy = new SharedApps({ db: h.db, meter: h.meter, dir: appsDir(t) });
+  for (let i = 0; i < 120; i++) roomy.consume(2, 'meta', 1);
+  assert.throws(() => roomy.consume(2, 'meta', 1), /allowance for Facebook posts on your plan is used up/);
+  // A switch, and a block, each with a plain reason.
+  roomy.setSwitch('x', true, 'testing');
+  assert.throws(() => roomy.consume(2, 'x', 1), /switched off for now/);
+  roomy.setSwitch('x', false, '');
+  roomy.block(2, 'x', 'abuse');
+  assert.throws(() => roomy.consume(2, 'x', 1), /switched off for your workspace/);
+  roomy.unblock(2, 'x');
+  roomy.consume(2, 'x', 1);
+  assert.throws(() => roomy.consume(2, 'threads', 1), /does not have a Threads app/);
+});
+
+test('a workspace process proves itself to the service, and nobody else can use the internal routes', async (t) => {
+  const h = await harness(t, { SHOUTFETTI_CP_SHARED_DIR: appsDir(t) });
+  const jar = await h.signUp('a@example.com');
+  await h.req('/api/contacts', { jar });
+  const running = h.pool.peek(1)!;
+  const call = (path: string, body: unknown, proof: string | null, id = 1) => h.req(path, { method: 'POST', body, headers: { [WORKSPACE_HEADER]: String(id), ...(proof ? { [PROOF_HEADER]: proof } : {}) } });
+  const path = '/cp/internal/shared/consume';
+  assert.equal((await call(path, { network: 'youtube' }, null)).status, 403);
+  assert.equal((await call(path, { network: 'youtube' }, makeProof(Buffer.alloc(32), 1, 'c', 'POST', path))).status, 403, 'a proof made with another secret');
+  assert.equal((await call(path, { network: 'youtube' }, makeProof(running.secret, 1, 's', 'POST', path))).status, 403, 'a proof for entering is not a proof for calling');
+  assert.equal((await call(path, { network: 'youtube' }, makeProof(running.secret, 1, 'c', 'POST', '/cp/internal/shared/relay'))).status, 403, 'a proof for another path');
+  const ok = await call(path, { network: 'youtube' }, makeProof(running.secret, 1, 'c', 'POST', path));
+  assert.equal(ok.status, 200, await ok.clone().text());
+  // And the workspace gate never accepts a proof made for calling the service.
+  const entry = await fetch(`http://127.0.0.1:${running.port}/api/contacts`, { headers: { [PROOF_HEADER]: makeProof(running.secret, 1, 'c', 'GET', '/api/contacts') } });
+  assert.equal(entry.status, 403);
+});
+
+test('SharedClient sends only requests that carry the stand-in through the service, and posts ask for allowance first', async () => {
+  const calls: string[] = [];
+  const brokerFetch = (async (url: string) => {
+    calls.push(String(url));
+    if (String(url).endsWith('/relay')) return Response.json({ status: 200, body: '{"access_token":"t"}', contentType: 'application/json' });
+    return Response.json({ error: 'No allowance.' }, { status: 429 });
+  }) as unknown as typeof fetch;
+  const client = new SharedClient({ id: 1, secret: Buffer.alloc(32, 1), broker: 'http://127.0.0.1:1', apps: { x: 'id-x-12345' }, fetch: brokerFetch });
+  const direct: string[] = [];
+  const wrapped = client.wrapFetch((async (url: string) => { direct.push(String(url)); return new Response('ok'); }) as unknown as typeof fetch);
+  await wrapped('https://api.x.com/2/users/me');
+  assert.deepEqual(direct, ['https://api.x.com/2/users/me']);
+  const viaService = await wrapped('https://api.x.com/2/oauth2/token', { method: 'POST', body: new URLSearchParams({ client_secret: `${SHARED_PLACEHOLDER}x` }) });
+  assert.equal(await viaService.text(), '{"access_token":"t"}');
+  assert.equal(direct.length, 1, 'the secret request did not go out from here');
+  await assert.rejects(() => client.consume('x'), /No allowance/);
+});

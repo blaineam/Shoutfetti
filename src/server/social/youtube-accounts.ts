@@ -7,7 +7,7 @@ import { audit, type DB } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import type { SecretBox } from '../secrets.ts';
 import { accountsOf, holdPostsFor, pickAccount, updateAccount, upsertAccount } from './multi.ts';
-import { read, write } from './settings.ts';
+import { read, write, isProvided } from './settings.ts';
 import { SocialError } from './smartpost.ts';
 import { pkce } from './x.ts';
 import { YouTube } from './youtube.ts';
@@ -57,7 +57,7 @@ export function youtubeStatus(db: DB, config: Config) {
   const list = youtubeAccounts(db);
   const account = list[0];
   return {
-    appSaved: Boolean(saved), clientId: saved?.clientId ?? '', connected: list.length > 0, channel: account?.title ?? '',
+    appSaved: Boolean(saved), shared: isProvided('youtubeApp'), clientId: saved?.clientId ?? '', connected: list.length > 0, channel: account?.title ?? '',
     accounts: list.map((a) => ({ id: a.id, name: a.title })),
     redirectUri: youtubeRedirectUri(config), problem: read(db, 'youtubeProblem', ''), audited: youtubeAudit(db) === 'passed',
   };

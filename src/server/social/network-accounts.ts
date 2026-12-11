@@ -9,7 +9,7 @@ import { UserError } from '../normalize.ts';
 import type { SecretBox } from '../secrets.ts';
 import { accountsOf, holdPostsFor, pickAccount, updateAccount, upsertAccount } from './multi.ts';
 import { LinkedIn, NETWORK_NAMES, type NetworkKey, Pinterest, Threads, type Tokens } from './networks.ts';
-import { read, write } from './settings.ts';
+import { read, write, isProvided } from './settings.ts';
 import { SocialError } from './smartpost.ts';
 
 interface App { clientId: string; sealedSecret: string; /** LinkedIn: also ask to manage the pages the person administers. */ pages: boolean }
@@ -39,7 +39,7 @@ export function networkStatus(db: DB, config: Config, key: NetworkKey) {
   const saved = app(db, key);
   const list = networkAccounts(db, key);
   return {
-    appSaved: Boolean(saved), clientId: saved?.clientId ?? '', pages: Boolean(saved?.pages), connected: list.length > 0,
+    appSaved: Boolean(saved), shared: isProvided(`${key}App`), clientId: saved?.clientId ?? '', pages: Boolean(saved?.pages), connected: list.length > 0,
     accounts: list.map((a) => ({ id: a.id, name: a.name, kind: a.extra.kind ?? '', board: a.extra.board ?? '', boards: key === 'pinterest' ? (JSON.parse(a.extra.boards || '[]') as Array<{ id: string; name: string }>) : [] })),
     redirectUri: networkRedirect(config, key), problem: read(db, `${key}Problem`, ''),
   };

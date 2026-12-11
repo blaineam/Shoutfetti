@@ -3,6 +3,7 @@
 //   public    no tenant (sign-in form, the pages that start a sign-in). Listed by name in the guard test, so adding one is a visible act.
 //   customer  a signed-in customer: the handler is given the tenant resolved from the session or token, and nothing else names a workspace.
 //   admin     a signed-in operator: metadata only, never a workspace's content.
+//   internal  a workspace process calling the service, proven with that workspace's own secret (never a person, never a browser).
 //   proxy     the one catch-all that resolves a tenant (by session, token, or hostname) and forwards to that workspace's own process.
 //
 // The Hono instance is private to this file; no other file can add a route, and test/managed-routes.test.ts fails if one tries.
@@ -10,9 +11,10 @@ import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie } from 'hono/cookie';
 import { UserError } from '../../normalize.ts';
 import { msg } from '../../../shared/i18n/core.ts';
+import { checkProof, PROOF_HEADER, WORKSPACE_HEADER } from '../proof.ts';
 import { TOKEN_PREFIX, type ControlPlane, type Tenant } from './service.ts';
 
-export type Kind = 'public' | 'customer' | 'admin' | 'proxy';
+export type Kind = 'public' | 'customer' | 'admin' | 'internal' | 'proxy';
 export interface RouteInfo { method: string; path: string; kind: Kind }
 export type Language = string;
 
@@ -74,6 +76,20 @@ export class Router {
       // Not signed in as an operator: the same answer as for a page that does not exist.
       if (!operator) return c.json({ error: msg('Sign in first.') }, 401);
       return handler(c, operator);
+    });
+  }
+
+  /** A call from a workspace process. The workspace named in the header must prove it holds its own secret; the handler is given only that id. */
+  internal(path: string, handler: (c: Context, workspaceId: number) => Response | Promise<Response>): void {
+    this.table.push({ method: 'POST', path, kind: 'internal' });
+    this.app.post(path, async (c) => {
+      // Workspace processes call over loopback. Where the connection's origin is known, anything else is refused outright.
+      const peer = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket?.remoteAddress;
+      if (peer !== undefined && !/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(peer)) return c.json({ error: msg('Forbidden') }, 403);
+      const id = Number(c.req.header(WORKSPACE_HEADER));
+      const secret = Number.isSafeInteger(id) ? this.#cp.pool.secretOf(id) : null;
+      if (!secret || checkProof(secret, id, c.req.header(PROOF_HEADER), 'POST', new URL(c.req.url).pathname) !== 'c') return c.json({ error: msg('Forbidden') }, 403);
+      return handler(c, id);
     });
   }
 

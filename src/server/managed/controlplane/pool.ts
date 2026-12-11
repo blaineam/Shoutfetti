@@ -28,6 +28,8 @@ export interface PoolHooks {
   texting(id: number): boolean;
   /** What the workspace said about its next scheduled work, so the control plane can wake it later. */
   due(id: number, dueAt: number | null): void;
+  /** The public client IDs of the shared developer apps this service offers (never a secret). Empty where there are none. */
+  sharedApps?(): Record<string, string>;
 }
 
 export class PoolFull extends Error {}
@@ -91,6 +93,7 @@ export class WorkerPool {
       PATH: process.env.PATH, HOME: dir, TMPDIR: scratch, NODE_ENV: process.env.NODE_ENV,
       SHOUTFETTI_DATA: dir, SHOUTFETTI_ORIGIN: this.#config.origin, SHOUTFETTI_PORT: '8787', SHOUTFETTI_SCRATCH: scratch,
       ...(publicOrigin ? { SHOUTFETTI_PUBLIC_ORIGIN: publicOrigin } : {}),
+      ...(Object.keys(this.#hooks.sharedApps?.() ?? {}).length ? { SHOUTFETTI_SHARED_APPS: JSON.stringify(this.#hooks.sharedApps!()), SHOUTFETTI_BROKER: `http://127.0.0.1:${this.#config.port}` } : {}),
     };
     const [command, ...args] = this.#config.workerCommand;
     const child = spawn(command!, args, { env, stdio: ['pipe', 'pipe', 'inherit'] });
@@ -136,6 +139,9 @@ export class WorkerPool {
       w.inflight--;
     }
   }
+
+  /** The proof secret of a running workspace, to check a call it makes to the service. Null when it is not running. */
+  secretOf(id: number): Buffer | null { return this.#running.get(id)?.secret ?? null; }
 
   async stop(id: number): Promise<void> {
     const w = this.#running.get(id);

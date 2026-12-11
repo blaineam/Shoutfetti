@@ -2511,5 +2511,19 @@
   "We ask for a press so email scanners cannot use your link up.": "我们需要你点击一下，以免邮件扫描程序提前用掉你的链接。",
   "You are one press away.": "只差点一下。",
   "You asked to create a workspace for {email}. Press the button to finish.": "你请求为 {email} 创建工作区。点击按钮即可完成。",
-  "You asked to sign in as {email}. Press the button to finish.": "你请求以 {email} 登录。点击按钮即可完成。"
+  "You asked to sign in as {email}. Press the button to finish.": "你请求以 {email} 登录。点击按钮即可完成。",
+  "Forbidden": "禁止访问",
+  "Posting to {network} through the service is switched off for now. Nothing was sent.": "目前已关闭通过服务发布到 {network}。未发送任何内容。",
+  "Posting to {network} through the service is switched off for your workspace. Contact the operator.": "你的工作区已关闭通过服务发布到 {network}。请联系运营者。",
+  "That request was refused.": "该请求已被拒绝。",
+  "The service could not be reached to approve this post. It will not be sent. Try again in a few minutes.": "无法连接服务以批准此帖子，不会发送。请几分钟后重试。",
+  "The service could not finish signing in to the network. Try again in a few minutes.": "服务无法完成该网络的登录。请几分钟后重试。",
+  "The service does not have a {network} app set up yet.": "服务尚未设置 {network} 的应用。",
+  "This month’s allowance for {network} posts on your plan is used up. It starts again on the 1st.": "你的套餐本月的 {network} 发布额度已用完，将于 1 日重新开始。",
+  "This post was not approved.": "此帖子未获批准。",
+  "This service provides the developer app for this network. Press Connect instead.": "此服务为该网络提供开发者应用。请改为点按“连接”。",
+  "Unknown action.": "未知操作。",
+  "Unknown network.": "未知网络。",
+  "Your plan does not include posting to {network} through the service.": "你的套餐不包含通过服务发布到 {network}。",
+  "{network} is at its limit for everyone right now. Try again later. Nothing was sent.": "{network} 目前已达到所有人的上限。请稍后重试。未发送任何内容。"
 }

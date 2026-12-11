@@ -9,6 +9,7 @@ import { Vault } from '../vault/vault.ts';
 import { scratchDir } from '../vault/storage.ts';
 import { dataDirFrom } from '../config.ts';
 import { makeGate } from './gate.ts';
+import { setSharedClient, sharedFromEnvironment } from './shared-client.ts';
 
 interface Hello { id: number; name: string; texting?: boolean; secret: string }
 
@@ -20,6 +21,13 @@ const first: string = await new Promise((resolve, reject) => {
 const hello = JSON.parse(first) as Hello;
 if (!Number.isSafeInteger(hello.id) || hello.id < 1) throw new Error('Bad hello from the control plane.');
 const dataDir = dataDirFrom(process.env);
+// The service's own developer apps, if it provides any: their secrets are not here, and requests that need one go through the control plane.
+const shared = sharedFromEnvironment(hello.id, Buffer.from(hello.secret, 'base64'), process.env);
+if (shared) {
+  shared.provide();
+  globalThis.fetch = shared.wrapFetch(globalThis.fetch);
+  setSharedClient(shared);
+}
 scratchDir();
 const vault = new Vault(dataDir);
 const runtime = new Runtime({ vault, managed: { name: hello.name, texting: hello.texting === true }, log: () => undefined });

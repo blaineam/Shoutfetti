@@ -21,6 +21,8 @@ import { blueskyClient, blueskySession, markBlueskyReconnect } from './bluesky-a
 import { forBluesky } from './bluesky.ts';
 import { markNetworkReconnect, networkToken } from './network-accounts.ts';
 import { LinkedIn, type NetworkKey, Pinterest, Threads } from './networks.ts';
+import { SHARED_OF_PLATFORM, sharedClient } from '../managed/shared-client.ts';
+import { X_LINK_UNITS } from '../managed/usage.ts';
 import { markXReconnect, xClient, xToken } from './x-accounts.ts';
 import { havenFor, markHavenReconnect } from './haven-accounts.ts';
 import { markTiktokReconnect, tiktokClient, tiktokToken } from './tiktok-accounts.ts';
@@ -178,6 +180,17 @@ export class DirectPublisher {
     // Never publish something whose time was missed by a long way.
     if (row.state !== 'scheduled' && now - when > TOO_LATE) {
       return this.#fail(post, accountId, msg('Its time passed while Shoutfetti was not running, so it was not posted late.'));
+    }
+    // Through the service's own developer app (the hosted edition), a post uses a unit of that network's allowance first. A post with a link
+    // costs X 13 times as much, so it uses 14 units. The service can say no (the plan's allowance, a limit for everyone, a switch).
+    const through = sharedClient();
+    const network = SHARED_OF_PLATFORM[account.platform];
+    if (through && network && through.networks.includes(network) && row.state === 'scheduled') {
+      try {
+        await through.consume(network, network === 'x' && /https?:\/\//i.test(String(row.content)) ? X_LINK_UNITS : 1);
+      } catch (error) {
+        return this.#fail(post, accountId, error instanceof Error ? error.message : msg('This post was not approved.'));
+      }
     }
     try {
       if (account.platform === 'x') {
