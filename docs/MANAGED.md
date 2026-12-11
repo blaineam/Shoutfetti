@@ -1,7 +1,7 @@
 # Managed edition (foundation)
 
 Status: **foundation built, not a product yet.** Self-hosting stays free and open source (AGPL) and nothing here changes how it
-runs. The managed edition is a way for someone who does not want to run a server to use Shoutfetti on ours. It is a different thing
+runs. The managed edition is a way for someone who does not want to run a server to use Shoutfetti on ours. It is **paid from the start, with open sign-up**, and customers **bring their own** texting, email and social-network credentials: we never front a variable cost. It is a different thing
 from [Hosted mode](HOSTED.md), which runs your own copy in your own Cloudflare account.
 
 Related: [credentials and developer apps](MANAGED-CREDENTIALS.md), [texting policy](MANAGED-TEXTING-POLICY.md), [billing design](MANAGED-BILLING.md).
@@ -18,6 +18,7 @@ Related: [credentials and developer apps](MANAGED-CREDENTIALS.md), [texting poli
 | A mode flag, off by default | **Built** (`SHOUTFETTI_MODE=managed`, `src/server/managed/mode.ts`). |
 | Texting off for managed workspaces | **Built** (a policy on the database handle), see the [texting policy](MANAGED-TEXTING-POLICY.md). |
 | Per-workspace credentials | **Already true** once each workspace has its own database; see [credentials](MANAGED-CREDENTIALS.md). |
+| Per-tenant usage meter, hard quotas and a plan table | **Built** (`src/server/managed/usage.ts`, `test/managed-usage.test.ts`): a control-plane meter, atomic hard quotas, and a margin check. Not yet wired to a pooled provider, because none exists. No prices are set. |
 | Sign-up, sign-in to a workspace, routing a request to its workspace, billing | **Not built.** Design only. |
 
 ## The decision: a database for each workspace
@@ -42,6 +43,20 @@ Known limits of this, stated so nobody assumes more:
   process** (or the storage layer first gets per-handle keys). Process-per-workspace also gives memory isolation, a per-workspace
   resource limit and a clean restart. The cost is memory per active workspace; idle ones are stopped and the scheduler wakes the
   process when something is due.
+
+## Customers bring their own credentials
+
+Texting (Twilio, Telnyx), email (their own mail server or provider) and, by default, each social network's developer app are the
+customer's own accounts and keys. So the cost of sending, and the carrier or provider relationship, registration and abuse
+handling, sit with the customer's own accounts, not ours. What we charge for is running Shoutfetti. A managed social-API service is
+offered only where it is profitable by construction: see [credentials](MANAGED-CREDENTIALS.md#a-pooled-social-service-only-where-it-pays) and the
+meter in `usage.ts`.
+
+Because customers hand us their keys, a managed workspace stores them sealed in its own database under its own key. What that
+protects is in [the section below](#what-the-managed-edition-protects-and-what-it-does-not): it protects against theft of the disk
+or a backup, and against one workspace reaching another's keys; it does not protect against us, since the server holds the master key
+and must unseal a credential to use it. Tell customers that in the terms, and tell them to give each key only the rights Shoutfetti
+needs (a restricted, revocable key where the provider offers one).
 
 ## Keys
 
@@ -101,5 +116,5 @@ A request must find its workspace before any code touches data. The plan:
 
 - Back up each workspace folder and its salt separately from the master key. Test restores.
 - Rotate the master key by re-deriving: new key, re-seal each workspace's database key (`PRAGMA rekey`), in a maintenance job. Not built.
-- Limits per workspace (storage, sends, posts, API rate) belong in the control plane. Not built.
+- Limits per workspace: the meter and quotas are built (`usage.ts`) and live in the control plane's own file. Wiring them to storage uploads and to any pooled provider is not done; the API rate limit is not built.
 - Abuse handling (suspend a workspace without reading it: stop its process and revoke its tokens) belongs in the control plane. Not built.

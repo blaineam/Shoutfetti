@@ -108,6 +108,7 @@ Self-hosting stays free and open source. The managed edition is the same app run
 - [ ] Choose a KMS or secrets manager for the master key; back up data and salts apart from it
 - [ ] [Credentials and developer apps](MANAGED-CREDENTIALS.md): decide which networks get a shared Shoutfetti app (owner applies, reviews take months)
 - [ ] [Texting policy](MANAGED-TEXTING-POLICY.md): carrier registration, abuse handling and the multi-level-marketing gate before any customer texts
-- [ ] [Sign-up and billing](MANAGED-BILLING.md): invitation-only pilot, then Stripe plan and prepaid sending credits
+- [x] Per-tenant usage meter, hard quotas and plan table with a margin check (no prices set)
+- [ ] [Sign-up and billing](MANAGED-BILLING.md): open, paid from the start, customers bring their own keys; Stripe after the owner confirms prices
 - [ ] Terms, privacy and an operator-access policy for the managed edition
 

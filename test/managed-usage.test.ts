@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { DB } from '../src/server/db.ts';
+import { DEFAULT_PLANS, type Plan, planProblems, QuotaExceeded, UsageMeter, type UnitCosts } from '../src/server/managed/usage.ts';
+
+const COSTS: UnitCosts = { pooledPosts: 2, pooledMediaBytes: 0.000001, storageBytes: 0.0000001 };
+const PLANS: Plan[] = [
+  { key: 'a', priceCents: 2000, quota: { pooledPosts: 100, storageBytes: 1_000_000_000 } },
+  { key: 'free', priceCents: null, quota: { storageBytes: 1 } },
+];
+const meter = (clock = () => Date.UTC(2027, 0, 15)) => new UsageMeter(new DB(':memory:'), PLANS, clock);
+
+test('the shipped plans have quotas but no guessed prices, so none can be sold yet', () => {
+  for (const p of DEFAULT_PLANS) assert.equal(p.priceCents, null);
+  assert.throws(() => meter().assign(1, 'free'));
+  assert.deepEqual(planProblems(DEFAULT_PLANS[0]!, COSTS, 0), ['no confirmed price']);
+});
+
+test('margin: a plan whose worst case eats the price is refused', () => {
+  assert.deepEqual(planProblems(PLANS[0]!, COSTS, 200), []); // 100*2 + 100 + 200 = 500 <= 1400
+  assert.equal(planProblems({ ...PLANS[0]!, priceCents: 500 }, COSTS, 200).length, 1);
+  assert.equal(planProblems({ ...PLANS[0]!, quota: { pooledPosts: 10_000 } }, COSTS, 0).length, 1);
+});
+
+test('a hard quota: the last unit passes, the next fails and takes nothing', () => {
+  const m = meter();
+  m.assign(1, 'a');
+  m.consume(1, 'pooledPosts', 100);
+  assert.throws(() => m.consume(1, 'pooledPosts', 1), QuotaExceeded);
+  assert.equal(m.used(1, 'pooledPosts'), 100);
+  assert.throws(() => m.consume(1, 'pooledPosts', 0.5));
+});
+
+test('a metric the plan does not include, or no plan at all, gets nothing', () => {
+  const m = meter();
+  assert.throws(() => m.consume(9, 'pooledPosts'), QuotaExceeded);
+  m.assign(1, 'a');
+  assert.throws(() => m.consume(1, 'pooledMediaBytes', 1), QuotaExceeded);
+});
+
+test('tenants are counted apart, and a new month starts again', () => {
+  let at = Date.UTC(2027, 0, 15);
+  const m = meter(() => at);
+  m.assign(1, 'a');
+  m.assign(2, 'a');
+  m.consume(1, 'pooledPosts', 100);
+  m.consume(2, 'pooledPosts', 5);
+  assert.equal(m.used(2, 'pooledPosts'), 5);
+  at = Date.UTC(2027, 1, 1);
+  assert.equal(m.used(1, 'pooledPosts'), 0);
+  m.consume(1, 'pooledPosts', 100);
+});
+
+test('storage is a ceiling, not monthly, and deleting gives it back', () => {
+  let at = Date.UTC(2027, 0, 15);
+  const m = meter(() => at);
+  m.assign(1, 'a');
+  m.consume(1, 'storageBytes', 900_000_000);
+  at = Date.UTC(2027, 5, 1);
+  assert.equal(m.used(1, 'storageBytes'), 900_000_000);
+  assert.throws(() => m.consume(1, 'storageBytes', 200_000_000), QuotaExceeded);
+  m.release(1, 'storageBytes', 500_000_000);
+  m.consume(1, 'storageBytes', 200_000_000);
+});

@@ -7,6 +7,7 @@
 - **Tests that keep it that way.** `test/workspace-guard.test.ts` reads the schema and every SQL string in `src/server` and fails on a query that omits `workspace_id` or hard-codes a workspace. `test/workspace-isolation.test.ts` puts two workspaces in one database and proves, table by table, that one cannot read, change or delete the other's rows.
 - **A database, folder and keys for each workspace** (`src/server/managed/`), with keys derived from a server-held master key and a per-workspace salt, and deletion that destroys the salt first. Behind `SHOUTFETTI_MODE=managed`; unset (the default) reads nothing of it.
 - **A texting policy on the handle.** A managed workspace has texting off whatever its data says: `isLive` is false, turning it on and every texting setting change are refused, incoming texts and phone-shortcut calls are ignored.
+- **A usage meter with hard quotas and a plan table** (`src/server/managed/usage.ts`): atomic per-tenant limits for what costs us money, and a margin check that refuses a plan whose worst case is unprofitable. No prices are set; nothing is billed.
 - Docs: [Managed edition](docs/MANAGED.md) (what it does and does not protect), [credentials and developer apps](docs/MANAGED-CREDENTIALS.md), [texting policy](docs/MANAGED-TEXTING-POLICY.md), [sign-up and billing design](docs/MANAGED-BILLING.md). Design only for routing, sign-up and billing.
 
 ## 1.1.1 (2026-12-10)

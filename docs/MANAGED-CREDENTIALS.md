@@ -13,6 +13,11 @@ cannot read or use them, and deleting a workspace destroys them (see [keys](MANA
 Two things were global and are not any more: the workspace id (now `db.workspace`) and, in managed mode, the passphrase vault
 (replaced by the key service). Nothing else needed to move.
 
+## The model: bring your own
+
+Decided by the owner on 2026-12-10: **customers bring their own credentials**, texting, email and (by default) social. We never front a
+variable cost. A managed social-API service exists only where it turns a profit, with a hard per-tenant quota (below).
+
 ## Two kinds of credential
 
 1. **Account credentials**: the customer's Twilio or Telnyx account, mail server, SmartPost token, Bluesky app password. These are
@@ -54,3 +59,23 @@ Two things were global and are not any more: the workspace id (now `db.workspace
   with it are stored in the workspace's own sealed database as today.
 - Revoking one customer must not need revoking the app: tokens are per account.
 - A policy is needed for what happens to every customer when a network suspends the shared app. State it in the terms.
+
+## A pooled social service only where it pays
+
+"Pooled" means we hold one developer app or one SmartPost-style account and many customers post through it. It is the exception, not the default.
+
+Rules, enforced by `src/server/managed/usage.ts` rather than by hope:
+
+1. **Never front a variable cost.** A network that bills per use (**X bills each post**) is customer-supplied or passed through at cost
+   with prepaid credit. It is never pooled on a flat plan.
+2. **A hard quota for each metered thing** (posts a month, media bytes a month, storage). The check and the count are one atomic step,
+   so the last unit cannot be taken twice, and past the limit the answer is "no" (429), never "yes, and we bill later".
+3. **A plan is sellable only if its worst case is profitable.** `planProblems` takes the quotas, our real unit cost for each and the
+   fixed cost, and refuses a plan whose worst case (every quota used) leaves less than the required margin (30% by default). A plan
+   with no confirmed price cannot be assigned; the shipped plan table has quotas and no prices.
+4. **The meter is ours.** It lives in the control plane's own database, so a workspace cannot change its count or plan.
+5. **Unit costs come from real invoices**, updated when a provider changes its price, and the check is run again then.
+
+Which networks might ever be pooled is a business decision, and a pooled SmartPost-style account is the model to study first (it
+holds the network approvals, so it avoids our applying to each). Until the owner chooses one, nothing is pooled and the
+meter has nothing to meter beyond storage.

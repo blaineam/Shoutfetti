@@ -1633,6 +1633,7 @@
   "This one was sent from the Cloudflare Worker. Check Twilio, then mark it sent or leave it out.": "Celui-ci a été envoyé depuis le Worker Cloudflare. Vérifiez chez Twilio, puis marquez-le comme envoyé ou laissez-le de côté.",
   "This one was sent from the Cloudflare Worker. Check your email provider, then mark it sent or leave it out.": "Celui-ci a été envoyé depuis le Worker Cloudflare. Vérifiez chez votre fournisseur d’e-mail, puis marquez-le comme envoyé ou laissez-le de côté.",
   "This picture or video could not be loaded.": "Impossible de charger cette image ou cette vidéo.",
+  "This plan has used up its allowance for this month.": "Cette offre a atteint sa limite pour ce mois-ci.",
   "This post can no longer be changed.": "Cette publication ne peut plus être modifiée.",
   "This post can no longer be moved.": "Cette publication ne peut plus être déplacée.",
   "This post has a number in SmartPost. Check it there first.": "Cette publication a un numéro dans SmartPost. Vérifiez-la d’abord là-bas.",

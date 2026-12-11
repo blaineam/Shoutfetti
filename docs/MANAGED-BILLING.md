@@ -17,49 +17,41 @@ it: **you can leave at any time and take your data with you (export, or move to 
 
 ## Sign-up
 
-- **Invite-only first.** An invitation is a single-use link made by the owner in the control plane; it creates the workspace and lets
-  the person register a passkey. No open registration until the social approvals and the [texting policy](MANAGED-TEXTING-POLICY.md)
-  allow it. This is the whole pilot (the owner's mother first).
-- **Later, open sign-up** on the managed site: email address, then a link, then a passkey on the new workspace's own origin.
-  Passkeys only, as today. No passwords.
+- **Open sign-up, paid from the start** (owner decision, 2026-12-10). There is no free managed tier; the free option is self-hosting.
+  Email address, then a link, then a passkey on the new workspace's own origin, then a plan. Passkeys only, as today.
+- Texting stays off until the [texting policy](MANAGED-TEXTING-POLICY.md) is done, whoever signs up. Open sign-up also needs the
+  terms, privacy page and abuse handling in place first, because we will not know our customers.
 - Terms and privacy accepted at creation, with the text of [what operator access means](MANAGED.md#what-the-managed-edition-protects-and-what-it-does-not).
-- A workspace without a payment method stays on the free tier (below) or is suspended; never silently deleted. Deleting is the
-  customer's action, and it shreds the keys.
+- A workspace that stops paying is paused, never silently deleted. Deleting is the customer's action, and it shreds the keys.
 
 ## Billing, on the web
 
-Billing happens on the web only (Stripe), never inside an iOS or Mac App Store app, so store billing rules do not apply. The apps may
-link to the site; check each store's current rule before adding a link inside an app. *To confirm.*
+Billing happens on the web only (Stripe), never inside an iOS or Mac App Store app. Check each store's rule before linking from an app. *To confirm.*
 
-- **Stripe Checkout** for the first purchase and **Stripe Customer Portal** for changing, cancelling and invoices. Shoutfetti stores
-  only the Stripe customer id and the plan, never a card. Webhooks (signature checked, replay-safe, idempotent by event id) are the only
-  thing that changes a plan.
-- **A monthly plan** that covers the workspace itself (storage, scheduled posting, email to a stated number of contacts, the calendar,
-  flyers). Prices are an owner decision; do not publish numbers from this document.
-- **Usage-based credits for sending.** Sending costs us money per message (mail provider) and, for X, per post. So sending draws from
-  a **prepaid credit balance** bought in packs through Checkout:
-  - one ledger per workspace in the control plane (append-only: purchases, spends, refunds, adjustments), never in the workspace file;
-  - the sender reserves credit before sending a batch and releases the unused part afterwards, so a crash cannot bill twice or send free;
-  - an empty balance **pauses sending with a plain message**; it never sends and bills later, and it never deletes anything;
-  - posting through the customer's own SmartPost, mail or developer-app account costs no credits (their provider bills them);
-  - texting has no credits yet because texting is off ([policy](MANAGED-TEXTING-POLICY.md)).
-- **Refunds and disputes** are handled by the owner in Stripe; a dispute pauses sending, not the workspace's data.
-- **Tax and invoices** through Stripe Tax if the owner chooses; a business entity and tax registration are owner decisions.
+- **Stripe Checkout** for the first purchase and **Customer Portal** for changing, cancelling and invoices. Shoutfetti stores only the
+  Stripe customer id and the plan, never a card. Webhooks (signature checked, idempotent by event id) are the only thing that changes a plan.
+- **Plans and the meter come first, prices later.** The plan table and the per-tenant meter with hard quotas are built
+  (`src/server/managed/usage.ts`). **No prices are set and no billing is built until the owner confirms prices.** A plan with no
+  confirmed price cannot be assigned, and `planProblems` refuses any plan whose worst case does not leave the required margin.
+- **Customers pay for running Shoutfetti, not for sending.** Texting, email and social are their own accounts (bring your own), so
+  there are no sending credits for them. Credits (prepaid, one append-only ledger in the control plane) exist only for a pooled
+  service we choose to offer, and for pass-through of a per-use network such as X. An empty balance pauses that, with a plain message.
+- **Refunds and disputes** are handled by the owner in Stripe; a dispute pauses the workspace's pooled usage, not its data.
+- **Tax and invoices** through Stripe Tax if the owner chooses.
 
 ## Free tier
 
-A free managed tier is **not** assumed. The free option is self-hosting, which is complete. A small free managed allowance is an owner
-decision because every managed workspace costs us a process, storage and support time.
+None. Self-hosting is the free option and stays free forever.
 
 ## What the control plane stores
 
-Workspace id, name, origin, plan, Stripe customer id, credit ledger, flags (texting, limits), invitation state, an audit log of
+Workspace id, name, origin, plan, Stripe customer id, credit ledger, flags (texting, limits), usage counts, an audit log of
 operator actions on a workspace. It stores **no** workspace content and no credentials, so it can be read for support and billing
 without opening anyone's data.
 
 ## Decisions needed (owner)
 
-- Prices and credit pack sizes; whether any free managed allowance exists.
+- Prices, then (only if a pooled service is offered) credit pack sizes. The meter and quotas wait for these.
 - Business entity, tax handling, and the Stripe account to use.
-- Whether open sign-up ever happens, and the conditions (see the texting policy and the social approvals).
+- Which, if any, social networks to pool (see [credentials](MANAGED-CREDENTIALS.md#a-pooled-social-service-only-where-it-pays)).
 - The operator-access policy (who may open a workspace, when, logged).

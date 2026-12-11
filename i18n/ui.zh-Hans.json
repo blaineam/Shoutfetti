@@ -1633,6 +1633,7 @@
   "This one was sent from the Cloudflare Worker. Check Twilio, then mark it sent or leave it out.": "这条是由 Cloudflare Worker 发送的。请在 Twilio 中核对，然后标记为已发送或排除。",
   "This one was sent from the Cloudflare Worker. Check your email provider, then mark it sent or leave it out.": "这封是由 Cloudflare Worker 发送的。请向你的邮件服务商核对,然后标记为已发送或排除。",
   "This picture or video could not be loaded.": "无法载入此图片或视频。",
+  "This plan has used up its allowance for this month.": "此套餐本月的额度已用完。",
   "This post can no longer be changed.": "此帖子已无法更改。",
   "This post can no longer be moved.": "此帖子已无法移动。",
   "This post has a number in SmartPost. Check it there first.": "此帖子在 SmartPost 中有编号。请先在那里查看。",

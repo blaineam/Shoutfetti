@@ -1633,6 +1633,7 @@
   "This one was sent from the Cloudflare Worker. Check Twilio, then mark it sent or leave it out.": "これはCloudflare Workerから送信されました。Twilioで確認してから、送信済みにするか、除外してください。",
   "This one was sent from the Cloudflare Worker. Check your email provider, then mark it sent or leave it out.": "これはCloudflare Workerから送信されました。メールの提供元で確認してから、送信済みにするか、除外してください。",
   "This picture or video could not be loaded.": "この写真または動画を読み込めませんでした。",
+  "This plan has used up its allowance for this month.": "このプランは今月の上限に達しました。",
   "This post can no longer be changed.": "この投稿はもう変更できません。",
   "This post can no longer be moved.": "この投稿の日時はもう変更できません。",
   "This post has a number in SmartPost. Check it there first.": "この投稿には SmartPost の番号があります。先に SmartPost で確認してください。",

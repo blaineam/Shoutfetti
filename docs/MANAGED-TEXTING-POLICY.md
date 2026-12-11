@@ -50,13 +50,16 @@ Each item is a gate. Nothing here is built yet.
    apps. If that is not true, texting stays off.
 6. **Terms and privacy for the managed edition** that say what we store, who can see it (see [what operator access means](MANAGED.md#what-the-managed-edition-protects-and-what-it-does-not)), and what we do on a complaint.
 
-## The first managed customers
+## The model, and the first managed customers
 
-Email and social posting only. The first pilot is invite-only (the owner's mother first), on a managed workspace, with texting off by
-the policy above. General sign-up opens only after the social-network approvals and the items above are settled.
+The managed edition is **paid from the start with open sign-up** (owner decision, 2026-12-10), and a customer **brings their own texting
+account** (Twilio or Telnyx): carrier registration, sending costs and abuse handling sit with their own provider account, not ours. Item 1
+above is therefore settled as bring-your-own. Texting is **still off by default** for every managed workspace until the rest of this
+policy is done, because open sign-up means we cannot know who they are and the multi-level-marketing question is unanswered. Email and
+social posting are available from day one. The owner's mother is the first customer.
 
 ## Decisions needed (owner)
 
-- Bring-your-own carrier account (recommended) or resell registrations.
+- (Settled: bring-your-own carrier account.)
 - Whether texting is ever offered to customers who sell for a direct-sales company, and on the answer to the carrier question.
 - Who handles complaints, and the response time we promise.
