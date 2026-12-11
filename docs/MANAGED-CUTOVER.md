@@ -29,6 +29,9 @@ Exit 0 means nothing is due in the next hour (posts, runs, schedules). Exit 1 li
 5. Switch email and social back on in the workspace. Texting: ask the operator flag (`POST /cp/admin/api/workspaces/:id/texting` with a reason) only if wanted.
 6. Re-schedule anything cancelled in step 1.
 
+## 3b. The one-step swap script
+`deploy/managed/swap.sh` runs the gates (keys exist, the hosted stack answers, `.env` filled in, https), asks you to type SWAP, stops the old containers (not removed), copies the stopped data folder, starts the hosted tunnel, and checks the public address; if it does not answer it tells you to run `rollback.sh`. It does not import your data: do that first (step 1.3 style) in the hosted workspace on its LAN port, and keep the old tunnel's hostname and token the same.
+
 ## 4. Rollback
 Point the tunnel/service back to the old stack and `docker start` the old container. Its data was never changed. Anything created in the hosted workspace since is not in it.
 
