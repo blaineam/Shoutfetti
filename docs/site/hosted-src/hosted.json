@@ -1,0 +1,12 @@
+{
+  "_readme": "The one file the owner edits to launch. signupUrl: the hosted sign-up address (empty = the sign-up button shows 'not open yet'). pricesConfirmed: set true ONLY after every enabled plan has a priceCents (whole cents). Then run: node --disable-warning=ExperimentalWarning scripts/build-hosted-site.ts",
+  "signupUrl": "",
+  "publicBase": "https://wemiller.com/tools/shoutfetti/hosted/",
+  "guideUrl": "https://wemiller.com/tools/shoutfetti/docs/",
+  "repoUrl": "https://github.com/blaineam/Shoutfetti",
+  "currency": "USD",
+  "pricesConfirmed": false,
+  "plans": [
+    { "key": "hosted", "enabled": true, "priceCents": null, "period": "month", "storageGB": 2 }
+  ]
+}
