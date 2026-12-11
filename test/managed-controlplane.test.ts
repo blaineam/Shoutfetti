@@ -472,3 +472,26 @@ test('a hosted workspace\'s first page asks for a passphrase only: no setup code
   assert.doesNotMatch(html, /id="code"/);
   assert.doesNotMatch(html, /id="skip"/);
 });
+
+test('the sign-up page shows the steps, is honest that it is not end-to-end, and never claims the service holds the keys', async (t) => {
+  const h = await harness(t);
+  const html = await (await h.req('/', { headers: { accept: 'text/html' } })).text();
+  assert.match(html, /class="steps"/);
+  assert.match(html, /not end-to-end encryption/);
+  assert.match(html, /nobody can get your data back/);
+  assert.doesNotMatch(html, /holds the keys to your data/);
+  assert.doesNotMatch(html, /Something went wrong/);
+  const german = await (await h.req('/', { headers: { accept: 'text/html', 'accept-language': 'de' } })).text();
+  assert.match(german, /Ende-zu-Ende/);
+});
+
+test('the hosted passphrase page shows the steps and, after the recovery key, offers a blank start or a restore', async (t) => {
+  const h = await harness(t);
+  const jar = await h.signUp('ana@example.com', { setup: false });
+  const html = await (await h.req('/', { jar, headers: { accept: 'text/html' } })).text();
+  assert.match(html, /id="steps"/);
+  assert.match(html, /minlength="12"/);
+  const script = await (await h.req('/api/vault/lock.js', { jar })).text();
+  assert.match(script, /id="restore"/);
+  assert.match(script, /#\/settings/);
+});

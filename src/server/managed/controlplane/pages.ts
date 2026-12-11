@@ -10,14 +10,36 @@ export function translator(language: Language | string) {
   return (key: string): string => translate(catalog('ui', lang), key);
 }
 
-const STYLE = `body{font:16px/1.5 system-ui,sans-serif;margin:0;background:#faf7f5;color:#241f2b}main{max-width:34rem;margin:8vh auto;padding:0 1.25rem}
-h1{font-size:1.7rem;margin:0 0 .5rem}p{margin:.6rem 0}label{display:block;margin:.8rem 0 .2rem;font-weight:600}input[type=email],input[type=text]{width:100%;box-sizing:border-box;padding:.65rem;border:1px solid #9a8fa6;border-radius:.5rem;font:inherit}
-button{margin-top:1rem;padding:.7rem 1.1rem;border:0;border-radius:.5rem;background:#5b2a86;color:#fff;font:inherit;font-weight:600;cursor:pointer}button.plain{background:#fff;color:#5b2a86;border:1px solid #5b2a86}
-.note{color:#4d4458;font-size:.92rem}.msg{margin-top:1rem;font-weight:600}.row{display:flex;gap:.5rem;align-items:center}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ddd;padding:.4rem;text-align:left;font-size:.9rem}`;
+/** The look is the app's own: the same violet, the same soft card, light and dark. */
+export const STYLE = `:root{color-scheme:light dark;--bg:#f4f1fa;--card:#fff;--ink:#1d1830;--mute:#5d5675;--line:#d9d3ea;--accent:#6a3df0;--soft:#ece6ff;--ok:#0b6b43;--bad:#b3210a}
+@media(prefers-color-scheme:dark){:root{--bg:#17142a;--card:#221e3b;--ink:#eeeaf8;--mute:#b6afd2;--line:#443f68;--soft:#2e2850;--ok:#6fe0ae;--bad:#ff9d85}}
+*{box-sizing:border-box}body{font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif;margin:0;min-height:100vh;background:radial-gradient(60rem 30rem at 50% -8rem,var(--soft),var(--bg));color:var(--ink)}
+main{max-width:34rem;margin:0 auto;padding:clamp(1.25rem,6vh,3.5rem) 1.25rem 3rem}
+.brand{display:flex;align-items:center;gap:.6rem;font-weight:700;font-size:1.15rem;margin-bottom:1.4rem}.brand i{width:1.7rem;height:1.7rem;border-radius:.55rem;background:linear-gradient(135deg,#8b63ff,#5a2fe0);display:inline-block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:1.1rem;padding:clamp(1.2rem,4vw,2rem);box-shadow:0 10px 40px #1d18301a}
+h1{font-size:clamp(1.55rem,5vw,2rem);line-height:1.2;margin:0 0 .6rem}h2{font-size:1.1rem;margin:1.8rem 0 .3rem}p{margin:.6rem 0}a{color:var(--accent)}
+label{display:block;margin:1rem 0 .3rem;font-weight:600}.row{display:flex;gap:.6rem;align-items:flex-start;font-weight:400}.row input{margin-top:.3rem;width:1.15rem;height:1.15rem;accent-color:var(--accent);flex:none}
+input[type=email],input[type=text],input[type=password]{width:100%;padding:.75rem .85rem;border:1px solid var(--line);border-radius:.7rem;font:inherit;background:var(--card);color:var(--ink)}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button{width:100%;min-height:3rem;margin-top:1.1rem;padding:.7rem 1.1rem;border:0;border-radius:.75rem;background:var(--accent);color:#fff;font:inherit;font-weight:650;cursor:pointer}button:disabled{opacity:.6;cursor:progress}
+button.plain{width:auto;background:transparent;color:var(--accent);border:1px solid var(--accent);min-height:2.5rem;margin-top:.6rem}
+.note{color:var(--mute);font-size:.92rem}.msg{margin-top:1rem;font-weight:600;min-height:1.4em}.msg.err{color:var(--bad)}.msg.ok{color:var(--ok);background:var(--soft);padding:.8rem 1rem;border-radius:.7rem}
+.steps{display:flex;gap:.4rem;list-style:none;padding:0;margin:0 0 1.4rem;font-size:.8rem;color:var(--mute)}.steps li{flex:1;border-top:4px solid var(--line);padding-top:.35rem}.steps li.done{border-color:var(--accent);color:var(--ink)}.steps li.now{border-color:var(--accent);color:var(--ink);font-weight:700}
+.facts{list-style:none;padding:0;margin:1.1rem 0}.facts li{padding:.45rem 0 .45rem 1.6rem;position:relative}.facts li:before{content:"";position:absolute;left:.2rem;top:.95rem;width:.6rem;height:.6rem;border-radius:50%;background:var(--accent)}
+.fine{margin-top:1.4rem;border-top:1px solid var(--line);padding-top:1rem}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:.45rem;text-align:left;font-size:.9rem}
+@media(prefers-reduced-motion:no-preference){button{transition:filter .15s}button:hover:not(:disabled){filter:brightness(1.08)}}`;
+
+/** The same four steps on every page of getting started, so a person always knows where they are. `now` is 1 to 4. */
+export function steps(t: (k: string) => string, now: number): string {
+  const names = [msg('Your email'), msg('Open the link'), msg('Choose a passphrase'), msg('Bring your data')];
+  return `<ol class="steps" aria-label="${escapeHtml(t(msg('Getting started')))}">${names.map((n, i) => `<li class="${i + 1 < now ? 'done' : i + 1 === now ? 'now' : ''}"${i + 1 === now ? ' aria-current="step"' : ''}>${escapeHtml(t(n))}</li>`).join('')}</ol>`;
+}
 
 function shell(language: string, title: string, body: string, wide = false): string {
   const lang = isLanguage(language) ? language : 'en';
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><style>${STYLE}${wide ? 'main{max-width:70rem}' : ''}</style></head><body><main>${body}</main><script src="/cp/page.js"></script></body></html>`;
+  const t = translator(lang);
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><style>${STYLE}${wide ? 'main{max-width:70rem}' : ''}</style></head><body data-offline="${escapeHtml(t(msg('Could not reach the service. Check your connection and try again.')))}" data-working="${escapeHtml(t(msg('Working…')))}"><main><div class="brand"><i aria-hidden="true"></i>Shoutfetti</div><div class="card">${body}</div></main><script src="/cp/page.js"></script></body></html>`;
 }
 
 /** The optional-support note, as in docs/MANAGED-BILLING.md. Every place that asks for money carries it. */
@@ -27,19 +49,22 @@ export function supportNote(t: (k: string) => string): string {
 
 export function landing(language: string, signupOpen: boolean): string {
   const t = translator(language);
-  return shell(language, 'Shoutfetti', `<h1>Shoutfetti</h1>
-<p>${escapeHtml(t(msg('A marketing desk for one-person businesses, run for you.')))}</p>
-<form data-post="/cp/api/login" data-ok="${escapeHtml(t(msg('If that address can sign in, a link is on its way. It works once and expires in 15 minutes.')))}">
-<label for="email">${escapeHtml(t(msg('Your email address')))}</label><input id="email" name="email" type="email" autocomplete="email" required>
-<label class="row"><input type="checkbox" name="acceptTerms" value="yes" required> <span>${escapeHtml(t(msg('I accept the terms and the privacy notice.')))}</span></label>
-<button type="submit">${escapeHtml(signupOpen ? t(msg('Email me a link')) : t(msg('Email me a sign-in link')))}</button><div class="msg" role="status"></div></form>
-<p class="note">${escapeHtml(t(msg('The service holds the keys to your data while it runs, so we can technically read it. This is not end-to-end encryption. Read what that means before you sign up.')))}</p>
-<p class="note">${escapeHtml(t(msg('You can leave at any time and take your data with you.')))}</p>${supportNote(t)}`);
+  const e = (m: string) => escapeHtml(t(m));
+  return shell(language, 'Shoutfetti', `${steps(t, 1)}<h1>${e(msg('A marketing desk for one-person businesses, run for you.'))}</h1>
+<ul class="facts"><li>${e(msg('Your contacts, messages, flyers and posts in one private workspace.'))}</li>
+<li>${e(msg('Locked with a passphrase only you know. While it is locked, nobody at the service can read it.'))}</li>
+<li>${e(msg('Leave any time and take everything with you.'))}</li></ul>
+<form data-post="/cp/api/login" data-ok="${escapeHtml(t(msg('Check your email. If that address can sign in, a link is on its way. It works once and expires in 15 minutes.')))}" data-hide-on-ok>
+<label for="email">${e(msg('Your email address'))}</label><input id="email" name="email" type="email" autocomplete="email" required>
+<label class="row"><input type="checkbox" name="acceptTerms" value="yes" required> <span>${e(msg('I accept the terms and the privacy notice.'))}</span></label>
+<button type="submit">${e(signupOpen ? msg('Email me a link') : msg('Email me a sign-in link'))}</button><div class="msg" role="status"></div></form>
+<div class="fine"><p class="note">${e(msg('If you lose both your passphrase and your recovery key, nobody can get your data back. That is the price of nobody else being able to read it.'))}</p>
+<p class="note">${e(msg('This is not end-to-end encryption. While you are signed in and unlocked the service handles your data, so a person who runs it could in principle capture it then. Read what that means before you sign up.'))}</p></div>${supportNote(t)}`);
 }
 
 export function enter(language: string): string {
   const t = translator(language);
-  return shell(language, 'Shoutfetti', `<h1>${escapeHtml(t(msg('Sign in')))}</h1><div data-enter="/cp/api/redeem" data-purpose="customer">
+  return shell(language, 'Shoutfetti', `${steps(t, 2)}<h1>${escapeHtml(t(msg('Sign in')))}</h1><div data-enter="/cp/api/redeem" data-purpose="customer">
 <p>${escapeHtml(t(msg('Press the button to finish signing in on this device.')))}</p><button type="button">${escapeHtml(t(msg('Finish signing in')))}</button><div class="msg" role="status"></div></div>`);
 }
 

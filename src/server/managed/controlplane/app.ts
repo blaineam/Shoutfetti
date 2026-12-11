@@ -39,7 +39,7 @@ export function createControlPlane(cp: ControlPlane) {
     if (error instanceof UserError) return c.json({ error: translate(catalog('ui', lang), error.message) }, error.status as ContentfulStatusCode);
     if (error instanceof SyntaxError) return c.json({ error: translate(catalog('ui', lang), msg('The request was not valid JSON.')) }, 400);
     console.error(error.stack);
-    return c.json({ error: translate(catalog('ui', lang), msg('Something went wrong on the server.')) }, 500);
+    return c.json({ error: translate(catalog('ui', lang), msg('The service hit a problem and changed nothing. Try again in a minute. If it keeps happening, contact the operator.')) }, 500);
   });
   app.use('*', async (c, next) => {
     await next();
@@ -66,7 +66,7 @@ export function createControlPlane(cp: ControlPlane) {
     return c.json({ ok: true });
   });
   r.public('get', '/cp/admin', (c) => html(c, adminPage(language(c), cp.adminOfSession(c.req.header('cookie')?.match(new RegExp(`${cookies.admin}=([^;]+)`))?.[1]) !== null)));
-  r.public('get', '/cp/admin/enter', (c) => html(c, enter(language(c)).replace('data-purpose="customer"', 'data-purpose="admin"').replace('/cp/api/redeem', '/cp/admin/api/redeem')));
+  r.public('get', '/cp/admin/enter', (c) => html(c, enter(language(c)).replace(/<ol class="steps".*?<\/ol>/s, '').replace('data-purpose="customer"', 'data-purpose="admin"').replace('/cp/api/redeem', '/cp/admin/api/redeem')));
   r.public('post', '/cp/admin/api/login', async (c) => {
     const body = await json<{ email?: unknown; acceptTerms?: unknown }>(c);
     cp.requestLink({ email: body.email, acceptTerms: body.acceptTerms, language: language(c), purpose: 'admin', ip: ip(c) });
@@ -193,7 +193,7 @@ export function createControlPlane(cp: ControlPlane) {
     } catch (error) {
       if (error instanceof PoolFull) return c.json({ error: translate(catalog('ui', language(c)), msg('The service is busy. Try again in a moment.')) }, 503, { 'Retry-After': '10' });
       console.error(`CONTROL PLANE: workspace ${workspace.id} did not start: ${(error as Error).stack ?? (error as Error).message}`);
-      return c.json({ error: translate(catalog('ui', language(c)), msg('Something went wrong on the server.')) }, 502);
+      return c.json({ error: translate(catalog('ui', language(c)), msg('Your workspace could not start. Wait a minute and try again. If it keeps happening, contact the operator.')) }, 502);
     }
     if (mode === 's') cp.db.prepare('UPDATE cp_workspaces SET last_seen = ? WHERE id = ? AND coalesce(last_seen, 0) < ?').run(cp.clock(), workspace.id, cp.clock() - 60_000);
     let answer: Response;
@@ -202,7 +202,7 @@ export function createControlPlane(cp: ControlPlane) {
       answer = await cp.pool.call(running, mode, c.req.method, url.pathname + url.search, { headers, body: hasBody ? c.req.raw.body : null, signal: c.req.raw.signal });
     } catch (error) {
       console.error(`CONTROL PLANE: workspace ${workspace.id}: ${(error as Error).stack ?? (error as Error).message}`);
-      return c.json({ error: translate(catalog('ui', language(c)), msg('Something went wrong on the server.')) }, 502);
+      return c.json({ error: translate(catalog('ui', language(c)), msg('The service could not reach your workspace. Try again in a moment.')) }, 502);
     }
     const out = new Headers(answer.headers);
     for (const name of ['set-cookie', 'x-sf-workspace', 'transfer-encoding', 'connection', 'keep-alive']) out.delete(name);

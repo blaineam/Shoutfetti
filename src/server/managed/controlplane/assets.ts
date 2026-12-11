@@ -1,9 +1,10 @@
 // The one script the control plane's pages use. It builds text with textContent only (never innerHTML), so a customer's name
 // or email in a table cannot run as code.
 export const PAGE_JS = `
-const say = (box, text) => { if (box) box.textContent = text; };
+const say = (box, text, kind) => { if (box) { box.textContent = text; box.className = 'msg' + (kind ? ' ' + kind : ''); } };
+const offline = () => document.body.dataset.offline;
 const post = async (url, body) => {
-  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { throw new Error(offline()); });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || r.statusText);
   return j;
@@ -14,23 +15,30 @@ for (const form of document.querySelectorAll('form[data-post]')) {
     const box = form.querySelector('.msg');
     const body = {};
     for (const el of form.elements) if (el.name) body[el.name] = el.type === 'checkbox' ? el.checked : el.value;
+    const go = form.querySelector('button[type=submit]');
+    const label = go && go.textContent;
+    if (go) { go.disabled = true; go.textContent = document.body.dataset.working; }
+    say(box, '');
     try {
       const j = await post(form.dataset.post, body);
-      if (form.dataset.token && j.token) say(box, j.token);
-      else say(box, form.dataset.ok || '');
+      if (form.dataset.token && j.token) say(box, j.token, 'ok');
+      else say(box, form.dataset.ok || '', form.dataset.ok ? 'ok' : '');
+      if (form.dataset.hideOnOk !== undefined) for (const el of form.querySelectorAll('label, button')) el.hidden = true;
       if (form.dataset.then) location.assign(form.dataset.then);
-    } catch (err) { say(box, err.message); }
+      else if (go && form.dataset.hideOnOk === undefined) { go.disabled = false; go.textContent = label; }
+    } catch (err) { say(box, err.message, 'err'); if (go) { go.disabled = false; go.textContent = label; } }
   });
 }
 const enter = document.querySelector('[data-enter]');
 if (enter) {
   enter.querySelector('button').addEventListener('click', async () => {
     const box = enter.querySelector('.msg');
+    const go = enter.querySelector('button'); go.disabled = true;
     try {
       await post(enter.dataset.enter, { token: location.hash.slice(1) });
       history.replaceState(null, '', location.pathname);
       location.assign(enter.dataset.purpose === 'admin' ? '/cp/admin' : '/');
-    } catch (err) { say(box, err.message); }
+    } catch (err) { say(box, err.message, 'err'); go.disabled = false; }
   });
 }
 const admin = document.querySelector('[data-admin]');

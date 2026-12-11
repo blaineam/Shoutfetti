@@ -28,6 +28,9 @@ function words(language: Language): Record<string, string> {
     skipWarning: say(msg('Without encryption, anyone who copies this computer’s disk can read your contacts, messages and files. Continue anyway?')),
     resume: say(msg('Finish protecting')),
     failed: say(msg('That did not work.')),
+    startBlank: say(msg('Start with a blank workspace')),
+    restore: say(msg('Restore from a move file')),
+    restoreHelp: say(msg('Already use Shoutfetti on another computer? Bring everything across with a move file. You can also do this later in Settings.')),
     passkeyUnsupported: say(msg('This browser or passkey cannot unlock your data. Use your passphrase instead.')),
   };
 }
@@ -43,7 +46,10 @@ export function lockPage({ state, language, status, managed = false }: { state: 
     interrupted: [msg('Protecting your data was interrupted'), msg('Enter your passphrase to finish. Nothing was lost.')],
     migrating: [msg('Protecting your data'), msg('Shoutfetti is encrypting everything it stores and checking each piece. This can take a few minutes. Leave this page open.')],
   };
+  if (managed) titles.fresh = [msg('Choose a passphrase for your workspace'), msg('Pick a few ordinary words you will remember. Nobody, including the people who run this service, can reset it for you. You will also get a recovery key: keep both somewhere safe.')];
   const [title, lead] = titles[state] ?? titles.locked!;
+  const names = [msg('Your email'), msg('Open the link'), msg('Choose a passphrase'), msg('Bring your data')];
+  const steps = managed && state === 'fresh' ? `<ol class="steps" id="steps" aria-label="${say(msg('Getting started'))}">${names.map((n, i) => `<li class="${i < 2 ? 'done' : i === 2 ? 'now' : ''}">${say(n)}</li>`).join('')}</ol>` : '';
   const overdue = status.nextDue !== null && status.nextDue <= Date.now();
   const form = state === 'locked' ? `
     ${status.passkeys.length ? `<button type="button" id="passkey">${say(msg('Unlock with passkey'))}</button>` : ''}
@@ -55,7 +61,8 @@ export function lockPage({ state, language, status, managed = false }: { state: 
     </form>` : state === 'fresh' ? `
     <form id="setup" autocomplete="off">
       ${managed ? '' : `<label>${say(msg('Setup code'))}<input type="text" id="code" autocomplete="off" inputmode="numeric"></label>`}
-      <label>${say(msg('Passphrase'))}<input type="password" id="pass" autocomplete="new-password"></label>
+      <label>${say(msg('Passphrase'))}<input type="password" id="pass" autocomplete="new-password" ${managed ? 'autofocus minlength="12"' : ''}></label>
+      ${managed ? `<p class="hint">${say(msg('At least 12 characters. A few ordinary words in a row is a good passphrase.'))}</p>` : ''}
       <label>${say(msg('Type the passphrase again'))}<input type="password" id="pass2" autocomplete="new-password"></label>
       <button type="submit" id="go">${say(msg('Protect my data'))}</button>
       ${managed ? '' : `<p class="links"><a href="#" id="skip">${say(msg('Continue without encryption'))}</a></p>`}
@@ -70,18 +77,23 @@ export function lockPage({ state, language, status, managed = false }: { state: 
   return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escape(trUi(language, title))}</title>
 <style>
-:root{color-scheme:light dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f1fa;color:#1d1830}
-@media(prefers-color-scheme:dark){body{background:#17142a;color:#eeeaf8}input{background:#221e3b;color:#fff;border-color:#443f68}}
-main{width:min(26rem,92vw);padding:2rem;border-radius:1rem;box-shadow:0 8px 40px #0002;background:color-mix(in srgb,Canvas 92%,transparent)}
-h1{font-size:1.4rem;margin:.2rem 0 .6rem}p{line-height:1.45}label{display:block;margin:.8rem 0;font-size:.9rem}
-input[type=password],input[type=text]{display:block;width:100%;box-sizing:border-box;margin-top:.3rem;padding:.65rem;font-size:1rem;border:1px solid #bbb;border-radius:.5rem}
-button{width:100%;padding:.75rem;font-size:1rem;border:0;border-radius:.5rem;background:#6a3df0;color:#fff;cursor:pointer;margin-top:.4rem}
-button:disabled{opacity:.6}.links{font-size:.85rem;text-align:center}.warn{background:#ffe6e0;color:#7a1a05;padding:.6rem;border-radius:.5rem;font-size:.9rem}
-.err{color:#c0270a;min-height:1.3em;font-size:.9rem}.bar{height:.6rem;background:#8883;border-radius:1rem;overflow:hidden}.bar div{height:100%;width:0;background:#6a3df0;transition:width .4s}
-pre{font-size:1.05rem;white-space:pre-wrap;word-break:break-all;background:#8881;padding:.8rem;border-radius:.5rem;user-select:all}
-</style></head><body data-state="${state}"><main>
-<h1>${escape(trUi(language, title))}</h1><p>${escape(trUi(language, lead))}</p>${notice}${error}
+:root{color-scheme:light dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;--bg:#f4f1fa;--card:#fff;--ink:#1d1830;--mute:#5d5675;--line:#d9d3ea;--accent:#6a3df0;--soft:#ece6ff;--bad:#b3210a}
+@media(prefers-color-scheme:dark){:root{--bg:#17142a;--card:#221e3b;--ink:#eeeaf8;--mute:#b6afd2;--line:#443f68;--soft:#2e2850;--bad:#ff9d85}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(60rem 30rem at 50% -8rem,var(--soft),var(--bg));color:var(--ink);line-height:1.5}
+main{width:min(30rem,94vw);margin:1.5rem 0;padding:clamp(1.3rem,4vw,2rem);border-radius:1.1rem;border:1px solid var(--line);box-shadow:0 10px 40px #1d18301a;background:var(--card)}
+h1{font-size:1.45rem;line-height:1.25;margin:.2rem 0 .6rem}p{margin:.6rem 0}label{display:block;margin:.9rem 0 .3rem;font-size:.95rem;font-weight:600}
+input[type=password],input[type=text]{display:block;width:100%;margin-top:.3rem;padding:.75rem .85rem;font:inherit;border:1px solid var(--line);border-radius:.7rem;background:var(--card);color:var(--ink)}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button{width:100%;min-height:3rem;padding:.7rem;font:inherit;font-weight:650;border:0;border-radius:.75rem;background:var(--accent);color:#fff;cursor:pointer;margin-top:.7rem}
+button.plain{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+button:disabled{opacity:.55;cursor:default}.links{font-size:.88rem;text-align:center}a{color:var(--accent)}.hint{margin:.3rem 0 0;font-size:.85rem;color:var(--mute)}
+.warn{background:#ffe6e0;color:#7a1a05;padding:.7rem .9rem;border-radius:.7rem;font-size:.92rem}
+.err{color:var(--bad);min-height:1.3em;font-size:.92rem;font-weight:600}.bar{height:.6rem;background:var(--line);border-radius:1rem;overflow:hidden}.bar div{height:100%;width:0;background:var(--accent);transition:width .4s}
+.steps{display:flex;gap:.4rem;list-style:none;padding:0;margin:0 0 1.2rem;font-size:.78rem;color:var(--mute)}.steps li{flex:1;border-top:4px solid var(--line);padding-top:.35rem}.steps li.done{border-color:var(--accent);color:var(--ink)}.steps li.now{border-color:var(--accent);color:var(--ink);font-weight:700}
+pre{font-size:1.1rem;line-height:1.6;white-space:pre-wrap;word-break:break-all;background:var(--soft);padding:1rem;border-radius:.7rem;user-select:all;border:1px dashed var(--accent)}
+.check{display:flex;gap:.6rem;align-items:flex-start;font-weight:400}.check input{margin-top:.3rem;width:1.15rem;height:1.15rem;accent-color:var(--accent)}
+</style></head><body data-state="${state}"${managed ? ' data-managed="1"' : ''}><main>
+${steps}<h1>${escape(trUi(language, title))}</h1><p>${escape(trUi(language, lead))}</p>${notice}${error}
 ${form}<p class="err" id="err" role="alert"></p><div id="after"></div>
 <script type="application/json" id="words">${JSON.stringify(w).replace(/</g, '\\u003c')}</script>
 <script src="/api/vault/lock.js"></script></main></body></html>`;
@@ -128,10 +140,12 @@ if(state==='locked'){
   $('setup').onsubmit=async(e)=>{e.preventDefault();err('');if($('pass').value!==$('pass2').value){err(W.mismatch);return}busy(true);try{
     const r=await post('/api/vault/setup',{passphrase:$('pass').value,code:code()});
     $('setup').hidden=true;const a=$('after');
-    a.innerHTML='<h2></h2><p></p><pre></pre><label><input type="checkbox" id="ok"> <span></span></label><button id="print" type="button"></button><button id="next" type="button" disabled></button>';
+    const st=$('steps');if(st){const li=st.querySelectorAll('li');li[2].className='done';li[3].className='now';}
+    a.innerHTML='<h2></h2><p></p><pre></pre><label class="check"><input type="checkbox" id="ok"> <span></span></label><button id="print" type="button" class="plain"></button><button id="next" type="button" disabled></button>'+(document.body.dataset.managed?'<div id="choices" hidden><p id="rh"></p><button id="restore" type="button"></button></div>':'');
     a.querySelector('h2').textContent=W.recoveryTitle;a.querySelector('p').textContent=W.recoveryHelp;a.querySelector('pre').textContent=r.recoveryKey;
     a.querySelector('label span').textContent=W.saved;$('print').textContent=W.print;$('next').textContent=W.done;
-    $('ok').onchange=()=>{$('next').disabled=!$('ok').checked};$('print').onclick=()=>window.print();$('next').onclick=()=>location.reload();
+    if(document.body.dataset.managed){$('next').textContent=W.startBlank;$('rh').textContent=W.restoreHelp;$('restore').textContent=W.restore;$('restore').disabled=true;$('restore').onclick=()=>{location.assign('/#/settings')};$('choices').hidden=false;}
+    $('ok').onchange=()=>{$('next').disabled=!$('ok').checked;if($('restore'))$('restore').disabled=!$('ok').checked};$('print').onclick=()=>window.print();$('next').onclick=()=>location.reload();
   }catch(x){err(x.message);busy(false)}};
 }else if(state==='migrating'){
   const tick=async()=>{try{const s=await (await fetch('/api/vault/status')).json();
