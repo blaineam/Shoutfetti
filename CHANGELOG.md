@@ -5,6 +5,7 @@
 ### Interface polish: Social accounts, Settings and shared pieces (no behaviour or security change)
 - **Social > Accounts:** one list of connected accounts grouped by network with a status and next step each, one **Connect an account** button and a picker; each network's steps with a progress strip appear only once chosen; limits, auto-fill and move tools under Advanced. In the hosted edition it says shared posting is not available yet.
 - **Settings** is now sections with a left nav (tabs on phones): Account, Security and keys, Business and messages, Connected accounts, Texting, Email, Data, and Plan and billing (hosted only, with the optional-support note). Texting and email setup moved here from Inbox (old links redirect). Save bar and unsaved-change guard on the business form; token form folded; revoking a token asks first; restore marked as a danger action.
+- Networks whose developer app the hosted service provides (`shared`) show just a log in button; no app details form.
 - Shared `EmptyState`, `Section`, `Steps`, `SaveBar`, `Loading`; consistent page headers on History and Import; 44px touch targets; warnings are orange-red instead of amber. `/api/auth/status` now says `hosted`.
 - Nine languages for 106 new phrases (machine translated, unreviewed). Audit in [UI-POLISH-AUDIT](docs/UI-POLISH-AUDIT.md); `test/ui-structure.test.ts`. Nothing was viewed in a browser.
 

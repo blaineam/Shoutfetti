@@ -116,6 +116,17 @@ test('social accounts: one list grouped by network, with a status on every accou
   noSkippedLevel(html, 'accounts list');
 });
 
+test('a network whose developer app the service provides asks for a log in only', () => {
+  const own = ui.xScreen(status({}));
+  assert.match(own, /X client secret/);
+  assert.match(own, /Save app details/);
+  const shared = ui.xScreen(status({ x: { ...status({}).x, shared: true } }));
+  assert.doesNotMatch(shared, /client secret|Save app details|<input/i);
+  assert.match(shared, /nothing to set up/);
+  assert.match(shared, /Log in with X/);
+  assert.doesNotMatch(shared, /class="primary" disabled=""/, 'the log in button is usable at once');
+});
+
 test('social accounts: the limits and move tools are folded away until asked for', () => {
   const html = ui.accounts(status({ connected: true, accounts: [account({})], slotLimit: 0 }));
   const details = html.match(/<details class="card advanced"[^>]*>/);
