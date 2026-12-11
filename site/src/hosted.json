@@ -1,5 +1,5 @@
 {
-  "_readme": "The one file the owner edits to launch. signupPath / signinPath: where every Join and Sign in link goes (the control plane serves them). pricesConfirmed: set true ONLY after the hosted plan has a priceCents (whole cents). Plans: 'trial' is what a new workspace gets today (no price, no card); 'hosted' is the paid plan, shown as 'price to be confirmed' until priceCents is set and pricesConfirmed is true. Then run: npm run site:build",
+  "_readme": "The one file the owner edits to launch. signupPath / signinPath: where every Join and Sign in link goes (the control plane serves them). pricesConfirmed: true shows the prices below; every enabled paid plan then needs priceCents (monthly) and priceYearCents (yearly), in whole cents. Web prices only; app-store prices are decided separately. 'trial' is what a new workspace gets today (no price, no card). Billing is not built: paid plans start when it opens. Then run: npm run site:build",
   "signupPath": "/join",
   "signinPath": "/signin",
   "publicBase": "https://shoutfetti.wemiller.com/",
@@ -7,21 +7,28 @@
   "guideUrl": "https://wemiller.com/tools/shoutfetti/docs/",
   "repoUrl": "https://github.com/blaineam/Shoutfetti",
   "currency": "USD",
-  "pricesConfirmed": false,
+  "pricesConfirmed": true,
   "plans": [
     {
       "key": "trial",
       "enabled": true,
       "priceCents": null,
-      "period": "month",
       "storageMB": 512
     },
     {
-      "key": "hosted",
+      "key": "starter",
       "enabled": true,
-      "priceCents": null,
-      "period": "month",
+      "priceCents": 599,
+      "priceYearCents": 5999,
       "storageGB": 2
+    },
+    {
+      "key": "pooled",
+      "enabled": true,
+      "priceCents": 1299,
+      "priceYearCents": 12999,
+      "storageGB": 5,
+      "pooledPosts": 300
     }
   ],
   "legal": {

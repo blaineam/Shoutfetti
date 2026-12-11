@@ -16,7 +16,8 @@ export const PAGES = ['', 'features/', 'pricing/', 'faq/'] as const;
 export const LEGAL_PAGES = ['terms/', 'privacy/'] as const;
 export interface Legal { operatorName: string; contactEmail: string; policyEmail: string; governingLaw: string; effectiveDate: string; hostingLocation: string }
 
-export interface Plan { key: 'trial' | 'hosted'; enabled: boolean; priceCents: number | null; period: 'month'; storageGB?: number; storageMB?: number }
+/** priceCents is the monthly price and priceYearCents the yearly one, both in whole cents. The trial plan has neither. */
+export interface Plan { key: 'trial' | 'starter' | 'pooled'; enabled: boolean; priceCents: number | null; priceYearCents?: number | null; storageGB?: number; storageMB?: number; pooledPosts?: number }
 export interface HostedData {
   /** Where every "join" button goes (the control plane's sign-up), and where "Sign in" goes. Paths on the same origin. */
   signupPath: string; signinPath: string;
@@ -37,8 +38,9 @@ const ASSETS_FROM: [string, string][] = [
 export function loadData(path = join(SRC, 'hosted.json')): HostedData {
   const d = JSON.parse(readFileSync(path, 'utf8')) as HostedData;
   for (const p of d.plans) {
-    if (p.key !== 'trial' && p.enabled && d.pricesConfirmed && !(Number.isInteger(p.priceCents) && (p.priceCents as number) > 0)) {
-      throw new Error(`pricesConfirmed is true but plan "${p.key}" has no valid priceCents (whole cents)`);
+    const whole = (n: unknown) => Number.isInteger(n) && (n as number) > 0;
+    if (p.key !== 'trial' && p.enabled && d.pricesConfirmed && !(whole(p.priceCents) && whole(p.priceYearCents))) {
+      throw new Error(`pricesConfirmed is true but plan "${p.key}" has no valid priceCents and priceYearCents (whole cents)`);
     }
   }
   for (const k of ['signupPath', 'signinPath'] as const) {
@@ -64,9 +66,9 @@ interface Ctx { l: Locale; t: Record<string, string>; d: HostedData; page: strin
 
 const trialMB = (c: Ctx) => c.d.plans.find((p) => p.key === 'trial')?.storageMB ?? 512;
 
-function priceFor(c: Ctx, p: Plan): string | null {
-  if (!c.d.pricesConfirmed || p.priceCents === null) return null;
-  return new Intl.NumberFormat(c.l, { style: 'currency', currency: c.d.currency }).format(p.priceCents / 100);
+function priceFor(c: Ctx, cents: number | null | undefined): string | null {
+  if (!c.d.pricesConfirmed || !cents) return null;
+  return new Intl.NumberFormat(c.l, { style: 'currency', currency: c.d.currency }).format(cents / 100);
 }
 
 function head(c: Ctx, title: string, desc: string): string {
@@ -188,24 +190,27 @@ function planCards(c: Ctx): string {
   const { t, d } = c;
   const card = (p: Plan): string => {
     const trial = p.key === 'trial';
-    const price = priceFor(c, p);
+    const month = priceFor(c, p.priceCents), year = priceFor(c, p.priceYearCents);
     const priceHtml = trial
       ? `<p class="dp-price">${esc(t['pricing.trial.price'])}</p>`
-      : price
-        ? `<p class="dp-price">${esc(price)} <span class="sf-per">${esc(t['pricing.per.month'])}</span></p>`
+      : month
+        ? `<p class="dp-price">${esc(month)} <span class="sf-per">${esc(t['pricing.per.month'])}</span></p>${year ? `<p class="sf-or-year">${esc(t['pricing.or'])} ${esc(year)} <span class="sf-per">${esc(t['pricing.per.year'])}</span></p>` : ''}`
         : `<p class="dp-price sf-tbc">${esc(t['pricing.tbc'])}</p><p class="sf-tbc-note">${esc(t['pricing.tbc.note'])}</p>`;
     const storage = trial ? t['pricing.trial.storage'].replace('{mb}', String(p.storageMB)) : t['pricing.plan.storage'].replace('{gb}', String(p.storageGB));
+    const pooled = p.key === 'pooled';
+    const bullets = trial || p.key === 'starter'
+      ? [storage, t['pricing.plan.byo'], t['pricing.plan.all'], t['pricing.plan.texting.off']]
+      : [storage, t['pricing.plan.pooled.posts'].replace('{n}', String(p.pooledPosts)), t['pricing.plan.email'], t['pricing.plan.all'], t['pricing.plan.texting.off']];
+    const name = trial ? t['pricing.plan.trial'] : pooled ? t['pricing.plan.pooled'] : t['pricing.plan.starter'];
+    const blurb = trial ? t['pricing.plan.trial.p'] : pooled ? t['pricing.plan.pooled.p'] : t['pricing.plan.starter.p'];
     return `        <div class="dp-plan${trial ? ' is-featured' : ''}">
-          <span class="dp-plan-badge">${esc(trial ? t['pricing.badge.now'] : t['badge.hosted'])}</span>
-          <p class="dp-plan-name">${esc(trial ? t['pricing.plan.trial'] : t['pricing.plan.hosted'])}</p>
+          <span class="dp-plan-badge">${esc(trial ? t['pricing.badge.now'] : t['pricing.badge.later'])}</span>
+          <p class="dp-plan-name">${esc(name)}</p>
           ${priceHtml}
-          <p>${esc(trial ? t['pricing.plan.trial.p'] : t['pricing.plan.hosted.p'])}</p>
+          <p>${esc(blurb)}</p>
           <ul class="sf-points">
-            <li>${esc(storage)}</li>
-            <li>${esc(t['pricing.plan.byo'])}</li>
-            <li>${esc(t['pricing.plan.all'])}</li>
-            <li>${esc(t['pricing.plan.texting.off'])}</li>
-          </ul>
+${bullets.map((b) => `            <li>${esc(b)}</li>`).join('\n')}
+          </ul>${pooled ? `\n          <p class="sf-tbc-note">${esc(t['pricing.pooled.soon'])}</p>` : ''}
           <div class="sf-plan-cta">${cta(c)}</div>
         </div>`;
   };
@@ -222,7 +227,8 @@ ${d.plans.filter((p) => p.enabled).map(card).join('\n')}
           </ul>
           <div class="sf-plan-cta"><a class="learn-more" href="${esc(d.repoUrl)}" target="_blank" rel="noopener noreferrer">${esc(t['cta.self'])}</a></div>
         </div>
-      </div>`;
+      </div>
+      <p class="dp-lede sf-billing-later">${esc(t['pricing.billing.later'])}</p>`;
 }
 
 function pageHome(c: Ctx): string {

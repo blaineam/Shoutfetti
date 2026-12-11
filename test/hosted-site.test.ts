@@ -11,7 +11,7 @@ const ROOT = join(import.meta.dirname, '..');
 const en = loadStrings('en');
 const data = loadData();
 const withData = (over: Partial<HostedData>): HostedData => ({ ...data, ...over });
-const priced = (cents: number) => data.plans.map((p) => (p.key === 'hosted' ? { ...p, priceCents: cents } : p));
+const priced = (cents: number) => data.plans.map((p) => (p.key === 'trial' ? p : { ...p, priceCents: cents, priceYearCents: cents * 10 }));
 const pathOf = (l: string, page = '') => `${l === 'en' ? '' : l + '/'}${page}index.html`;
 
 test('every language has exactly the English keys, filled in, with the same placeholders', () => {
@@ -22,7 +22,7 @@ test('every language has exactly the English keys, filled in, with the same plac
     assert.deepEqual(Object.keys(t).filter((k) => !(k in en)), [], `${l}: keys English does not have`);
     for (const k of keys) {
       assert.ok(typeof t[k] === 'string' && t[k].trim() !== '', `${l}.${k} is empty`);
-      for (const tok of ['{year}', '{gb}', '{mb}']) assert.equal(t[k].includes(tok), en[k].includes(tok), `${l}.${k}: ${tok} differs from English`);
+      for (const tok of ['{year}', '{gb}', '{mb}', '{n}']) assert.equal(t[k].includes(tok), en[k].includes(tok), `${l}.${k}: ${tok} differs from English`);
       assert.equal((t[k].match(/\*/g) ?? []).length, (en[k].match(/\*/g) ?? []).length, `${l}.${k}: emphasis marks differ`);
     }
     if (l !== 'en') {
@@ -57,21 +57,33 @@ test('the support note matches the Apple app wording when that folder is present
   for (const l of LOCALES) assert.ok(swift.includes(loadStrings(l)['note.support']), `${l}: differs from SupportNote.swift`);
 });
 
-test('with no confirmed price the pricing page says so and shows no amount; with prices it shows the amount', () => {
+test('prices: the confirmed web prices show on the landing and pricing pages; unconfirmed shows a placeholder and no amount; the trial is free', () => {
+  assert.equal(data.pricesConfirmed, true);
+  const byKey = Object.fromEntries(data.plans.map((p) => [p.key, p]));
+  assert.deepEqual([byKey.starter.priceCents, byKey.starter.priceYearCents, byKey.pooled.priceCents, byKey.pooled.priceYearCents], [599, 5999, 1299, 12999]);
+  assert.equal(byKey.pooled.pooledPosts, 300);
+  assert.equal(byKey.trial.storageMB, 512);
   const pages = renderAll();
   for (const l of LOCALES) {
     for (const page of ['', 'pricing/']) {
       const html = pages.get(pathOf(l, page))!;
-      assert.ok(html.includes(loadStrings(l)['pricing.tbc']), `${l} ${page}: placeholder missing`);
-      assert.ok(html.includes(loadStrings(l)['pricing.trial.price']), `${l} ${page}: trial plan missing`);
-      assert.ok(!/[$€£¥]\s?\d|\d\s?[$€£¥]|US\$|\bUSD\b/.test(html), `${l} ${page}: an amount appeared with no confirmed price`);
+      const nums = html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|\u00a0|\u202f/g, ' ');
+      for (const n of ['5,99', '5.99', '59,99', '59.99', '12,99', '12.99', '129,99', '129.99']) void n;
+      for (const amount of [['5.99', '5,99'], ['59.99', '59,99'], ['12.99', '12,99'], ['129.99', '129,99']])
+        assert.ok(amount.some((a) => nums.includes(a)), `${l} ${page}: price ${amount[0]} missing`);
+      assert.ok(!html.includes(loadStrings(l)['pricing.tbc']), `${l} ${page}: placeholder shown although prices are confirmed`);
+      assert.ok(html.includes(loadStrings(l)['pricing.billing.later']) && html.includes(loadStrings(l)['pricing.trial.price']), `${l} ${page}: billing-not-built line or trial missing`);
     }
   }
-  const h = renderAll(withData({ pricesConfirmed: true, plans: priced(900) })).get('pricing/index.html')!;
-  assert.ok(h.includes('$9.00') && !h.includes(en['pricing.tbc']) && !h.includes(en['pricing.tbc.note']));
+  const unconfirmed = renderAll(withData({ pricesConfirmed: false }));
+  for (const l of LOCALES) {
+    const html = unconfirmed.get(pathOf(l, 'pricing/'))!;
+    assert.ok(html.includes(loadStrings(l)['pricing.tbc']), `${l}: placeholder missing`);
+    assert.ok(!/[$€£¥]\s?\d|\d\s?[$€£¥]|US\$|\bUSD\b/.test(html), `${l}: an amount appeared with no confirmed price`);
+  }
   const tmp = mkdtempSync(join(tmpdir(), 'hosted-'));
-  writeFileSync(join(tmp, 'h.json'), JSON.stringify({ ...data, pricesConfirmed: true }));
-  assert.throws(() => loadData(join(tmp, 'h.json')), /priceCents/);
+  writeFileSync(join(tmp, 'h.json'), JSON.stringify({ ...data, plans: data.plans.map((p) => (p.key === 'pooled' ? { ...p, priceYearCents: null } : p)) }));
+  assert.throws(() => loadData(join(tmp, 'h.json')), /priceYearCents/);
 });
 
 test('every join button goes to the configured sign-up path and every page offers sign-in; the paths are checked', () => {
@@ -174,7 +186,7 @@ test('terms and privacy pages exist, are linked from every page footer, and matc
   }
   const terms = pages.get('terms/index.html')!.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const privacy = pages.get('privacy/index.html')!.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  for (const need of ['nobody, including us, can recover it', 'Texting is off', 'There is no billing yet', 'not set', 'Acceptable use', 'bring your own accounts', 'as is', 'Governing law', 'Membership is completely optional'])
+  for (const need of ['nobody, including us, can recover it', 'Texting is off', 'There is no billing yet', 'start when billing opens', 'Acceptable use', 'bring your own accounts', 'as is', 'Governing law', 'Membership is completely optional'])
     assert.ok(terms.toLowerCase().includes(need.toLowerCase()), `terms must cover: ${need}`);
   for (const need of ['not end-to-end encryption', 'could technically read it', 'IP addresses', 'no advertising, no analytics', 'no admin read', 'Cloudflare', 'scrubbed', 'Move to another instance'])
     assert.ok(privacy.toLowerCase().includes(need.toLowerCase()), `privacy must cover: ${need}`);
