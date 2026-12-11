@@ -93,6 +93,15 @@ export class ControlPlane {
   }
 
   /** Uses a link up (once, atomically). A customer link makes the account, and its workspace, the first time. */
+  /** Who a link is for and how long it has left, without using it up. A link that is unknown, used or expired is refused the same way a redeem would be. */
+  peek(token: string, purpose: 'customer' | 'admin'): { email: string; minutes: number; firstTime: boolean } {
+    const row = this.db.prepare('SELECT email, expires_at FROM cp_links WHERE hash = ? AND purpose = ?').get(hash(String(token)), purpose);
+    if (!row || Number(row.expires_at) < this.clock()) throw new UserError(msg('That link has expired or was already used. Ask for a new one.'), 410);
+    const email = String(row.email);
+    const known = purpose === 'admin' || this.db.prepare('SELECT 1 FROM cp_accounts WHERE email = ?').get(email) !== undefined;
+    return { email, minutes: Math.max(1, Math.ceil((Number(row.expires_at) - this.clock()) / 60_000)), firstTime: !known };
+  }
+
   redeem(token: string, purpose: 'customer' | 'admin'): { session: string; maxAge: number; created: boolean } {
     const row = this.db.prepare('DELETE FROM cp_links WHERE hash = ? AND purpose = ? RETURNING email, accepted_terms, language, expires_at').get(hash(String(token)), purpose);
     if (!row || Number(row.expires_at) < this.clock()) throw new UserError(msg('That link has expired or was already used. Ask for a new one.'), 410);

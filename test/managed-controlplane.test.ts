@@ -497,3 +497,33 @@ test('the hosted passphrase page shows the steps and, after the recovery key, of
   assert.match(script, /id="restore"/);
   assert.match(script, /#\/settings/);
 });
+
+test('the emailed-link page says who the link is for before it is used, and the page wears the shared header and footer', async (t) => {
+  const h = await harness(t);
+  await h.req('/cp/api/login', { method: 'POST', body: { email: 'new@example.com', acceptTerms: true } });
+  const token = h.mail.tokenFor('new@example.com');
+  const peek = await h.req('/cp/api/peek', { method: 'POST', body: { token } });
+  assert.equal(peek.status, 200);
+  const seen = await peek.json() as { email: string; minutes: number; firstTime: boolean };
+  assert.equal(seen.email, 'new@example.com');
+  assert.ok(seen.minutes >= 1 && seen.minutes <= 15);
+  assert.equal(seen.firstTime, true);
+  // Looking is not using: it can be looked at twice and then still signs in once.
+  assert.equal((await h.req('/cp/api/peek', { method: 'POST', body: { token } })).status, 200);
+  assert.equal((await h.req('/cp/api/peek', { method: 'POST', body: { token: 'nope' } })).status, 410);
+  assert.equal((await h.req('/cp/api/redeem', { method: 'POST', body: { token } })).status, 200);
+  assert.equal((await h.req('/cp/api/peek', { method: 'POST', body: { token } })).status, 410, 'a used link is gone');
+  // A plain sign-in for an existing account is not first-time, so its page shows no getting-started steps.
+  await h.req('/cp/api/login', { method: 'POST', body: { email: 'new@example.com', signin: true } });
+  const again = await (await h.req('/cp/api/peek', { method: 'POST', body: { token: h.mail.tokenFor('new@example.com') } })).json() as { firstTime: boolean };
+  assert.equal(again.firstTime, false);
+  const enterPage = await (await h.req('/cp/enter')).text();
+  assert.match(enterPage, /data-steps hidden/);
+  assert.match(enterPage, /href="\/privacy\/"/);
+  assert.match(enterPage, /href="\/terms\/"/);
+  assert.match(enterPage, /href="\/pricing\/"/);
+  assert.match(enterPage, /Use a different address/);
+  const signinPage = await (await h.req('/signin', { headers: { accept: 'text/html' } })).text();
+  assert.doesNotMatch(signinPage, /class="steps"/, 'no getting-started steps on a plain sign-in');
+  assert.match(signinPage, /data-again/);
+});

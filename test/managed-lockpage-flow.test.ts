@@ -8,7 +8,7 @@ import { harness, PASSPHRASE } from './managed-cp-harness.ts';
 function fakeBrowser(html: string, words: unknown, fetchImpl: (url: string, init: RequestInit) => Promise<Response>) {
   const ids = new Map<string, Record<string, any>>();
   const el = (id: string) => {
-    if (!ids.has(id)) ids.set(id, { id, value: '', hidden: false, disabled: false, textContent: '', dataset: {}, className: '', style: {}, children: new Map<string, any>(), _html: '',
+    if (!ids.has(id)) ids.set(id, { id, value: '', hidden: false, disabled: false, textContent: '', dataset: {}, className: '', style: {}, children: new Map<string, any>(), _html: '', setAttribute() {}, removeAttribute() {},
       get innerHTML() { return this._html; }, set innerHTML(v: string) { this._html = v; for (const m of v.matchAll(/\sid="([a-z0-9-]+)"/g)) el(m[1]!); },
       querySelector(sel: string) { if (!this.children.has(sel)) this.children.set(sel, { textContent: '', onchange: null, onclick: null, disabled: false }); return this.children.get(sel); },
       querySelectorAll() { return [{ className: '' }, { className: '' }, { className: '' }, { className: '' }]; }, requestSubmit() {}, click() {} });

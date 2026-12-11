@@ -9,6 +9,7 @@ const post = async (url, body) => {
   if (!r.ok) throw new Error(j.error || r.statusText);
   return j;
 };
+const busy = (btn, on) => { if (!btn) return; btn.disabled = on; if (on) btn.setAttribute('aria-busy', 'true'); else btn.removeAttribute('aria-busy'); };
 for (const form of document.querySelectorAll('form[data-post]')) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -17,28 +18,51 @@ for (const form of document.querySelectorAll('form[data-post]')) {
     for (const el of form.elements) if (el.name) body[el.name] = el.type === 'checkbox' ? el.checked : el.value;
     const go = form.querySelector('button[type=submit]');
     const label = go && go.textContent;
-    if (go) { go.disabled = true; go.textContent = document.body.dataset.working; }
+    busy(go, true); if (go) go.textContent = document.body.dataset.working;
     say(box, '');
     try {
       const j = await post(form.dataset.post, body);
       if (form.dataset.token && j.token) say(box, j.token, 'ok');
       else say(box, form.dataset.ok || '', form.dataset.ok ? 'ok' : '');
       if (form.dataset.hideOnOk !== undefined) for (const el of form.querySelectorAll('label, button')) el.hidden = true;
+      const sent = form.dataset.sent && form.parentElement.querySelector('.sent');
+      if (sent) {
+        sent.querySelector('[data-sent-text]').textContent = form.dataset.sent.replace('{email}', body.email);
+        form.hidden = true; sent.hidden = false; sent.querySelector('[data-again]').focus();
+        sent.querySelector('[data-again]').onclick = () => { sent.hidden = true; form.hidden = false; busy(go, false); if (go) go.textContent = label; say(box, ''); const f = form.querySelector('input[type=email]'); if (f) { f.value = ''; f.focus(); } };
+      }
       if (form.dataset.then) location.assign(form.dataset.then);
-      else if (go && form.dataset.hideOnOk === undefined) { go.disabled = false; go.textContent = label; }
-    } catch (err) { say(box, err.message, 'err'); if (go) { go.disabled = false; go.textContent = label; } }
+      else if (go && form.dataset.hideOnOk === undefined && !sent) { busy(go, false); go.textContent = label; }
+    } catch (err) { say(box, err.message, 'err'); busy(go, false); if (go) go.textContent = label; }
   });
 }
 const enter = document.querySelector('[data-enter]');
 if (enter) {
-  enter.querySelector('button').addEventListener('click', async () => {
-    const box = enter.querySelector('.msg');
-    const go = enter.querySelector('button'); go.disabled = true;
+  const token = location.hash.slice(1);
+  const show = (name) => { for (const el of enter.querySelectorAll('[data-checking], [data-ready], [data-invalid]')) el.hidden = !el.hasAttribute('data-' + name); };
+  const box = enter.querySelector('.msg');
+  const go = enter.querySelector('[data-go]');
+  const fail = (text) => { enter.querySelector('[data-invalid-text]').textContent = text || enter.dataset.tInvalid; show('invalid'); };
+  (async () => {
+    if (!token) return fail();
     try {
-      await post(enter.dataset.enter, { token: location.hash.slice(1) });
+      const r = await fetch(enter.dataset.peek, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) }).catch(() => { throw new Error(offline()); });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return fail(j.error);
+      enter.querySelector('[data-who]').textContent = j.email;
+      enter.querySelector('[data-what]').textContent = (j.firstTime ? enter.dataset.tCreate : enter.dataset.tSignin).replace('{email}', j.email);
+      enter.querySelector('[data-expires]').textContent = enter.dataset.tExpires.replace('{minutes}', j.minutes);
+      if (j.firstTime) { const st = document.querySelector('[data-steps]'); if (st) st.hidden = false; }
+      show('ready'); go.focus();
+    } catch (err) { say(box, err.message, 'err'); show('checking'); }
+  })();
+  go.addEventListener('click', async () => {
+    busy(go, true); const label = go.textContent; go.textContent = document.body.dataset.working;
+    try {
+      await post(enter.dataset.enter, { token });
       history.replaceState(null, '', location.pathname);
       location.assign(enter.dataset.purpose === 'admin' ? '/cp/admin' : '/');
-    } catch (err) { say(box, err.message, 'err'); go.disabled = false; }
+    } catch (err) { say(box, err.message, 'err'); busy(go, false); go.textContent = label; }
   });
 }
 const admin = document.querySelector('[data-admin]');

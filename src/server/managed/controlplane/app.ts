@@ -65,7 +65,10 @@ export function createControlPlane(cp: ControlPlane) {
 
   // ---- public ----
   r.public('get', '/cp/page.js', (c) => c.body(PAGE_JS, 200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=300' }));
-  r.public('get', '/cp/enter', (c) => html(c, enter(language(c))));
+  r.public('get', '/cp/enter', (c) => html(c, enter(language(c), 'customer')));
+  // Who a link is for and how long it has left, without using it up: the page shows this before the button is pressed.
+  r.public('post', '/cp/api/peek', async (c) => c.json(cp.peek(String((await json<{ token?: unknown }>(c)).token ?? ''), 'customer')));
+  r.public('post', '/cp/admin/api/peek', async (c) => c.json(cp.peek(String((await json<{ token?: unknown }>(c)).token ?? ''), 'admin')));
   r.public('get', '/cp/healthz', (c) => c.json({ ok: true }));
   r.public('post', '/cp/api/login', async (c) => {
     const body = await json<{ email?: unknown; acceptTerms?: unknown; signin?: unknown }>(c);
@@ -78,7 +81,7 @@ export function createControlPlane(cp: ControlPlane) {
     return c.json({ ok: true });
   });
   r.public('get', '/cp/admin', (c) => html(c, adminPage(language(c), cp.adminOfSession(c.req.header('cookie')?.match(new RegExp(`${cookies.admin}=([^;]+)`))?.[1]) !== null)));
-  r.public('get', '/cp/admin/enter', (c) => html(c, enter(language(c)).replace(/<ol class="steps".*?<\/ol>/s, '').replace('data-purpose="customer"', 'data-purpose="admin"').replace('/cp/api/redeem', '/cp/admin/api/redeem')));
+  r.public('get', '/cp/admin/enter', (c) => html(c, enter(language(c), 'admin')));
   r.public('post', '/cp/admin/api/login', async (c) => {
     const body = await json<{ email?: unknown; acceptTerms?: unknown }>(c);
     cp.requestLink({ email: body.email, acceptTerms: body.acceptTerms, signin: (body as { signin?: unknown }).signin === 'yes' || (body as { signin?: unknown }).signin === true, language: language(c), purpose: 'admin', ip: ip(c) });

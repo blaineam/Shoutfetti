@@ -2,6 +2,7 @@
 // web app (which is only served once there is data to open), written in the visitor's language.
 import { msg, type Language } from '../../shared/i18n/core.ts';
 import { trUi } from '../i18n.ts';
+import { page } from '../managed/chrome.ts';
 import type { State, VaultStatus } from '../runtime.ts';
 
 /** Every phrase the page and its script use, so the translation files and the script see the same list. */
@@ -74,6 +75,14 @@ export function lockPage({ state, language, status, managed = false }: { state: 
   const notice = state === 'locked' && overdue
     ? `<p class="warn">${say(msg('Something was due while Shoutfetti was locked. It will be handled as soon as you unlock.'))}</p>` : '';
   const error = state === 'interrupted' && status.error ? `<p class="warn">${escape(status.error)}</p>` : '';
+  const stateError = `<p class="err" id="err" role="alert"></p><p class="err" id="nojs">${say(msg('This page could not finish loading. Reload it. If it happens again, turn off content blockers for this site and contact the operator.'))}</p><div id="after"></div>`;
+  // On the hosted service the page wears the same header, type and footer as the rest of the service (and its marketing site).
+  if (managed) {
+    return page({
+      language, title, lead, bodyAttrs: `data-state="${state}" data-managed="1"`, scripts: '<script src="/api/vault/lock.js"></script>',
+      body: `${steps}${notice}${error}${form}${stateError}<script type="application/json" id="words">${JSON.stringify(w).replace(/</g, '\\u003c')}</script>`,
+    });
+  }
   return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escape(trUi(language, title))}</title>
 <style>
@@ -109,7 +118,7 @@ const state=document.body.dataset.state;
 document.body.dataset.ready='1';
 const err=(t)=>{$('err').textContent=t||''};
 const post=async(url,body)=>{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||W.failed);return j};
-const busy=(on)=>{const b=$('go');if(b){b.disabled=on;}};
+const busy=(on)=>{const b=$('go');if(b){b.disabled=on;if(on)b.setAttribute('aria-busy','true');else b.removeAttribute('aria-busy');}};
 if(state==='locked'){
   let keyfile=null,useRec=false;
   $('toggle').onclick=(e)=>{e.preventDefault();useRec=!useRec;$('l-pass').hidden=useRec;$('l-rec').hidden=!useRec;$('toggle').textContent=useRec?W.usePassphrase:W.recoveryKey;};

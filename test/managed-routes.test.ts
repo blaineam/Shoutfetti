@@ -13,7 +13,7 @@ const source = (name: string) => readFileSync(join(DIR, name), 'utf8');
 
 /** The ONLY routes that need no tenant. Adding to this list is a deliberate, reviewed act. */
 const PUBLIC = [
-  'GET /cp/page.js', 'GET /cp/enter', 'GET /cp/healthz', 'POST /cp/api/login', 'POST /cp/api/redeem',
+  'GET /cp/page.js', 'GET /cp/enter', 'GET /cp/healthz', 'POST /cp/api/login', 'POST /cp/api/redeem', 'POST /cp/api/peek', 'POST /cp/admin/api/peek',
   'GET /cp/admin', 'GET /cp/admin/enter', 'POST /cp/admin/api/login', 'POST /cp/admin/api/redeem',
 ];
 
