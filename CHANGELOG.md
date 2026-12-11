@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Docs: the Facebook and Instagram guide now explains that Instagram pictures need a public web address (a Cloudflare Worker is enough), and what to do about "The media could not be fetched".
+
 - Added: a "Try the failed accounts again" button on a post where some accounts failed. It asks again for only those accounts and leaves the ones that went out alone.
 
 - Fixed: the text outline thickness slider had almost no effect, because the outline was drawn about twenty times too thin. It now matches the number shown, and a test counts the outline's pixels to keep it that way.

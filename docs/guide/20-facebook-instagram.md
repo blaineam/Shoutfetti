@@ -21,7 +21,7 @@ Choose this if you post to Facebook and Instagram and want to skip a monthly Sma
 | Instagram | one picture, several pictures (a carousel), one video as a Reel |
 | Stories | a picture or a video, to Facebook or Instagram. A Story shows **no words**, and is made **at its time**, so Shoutfetti must be running |
 | Instagram GIFs | not available |
-| Instagram pictures | **JPEG only**, 8 MB at most. Flyers are JPEG already |
+| Instagram pictures | **JPEG only**, 8 MB at most. Flyers are JPEG already. Instagram downloads each picture itself, so Shoutfetti needs a **public web address** (see [Pictures need a public address](#pictures-need-a-public-address)) |
 | Scheduling | Facebook can hold a post made 20 minutes or more ahead, even if this computer is off. Instagram cannot: Shoutfetti makes it ready a few minutes before, and **publishes at the time, so it must be running** |
 
 ## What you need
@@ -105,7 +105,18 @@ Facebook Stories need no extra setup, but they use a part of Meta's interface th
 - **Instagram is not listed.** The Instagram account must be a professional account and linked to the Page.
 - **"Facebook did not post it at its time."** Check the Page, then schedule it again.
 - **A post shows "failed: it may or may not have been posted".** Shoutfetti asked and heard nothing back. It never asks twice. Look at the Page, and post again by hand if it is not there.
+- **"The media could not be fetched from this URI."** Instagram could not download the picture. Shoutfetti asks again a few times, in case it was a brief problem. If it keeps failing, your address is probably not public: see [Pictures need a public address](#pictures-need-a-public-address). Then press **Try the failed accounts again** on the post.
 - **Instagram says the picture is not allowed.** Use a JPEG, at most 8 MB, between 4:5 and 1.91:1 in shape.
+
+## Pictures need a public address
+
+Instagram does not take a picture from you. It downloads it from a web address, so that address must be reachable from the internet. Videos and Reels are different: Shoutfetti uploads those straight to Meta.
+
+If Shoutfetti is only reachable on your own network or tailnet (an address such as `100.x.x.x`), Instagram cannot fetch the picture. The post then fails with "The media could not be fetched from this URI", while the same post's Facebook, X and video parts go out fine.
+
+The fix is to put the public pages on a [Cloudflare Worker](03-public-pages-cloudflare.md). The Worker keeps only the pictures (for 3 days) and serves them to Instagram. Your app and its data stay private. Alternatively, serve the app itself from a public address, as in [Public pages on Cloudflare](03-public-pages-cloudflare.md).
+
+If a post already failed for this reason, set up the Worker, then open the post and press **Try the failed accounts again**. Only the failed accounts are sent again. The ones that went out are left alone.
 
 ## Keeping it safe
 
