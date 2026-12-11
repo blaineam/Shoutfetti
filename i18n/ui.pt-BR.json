@@ -2640,5 +2640,13 @@
   "Your trial ends {when}.": "Seu teste termina em {when}.",
   "{used} of {limit}": "{used} de {limit}",
   "Plans and margin": "Planos e margem",
-  "{network} allowance this month: {used} of {limit} used. A post with a link counts as {link} plain posts. It starts again on the 1st.": "Cota do {network} neste mês: {used} de {limit} usadas. Uma publicação com link conta como {link} publicações simples. Recomeça no dia 1."
+  "{network} allowance this month: {used} of {limit} used. A post with a link counts as {link} plain posts. It starts again on the 1st.": "Cota do {network} neste mês: {used} de {limit} usadas. Uma publicação com link conta como {link} publicações simples. Recomeça no dia 1.",
+  "Billing is not open yet.": "A cobrança ainda não está aberta.",
+  "Choose monthly or yearly.": "Escolha mensal ou anual.",
+  "Choose one of the plans.": "Escolha um dos planos.",
+  "If your plan ends, nothing is deleted. Your workspace is paused and read-only until you subscribe again, and you can export your data or move to your own copy at any time.": "Se o seu plano terminar, nada é excluído. Seu espaço de trabalho fica pausado e somente leitura até você assinar de novo, e você pode exportar seus dados ou mudar para a sua própria cópia a qualquer momento.",
+  "You are using {used} GB of storage and this plan includes {limit} GB. Free up space or export your data before moving to it.": "Você está usando {used} GB de armazenamento e este plano inclui {limit} GB. Libere espaço ou exporte seus dados antes de mudar.",
+  "Your plan is managed in the App Store or Google Play.": "Seu plano é gerenciado na App Store ou no Google Play.",
+  "The payment provider could not do that right now. Nothing was changed. Try again in a few minutes.": "O provedor de pagamento não conseguiu fazer isso agora. Nada foi alterado. Tente novamente em alguns minutos.",
+  "There is no subscription to change.": "Não há nenhuma assinatura para alterar."
 }

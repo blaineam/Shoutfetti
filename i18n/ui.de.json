@@ -2640,5 +2640,13 @@
   "Your trial ends {when}.": "Deine Testphase endet am {when}.",
   "{used} of {limit}": "{used} von {limit}",
   "Plans and margin": "Pläne und Marge",
-  "{network} allowance this month: {used} of {limit} used. A post with a link counts as {link} plain posts. It starts again on the 1st.": "{network}-Kontingent in diesem Monat: {used} von {limit} verbraucht. Ein Beitrag mit Link zählt wie {link} einfache Beiträge. Es beginnt am 1. von neuem."
+  "{network} allowance this month: {used} of {limit} used. A post with a link counts as {link} plain posts. It starts again on the 1st.": "{network}-Kontingent in diesem Monat: {used} von {limit} verbraucht. Ein Beitrag mit Link zählt wie {link} einfache Beiträge. Es beginnt am 1. von neuem.",
+  "Billing is not open yet.": "Die Abrechnung ist noch nicht geöffnet.",
+  "Choose monthly or yearly.": "Wähle monatlich oder jährlich.",
+  "Choose one of the plans.": "Wähle einen der Tarife.",
+  "If your plan ends, nothing is deleted. Your workspace is paused and read-only until you subscribe again, and you can export your data or move to your own copy at any time.": "Wenn dein Tarif endet, wird nichts gelöscht. Dein Arbeitsbereich wird pausiert und ist schreibgeschützt, bis du wieder abonnierst. Du kannst deine Daten jederzeit exportieren oder in eine eigene Kopie umziehen.",
+  "You are using {used} GB of storage and this plan includes {limit} GB. Free up space or export your data before moving to it.": "Du nutzt {used} GB Speicher, dieser Tarif enthält {limit} GB. Gib Speicher frei oder exportiere deine Daten, bevor du wechselst.",
+  "Your plan is managed in the App Store or Google Play.": "Dein Tarif wird im App Store oder bei Google Play verwaltet.",
+  "The payment provider could not do that right now. Nothing was changed. Try again in a few minutes.": "Der Zahlungsanbieter konnte das gerade nicht ausführen. Es wurde nichts geändert. Versuche es in ein paar Minuten erneut.",
+  "There is no subscription to change.": "Es gibt kein Abonnement, das geändert werden könnte."
 }

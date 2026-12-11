@@ -10,7 +10,7 @@ function fake() {
   const state = { status: 'none' as Entitlement['status'], down: false, removed: [] as string[], refs: [] as string[] };
   const licensing: Licensing = {
     async ensureAccount(ref) { if (state.down) throw new Error('down'); state.refs.push(ref); return `lic-${ref}`; },
-    async entitlement() { if (state.down) throw new Error('down'); return { status: state.status, active: state.status === 'active' || state.status === 'grace', plan: 'p', source: 'comp', periodEnd: null }; },
+    async entitlement() { if (state.down) throw new Error('down'); return { status: state.status, active: state.status === 'active' || state.status === 'grace', plan: 'p', source: 'comp', periodEnd: null, period: null, cancelling: false, manageUrl: null }; },
     async remove(id) { state.removed.push(id); },
   };
   return { state, licensing };
@@ -68,7 +68,7 @@ test('the HTTP adapter sends the service key as a bearer and asks only the docum
   const port = (server.address() as { port: number }).port;
   const l = new HttpLicensing(`http://127.0.0.1:${port}`, 'svc-key\n');
   assert.equal(await l.ensureAccount('cp:7'), 'acc_1');
-  assert.deepEqual(await l.entitlement('acc_1'), { status: 'grace', active: true, plan: 'monthly', source: 'stripe', periodEnd: 123 });
+  assert.deepEqual(await l.entitlement('acc_1'), { status: 'grace', active: true, plan: 'monthly', source: 'stripe', periodEnd: 123, period: null, cancelling: false, manageUrl: null });
   await l.remove('acc_1');
   assert.deepEqual(seen, ['POST /v1/accounts Bearer svc-key', 'GET /v1/accounts/acc_1/entitlement?product=shoutfetti-managed Bearer svc-key', 'DELETE /v1/accounts/acc_1 Bearer svc-key']);
   assert.throws(() => new HttpLicensing('http://licensing.example.com', 'k'));

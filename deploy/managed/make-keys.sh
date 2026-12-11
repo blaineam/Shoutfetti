@@ -15,5 +15,6 @@ if [ ! -s secrets/send.key ]; then
     --disable-warning=ExperimentalWarning scripts/make-send-key.ts /keys/send.key >/dev/null
 fi
 for n in meta instagram threads youtube x; do [ -e "secrets/shared_$n" ] || : > "secrets/shared_$n"; done  # empty = that network is not offered; you put {"clientId":"...","clientSecret":"..."} in it yourself
+[ -e secrets/stripe_test_key ] || : > secrets/stripe_test_key  # Stripe TEST key (sk_test_...): you paste it yourself; empty = billing not open
 chmod 600 secrets/* 2>/dev/null || true
 echo "Keys are in $PWD/secrets (not shown)."

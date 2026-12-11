@@ -14,6 +14,8 @@ import type { Licensing } from './licensing.ts';
 import type { Mailer } from './mail.ts';
 import type { WorkerPool } from './pool.ts';
 import type { SharedApps } from './shared-apps.ts';
+import { assertFits, type BillingProvider, ENDING_NOTE, offers, OPTIONAL_NOTE, type Period, periodOf, planByKey, type PlanState } from './billing.ts';
+import { DEFAULT_PLANS } from '../usage.ts';
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 export const LINK_MS = 15 * 60_000;
@@ -53,12 +55,15 @@ export class ControlPlane {
   readonly licensing: Licensing | null;
   /** The service's own developer apps, or null where none is set up. */
   readonly shared: SharedApps | null;
+  /** The payment provider (test mode), or null where billing is not open. */
+  readonly billing: BillingProvider | null;
   readonly #byIp = rateLimiter(10, 15 * 60_000);
   readonly #byEmail = rateLimiter(5, 60 * 60_000);
 
-  constructor(o: { db: DB; meter: UsageMeter; config: CpConfig; store: WorkspaceStore; pool: WorkerPool; mailer: Mailer; licensing?: Licensing | null; shared?: SharedApps | null; clock?: () => number }) {
+  constructor(o: { db: DB; meter: UsageMeter; config: CpConfig; store: WorkspaceStore; pool: WorkerPool; mailer: Mailer; licensing?: Licensing | null; shared?: SharedApps | null; billing?: BillingProvider | null; clock?: () => number }) {
     this.licensing = o.licensing ?? null;
     this.shared = o.shared ?? null;
+    this.billing = o.billing ?? null;
     this.clock = o.clock ?? Date.now;
     this.db = o.db; this.meter = o.meter; this.config = o.config; this.store = o.store; this.pool = o.pool; this.mailer = o.mailer;
   }
@@ -307,15 +312,23 @@ export class ControlPlane {
    * customer who HAD paid is suspended, and resumed when they are active again. A customer who never had a licence (a trial) is never
    * touched, and an unreachable service changes nothing.
    */
-  async syncLicences(): Promise<{ checked: number; paused: number; resumed: number }> {
+  async syncLicences(onlyAccount?: number): Promise<{ checked: number; paused: number; resumed: number }> {
     const out = { checked: 0, paused: 0, resumed: 0 };
     if (!this.licensing) return out;
-    for (const a of this.db.prepare("SELECT DISTINCT a.id, a.lic_id, a.lic_status, a.lic_paused FROM cp_accounts a JOIN cp_workspaces w ON w.account_id = a.id WHERE w.status != 'deleted'").all()) {
+    for (const a of this.db.prepare("SELECT DISTINCT a.id, a.lic_id, a.lic_status, a.lic_paused FROM cp_accounts a JOIN cp_workspaces w ON w.account_id = a.id WHERE w.status != 'deleted'").all().filter((x) => onlyAccount === undefined || Number(x.id) === onlyAccount)) {
       try {
         const licId = a.lic_id ? String(a.lic_id) : await this.licensing.ensureAccount(`cp:${a.id}`);
         const e = await this.licensing.entitlement(licId);
         out.checked++;
-        this.db.prepare('UPDATE cp_accounts SET lic_id = ?, lic_status = ?, lic_checked_at = ? WHERE id = ?').run(licId, e.status, this.clock(), a.id);
+        this.db.prepare('UPDATE cp_accounts SET lic_id = ?, lic_status = ?, lic_checked_at = ?, lic_plan = ?, lic_source = ?, lic_period_end = ?, lic_period = ?, lic_cancelling = ?, lic_manage_url = ? WHERE id = ?')
+          .run(licId, e.status, this.clock(), e.plan, e.source, e.periodEnd, e.period, e.cancelling ? 1 : 0, e.manageUrl, a.id);
+        // What they pay for is what they get: an active or grace entitlement for a plan we sell puts the workspace on it (a paid assignment wins over a comp).
+        const sold = DEFAULT_PLANS.find((p) => p.key === e.plan && p.priceCents !== null);
+        if (sold && (e.status === 'active' || e.status === 'grace')) {
+          for (const w of this.db.prepare("SELECT id FROM cp_workspaces WHERE account_id = ? AND status != 'deleted'").all(a.id)) {
+            try { this.meter.assign(Number(w.id), sold.key); } catch (error) { console.error(`CONTROL PLANE: could not assign ${sold.key}: ${(error as Error).message}`); }
+          }
+        }
         const lapsed = e.status === 'expired' || e.status === 'refunded' || e.status === 'revoked';
         const everPaid = ['active', 'grace', 'expired', 'refunded', 'revoked'].includes(String(a.lic_status ?? ''));
         for (const w of this.db.prepare("SELECT id, status FROM cp_workspaces WHERE account_id = ? AND status != 'deleted'").all(a.id)) {
@@ -330,6 +343,95 @@ export class ControlPlane {
   /** A workspace's send queue folder. The control plane can count what is in it and delete it; it holds no key that opens an envelope. */
   queueOf(id: number): SendQueue {
     return new SendQueue(join(this.config.root, 'sendqueue', String(id)));
+  }
+
+  // ---- Plan and billing ------------------------------------------------------------------------------------------------------
+
+  #licRow(accountId: number) {
+    return this.db.prepare('SELECT lic_id, lic_status, lic_plan, lic_source, lic_period_end, lic_period, lic_cancelling, lic_manage_url FROM cp_accounts WHERE id = ?').get(accountId);
+  }
+
+  /** What the Plan and billing screen shows: the plan, its state and dates, usage against the plan's limits. Counts and plan names only. */
+  planView(t: Tenant) {
+    const row = this.#licRow(t.account.id);
+    const plan = this.meter.planOf(t.workspace.id);
+    const key = plan?.key ?? 'trial';
+    const source = row?.lic_source ? String(row.lic_source) : null;
+    const status = String(row?.lic_status ?? 'none');
+    const store = source === 'apple' ? 'App Store' : source === 'play' ? 'Google Play' : null;
+    let state: PlanState = key === 'trial' ? 'trial' : 'active';
+    if (store) state = 'store';
+    else if (status === 'grace') state = 'grace';
+    else if (status === 'refunded') state = 'refunded';
+    else if (status === 'expired' || status === 'revoked') state = 'expired';
+    const quota = plan?.quota ?? {};
+    const usage: Array<{ label: string; unit: 'bytes' | 'posts'; used: number; limit: number | null }> = [
+      { label: 'Storage', unit: 'bytes', used: this.meter.used(t.workspace.id, 'storageBytes'), limit: quota.storageBytes ?? null },
+    ];
+    for (const metric of Object.keys(quota).filter((m) => m.startsWith('pooledPosts:')).sort()) {
+      const network = metric.slice('pooledPosts:'.length);
+      usage.push({ label: `${network}:posts`, unit: 'posts', used: this.meter.used(t.workspace.id, metric as `pooledPosts:${string}`), limit: quota[metric as keyof typeof quota] ?? null });
+    }
+    const paying = source === 'stripe' && (status === 'active' || status === 'grace');
+    return {
+      key, state,
+      endsAt: row?.lic_period_end ? Number(row.lic_period_end) : null,
+      period: (row?.lic_period as Period | null) ?? null,
+      cancelling: Number(row?.lic_cancelling ?? 0) === 1,
+      store,
+      manageUrl: store && row?.lic_manage_url ? String(row.lic_manage_url) : null,
+      // A plan with no subscription behind it (the owner's own, a gift) is complimentary: nothing to pay, nothing to cancel.
+      complimentary: key !== 'trial' && !source,
+      usage,
+      billingOpen: this.billing !== null && this.licensing !== null,
+      offers: offers(),
+      can: { checkout: this.billing !== null && !store && !paying, change: this.billing !== null && paying, cancel: this.billing !== null && paying && Number(row?.lic_cancelling ?? 0) === 0, resume: this.billing !== null && paying && Number(row?.lic_cancelling ?? 0) === 1, portal: this.billing !== null && source === 'stripe' },
+      notes: { optional: OPTIONAL_NOTE, ending: ENDING_NOTE },
+    };
+  }
+
+  async #licenceOf(t: Tenant): Promise<string> {
+    if (!this.billing || !this.licensing) throw new UserError(msg('Billing is not open yet.'), 503);
+    const row = this.#licRow(t.account.id);
+    if (row?.lic_source === 'apple' || row?.lic_source === 'play') throw new UserError(msg('Your plan is managed in the App Store or Google Play.'), 409);
+    const id = row?.lic_id ? String(row.lic_id) : await this.licensing.ensureAccount(`cp:${t.account.id}`);
+    this.db.prepare('UPDATE cp_accounts SET lic_id = ? WHERE id = ?').run(id, t.account.id);
+    return id;
+  }
+
+  async startCheckout(t: Tenant, input: { plan: unknown; period: unknown }): Promise<string> {
+    const plan = planByKey(input.plan);
+    const period = periodOf(input.period, plan);
+    assertFits(plan, this.meter.used(t.workspace.id, 'storageBytes'));
+    const licId = await this.#licenceOf(t);
+    audit(this.db, t.account.email, 'billing.checkout', t.workspace.id, `${plan.key} ${period}`);
+    return this.billing!.checkout({ licId, email: t.account.email, plan, period, successUrl: `${this.config.origin}/#/settings/plan?paid=1`, cancelUrl: `${this.config.origin}/#/settings/plan` });
+  }
+  async openPortal(t: Tenant): Promise<string> {
+    const licId = await this.#licenceOf(t);
+    return this.billing!.portal({ licId, returnUrl: `${this.config.origin}/#/settings/plan` });
+  }
+  /** Upgrade, downgrade or switch monthly/yearly. A downgrade is refused if what they hold does not fit the new plan. */
+  async changePlan(t: Tenant, input: { plan: unknown; period: unknown }): Promise<void> {
+    const plan = planByKey(input.plan);
+    const period = periodOf(input.period, plan);
+    assertFits(plan, this.meter.used(t.workspace.id, 'storageBytes'));
+    const licId = await this.#licenceOf(t);
+    audit(this.db, t.account.email, 'billing.change', t.workspace.id, `${plan.key} ${period}`);
+    await this.billing!.change({ licId, plan, period });
+    await this.syncLicences(t.account.id);
+  }
+  async cancelPlan(t: Tenant): Promise<void> {
+    const licId = await this.#licenceOf(t);
+    audit(this.db, t.account.email, 'billing.cancel', t.workspace.id);
+    await this.billing!.cancel({ licId });
+    await this.syncLicences(t.account.id);
+  }
+  async resumePlan(t: Tenant): Promise<void> {
+    const licId = await this.#licenceOf(t);
+    audit(this.db, t.account.email, 'billing.resume', t.workspace.id);
+    await this.billing!.resume({ licId });
+    await this.syncLicences(t.account.id);
   }
 
   overview() {

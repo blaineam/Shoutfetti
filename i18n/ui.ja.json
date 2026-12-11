@@ -2640,5 +2640,13 @@
   "Your trial ends {when}.": "トライアルは {when} に終了します。",
   "{used} of {limit}": "{limit} 中 {used}",
   "Plans and margin": "プランと利益率",
-  "{network} allowance this month: {used} of {limit} used. A post with a link counts as {link} plain posts. It starts again on the 1st.": "今月の{network}の枠：{limit}のうち{used}を使用。リンク付きの投稿は通常の投稿{link}件分として数えます。1日に再び始まります。"
+  "{network} allowance this month: {used} of {limit} used. A post with a link counts as {link} plain posts. It starts again on the 1st.": "今月の{network}の枠：{limit}のうち{used}を使用。リンク付きの投稿は通常の投稿{link}件分として数えます。1日に再び始まります。",
+  "Billing is not open yet.": "お支払いはまだ開始されていません。",
+  "Choose monthly or yearly.": "月払いか年払いを選んでください。",
+  "Choose one of the plans.": "プランのいずれかを選んでください。",
+  "If your plan ends, nothing is deleted. Your workspace is paused and read-only until you subscribe again, and you can export your data or move to your own copy at any time.": "プランが終了しても、何も削除されません。再び購読するまでワークスペースは一時停止され、読み取り専用になります。データのエクスポートや自分のコピーへの移行はいつでもできます。",
+  "You are using {used} GB of storage and this plan includes {limit} GB. Free up space or export your data before moving to it.": "現在{used} GBのストレージを使用中で、このプランには{limit} GBが含まれています。移行する前に空き容量を作るか、データをエクスポートしてください。",
+  "Your plan is managed in the App Store or Google Play.": "お使いのプランはApp StoreまたはGoogle Playで管理されています。",
+  "The payment provider could not do that right now. Nothing was changed. Try again in a few minutes.": "決済事業者が現在この操作を実行できませんでした。何も変更されていません。数分後にもう一度お試しください。",
+  "There is no subscription to change.": "変更できる購読がありません。"
 }

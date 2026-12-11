@@ -104,6 +104,13 @@ export function createControlPlane(cp: ControlPlane) {
     email: t.account.email, workspace: { name: t.workspace.name, status: t.workspace.status }, plan: cp.meter.planOf(t.workspace.id)?.key ?? null,
     storageBytes: cp.meter.used(t.workspace.id, 'storageBytes'), texting: t.workspace.texting,
   }));
+  // Plan and billing. Every change is a request to the payment provider's own pages and calls; the new state comes back through licensing.
+  r.customer('get', '/cp/api/plan', (c, t) => c.json(cp.planView(t)));
+  r.customer('post', '/cp/api/plan/checkout', async (c, t) => c.json({ url: await cp.startCheckout(t, await json(c)) }));
+  r.customer('post', '/cp/api/plan/portal', async (c, t) => c.json({ url: await cp.openPortal(t) }));
+  r.customer('post', '/cp/api/plan/change', async (c, t) => { await cp.changePlan(t, await json(c)); return c.json({ ok: true }); });
+  r.customer('post', '/cp/api/plan/cancel', async (c, t) => { await cp.cancelPlan(t); return c.json({ ok: true }); });
+  r.customer('post', '/cp/api/plan/resume', async (c, t) => { await cp.resumePlan(t); return c.json({ ok: true }); });
   r.customer('post', '/cp/api/tokens', async (c, t) => c.json({ token: cp.createToken(t, (await json<{ name?: unknown }>(c)).name) }, 201));
   r.customer('get', '/cp/api/tokens', (c, t) => c.json(cp.listTokens(t)));
   r.customer('post', '/cp/api/tokens/revoke', async (c, t) => {

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { licensingFromEnv } from './licensing.ts';
 import { NoServerKeys } from '../keys.ts';
 import { WorkspaceStore } from '../store.ts';
+import { billingFromEnv } from './stripe.ts';
 import { SharedApps } from './shared-apps.ts';
 import { UsageMeter } from '../usage.ts';
 import { createControlPlane } from './app.ts';
@@ -39,7 +40,7 @@ export async function startControlPlane(env: NodeJS.ProcessEnv = process.env) {
     sharedApps: () => shared.publicIds(),
     due: (id, dueAt) => void db.prepare('UPDATE cp_workspaces SET next_due = ? WHERE id = ?').run(dueAt, id),
   });
-  const cp: ControlPlane = new ControlPlane({ db, meter, config, store, pool, shared, licensing: licensingFromEnv(env), mailer: config.smtp ? new SmtpMailer(config.smtp) : config.mailStub ? new LogMailer(config.operators) : new NoMailer() });
+  const cp: ControlPlane = new ControlPlane({ db, meter, config, store, pool, shared, billing: billingFromEnv(env), licensing: licensingFromEnv(env), mailer: config.smtp ? new SmtpMailer(config.smtp) : config.mailStub ? new LogMailer(config.operators) : new NoMailer() });
   const web = createControlPlane(cp);
   pool.startTimer();
 

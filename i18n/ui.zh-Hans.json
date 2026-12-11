@@ -2640,5 +2640,13 @@
   "Your trial ends {when}.": "你的试用将于 {when} 结束。",
   "{used} of {limit}": "{used} / {limit}",
   "Plans and margin": "套餐与利润率",
-  "{network} allowance this month: {used} of {limit} used. A post with a link counts as {link} plain posts. It starts again on the 1st.": "本月 {network} 额度：已用 {used} / {limit}。带链接的帖子按 {link} 条普通帖子计算。将于 1 日重新开始。"
+  "{network} allowance this month: {used} of {limit} used. A post with a link counts as {link} plain posts. It starts again on the 1st.": "本月 {network} 额度：已用 {used} / {limit}。带链接的帖子按 {link} 条普通帖子计算。将于 1 日重新开始。",
+  "Billing is not open yet.": "付款功能尚未开放。",
+  "Choose monthly or yearly.": "请选择按月或按年。",
+  "Choose one of the plans.": "请选择其中一个套餐。",
+  "If your plan ends, nothing is deleted. Your workspace is paused and read-only until you subscribe again, and you can export your data or move to your own copy at any time.": "套餐结束后不会删除任何内容。你的工作区会暂停并保持只读，直到你再次订阅；你随时可以导出数据或迁移到自己的副本。",
+  "You are using {used} GB of storage and this plan includes {limit} GB. Free up space or export your data before moving to it.": "你已使用 {used} GB 存储，此套餐包含 {limit} GB。切换前请先释放空间或导出数据。",
+  "Your plan is managed in the App Store or Google Play.": "你的套餐由 App Store 或 Google Play 管理。",
+  "The payment provider could not do that right now. Nothing was changed. Try again in a few minutes.": "支付服务商暂时无法完成此操作。未做任何更改。请几分钟后重试。",
+  "There is no subscription to change.": "没有可更改的订阅。"
 }

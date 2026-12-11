@@ -43,7 +43,7 @@ export function openCpDb(root: string, master: Buffer): DB {
   // Added after the first release: whether the operator has explicitly switched texting on for this workspace (default off).
   if (!db.prepare("SELECT 1 FROM pragma_table_info('cp_workspaces') WHERE name = 'texting'").get()) db.exec('ALTER TABLE cp_workspaces ADD COLUMN texting INTEGER NOT NULL DEFAULT 0');
   // The licensing service's account for this customer, the last status it reported, and when we last asked. No payment details.
-  for (const [col, def] of [['lic_id', 'TEXT'], ['lic_status', 'TEXT'], ['lic_checked_at', 'INTEGER'], ['lic_paused', 'INTEGER NOT NULL DEFAULT 0']] as const) {
+  for (const [col, def] of [['lic_id', 'TEXT'], ['lic_status', 'TEXT'], ['lic_checked_at', 'INTEGER'], ['lic_paused', 'INTEGER NOT NULL DEFAULT 0'], ['lic_plan', 'TEXT'], ['lic_source', 'TEXT'], ['lic_period_end', 'INTEGER'], ['lic_period', 'TEXT'], ['lic_cancelling', 'INTEGER NOT NULL DEFAULT 0'], ['lic_manage_url', 'TEXT']] as const) {
     if (!db.prepare("SELECT 1 FROM pragma_table_info('cp_accounts') WHERE name = ?").get(col)) db.exec(`ALTER TABLE cp_accounts ADD COLUMN ${col} ${def}`);
   }
   chmodSync(path, 0o600);

@@ -2640,5 +2640,13 @@
   "Your trial ends {when}.": "Votre essai se termine le {when}.",
   "{used} of {limit}": "{used} sur {limit}",
   "Plans and margin": "Offres et marge",
-  "{network} allowance this month: {used} of {limit} used. A post with a link counts as {link} plain posts. It starts again on the 1st.": "Quota {network} ce mois-ci : {used} sur {limit} utilisés. Une publication avec un lien compte pour {link} publications simples. Il repart le 1er."
+  "{network} allowance this month: {used} of {limit} used. A post with a link counts as {link} plain posts. It starts again on the 1st.": "Quota {network} ce mois-ci : {used} sur {limit} utilisés. Une publication avec un lien compte pour {link} publications simples. Il repart le 1er.",
+  "Billing is not open yet.": "La facturation n’est pas encore ouverte.",
+  "Choose monthly or yearly.": "Choisissez mensuel ou annuel.",
+  "Choose one of the plans.": "Choisissez l’une des offres.",
+  "If your plan ends, nothing is deleted. Your workspace is paused and read-only until you subscribe again, and you can export your data or move to your own copy at any time.": "Si votre offre prend fin, rien n’est supprimé. Votre espace de travail est mis en pause en lecture seule jusqu’à ce que vous vous réabonniez, et vous pouvez exporter vos données ou passer à votre propre copie à tout moment.",
+  "You are using {used} GB of storage and this plan includes {limit} GB. Free up space or export your data before moving to it.": "Vous utilisez {used} Go de stockage et cette offre en inclut {limit}. Libérez de l’espace ou exportez vos données avant de changer.",
+  "Your plan is managed in the App Store or Google Play.": "Votre offre est gérée dans l’App Store ou sur Google Play.",
+  "The payment provider could not do that right now. Nothing was changed. Try again in a few minutes.": "Le prestataire de paiement n’a pas pu le faire pour le moment. Rien n’a été modifié. Réessayez dans quelques minutes.",
+  "There is no subscription to change.": "Il n’y a aucun abonnement à modifier."
 }

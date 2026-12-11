@@ -60,7 +60,7 @@ test('every npm script and command-line command in the docs is real', () => {
 });
 
 test('every setting in the docs is one the app reads, and every one the app reads is documented', () => {
-  const source = ['config.ts', 'runtime.ts', 'vault/notice.ts', 'vault/storage.ts', 'managed/mode.ts', 'managed/controlplane/config.ts', 'managed/controlplane/licensing.ts'].map((f) => read(join(root, 'src/server', f))).join('\n');
+  const source = ['config.ts', 'runtime.ts', 'vault/notice.ts', 'vault/storage.ts', 'managed/mode.ts', 'managed/controlplane/config.ts', 'managed/controlplane/licensing.ts', 'managed/controlplane/stripe.ts'].map((f) => read(join(root, 'src/server', f))).join('\n');
   const used = new Set([...source.matchAll(/env\.(SHOUTFETTI_[A-Z_]+)/g)].map((m) => m[1]!));
   const install = read(join(root, 'docs/INSTALL.md'));
   for (const name of used) assert.ok(install.includes(`\`${name}\``), `INSTALL.md does not document ${name}`);

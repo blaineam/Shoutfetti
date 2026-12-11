@@ -9,7 +9,15 @@ import { readFileSync } from 'node:fs';
 export const PRODUCT = 'shoutfetti-managed';
 
 export type LicenceStatus = 'active' | 'grace' | 'expired' | 'refunded' | 'revoked' | 'none';
-export interface Entitlement { status: LicenceStatus; active: boolean; plan: string | null; source: string | null; periodEnd: number | null }
+export interface Entitlement {
+  status: LicenceStatus; active: boolean; plan: string | null; source: string | null; periodEnd: number | null;
+  /** monthly or yearly, when the service says. */
+  period: 'monthly' | 'yearly' | null;
+  /** Cancelled, and ends at the end of the paid period. */
+  cancelling: boolean;
+  /** Where an App Store or Google Play purchase is managed, when the service gives a link. */
+  manageUrl: string | null;
+}
 
 export interface Licensing {
   /** The licensing service's id for this customer account, made on first use. */
@@ -49,7 +57,9 @@ export class HttpLicensing implements Licensing {
     const e = await this.#call('GET', `/v1/accounts/${encodeURIComponent(id)}/entitlement?product=${PRODUCT}`);
     const known: LicenceStatus[] = ['active', 'grace', 'expired', 'refunded', 'revoked', 'none'];
     const status = known.includes(e.status) ? (e.status as LicenceStatus) : 'none';
-    return { status, active: e.active === true, plan: typeof e.plan === 'string' ? e.plan : null, source: typeof e.source === 'string' ? e.source : null, periodEnd: typeof e.current_period_end === 'number' ? e.current_period_end : null };
+    return { status, active: e.active === true, plan: typeof e.plan === 'string' ? e.plan : null, source: typeof e.source === 'string' ? e.source : null, periodEnd: typeof e.current_period_end === 'number' ? e.current_period_end : null,
+      period: /^(month|monthly)$/.test(String(e.interval ?? e.period ?? '')) ? 'monthly' : /^(year|yearly|annual)$/.test(String(e.interval ?? e.period ?? '')) ? 'yearly' : null,
+      cancelling: e.cancel_at_period_end === true, manageUrl: typeof e.manage_url === 'string' && /^https:\/\//.test(e.manage_url) ? e.manage_url : null };
   }
   async remove(id: string): Promise<void> {
     await this.#call('DELETE', `/v1/accounts/${encodeURIComponent(id)}`);
