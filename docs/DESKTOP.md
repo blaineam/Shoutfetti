@@ -11,7 +11,7 @@ computer. This is the main way to use Shoutfetti. A server, a NAS or Docker is t
 3. Open Shoutfetti. The first time, it asks you to create a passkey (Touch ID, Windows Hello or a security key) and shows recovery codes. Print or save them.
 4. The setup guide then walks you through your business, contacts and **logging in to each service**.
 
-The installers are not signed (version 1.1.0), so your computer warns you the first time: on a Mac, open System Settings, Privacy & Security and choose Open Anyway; on Windows,
+The installers are not code-signed (up to and including 1.1.1), so your computer warns you the first time: on a Mac, open System Settings, Privacy & Security and choose Open Anyway; on Windows,
 choose More info, then Run anyway; on Linux, `chmod +x` the AppImage. Each download has its checksum in `SHA256SUMS.txt` on the release page.
 
 ## Linux
@@ -139,7 +139,7 @@ there, and the app window is signed in. The browser itself is never left signed 
 
 ## Updates
 
-This version does not update itself. Nothing checks for a newer release: to update, download the next release from the GitHub releases page and install it over the old one (your data is kept). Settings says that updates are off.
+Version 1.1.0 does not update itself: install 1.1.1 by hand once, from the GitHub releases page, over the old one (your data is kept). From 1.1.1 on, the app checks for a newer release shortly after it starts, then once a day, and offers to install it. Updates are signed with a key kept by the maintainer, and the app refuses one that does not match. This has not yet been tried from one release to the next on a real computer. If Settings says updates are off, download the new release by hand.
 
 ## For the maintainer: building and releasing
 

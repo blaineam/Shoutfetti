@@ -2,11 +2,16 @@
 
 ## Unreleased
 
-- Docs: the Facebook and Instagram guide now explains that Instagram pictures need a public web address (a Cloudflare Worker is enough), and what to do about "The media could not be fetched".
+## 1.1.1 (2026-12-10)
 
-- Added: a "Try the failed accounts again" button on a post where some accounts failed. It asks again for only those accounts and leaves the ones that went out alone.
+Fixes, and the first desktop release that can update itself.
 
+- **Desktop: signed updates.** The installers now carry a signing key for updates, so from this version on the app can check for a newer release and install it. 1.1.0 cannot update itself: install 1.1.1 by hand once. Mac and Windows installers are still not code-signed, so the first-launch warnings stay.
 - Fixed: the text outline thickness slider had almost no effect, because the outline was drawn about twenty times too thin. It now matches the number shown, and a test counts the outline's pixels to keep it that way.
+- Fixed: when Instagram could not fetch a post's picture for a moment, the post was marked failed for good. It is now asked again a few times, since nothing was posted.
+- Added: a "Try the failed accounts again" button on a post where some accounts failed. It asks again for only those accounts and leaves the ones that went out alone.
+- Docs: the Facebook and Instagram guide explains that Instagram pictures need a public web address (a Cloudflare Worker is enough), and what to do about "The media could not be fetched".
+- Build: Node 26 (LTS) for the Docker image and CI.
 
 ## 1.1.0 (2026-12-10)
 
