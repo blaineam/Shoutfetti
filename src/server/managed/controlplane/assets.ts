@@ -73,11 +73,11 @@ if (marginBox) {
     p.textContent = 'Margin level ' + Math.round(d.level * 100) + '% (reserve for refunds, chargebacks and tax ' + Math.round(d.reserve * 100) + '%). X: ' + d.x.note;
     const table = document.createElement('table');
     const head = table.insertRow();
-    for (const h of ['Plan', 'Channel', 'Period', 'Price', 'Margin left', 'Headroom', 'Min price', 'Max X units']) { const th = document.createElement('th'); th.textContent = h; head.append(th); }
+    for (const h of ['Plan', 'Channel', 'Period', 'Price', 'Margin left', 'Headroom', 'Headroom at 40%', 'Min price', 'Max X units']) { const th = document.createElement('th'); th.textContent = h; head.append(th); }
     const money = (c) => '$' + (c / 100).toFixed(2);
     for (const pl of d.plans) for (const a of pl.assessments) {
       const tr = table.insertRow();
-      for (const v of [pl.key + (pl.problems.length ? ' (BELOW LEVEL)' : ''), a.channel, a.period, money(a.price), Math.round(a.margin * 100) + '%', money(a.headroomCents), money(a.minPriceCents), a.maxXUnits === null ? '-' : a.maxXUnits + ' (plan has ' + pl.xQuota + ')']) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
+      for (const v of [pl.key + (pl.problems.length ? ' (BELOW LEVEL)' : ''), a.channel, a.period, money(a.price), Math.round(a.margin * 100) + '%', money(a.headroomCents), money(a.headroom40Cents), money(a.minPriceCents), a.maxXUnits === null ? '-' : a.maxXUnits + ' (plan has ' + pl.xQuota + ')']) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
     }
     const used = document.createElement('p');
     used.textContent = 'Whole service so far: ' + d.shared.totals.filter((t) => t.dayCap !== null || t.monthCap !== null || t.day || t.month).map((t) => t.network + ' today ' + t.day + (t.dayCap !== null ? '/' + t.dayCap : '') + ', month ' + t.month + (t.monthCap !== null ? '/' + t.monthCap : '')).join('; ') + (d.shared.alerts.length ? '. LIMITS REACHED: ' + d.shared.alerts.map((a) => a.network + ' ' + a.period).join(', ') : '');

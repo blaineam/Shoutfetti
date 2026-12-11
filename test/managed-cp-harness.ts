@@ -12,7 +12,7 @@ import type { Mailer } from '../src/server/managed/controlplane/mail.ts';
 import { WorkerPool } from '../src/server/managed/controlplane/pool.ts';
 import { ControlPlane } from '../src/server/managed/controlplane/service.ts';
 import { WorkspaceStore } from '../src/server/managed/store.ts';
-import { UsageMeter } from '../src/server/managed/usage.ts';
+import { plansFor, UsageMeter } from '../src/server/managed/usage.ts';
 import { SharedApps } from '../src/server/managed/controlplane/shared-apps.ts';
 
 export const ORIGIN = 'http://cp.localhost:8800';
@@ -41,13 +41,13 @@ export async function harness(t: TestContext, extra: Record<string, string> = {}
   const keys = new NoServerKeys();
   const store = new WorkspaceStore(config.root, keys);
   const db = openCpDb(config.root, config.master);
-  const meter = new UsageMeter(db, undefined, undefined, config.minMargin);
+  const meter = new UsageMeter(db, plansFor(config.ownKeys), undefined, config.minMargin);
   let clock = Date.now();
   const mail = new Mailbox();
   const shared = new SharedApps({ db, meter, dir: config.sharedAppsDir === '/run/secrets' ? null : config.sharedAppsDir, caps: config.caps, clock: () => clock });
   const pool: WorkerPool = new WorkerPool(config, {
     publicOrigin: (id) => cp.publicOriginOf(id),
-    sharedApps: () => shared.publicIds(),
+    sharedApps: (id) => shared.publicIdsFor(cp.meter.planOf(id)),
     texting: (id) => cp.textingOf(id),
     due: (id, dueAt) => void db.prepare('UPDATE cp_workspaces SET next_due = ? WHERE id = ?').run(dueAt, id),
   }, { clock: () => clock });

@@ -149,3 +149,32 @@ test('the meter refuses to assign a plan that is below the level, at runtime', (
   const strict = new UsageMeter(new DB(':memory:'), DEFAULT_PLANS, Date.now, 0.5);
   assert.throws(() => strict.assign(1, 'starter'), /below the 50% margin level/);
 });
+
+test('store price points: monthly are the owner\'s, yearly are proposals that clear 40%, and the single table matches the plans', async () => {
+  const { STORE_PRICE_POINTS, assessPlan } = await import('../src/server/managed/usage.ts');
+  for (const p of DEFAULT_PLANS.filter((x) => x.priceCents !== null)) {
+    const pt = STORE_PRICE_POINTS[p.key as keyof typeof STORE_PRICE_POINTS];
+    assert.deepEqual([p.store!.monthlyCents, p.store!.yearlyCents], [pt.monthlyCents, pt.yearlyCents], p.key);
+    assert.equal(pt.yearlyConfirmed, false, 'yearly store prices wait for the owner');
+    assert.deepEqual(sellProblemsAt(p, 0.4), [], `${p.key} store prices clear 40%`);
+    assert.ok(assessPlan(p, 0.4).filter((a) => a.channel !== 'web').every((a) => a.headroomCents >= 0));
+  }
+  assert.deepEqual([STORE_PRICE_POINTS.starter.monthlyCents, STORE_PRICE_POINTS['pooled-social'].monthlyCents], [899, 1799]);
+  assert.deepEqual(DEFAULT_PLANS.filter((p) => p.priceCents !== null).map((p) => [p.priceCents, p.yearlyCents]), [[599, 5999], [1299, 12999]], 'web prices unchanged');
+});
+const sellProblemsAt = (p: Plan, level: number) => sellProblemsSync(p, level);
+import { sellProblems as sellProblemsSync } from '../src/server/managed/usage.ts';
+
+test('the own-keys plan: storage only, no shared allowance, clears 30% and 40% on the web, off unless flagged', async () => {
+  const { OWN_KEYS_PLAN, plansFor, OWN_KEYS_SUPPORT_CENTS, assessPlan } = await import('../src/server/managed/usage.ts');
+  assert.deepEqual(Object.keys(OWN_KEYS_PLAN.quota), ['storageBytes']);
+  assert.equal(OWN_KEYS_SUPPORT_CENTS, 50);
+  assert.ok(!DEFAULT_PLANS.includes(OWN_KEYS_PLAN), 'not in the shipped list');
+  assert.ok(!plansFor(false).some((p) => p.key === 'own-keys'));
+  assert.ok(plansFor(true).some((p) => p.key === 'own-keys'));
+  assert.deepEqual(sellProblemsAt(OWN_KEYS_PLAN, 0.3), []);
+  for (const a of assessPlan(OWN_KEYS_PLAN, 0.4).filter((x) => x.channel === 'web')) assert.ok(a.margin >= 0.4, `${a.period}`);
+  assert.throws(() => new UsageMeter(new DB(':memory:'), plansFor(false)).assign(1, 'own-keys'));
+  new UsageMeter(new DB(':memory:'), plansFor(true)).assign(1, 'own-keys');
+  assert.ok(sellProblemsAt({ ...OWN_KEYS_PLAN, priceCents: 150 }, 0.3).length > 0, 'a price under the level is refused');
+});

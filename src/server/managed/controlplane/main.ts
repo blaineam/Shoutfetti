@@ -6,7 +6,7 @@ import { licensingFromEnv } from './licensing.ts';
 import { NoServerKeys } from '../keys.ts';
 import { WorkspaceStore } from '../store.ts';
 import { SharedApps } from './shared-apps.ts';
-import { UsageMeter } from '../usage.ts';
+import { plansFor, UsageMeter } from '../usage.ts';
 import { createControlPlane } from './app.ts';
 import { loadCpConfig } from './config.ts';
 import { openCpDb } from './db.ts';
@@ -31,12 +31,12 @@ export async function startControlPlane(env: NodeJS.ProcessEnv = process.env) {
   const keys = new NoServerKeys();
   const store = new WorkspaceStore(config.root, keys);
   const db = openCpDb(config.root, config.master);
-  const meter = new UsageMeter(db, undefined, undefined, config.minMargin);
+  const meter = new UsageMeter(db, plansFor(config.ownKeys), undefined, config.minMargin);
   const shared = new SharedApps({ db, meter, dir: config.sharedAppsDir, caps: config.caps });
   const pool: WorkerPool = new WorkerPool(config, {
     publicOrigin: (id) => cp.publicOriginOf(id),
     texting: (id) => cp.textingOf(id),
-    sharedApps: () => shared.publicIds(),
+    sharedApps: (id) => shared.publicIdsFor(cp.meter.planOf(id)),
     due: (id, dueAt) => void db.prepare('UPDATE cp_workspaces SET next_due = ? WHERE id = ?').run(dueAt, id),
   });
   const cp: ControlPlane = new ControlPlane({ db, meter, config, store, pool, shared, licensing: licensingFromEnv(env), mailer: config.smtp ? new SmtpMailer(config.smtp) : config.mailStub ? new LogMailer(config.operators) : new NoMailer() });

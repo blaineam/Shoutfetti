@@ -78,6 +78,12 @@ export class SharedApps {
   /** Public client IDs only: what a workspace process is told at start. */
   publicIds(): Partial<Record<SharedNetwork, string>> { return Object.fromEntries(this.offered().map((n) => [n, this.#apps.get(n)!.clientId])); }
 
+  /** The public ids a workspace on this plan may use: only networks the plan gives an allowance for. A plan with none (own keys) gets none, and enters its own apps. */
+  publicIdsFor(plan: { quota: Partial<Record<string, number>> } | null): Partial<Record<SharedNetwork, string>> {
+    const all = this.publicIds();
+    return Object.fromEntries(Object.entries(all).filter(([n]) => (plan?.quota[`pooledPosts:${n}`] ?? 0) > 0)) as Partial<Record<SharedNetwork, string>>;
+  }
+
   // ---- Switches ----------------------------------------------------------------------------------
 
   setSwitch(network: SharedNetwork, off: boolean, reason: string): void {

@@ -11,10 +11,10 @@ Enforced three ways: `test/managed-usage.test.ts` fails the build if a shipped p
 | Plan | Monthly | Yearly | App Store / Play (monthly, yearly) | Quota |
 |---|---|---|---|---|
 | Trial | free | | | 512 MB storage, a small allowance per network (budget under $1 of usage) |
-| Starter | $5.99 | $59.99 | $5.99, $79.99 | 2 GB storage; X 70 units, YouTube 4, Facebook/Instagram/Threads 120 each a month |
-| Pooled social | $12.99 | $129.99 | $12.99, $149.99 | 5 GB storage, 3 GB shared media, X 200 units, YouTube 12, 300 each for the others |
+| Starter | $5.99 | $59.99 | $8.99, $99.99 (yearly proposed) | 2 GB storage; X 70 units, YouTube 4, Facebook/Instagram/Threads 120 each a month |
+| Pooled social | $12.99 | $129.99 | $17.99, $209.99 (yearly proposed) | 5 GB storage, 3 GB shared media, X 200 units, YouTube 12, 300 each for the others |
 
-The store prices are proposals, not set in App Store Connect or Play: the stores take 30% (15% only if the owner joins their small-business programmes), so the same plan needs a higher yearly price there.
+Store monthly prices are the owner's (2026-12-11): Starter $8.99, Pooled social $17.99. Store yearly prices are **proposals awaiting the owner**: the lowest that clears 40% is $97.85 and $204.47, so the friendly figures are Starter $99.99 and Pooled $209.99 (the lowest .99 that clear it: $97.99 and $204.99). All of these are in `STORE_PRICE_POINTS` (`src/server/managed/usage.ts`), the single table the app sessions and the licensing catalog should use. The stores take 30% (15% only if the owner joins their small-business programmes).
 A unit of X allowance is one plain X post; a post with a link uses 14.
 
 ## The table at 30% (the current level)
@@ -76,3 +76,27 @@ The shared developer apps change the plan economics: every plan has a monthly al
 
 **Secret files** (root-only, on the host, never shown in chat): `deploy/managed/secrets/shared_meta`, `shared_instagram`, `shared_threads`, `shared_youtube`, `shared_x`,
 each `{"clientId":"...","clientSecret":"..."}`. Run `deploy/managed/make-keys.sh` once to create them empty. Empty means that network is not offered.
+
+## Store prices against the level
+
+With the store monthly prices at $8.99 and $17.99 and the proposed yearly prices, every store cell clears 40%. Margin left and headroom (cents, over the 30% floor / over 40%):
+
+| Plan | Store monthly | Store yearly (proposed) |
+|---|---|---|
+| Starter | 42% left, +112 / +22 | 41% left, +1,056 / +56 |
+| Pooled social | 41% left, +205 / +25 | 41% left, +2,244 / +144 |
+
+The operator view shows the headroom at 30% and at 40% for every cell.
+
+## The own-keys plan (modelled, off)
+
+For a cheaper hosted plan where the customer brings their own developer apps and keys: storage only, no shared-app allowance, so no per-post cost to us. Assumes the usual 101-cent fixed cost, storage at the planning cost and **50 cents a month for set-up help** (own keys mean more questions; replace with the real figure). Behind `SHOUTFETTI_CP_OWN_KEYS=1`, not in the shipped plan list or the pricing page.
+
+Lowest price that clears each level (web monthly / web yearly; store monthly / store yearly):
+
+| Storage | 30% | 40% | 50% |
+|---|---|---|---|
+| 1 GB | $2.92 / $29.77; $4.28 / $51.34 | $3.47 / $35.37; $5.93 / $71.08 | $4.27 / $43.58; $9.63 / $115.50 |
+| 2 GB | $2.97 / $30.34; $4.37 / $52.34 | $3.53 / $36.05; $6.04 / $72.47 | $4.34 / $44.41; $9.82 / $117.75 |
+
+Candidate prices in code: **$3.99 a month, $39.99 a year on the web; $6.99 and $79.99 in the stores**, which clear 40% on the web and in the stores for 2 GB. A workspace on this plan is given no shared apps, shows the customer's own client id and secret forms, and the bring-your-own path works as in self-hosted.

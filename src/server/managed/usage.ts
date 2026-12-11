@@ -23,6 +23,8 @@ export interface Plan {
   yearlyCents?: number | null;
   /** What the App Store and Google Play charge for the same plan (their own price points), where it is sold there. Tested like the web price, after the store's cut. */
   store?: { monthlyCents: number; yearlyCents?: number };
+  /** A monthly cost of this plan beyond the usage in its quota and the fixed cost (for example set-up help). */
+  extraCents?: number;
   /** Hard monthly limits (storageBytes is a ceiling, not monthly). A metric left out is not allowed at all on this plan. */
   quota: Partial<Record<Metric, number>>;
 }
@@ -69,18 +71,35 @@ export const FIXED_CENTS = 101;
 export const PAYMENT_FEE = Object.freeze({ rate: 0.029, flatCents: 30 });
 
 
+/**
+ * The App Store and Google Play price points, one place for the app sessions and the licensing catalog (product ids use these).
+ * MONTHLY are owner-confirmed (2026-12-11): Starter $8.99, Pooled social $17.99. YEARLY are PROPOSALS awaiting the owner ($99.99 and
+ * $209.99, the friendly figures that clear 40%; the lowest .99 that clears it are $97.99 and $204.99).
+ */
+export const STORE_PRICE_POINTS = Object.freeze({ starter: { monthlyCents: 899, yearlyCents: 9999, yearlyConfirmed: false }, 'pooled-social': { monthlyCents: 1799, yearlyCents: 20999, yearlyConfirmed: false } });
+
+/**
+ * A cheaper hosted plan where the customer brings their OWN developer apps and keys: storage only, no shared-app allowance, so no cost per
+ * post to us. NOT offered: it is behind `SHOUTFETTI_CP_OWN_KEYS=1` (off) and absent from the pricing page. 50 cents a month is assumed for set-up
+ * help (own keys mean more questions); prices are set when the owner decides, and `assessPlan` shows what clears each level.
+ */
+export const OWN_KEYS_SUPPORT_CENTS = 50;
+export const OWN_KEYS_PLAN: Plan = Object.freeze({ key: 'own-keys', priceCents: 399, yearlyCents: 3999, store: { monthlyCents: 699, yearlyCents: 7999 }, extraCents: OWN_KEYS_SUPPORT_CENTS, quota: { storageBytes: 2 * 1024 ** 3 } });
+/** The plans a service sells: the shipped ones, and own-keys only where the flag is on. */
+export const plansFor = (ownKeys: boolean): readonly Plan[] => (ownKeys ? [...DEFAULT_PLANS, OWN_KEYS_PLAN] : DEFAULT_PLANS);
+
 /** Owner-confirmed prices (2026-12-11). The trial stays unpriced: it is free, and a hard ceiling is what bounds it. */
 export const DEFAULT_PLANS: readonly Plan[] = Object.freeze([
   // The launch plan until billing exists: a small hard ceiling, so open sign-up cannot cost more than this per customer.
   // A shared-app post here is a handful, to try it: X 14 units is one post with a link, or fourteen without.
   { key: 'trial', priceCents: null, quota: { storageBytes: 512 * 1024 ** 2, 'pooledPosts:x': 14, 'pooledPosts:youtube': 2, 'pooledPosts:meta': 30, 'pooledPosts:instagram': 30, 'pooledPosts:threads': 30 } },
-  { key: 'starter', priceCents: 599, yearlyCents: 5999, store: { monthlyCents: 599, yearlyCents: 7999 }, quota: { storageBytes: 2 * 1024 ** 3, 'pooledPosts:x': 70, 'pooledPosts:youtube': 4, 'pooledPosts:meta': 120, 'pooledPosts:instagram': 120, 'pooledPosts:threads': 120 } },
-  { key: 'pooled-social', priceCents: 1299, yearlyCents: 12999, store: { monthlyCents: 1299, yearlyCents: 14999 }, quota: { storageBytes: 5 * 1024 ** 3, pooledMediaBytes: 3 * 1024 ** 3, 'pooledPosts:x': 200, 'pooledPosts:youtube': 12, 'pooledPosts:meta': 300, 'pooledPosts:instagram': 300, 'pooledPosts:threads': 300 } },
+  { key: 'starter', priceCents: 599, yearlyCents: 5999, store: { monthlyCents: 899, yearlyCents: 9999 }, quota: { storageBytes: 2 * 1024 ** 3, 'pooledPosts:x': 70, 'pooledPosts:youtube': 4, 'pooledPosts:meta': 120, 'pooledPosts:instagram': 120, 'pooledPosts:threads': 120 } },
+  { key: 'pooled-social', priceCents: 1299, yearlyCents: 12999, store: { monthlyCents: 1799, yearlyCents: 20999 }, quota: { storageBytes: 5 * 1024 ** 3, pooledMediaBytes: 3 * 1024 ** 3, 'pooledPosts:x': 200, 'pooledPosts:youtube': 12, 'pooledPosts:meta': 300, 'pooledPosts:instagram': 300, 'pooledPosts:threads': 300 } },
 ]);
 
 /** Worst-case monthly cost of a plan in cents (every quota fully used). */
 export function worstCaseCents(plan: Plan, costs: UnitCosts): number {
-  return (Object.keys(plan.quota) as Metric[]).reduce((sum, m) => sum + (plan.quota[m] ?? 0) * (costs[m] ?? 0), 0);
+  return (plan.extraCents ?? 0) + (Object.keys(plan.quota) as Metric[]).reduce((sum, m) => sum + (plan.quota[m] ?? 0) * (costs[m] ?? 0), 0);
 }
 
 /** The payment fee on one charge of `cents`. */
@@ -221,7 +240,7 @@ export class UsageMeter {
   readonly minMargin: number;
   constructor(db: DB, plans: readonly Plan[] = DEFAULT_PLANS, clock: () => number = Date.now, minMargin = MIN_MARGIN) {
     this.minMargin = minMargin;
-    this.#checkMargin = plans === DEFAULT_PLANS;
+    this.#checkMargin = plans.every((p) => p === OWN_KEYS_PLAN || DEFAULT_PLANS.includes(p));
     this.#db = db;
     this.#plans = new Map(plans.map((p) => [p.key, p]));
     this.#clock = clock;

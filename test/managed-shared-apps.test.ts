@@ -165,3 +165,19 @@ test('the operator sees the margin level and the room per plan, and nothing of a
   for (const p of view.plans) { assert.deepEqual(p.problems, []); assert.equal(p.assessments.length, 6); assert.ok(p.assessments.every((a) => a.headroomCents >= 0)); }
   assert.ok(!JSON.stringify(view).includes('a@example.com'));
 });
+
+test('an own-keys workspace is given no shared apps, sees its own forms, and can still save its own developer app', async (t) => {
+  const h = await harness(t, { SHOUTFETTI_CP_SHARED_DIR: appsDir(t), SHOUTFETTI_CP_OWN_KEYS: '1', SHOUTFETTI_CP_DEFAULT_PLAN: 'own-keys' });
+  const jar = await h.signUp('a@example.com');
+  assert.deepEqual(h.shared.publicIdsFor(h.meter.planOf(1)), {}, 'no allowance, so no shared app');
+  assert.deepEqual(Object.keys(h.shared.publicIdsFor({ quota: { 'pooledPosts:x': 1 } })), ['x']);
+  const status = ((await (await h.req('/api/social', { jar })).json()) as { x: { appSaved: boolean; shared: boolean } }).x;
+  assert.deepEqual([status.appSaved, status.shared], [false, false]);
+  const save = await h.req('/api/social/x/app', { method: 'PUT', jar, body: { clientId: 'own-client-id-1', clientSecret: 'own-client-secret-1' } });
+  assert.equal(save.status, 200, await save.clone().text());
+  const after = ((await (await h.req('/api/social', { jar })).json()) as { x: { appSaved: boolean; shared: boolean } }).x;
+  assert.deepEqual([after.appSaved, after.shared], [true, false]);
+  const { SharedApps } = await import('../src/server/managed/controlplane/shared-apps.ts');
+  const apps = new SharedApps({ db: h.db, meter: h.meter, dir: appsDir(t) });
+  assert.throws(() => apps.consume(1, 'x', 1), /does not include posting to X through the service/);
+});

@@ -29,7 +29,7 @@ export interface PoolHooks {
   /** What the workspace said about its next scheduled work, so the control plane can wake it later. */
   due(id: number, dueAt: number | null): void;
   /** The public client IDs of the shared developer apps this service offers (never a secret). Empty where there are none. */
-  sharedApps?(): Record<string, string>;
+  sharedApps?(id: number): Record<string, string>;
 }
 
 export class PoolFull extends Error {}
@@ -93,7 +93,7 @@ export class WorkerPool {
       PATH: process.env.PATH, HOME: dir, TMPDIR: scratch, NODE_ENV: process.env.NODE_ENV,
       SHOUTFETTI_DATA: dir, SHOUTFETTI_ORIGIN: this.#config.origin, SHOUTFETTI_PORT: '8787', SHOUTFETTI_SCRATCH: scratch,
       ...(publicOrigin ? { SHOUTFETTI_PUBLIC_ORIGIN: publicOrigin } : {}),
-      ...(Object.keys(this.#hooks.sharedApps?.() ?? {}).length ? { SHOUTFETTI_SHARED_APPS: JSON.stringify(this.#hooks.sharedApps!()), SHOUTFETTI_BROKER: `http://127.0.0.1:${this.#config.port}` } : {}),
+      ...(Object.keys(this.#hooks.sharedApps?.(id) ?? {}).length ? { SHOUTFETTI_SHARED_APPS: JSON.stringify(this.#hooks.sharedApps!(id)), SHOUTFETTI_BROKER: `http://127.0.0.1:${this.#config.port}` } : {}),
     };
     const [command, ...args] = this.#config.workerCommand;
     const child = spawn(command!, args, { env, stdio: ['pipe', 'pipe', 'inherit'] });
