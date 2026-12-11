@@ -30,9 +30,9 @@ const emailOk = (value: string) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value
 
 export function loadCpConfig(env: NodeJS.ProcessEnv = process.env): CpConfig {
   const url = new URL(env.SHOUTFETTI_CP_ORIGIN || '');
-  // Plain http is for this computer, or (to rehearse on a home network) a private address. A real deployment is https.
-  const local = url.hostname === 'localhost' || url.hostname.endsWith('.localhost') || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)\d+\.\d+(\.\d+)?$/.test(url.hostname);
-  if (url.protocol !== 'https:' && !local) throw new Error('SHOUTFETTI_CP_ORIGIN must use https:// unless it is localhost.');
+  // Workspaces refuse any other plain-http address (their browser crypto and passkeys need a secure origin), so refuse it here, loudly, rather than let every workspace die at start.
+  const local = url.hostname === 'localhost' || url.hostname.endsWith('.localhost');
+  if (url.protocol !== 'https:' && !local) throw new Error('SHOUTFETTI_CP_ORIGIN must use https:// unless it is localhost. To rehearse on a server, use http://localhost:8800 and an SSH tunnel (ssh -N -L 8800:127.0.0.1:8800 <server>).');
   if (!env.SHOUTFETTI_MANAGED_ROOT) throw new Error('SHOUTFETTI_MANAGED_ROOT must name the folder that holds every workspace.');
   const signup = env.SHOUTFETTI_CP_SIGNUP === 'open' ? 'open' : 'closed';
   const smtpHost = env.SHOUTFETTI_CP_SMTP_HOST;

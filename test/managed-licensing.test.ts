@@ -73,3 +73,10 @@ test('the HTTP adapter sends the service key as a bearer and asks only the docum
   assert.deepEqual(seen, ['POST /v1/accounts Bearer svc-key', 'GET /v1/accounts/acc_1/entitlement?product=shoutfetti-managed Bearer svc-key', 'DELETE /v1/accounts/acc_1 Bearer svc-key']);
   assert.throws(() => new HttpLicensing('http://licensing.example.com', 'k'));
 });
+
+test('the control plane refuses a plain-http origin its workspaces would refuse', async () => {
+  const { loadCpConfig } = await import('../src/server/managed/controlplane/config.ts');
+  const base = { SHOUTFETTI_MODE: 'managed', SHOUTFETTI_MANAGED_ROOT: '/tmp/x', SHOUTFETTI_MANAGED_MASTER_KEY: Buffer.alloc(32, 1).toString('base64') };
+  assert.throws(() => loadCpConfig({ ...base, SHOUTFETTI_CP_ORIGIN: 'http://10.0.0.10:8800' }), /localhost/);
+  assert.doesNotThrow(() => loadCpConfig({ ...base, SHOUTFETTI_CP_ORIGIN: 'http://localhost:8800' }));
+});
