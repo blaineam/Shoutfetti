@@ -67,7 +67,7 @@ test('requests reach the customer\'s own workspace process, signed in by the gat
   // Not signed in: nothing reaches any workspace.
   assert.equal((await h.req('/api/contacts')).status, 401);
   // The page for a visitor is the sign-in page.
-  assert.match(await (await h.req('/', { headers: { accept: 'text/html' } })).text(), /<form/);
+  assert.match(await (await h.req('/', { headers: { accept: 'text/html' } })).text(), /href="\/signin"/);
 });
 
 test('texting stays off in a managed workspace', async (t) => {
