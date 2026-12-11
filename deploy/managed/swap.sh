@@ -16,6 +16,9 @@ grep -q '^SHOUTFETTI_CP_ORIGIN=https://' .env || { echo "STOP: the origin is not
 [ -s secrets/master.key ] && [ -s secrets/send.key ] || { echo "STOP: run make-keys.sh first"; exit 1; }
 docker compose ps --status running --services 2>/dev/null | grep -q controlplane || { echo "STOP: the hosted stack is not running (docker compose up -d --build) and rehearsed"; exit 1; }
 curl -fsS -H "Host: $(grep '^SHOUTFETTI_CP_ORIGIN=' .env | cut -d= -f2- | sed 's#^[a-z]*://##')" "http://${SHOUTFETTI_LAN_BIND:-127.0.0.1}:${SHOUTFETTI_LAN_PORT:-8800}/cp/healthz" >/dev/null || { echo "STOP: the hosted stack does not answer"; exit 1; }
+# The tunnel's route lives in Cloudflare. If the old tunnel logged its route, it must be the name and port the hosted service answers to.
+route=$(docker logs shoutfetti-tunnel 2>&1 | grep -o 'service\\":\\"http://[^\\]*' | grep -v 404 | tail -1 | sed 's/.*"//' || true)
+case "$route" in *shoutfetti:8787) echo "   tunnel route: http://shoutfetti:8787 (matches)";; "") echo "   WARNING: could not read the tunnel route; it must be http://shoutfetti:8787";; *) echo "STOP: the tunnel routes to $route, not http://shoutfetti:8787. Change the route in Cloudflare or compose.yaml first."; exit 1;; esac
 echo "   Pre-flight (nothing due in the next hour) must have exited 0 just now: npm run cutover:preflight"
 printf "   Type SWAP to continue: "; read -r answer; [ "$answer" = SWAP ] || exit 1
 echo "2/6 stop the old containers (not removed)"
@@ -27,6 +30,6 @@ docker compose --profile tunnel up -d
 echo "5/6 verify"
 sleep 8
 code=$(curl -s -o /dev/null -w '%{http_code}' "$(grep '^SHOUTFETTI_CP_ORIGIN=' .env | cut -d= -f2-)/cp/healthz" || true)
-[ "$code" = 200 ] || { echo "The public address answered $code. Run ./rollback.sh"; exit 1; }
+[ "$code" = 200 ] || { echo "The public address answered $code. Rolling back."; sh ./rollback.sh; exit 1; }
 echo "6/6 done: the hosted stack answers at the public address. Sign in with the emailed link, then unlock your workspace."
 echo "Rollback, one command: sh $(pwd)/rollback.sh"
