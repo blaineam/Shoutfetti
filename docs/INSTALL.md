@@ -222,7 +222,7 @@ Set as environment variables.
 | `SHOUTFETTI_CP_CAP_X_PER_MONTH` | `3000` | Control plane: the most X allowance units the whole service uses in a month (a post is 1 unit, a post with a link 14; a unit is planned at 1.5 cents, so 3,000 is $45). |
 | `SHOUTFETTI_CP_CAP_X_PER_DAY` | `270` | Control plane: the most X allowance units the whole service uses in a day (the daily budget: 270 units is about $4). Reaching it refuses further X posts and logs an alert. |
 | `SHOUTFETTI_CP_MIN_MARGIN` | `0.3` | Control plane: the margin level every plan must clear in the worst case (0.3 = 30%). A plan under it cannot be assigned. See [hosted prices](MANAGED-PRICING.md). |
-| `SHOUTFETTI_CP_STRIPE_KEY_FILE` | none | Control plane: a root-only file holding a Stripe TEST-mode key (`sk_test_` or `rk_test_`); empty or missing means billing is not open. A live key is refused and stops the service starting. See [billing](MANAGED-BILLING.md). |
+| `SHOUTFETTI_CP_BILLING_OPEN` | `0` | Control plane: `1` lets customers start checkout and open the billing portal (both are the licensing service's hosted pages; this service holds no payment key). Needs the licensing address and key set. See [billing](MANAGED-BILLING.md). |
 | `SHOUTFETTI_CP_SCRATCH` | the managed root | Control plane: where workspaces keep short-lived decrypted copies; use a memory-backed mount in a container. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
 | `SHOUTFETTI_DESKTOP_TOKEN` | not set | Set only by the desktop app, which starts the server with a secret that only its own window has. Do not set it yourself ([Desktop app](DESKTOP.md#how-it-is-kept-safe)). |
 | `SHOUTFETTI_HOST` | `127.0.0.1` | Interface to listen on. The default is this computer only. |

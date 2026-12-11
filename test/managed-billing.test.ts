@@ -1,29 +1,27 @@
-// Plan and billing for a signed-in customer: the view, the entitlement-to-plan mapping, every change going to the payment provider and
-// never handled here, the quota check on a downgrade, the store case, and that no customer data or card detail reaches the operator.
+// Plan and billing for a signed-in customer: the view, the entitlement-to-plan mapping, checkout and the portal being the licensing service's
+// hosted pages (this service holds no payment key and no card), the quota check on checkout, the store case, and nothing for the operator but plan, status and usage.
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import { test } from 'node:test';
-import type { BillingProvider } from '../src/server/managed/controlplane/billing.ts';
-import type { Entitlement, Licensing } from '../src/server/managed/controlplane/licensing.ts';
+import { type Entitlement, HttpLicensing, type Licensing } from '../src/server/managed/controlplane/licensing.ts';
 import { harness } from './managed-cp-harness.ts';
 
 function setup() {
-  const e: Entitlement = { status: 'none', active: false, plan: null, source: null, periodEnd: null, period: null, cancelling: false, manageUrl: null };
-  const licensing: Licensing = { async ensureAccount(ref) { return `lic-${ref}`; }, async entitlement() { return { ...e }; }, async remove() {} };
+  const e: Entitlement = { status: 'none', active: false, plan: null, tier: null, source: null, periodEnd: null, period: null, cancelling: false, manageUrl: null };
   const calls: string[] = [];
-  const billing: BillingProvider = {
-    async checkout(o) { calls.push(`checkout ${o.plan.key} ${o.period} ${o.licId}`); return 'https://checkout.example/test'; },
-    async portal(o) { calls.push(`portal ${o.licId}`); return 'https://portal.example/test'; },
-    async change(o) { calls.push(`change ${o.plan.key} ${o.period}`); e.plan = o.plan.key; e.period = o.period; },
-    async cancel() { calls.push('cancel'); e.cancelling = true; },
-    async resume() { calls.push('resume'); e.cancelling = false; },
+  const licensing: Licensing = {
+    async ensureAccount(ref) { return `lic-${ref}`; }, async entitlement() { return { ...e }; }, async remove() {},
+    async checkout(o) { calls.push(`checkout ${o.planId} ${o.accountId}`); return 'https://checkout.example/test'; },
+    async portal(o) { calls.push(`portal ${o.accountId}`); return 'https://portal.example/test'; },
   };
-  return { e, licensing, billing, calls };
+  return { e, licensing, calls };
 }
+const OPEN = { SHOUTFETTI_CP_DEFAULT_PLAN: 'trial', SHOUTFETTI_CP_BILLING_OPEN: '1' };
 const post = (h: Awaited<ReturnType<typeof harness>>, jar: unknown, path: string, body: unknown = {}) => h.req(path, { method: 'POST', jar: jar as never, body });
 
-test('a trial sees a plan view with offers, usage and the notes, and checkout goes to the provider with the licensing id', async (t) => {
+test('a trial sees a plan view with offers, usage and the notes; checkout asks licensing for the plan id of the plan and period', async (t) => {
   const f = setup();
-  const h = await harness(t, { SHOUTFETTI_CP_DEFAULT_PLAN: 'trial' }, f.licensing, f.billing);
+  const h = await harness(t, OPEN, f.licensing);
   const jar = await h.signUp('a@example.com');
   const view = await (await h.req('/cp/api/plan', { jar })).json() as Record<string, any>;
   assert.equal(view.state, 'trial');
@@ -33,90 +31,107 @@ test('a trial sees a plan view with offers, usage and the notes, and checkout go
   assert.ok(view.usage.some((u: { label: string }) => u.label === 'Storage'));
   assert.match(view.notes.optional, /completely optional/);
   assert.match(view.notes.ending, /nothing is deleted/);
-  assert.equal(view.can.checkout, true);
-  assert.equal(view.can.cancel, false);
+  assert.deepEqual(view.can, { checkout: true, portal: false });
   const out = await (await post(h, jar, '/cp/api/plan/checkout', { plan: 'starter', period: 'yearly' })).json() as { url: string };
   assert.equal(out.url, 'https://checkout.example/test');
-  assert.deepEqual(f.calls, ['checkout starter yearly lic-cp:1']);
+  assert.deepEqual(f.calls, ['checkout starter-yearly lic-cp:1']);
   assert.equal((await post(h, jar, '/cp/api/plan/checkout', { plan: 'trial', period: 'monthly' })).status, 400, 'only sold plans');
   assert.equal((await post(h, jar, '/cp/api/plan/checkout', { plan: 'starter', period: 'weekly' })).status, 400);
   assert.equal((await h.req('/cp/api/plan', { jar: h.jar() })).status, 401, 'signed in only');
+  for (const gone of ['change', 'cancel', 'resume']) assert.equal((await post(h, jar, `/cp/api/plan/${gone}`)).status, 404, 'no call of our own: the portal does these');
 });
 
-test('an active entitlement puts the workspace on the plan; cancel, resume and change go to the provider and the view follows', async (t) => {
+test('an active entitlement puts the workspace on the plan by tier and shows period, end and cancelling; the portal is the one way to manage it', async (t) => {
   const f = setup();
-  const h = await harness(t, { SHOUTFETTI_CP_DEFAULT_PLAN: 'trial' }, f.licensing, f.billing);
+  const h = await harness(t, OPEN, f.licensing);
   const jar = await h.signUp('a@example.com');
-  Object.assign(f.e, { status: 'active', active: true, plan: 'starter', source: 'stripe', periodEnd: Date.UTC(2027, 0, 11), period: 'monthly' });
+  Object.assign(f.e, { status: 'active', active: true, plan: 'starter-monthly', tier: 'starter', source: 'stripe', periodEnd: Date.UTC(2027, 0, 11), period: 'monthly' });
   await h.cp.syncLicences();
   let view = await (await h.req('/cp/api/plan', { jar })).json() as Record<string, any>;
   assert.deepEqual([view.key, view.state, view.period, view.endsAt, view.cancelling], ['starter', 'active', 'monthly', Date.UTC(2027, 0, 11), false]);
-  assert.equal(view.can.cancel, true);
-  assert.equal(view.can.portal, true);
+  assert.deepEqual(view.can, { checkout: false, portal: true });
   assert.equal(view.usage.find((u: { label: string }) => u.label === 'Storage').limit, 2 * 1024 ** 3);
   assert.equal(view.usage.find((u: { label: string }) => u.label === 'x:posts').limit, 70);
-  await post(h, jar, '/cp/api/plan/cancel');
+  assert.equal((await (await post(h, jar, '/cp/api/plan/portal')).json() as { url: string }).url, 'https://portal.example/test');
+  // Cancelled in the portal, the next sync shows it; a switch to the pooled plan in the portal changes the plan; yearly shows as yearly.
+  Object.assign(f.e, { cancelling: true });
+  await h.cp.syncLicences();
+  assert.equal(((await (await h.req('/cp/api/plan', { jar })).json()) as Record<string, any>).cancelling, true);
+  Object.assign(f.e, { cancelling: false, plan: 'pooled-social-yearly', tier: 'pooled-social', period: 'yearly' });
+  await h.cp.syncLicences();
   view = await (await h.req('/cp/api/plan', { jar })).json() as Record<string, any>;
-  assert.equal(view.cancelling, true);
-  assert.equal(view.can.resume, true);
-  await post(h, jar, '/cp/api/plan/resume');
-  assert.equal(((await (await h.req('/cp/api/plan', { jar })).json()) as Record<string, any>).cancelling, false);
-  // Upgrade and switch to yearly.
-  await post(h, jar, '/cp/api/plan/change', { plan: 'pooled-social', period: 'yearly' });
-  view = await (await h.req('/cp/api/plan', { jar })).json() as Record<string, any>;
-  assert.deepEqual([view.key, view.period], ['pooled-social', 'yearly']);
-  assert.deepEqual(f.calls, ['cancel', 'resume', 'change pooled-social yearly']);
-  const portal = await (await post(h, jar, '/cp/api/plan/portal')).json() as { url: string };
-  assert.equal(portal.url, 'https://portal.example/test');
-  // Lapsed: the workspace is paused, never deleted, and the view says expired.
+  assert.deepEqual([view.key, view.period, view.cancelling], ['pooled-social', 'yearly', false]);
+  // Lapsed: the workspace is paused, never deleted.
   Object.assign(f.e, { status: 'expired', active: false });
   await h.cp.syncLicences();
   assert.equal(h.cp.overview()[0]!.status, 'suspended');
 });
 
-test('a downgrade is refused with a plain message when current storage does not fit the new plan', async (t) => {
+test('a plan the stored data does not fit is refused at checkout with a plain message, and the provider is never asked', async (t) => {
   const f = setup();
-  const h = await harness(t, { SHOUTFETTI_CP_DEFAULT_PLAN: 'trial' }, f.licensing, f.billing);
+  const h = await harness(t, OPEN, f.licensing);
   const jar = await h.signUp('a@example.com');
-  Object.assign(f.e, { status: 'active', active: true, plan: 'pooled-social', source: 'stripe', period: 'monthly' });
-  await h.cp.syncLicences();
   h.meter.measure(1, 'storageBytes', 3 * 1024 ** 3);
-  const refused = await post(h, jar, '/cp/api/plan/change', { plan: 'starter', period: 'monthly' });
+  const refused = await post(h, jar, '/cp/api/plan/checkout', { plan: 'starter', period: 'monthly' });
   assert.equal(refused.status, 409);
   assert.match(((await refused.json()) as { error: string }).error, /using 3\.0 GB of storage and this plan includes 2\.0 GB/);
-  assert.deepEqual(f.calls, [], 'the provider was never asked');
-  h.meter.measure(1, 'storageBytes', 1 * 1024 ** 3);
-  assert.equal((await post(h, jar, '/cp/api/plan/change', { plan: 'starter', period: 'monthly' })).status, 200);
+  assert.deepEqual(f.calls, []);
+  assert.equal((await post(h, jar, '/cp/api/plan/checkout', { plan: 'pooled-social', period: 'monthly' })).status, 200);
+  // A plan change made in the portal that leaves the workspace over its storage is shown, and uploads stop until it is under.
+  Object.assign(f.e, { status: 'active', active: true, plan: 'starter-monthly', tier: 'starter', source: 'stripe', period: 'monthly' });
+  await h.cp.syncLicences();
+  const view = await (await h.req('/cp/api/plan', { jar })).json() as Record<string, any>;
+  assert.equal(view.overQuota, true);
 });
 
-test('a customer who bought in the App Store or Google Play sees the store, with no web buttons and no web changes', async (t) => {
+test('a customer who bought in the App Store or Google Play sees the store, with no web buttons and no web calls', async (t) => {
   const f = setup();
-  const h = await harness(t, { SHOUTFETTI_CP_DEFAULT_PLAN: 'trial' }, f.licensing, f.billing);
+  const h = await harness(t, OPEN, f.licensing);
   const jar = await h.signUp('a@example.com');
-  Object.assign(f.e, { status: 'active', active: true, plan: 'starter', source: 'apple', manageUrl: 'https://apps.apple.com/account/subscriptions' });
+  Object.assign(f.e, { status: 'active', active: true, plan: 'starter-monthly', tier: 'starter', source: 'apple', manageUrl: 'https://apps.apple.com/account/subscriptions' });
   await h.cp.syncLicences();
   const view = await (await h.req('/cp/api/plan', { jar })).json() as Record<string, any>;
   assert.deepEqual([view.state, view.store, view.manageUrl], ['store', 'App Store', 'https://apps.apple.com/account/subscriptions']);
-  assert.deepEqual(Object.values(view.can), [false, false, false, false, false]);
-  for (const path of ['checkout', 'portal', 'change', 'cancel', 'resume']) assert.equal((await post(h, jar, `/cp/api/plan/${path}`, { plan: 'starter', period: 'monthly' })).status, 409, path);
+  assert.deepEqual(view.can, { checkout: false, portal: false });
+  for (const path of ['checkout', 'portal']) assert.equal((await post(h, jar, `/cp/api/plan/${path}`, { plan: 'starter', period: 'monthly' })).status, 409, path);
   assert.deepEqual(f.calls, []);
 });
 
-test('with no provider, billing is shown as not open and every change is refused; a complimentary plan has nothing to pay', async (t) => {
+test('with billing closed, the screen says so and every call is refused; a complimentary plan has nothing to pay', async (t) => {
   const f = setup();
-  const h = await harness(t, {}, f.licensing, null);
+  const h = await harness(t, {}, f.licensing);
   const jar = await h.signUp('a@example.com');
   const view = await (await h.req('/cp/api/plan', { jar })).json() as Record<string, any>;
   assert.equal(view.billingOpen, false);
   assert.equal(view.complimentary, true, 'the launch default plan is a comp');
-  assert.deepEqual(Object.values(view.can), [false, false, false, false, false]);
+  assert.deepEqual(view.can, { checkout: false, portal: false });
   assert.equal((await post(h, jar, '/cp/api/plan/checkout', { plan: 'starter', period: 'monthly' })).status, 503);
+  assert.equal((await post(h, jar, '/cp/api/plan/portal')).status, 503);
+});
+
+test('the licensing adapter sends checkout and portal with the service key, the plan id and only https addresses come back', async () => {
+  const seen: Array<{ path: string; auth: string; body: Record<string, unknown> }> = [];
+  const server = createServer((req, res) => {
+    let raw = ''; req.on('data', (c) => { raw += c; });
+    req.on('end', () => {
+      seen.push({ path: req.url!, auth: String(req.headers.authorization), body: raw ? JSON.parse(raw) : {} });
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify(req.url === '/v1/portal' ? { url: 'http://insecure.example/' } : { url: 'https://checkout.stripe.com/c/pay/cs_test_1' }));
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    const l = new HttpLicensing(`http://127.0.0.1:${(server.address() as { port: number }).port}`, 'service-key-1234');
+    assert.equal(await l.checkout({ accountId: 'acc_1', planId: 'starter-monthly', successUrl: 'https://s.example/ok', cancelUrl: 'https://s.example/no' }), 'https://checkout.stripe.com/c/pay/cs_test_1');
+    assert.deepEqual(seen[0], { path: '/v1/checkout', auth: 'Bearer service-key-1234', body: { product: 'shoutfetti-managed', plan: 'starter-monthly', account_id: 'acc_1', success_url: 'https://s.example/ok', cancel_url: 'https://s.example/no' } });
+    await assert.rejects(() => l.portal({ accountId: 'acc_1', returnUrl: 'https://s.example/' }), /no portal address/);
+    assert.deepEqual(seen[1]!.body, { account_id: 'acc_1', return_url: 'https://s.example/' });
+  } finally { server.close(); }
 });
 
 test('the operator sees plan, status and usage only; nothing about payment or content', async (t) => {
   const f = setup();
-  const h = await harness(t, {}, f.licensing, f.billing);
+  const h = await harness(t, {}, f.licensing);
   await h.signUp('a@example.com');
-  const row = h.cp.overview()[0]! as Record<string, unknown>;
-  assert.deepEqual(Object.keys(row).sort(), ['createdAt', 'email', 'id', 'lastSeen', 'name', 'plan', 'pooledPosts', 'running', 'sendQueue', 'status', 'storageBytes', 'texting']);
+  assert.deepEqual(Object.keys(h.cp.overview()[0]! as Record<string, unknown>).sort(), ['createdAt', 'email', 'id', 'lastSeen', 'name', 'plan', 'pooledPosts', 'running', 'sendQueue', 'status', 'storageBytes', 'texting']);
 });

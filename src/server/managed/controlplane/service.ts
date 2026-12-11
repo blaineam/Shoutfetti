@@ -14,7 +14,7 @@ import type { Licensing } from './licensing.ts';
 import type { Mailer } from './mail.ts';
 import type { WorkerPool } from './pool.ts';
 import type { SharedApps } from './shared-apps.ts';
-import { assertFits, type BillingProvider, ENDING_NOTE, offers, OPTIONAL_NOTE, type Period, periodOf, planByKey, type PlanState } from './billing.ts';
+import { assertFits, ENDING_NOTE, offers, OPTIONAL_NOTE, type Period, periodOf, planByKey, planId, type PlanState } from './billing.ts';
 import { DEFAULT_PLANS } from '../usage.ts';
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -55,15 +55,12 @@ export class ControlPlane {
   readonly licensing: Licensing | null;
   /** The service's own developer apps, or null where none is set up. */
   readonly shared: SharedApps | null;
-  /** The payment provider (test mode), or null where billing is not open. */
-  readonly billing: BillingProvider | null;
   readonly #byIp = rateLimiter(10, 15 * 60_000);
   readonly #byEmail = rateLimiter(5, 60 * 60_000);
 
-  constructor(o: { db: DB; meter: UsageMeter; config: CpConfig; store: WorkspaceStore; pool: WorkerPool; mailer: Mailer; licensing?: Licensing | null; shared?: SharedApps | null; billing?: BillingProvider | null; clock?: () => number }) {
+  constructor(o: { db: DB; meter: UsageMeter; config: CpConfig; store: WorkspaceStore; pool: WorkerPool; mailer: Mailer; licensing?: Licensing | null; shared?: SharedApps | null; clock?: () => number }) {
     this.licensing = o.licensing ?? null;
     this.shared = o.shared ?? null;
-    this.billing = o.billing ?? null;
     this.clock = o.clock ?? Date.now;
     this.db = o.db; this.meter = o.meter; this.config = o.config; this.store = o.store; this.pool = o.pool; this.mailer = o.mailer;
   }
@@ -323,7 +320,7 @@ export class ControlPlane {
         this.db.prepare('UPDATE cp_accounts SET lic_id = ?, lic_status = ?, lic_checked_at = ?, lic_plan = ?, lic_source = ?, lic_period_end = ?, lic_period = ?, lic_cancelling = ?, lic_manage_url = ? WHERE id = ?')
           .run(licId, e.status, this.clock(), e.plan, e.source, e.periodEnd, e.period, e.cancelling ? 1 : 0, e.manageUrl, a.id);
         // What they pay for is what they get: an active or grace entitlement for a plan we sell puts the workspace on it (a paid assignment wins over a comp).
-        const sold = DEFAULT_PLANS.find((p) => p.key === e.plan && p.priceCents !== null);
+        const sold = DEFAULT_PLANS.find((p) => p.key === (e.tier ?? e.plan) && p.priceCents !== null);
         if (sold && (e.status === 'active' || e.status === 'grace')) {
           for (const w of this.db.prepare("SELECT id FROM cp_workspaces WHERE account_id = ? AND status != 'deleted'").all(a.id)) {
             try { this.meter.assign(Number(w.id), sold.key); } catch (error) { console.error(`CONTROL PLANE: could not assign ${sold.key}: ${(error as Error).message}`); }
@@ -383,15 +380,19 @@ export class ControlPlane {
       // A plan with no subscription behind it (the owner's own, a gift) is complimentary: nothing to pay, nothing to cancel.
       complimentary: key !== 'trial' && !source,
       usage,
-      billingOpen: this.billing !== null && this.licensing !== null,
+      billingOpen: this.#billingOpen(),
       offers: offers(),
-      can: { checkout: this.billing !== null && !store && !paying, change: this.billing !== null && paying, cancel: this.billing !== null && paying && Number(row?.lic_cancelling ?? 0) === 0, resume: this.billing !== null && paying && Number(row?.lic_cancelling ?? 0) === 1, portal: this.billing !== null && source === 'stripe' },
+      // Cancelling, resuming and switching plan happen only in the payment provider's portal (one 'Manage subscription' button): this service has no call of its own for them.
+      can: { checkout: this.#billingOpen() && !store && !paying, portal: this.#billingOpen() && source === 'stripe' },
+      overQuota: (quota.storageBytes ?? 0) < this.meter.used(t.workspace.id, 'storageBytes'),
       notes: { optional: OPTIONAL_NOTE, ending: ENDING_NOTE },
     };
   }
 
+  #billingOpen(): boolean { return this.config.billingOpen && this.licensing !== null; }
+
   async #licenceOf(t: Tenant): Promise<string> {
-    if (!this.billing || !this.licensing) throw new UserError(msg('Billing is not open yet.'), 503);
+    if (!this.#billingOpen() || !this.licensing) throw new UserError(msg('Billing is not open yet.'), 503);
     const row = this.#licRow(t.account.id);
     if (row?.lic_source === 'apple' || row?.lic_source === 'play') throw new UserError(msg('Your plan is managed in the App Store or Google Play.'), 409);
     const id = row?.lic_id ? String(row.lic_id) : await this.licensing.ensureAccount(`cp:${t.account.id}`);
@@ -399,39 +400,29 @@ export class ControlPlane {
     return id;
   }
 
+  /** A hosted checkout page from the licensing service. A plan the customer's storage does not fit is refused first. */
   async startCheckout(t: Tenant, input: { plan: unknown; period: unknown }): Promise<string> {
     const plan = planByKey(input.plan);
     const period = periodOf(input.period, plan);
     assertFits(plan, this.meter.used(t.workspace.id, 'storageBytes'));
-    const licId = await this.#licenceOf(t);
+    const accountId = await this.#licenceOf(t);
     audit(this.db, t.account.email, 'billing.checkout', t.workspace.id, `${plan.key} ${period}`);
-    return this.billing!.checkout({ licId, email: t.account.email, plan, period, successUrl: `${this.config.origin}/#/settings/plan?paid=1`, cancelUrl: `${this.config.origin}/#/settings/plan` });
+    try {
+      return await this.licensing!.checkout({ accountId, planId: planId(plan, period), successUrl: `${this.config.origin}/#/settings/plan?paid=1`, cancelUrl: `${this.config.origin}/#/settings/plan` });
+    } catch (error) {
+      console.error(`CONTROL PLANE: checkout failed: ${(error as Error).message}`);
+      throw new UserError(msg('The payment provider could not do that right now. Nothing was changed. Try again in a few minutes.'), 502);
+    }
   }
+  /** The provider's portal: switch plan, cancel, resume, payment method, invoices. */
   async openPortal(t: Tenant): Promise<string> {
-    const licId = await this.#licenceOf(t);
-    return this.billing!.portal({ licId, returnUrl: `${this.config.origin}/#/settings/plan` });
-  }
-  /** Upgrade, downgrade or switch monthly/yearly. A downgrade is refused if what they hold does not fit the new plan. */
-  async changePlan(t: Tenant, input: { plan: unknown; period: unknown }): Promise<void> {
-    const plan = planByKey(input.plan);
-    const period = periodOf(input.period, plan);
-    assertFits(plan, this.meter.used(t.workspace.id, 'storageBytes'));
-    const licId = await this.#licenceOf(t);
-    audit(this.db, t.account.email, 'billing.change', t.workspace.id, `${plan.key} ${period}`);
-    await this.billing!.change({ licId, plan, period });
-    await this.syncLicences(t.account.id);
-  }
-  async cancelPlan(t: Tenant): Promise<void> {
-    const licId = await this.#licenceOf(t);
-    audit(this.db, t.account.email, 'billing.cancel', t.workspace.id);
-    await this.billing!.cancel({ licId });
-    await this.syncLicences(t.account.id);
-  }
-  async resumePlan(t: Tenant): Promise<void> {
-    const licId = await this.#licenceOf(t);
-    audit(this.db, t.account.email, 'billing.resume', t.workspace.id);
-    await this.billing!.resume({ licId });
-    await this.syncLicences(t.account.id);
+    const accountId = await this.#licenceOf(t);
+    try {
+      return await this.licensing!.portal({ accountId, returnUrl: `${this.config.origin}/#/settings/plan` });
+    } catch (error) {
+      console.error(`CONTROL PLANE: portal failed: ${(error as Error).message}`);
+      throw new UserError(msg('The payment provider could not do that right now. Nothing was changed. Try again in a few minutes.'), 502);
+    }
   }
 
   overview() {

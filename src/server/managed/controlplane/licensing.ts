@@ -13,6 +13,8 @@ export interface Entitlement {
   status: LicenceStatus; active: boolean; plan: string | null; source: string | null; periodEnd: number | null;
   /** monthly or yearly, when the service says. */
   period: 'monthly' | 'yearly' | null;
+  /** The plan family (starter, pooled-social); the plan id is `<tier>-monthly` or `<tier>-yearly`. */
+  tier: string | null;
   /** Cancelled, and ends at the end of the paid period. */
   cancelling: boolean;
   /** Where an App Store or Google Play purchase is managed, when the service gives a link. */
@@ -25,6 +27,10 @@ export interface Licensing {
   entitlement(licenceAccountId: string): Promise<Entitlement>;
   /** Erases the customer at the licensing service. Does not cancel anything at Stripe or Apple. */
   remove(licenceAccountId: string): Promise<void>;
+  /** A hosted checkout page (the licensing service owns checkout and the payment webhook; test mode is enforced there). */
+  checkout(o: { accountId: string; planId: string; successUrl: string; cancelUrl: string }): Promise<string>;
+  /** The payment provider's customer portal: plan switching, cancelling, payment method, invoices. */
+  portal(o: { accountId: string; returnUrl: string }): Promise<string>;
 }
 
 export class HttpLicensing implements Licensing {
@@ -59,7 +65,18 @@ export class HttpLicensing implements Licensing {
     const status = known.includes(e.status) ? (e.status as LicenceStatus) : 'none';
     return { status, active: e.active === true, plan: typeof e.plan === 'string' ? e.plan : null, source: typeof e.source === 'string' ? e.source : null, periodEnd: typeof e.current_period_end === 'number' ? e.current_period_end : null,
       period: /^(month|monthly)$/.test(String(e.interval ?? e.period ?? '')) ? 'monthly' : /^(year|yearly|annual)$/.test(String(e.interval ?? e.period ?? '')) ? 'yearly' : null,
+      tier: typeof e.tier === 'string' ? e.tier : typeof e.plan === 'string' ? e.plan.replace(/-(monthly|yearly)$/, '') : null,
       cancelling: e.cancel_at_period_end === true, manageUrl: typeof e.manage_url === 'string' && /^https:\/\//.test(e.manage_url) ? e.manage_url : null };
+  }
+  async checkout(o: { accountId: string; planId: string; successUrl: string; cancelUrl: string }): Promise<string> {
+    const made = await this.#call('POST', '/v1/checkout', { product: PRODUCT, plan: o.planId, account_id: o.accountId, success_url: o.successUrl, cancel_url: o.cancelUrl });
+    if (typeof made.url !== 'string' || !/^https:\/\//.test(made.url)) throw new Error('The licensing service gave no checkout address.');
+    return made.url;
+  }
+  async portal(o: { accountId: string; returnUrl: string }): Promise<string> {
+    const made = await this.#call('POST', '/v1/portal', { account_id: o.accountId, return_url: o.returnUrl });
+    if (typeof made.url !== 'string' || !/^https:\/\//.test(made.url)) throw new Error('The licensing service gave no portal address.');
+    return made.url;
   }
   async remove(id: string): Promise<void> {
     await this.#call('DELETE', `/v1/accounts/${encodeURIComponent(id)}`);

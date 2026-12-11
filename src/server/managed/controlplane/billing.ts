@@ -1,25 +1,14 @@
-// Plan and billing for a signed-in customer. The control plane keeps no card and no payment history: paying, changing and cancelling
-// happen on the payment provider's own hosted pages and calls, and WHAT THE CUSTOMER HAS is whatever the shared licensing service
-// reports (sources stripe, apple, play, comp). A change here is a request to the provider; the new state arrives through licensing.
+// Plan and billing for a signed-in customer. The control plane keeps no card and no payment history, and has no payment key: the shared
+// licensing service owns checkout, the customer portal (switching plan, cancelling, payment method) and the payment webhook, and WHAT
+// THE CUSTOMER HAS is whatever it reports (sources stripe, apple, play, comp). Here: show it, and send the customer to its hosted pages.
 import { msg } from '../../../shared/i18n/core.ts';
 import { UserError } from '../../normalize.ts';
 import { DEFAULT_PLANS, type Plan } from '../usage.ts';
 
+/** The licensing plan id for a plan and period: monthly and yearly are two ids, each tied to one price at the payment provider. */
+export const planId = (plan: Plan, period: Period): string => `${plan.key}-${period}`;
 export type Period = 'monthly' | 'yearly';
 export type PlanState = 'trial' | 'active' | 'grace' | 'expired' | 'refunded' | 'store';
-
-/** The payment provider, behind an interface so that tests, and a different provider later, change nothing else. TEST MODE ONLY for now. */
-export interface BillingProvider {
-  /** A hosted checkout page for a new subscription. */
-  checkout(o: { licId: string; email: string; plan: Plan; period: Period; successUrl: string; cancelUrl: string }): Promise<string>;
-  /** The provider's customer portal: payment method, invoices. */
-  portal(o: { licId: string; returnUrl: string }): Promise<string>;
-  /** Moves the existing subscription to another plan or period, prorated by the provider. */
-  change(o: { licId: string; plan: Plan; period: Period }): Promise<void>;
-  /** Cancel at the end of the paid period. */
-  cancel(o: { licId: string }): Promise<void>;
-  resume(o: { licId: string }): Promise<void>;
-}
 
 /** The plan offers a customer can choose from, with the prices the margin check cleared. */
 export function offers(): Array<{ key: string; monthlyCents: number; yearlyCents: number | null }> {

@@ -38,8 +38,8 @@ services:
       SHOUTFETTI_CP_CAP_YOUTUBE_PER_DAY: ${SHOUTFETTI_CP_CAP_YOUTUBE_PER_DAY:-90}
       SHOUTFETTI_CP_CAP_X_PER_DAY: ${SHOUTFETTI_CP_CAP_X_PER_DAY:-270}
       SHOUTFETTI_CP_CAP_X_PER_MONTH: ${SHOUTFETTI_CP_CAP_X_PER_MONTH:-3000}
-      # Stripe TEST MODE only: the key is a root-only file (secrets/stripe_test_key); empty = billing not open. A live key stops the service from starting.
-      SHOUTFETTI_CP_STRIPE_KEY_FILE: /run/secrets/stripe_test_key
+      # Customers may start checkout / open the billing portal only when this is 1 (the licensing service owns payments, test mode only).
+      SHOUTFETTI_CP_BILLING_OPEN: ${SHOUTFETTI_CP_BILLING_OPEN:-0}
       TZ: ${TZ:-America/New_York}
     volumes:
       - ./data:/data
@@ -49,7 +49,6 @@ services:
       - master_key
       - licence_key
       - shared_meta
-      - stripe_test_key
       - shared_instagram
       - shared_threads
       - shared_youtube
@@ -99,5 +98,3 @@ secrets:
     file: ./secrets/shared_youtube
   shared_x:
     file: ./secrets/shared_x
-  stripe_test_key:
-    file: ./secrets/stripe_test_key

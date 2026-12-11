@@ -2648,7 +2648,6 @@
   "You are using {used} GB of storage and this plan includes {limit} GB. Free up space or export your data before moving to it.": "你已使用 {used} GB 存储，此套餐包含 {limit} GB。切换前请先释放空间或导出数据。",
   "Your plan is managed in the App Store or Google Play.": "你的套餐由 App Store 或 Google Play 管理。",
   "The payment provider could not do that right now. Nothing was changed. Try again in a few minutes.": "支付服务商暂时无法完成此操作。未做任何更改。请几分钟后重试。",
-  "There is no subscription to change.": "没有可更改的订阅。",
   "A post with a link counts as 14.": "带链接的帖子按14计算。",
   "Cancel at the end of the period? You keep your plan until then.": "在当前周期结束时取消？在此之前您仍可使用该套餐。",
   "Choose a plan": "选择套餐",

@@ -2648,7 +2648,6 @@
   "You are using {used} GB of storage and this plan includes {limit} GB. Free up space or export your data before moving to it.": "現在{used} GBのストレージを使用中で、このプランには{limit} GBが含まれています。移行する前に空き容量を作るか、データをエクスポートしてください。",
   "Your plan is managed in the App Store or Google Play.": "お使いのプランはApp StoreまたはGoogle Playで管理されています。",
   "The payment provider could not do that right now. Nothing was changed. Try again in a few minutes.": "決済事業者が現在この操作を実行できませんでした。何も変更されていません。数分後にもう一度お試しください。",
-  "There is no subscription to change.": "変更できる購読がありません。",
   "A post with a link counts as 14.": "リンク付きの投稿は14として数えます。",
   "Cancel at the end of the period? You keep your plan until then.": "期間の終わりに解約しますか？それまではプランをご利用いただけます。",
   "Choose a plan": "プランを選ぶ",

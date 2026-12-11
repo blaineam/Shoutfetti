@@ -26,6 +26,8 @@ export interface CpConfig {
   siteDir: string | null;
   /** The folder of root-only secret files holding the service's own developer apps (`shared_<network>`), or null for none. */
   sharedAppsDir: string | null;
+  /** Whether customers may start checkout and open the portal (SHOUTFETTI_CP_BILLING_OPEN=1). Off until the owner has set up the payment provider's test mode at the licensing service. */
+  billingOpen: boolean;
   /** The margin level every plan must clear (a share of the price, 0.3 = 30%). */
   minMargin: number;
   /** Whole-service ceilings for the shared apps. */
@@ -69,6 +71,7 @@ export function loadCpConfig(env: NodeJS.ProcessEnv = process.env): CpConfig {
     scratchBase: env.SHOUTFETTI_CP_SCRATCH || null,
     siteDir: env.SHOUTFETTI_CP_SITE_DIR === undefined ? resolve(import.meta.dirname, '../../../../public-site') : env.SHOUTFETTI_CP_SITE_DIR || null,
     sharedAppsDir: env.SHOUTFETTI_CP_SHARED_DIR === undefined ? '/run/secrets' : env.SHOUTFETTI_CP_SHARED_DIR || null,
+    billingOpen: env.SHOUTFETTI_CP_BILLING_OPEN === '1',
     minMargin: Math.min(0.9, Math.max(0, Number(env.SHOUTFETTI_CP_MIN_MARGIN || 0.3))),
     caps: {
       perDay: { youtube: Number(env.SHOUTFETTI_CP_CAP_YOUTUBE_PER_DAY || 90), x: Number(env.SHOUTFETTI_CP_CAP_X_PER_DAY || 270) },
