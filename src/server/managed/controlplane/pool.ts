@@ -91,7 +91,7 @@ export class WorkerPool {
     // Only what a workspace needs. Notably not the master key, the control plane's database, or anything an operator configured.
     const env: NodeJS.ProcessEnv = {
       PATH: process.env.PATH, HOME: dir, TMPDIR: scratch, NODE_ENV: process.env.NODE_ENV,
-      SHOUTFETTI_DATA: dir, SHOUTFETTI_ORIGIN: this.#config.origin, SHOUTFETTI_PORT: '8787', SHOUTFETTI_SCRATCH: scratch,
+      SHOUTFETTI_DATA: dir, SHOUTFETTI_ORIGIN: this.#config.origin, SHOUTFETTI_PORT: '8787', SHOUTFETTI_SCRATCH: scratch, SHOUTFETTI_WORKSPACE_ID: String(id),
       ...(publicOrigin ? { SHOUTFETTI_PUBLIC_ORIGIN: publicOrigin } : {}),
       ...(Object.keys(this.#hooks.sharedApps?.(id) ?? {}).length ? { SHOUTFETTI_SHARED_APPS: JSON.stringify(this.#hooks.sharedApps!(id)), SHOUTFETTI_BROKER: `http://127.0.0.1:${this.#config.port}` } : {}),
     };

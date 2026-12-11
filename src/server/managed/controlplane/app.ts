@@ -13,6 +13,7 @@ import { PoolFull } from './pool.ts';
 import { NETWORK_LABEL, SHARED_NETWORKS, type SharedNetwork } from './shared-apps.ts';
 import { assessPlan, plansFor, RESERVE_RATE, sellProblems, X_LINK_UNITS, X_PRICE_CENTS } from '../usage.ts';
 import { Router } from './router.ts';
+import { SHARED_MEDIA_PATH } from '../../texting/public-media.ts';
 import { Site, SITE_CSP, type SiteFile } from './site.ts';
 import { audit } from './db.ts';
 import { ADMIN_SESSION_MS, type ControlPlane, rateLimiter, type Tenant } from './service.ts';
@@ -218,7 +219,16 @@ export function createControlPlane(cp: ControlPlane) {
     let tenant: Tenant | null = null;
     let workspace: Tenant['workspace'] | null = null;
     let mode: 's' | 'a' = 's';
-    if (own) {
+    let forwardPath: string | null = null;
+    const media = own && (c.req.method === 'GET' || c.req.method === 'HEAD') ? SHARED_MEDIA_PATH.exec(new URL(c.req.url).pathname) : null;
+    if (media) {
+      // A network fetching a picture a workspace published: no sign-in, no cookie. The address names the workspace; only this one public path
+      // passes, anonymously (a session is never read), and the workspace answers from its own public pictures or says 404.
+      workspace = cp.workspaceForMedia(Number(media[1]));
+      if (!workspace) return c.text('No such picture.', 404);
+      mode = 'a';
+      forwardPath = `/m/${media[2]}`;
+    } else if (own) {
       tenant = r.tenantOf(c);
       workspace = tenant?.workspace ?? null;
       const path = new URL(c.req.url).pathname;
@@ -294,7 +304,7 @@ export function createControlPlane(cp: ControlPlane) {
       headers.set(name, value);
     }
     // The app inside only knows its public address (and, for public pages, the workspace's own host).
-    headers.set('x-sf-host', mode === 's' ? new URL(cp.config.origin).host : host);
+    headers.set('x-sf-host', mode === 's' || forwardPath ? new URL(cp.config.origin).host : host);
     if (c.req.header('content-length')) headers.set('content-length', c.req.header('content-length')!);
     let running;
     try {
@@ -308,7 +318,7 @@ export function createControlPlane(cp: ControlPlane) {
     let answer: Response;
     try {
       const hasBody = c.req.method !== 'GET' && c.req.method !== 'HEAD';
-      answer = await cp.pool.call(running, mode, c.req.method, url.pathname + url.search, { headers, body: hasBody ? c.req.raw.body : null, signal: c.req.raw.signal });
+      answer = await cp.pool.call(running, mode, c.req.method, (forwardPath ?? url.pathname) + (forwardPath ? '' : url.search), { headers, body: hasBody ? c.req.raw.body : null, signal: c.req.raw.signal });
     } catch (error) {
       console.error(`CONTROL PLANE: workspace ${workspace.id}: ${(error as Error).stack ?? (error as Error).message}`);
       return c.json({ error: translate(catalog('ui', language(c)), msg('The service could not reach your workspace. Try again in a moment.')) }, 502);

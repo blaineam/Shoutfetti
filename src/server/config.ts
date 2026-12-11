@@ -12,6 +12,8 @@ export interface Config {
    * It is `origin` unless the public pages live on a Cloudflare Worker (see `edge`).
    */
   publicOrigin: string;
+  /** Managed edition: this process's workspace id, so a public picture address can name its workspace (see texting/public-media.ts). */
+  workspaceId?: number;
   /** Set when a Cloudflare Worker is the public front desk. Your computer then only dials out. */
   edge: { url: string; key: string } | null;
   /**
@@ -166,6 +168,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, { edgeKey, lock
     redirectBase,
     redirectRelay: Boolean(base),
     desktop: Boolean(env.SHOUTFETTI_DESKTOP_TOKEN),
+    ...(/^\d{1,9}$/.test(env.SHOUTFETTI_WORKSPACE_ID ?? '') ? { workspaceId: Number(env.SHOUTFETTI_WORKSPACE_ID) } : {}),
     publicOrigin: edge?.url ?? (env.SHOUTFETTI_PUBLIC_ORIGIN ? publicOriginOf(env.SHOUTFETTI_PUBLIC_ORIGIN) : url.origin),
     edge,
     rpID: url.hostname,

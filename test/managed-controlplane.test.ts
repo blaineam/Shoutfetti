@@ -527,3 +527,30 @@ test('the emailed-link page says who the link is for before it is used, and the 
   assert.doesNotMatch(signinPage, /class="steps"/, 'no getting-started steps on a plain sign-in');
   assert.match(signinPage, /data-again/);
 });
+
+test('a network fetching a published picture needs no sign-in: the address names the workspace, and only that one path passes', async (t) => {
+  const { publicMediaUrl } = await import('../src/server/texting/public-media.ts');
+  // The address a workspace hands a network: on the service's own address it names the workspace; anywhere else it is unchanged.
+  assert.equal(publicMediaUrl({ publicOrigin: ORIGIN, origin: ORIGIN, workspaceId: 7 }, 'abcdefgh12345678.jpg'), `${ORIGIN}/m/7.abcdefgh12345678.jpg`);
+  assert.equal(publicMediaUrl({ publicOrigin: 'https://a.example.net', origin: ORIGIN, workspaceId: 7 }, 'abcdefgh12345678.jpg'), 'https://a.example.net/m/abcdefgh12345678.jpg');
+  assert.equal(publicMediaUrl({ publicOrigin: 'https://me.example.org', origin: 'https://me.example.org' }, 'abcdefgh12345678.jpg'), 'https://me.example.org/m/abcdefgh12345678.jpg', 'self-hosted is unchanged');
+
+  const h = await harness(t);
+  const a = await h.signUp('a@example.com');
+  await h.signUp('b@example.com');
+  const name = 'abcdefgh12345678.jpg';
+  // Without a cookie, the path reaches workspace 1's own public pictures (which say 404 for a name it never published), not the sign-in wall.
+  const reached = await h.req(`/m/1.${name}`);
+  assert.equal(reached.status, 404);
+  assert.equal(await reached.text(), 'Not found', 'the workspace answered');
+  // A workspace that does not exist is the service's own 404.
+  assert.equal(await (await h.req(`/m/99.${name}`)).text(), 'No such picture.');
+  // A cookie is never read on this path: a signed-in customer gets the same anonymous answer.
+  assert.equal(await (await h.req(`/m/1.${name}`, { jar: a })).text(), 'Not found');
+  // Nothing else is let through without a sign-in.
+  for (const path of ['/api/contacts', '/m/abcdefgh12345678.jpg', `/m/1.${name}/x`, `/m/1.${name}%2f..`, '/m/1.short.jpg', '/m/1.abcdefgh12345678.exe', '/hooks/twilio/inbound', '/m/1./api/contacts']) {
+    assert.equal((await h.req(path)).status, 401, path);
+  }
+  // Only a read: a write on that path is the same wall as everywhere else.
+  assert.equal((await h.req(`/m/1.${name}`, { method: 'POST', body: {} })).status, 401);
+});

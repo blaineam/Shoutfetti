@@ -166,6 +166,12 @@ export class ControlPlane {
     return row ? workspaceOf(row) : null;
   }
 
+  /** A workspace by id, for the one public path that names it (a network fetching a picture). Deleted ones answer nothing. */
+  workspaceForMedia(id: number): Workspace | null {
+    const row = this.db.prepare("SELECT * FROM cp_workspaces WHERE id = ? AND status != 'deleted'").get(id);
+    return row ? workspaceOf(row) : null;
+  }
+
   publicOriginOf(id: number): string | null {
     const row = this.db.prepare('SELECT hostname FROM cp_hosts WHERE workspace_id = ? ORDER BY hostname LIMIT 1').get(id);
     return row ? `https://${String(row.hostname)}` : null;

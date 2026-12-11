@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Hosted: pictures and videos a network fetches (Instagram, Facebook) no longer fail with 401
+- A scheduled Instagram post on the hosted service gave up with "Instagram could not fetch the picture just now". The address Instagram fetches (`/m/<name>`) is on the service's own address, where a request without a sign-in is turned away, and a network sends no cookie. The address now names the workspace (`/m/<id>.<name>`); the control plane passes that one read-only path to that workspace without a session (it never reads one) and the workspace answers from its own public pictures, or 404. Every other path without a sign-in is still 401, and a workspace on its own hostname and a self-hosted install are unchanged. Posts to every network that fetches from this address (Instagram pictures and reels, the Facebook photo) use the same address. Texting pictures use another address and texting is off on the hosted service, so they are not changed. `test/managed-controlplane.test.ts`.
+
 ### Interface polish: Social accounts, Settings and shared pieces (no behaviour or security change)
 - **Social > Accounts:** one list of connected accounts grouped by network with a status and next step each, one **Connect an account** button and a picker; each network's steps with a progress strip appear only once chosen; limits, auto-fill and move tools under Advanced. In the hosted edition it says shared posting is not available yet.
 - **Settings** is now sections with a left nav (tabs on phones): Account, Security and keys, Business and messages, Connected accounts, Texting, Email, Data, and Plan and billing (hosted only, with the optional-support note). Texting and email setup moved here from Inbox (old links redirect). Save bar and unsaved-change guard on the business form; token form folded; revoking a token asks first; restore marked as a danger action.

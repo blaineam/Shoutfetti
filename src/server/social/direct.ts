@@ -15,7 +15,7 @@ import type { DB } from '../db.ts';
 import type { SecretBox } from '../secrets.ts';
 import { audit } from '../db.ts';
 import { UserError } from '../normalize.ts';
-import { fetchPublic, publicName, publish } from '../texting/public-media.ts';
+import { fetchPublic, publicMediaUrl, publicName, publish } from '../texting/public-media.ts';
 import { accountToken, directToken, instagramClient, markReconnect, metaClient } from './meta-accounts.ts';
 import { blueskyClient, blueskySession, markBlueskyReconnect } from './bluesky-accounts.ts';
 import { forBluesky } from './bluesky.ts';
@@ -539,7 +539,7 @@ export class DirectPublisher {
     const found = fetchPublic(db, name, clock());
     // With a Cloudflare Worker, Instagram fetches it from there, so it goes there first.
     if (this.ctx.publishPicture && found) await this.ctx.publishPicture(name, found.data, found.type, 3);
-    return `${config.publicOrigin}/m/${name}`;
+    return publicMediaUrl(config, name);
   }
 
   async #instagram(row: Row, igId: string, token: string, client: Meta): Promise<void> {

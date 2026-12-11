@@ -28,3 +28,16 @@ export function fetchPublic(db: DB, name: string, at: number): { data: Uint8Arra
   const row = db.prepare('SELECT type, data FROM public_media WHERE token = ? AND expires_at > ?').get(token, at);
   return row ? { data: row.data as Uint8Array, type: row.type as string } : null;
 }
+
+/**
+ * The address a network fetches a published file from. On the hosted service's own address a network has no sign-in, so the control plane
+ * cannot tell whose file it is: the address names the workspace (`/m/<id>.<name>`), and the control plane forwards that one public path,
+ * and nothing else, to that workspace without a session. On a workspace's own hostname, and when self-hosted, the address is unchanged.
+ */
+export function publicMediaUrl(config: { publicOrigin: string; origin: string; workspaceId?: number }, name: string): string {
+  const shared = config.workspaceId !== undefined && config.publicOrigin === config.origin;
+  return `${config.publicOrigin}/m/${shared ? `${config.workspaceId}.` : ''}${name}`;
+}
+
+/** The public-picture path on the service's own address: workspace id, then the file name. Nothing else is let through anonymously. */
+export const SHARED_MEDIA_PATH = /^\/m\/(\d{1,9})\.([A-Za-z0-9_-]{8,40}\.(?:jpg|png|gif))$/;
