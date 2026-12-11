@@ -13,8 +13,9 @@ Related: [the control plane](MANAGED-CONTROLPLANE.md), [credentials and develope
 | A workspace id carried by every database handle (`db.workspace`), never a global | **Built.** The old global `WORKSPACE = 1` and every `workspace_id = 1` are gone. |
 | Every query on a table with a `workspace_id` names it | **Built and enforced** by `test/workspace-guard.test.ts` (reads the schema, reads every SQL string in `src/server`, fails on any miss or any hard-coded workspace). |
 | One workspace cannot read or write another's rows | **Built and tested** by `test/workspace-isolation.test.ts` (two workspaces in one file, every workspace table through the real functions, and a check that the list of covered tables equals the schema's). |
-| A database file, a folder and keys for each workspace | **Built** (`src/server/managed/`), tested in `test/managed.test.ts`. |
-| Keys held by the server, not typed in | **Built** (`LocalKeyService`), see below. |
+| A database file and a folder for each workspace | **Built** (`src/server/managed/`), tested in `test/managed.test.ts`. |
+| Keys held by the customer, not the server | **Built** (decision of 2026-12-11): each workspace is the self-hosted passphrase vault; see [Keys](#keys). The earlier server-held design (`LocalKeyService`) is kept only as legacy code and is not used by the hosted service. |
+| Send queue for scheduled posts while locked | **Queue, envelopes and send worker built and tested; the binding to the networks' publishers is not built yet.** See [the send queue](#the-send-queue-scheduled-posts-while-locked). |
 | A mode flag, off by default | **Built** (`SHOUTFETTI_MODE=managed`, `src/server/managed/mode.ts`). |
 | Texting off for managed workspaces | **Built** (a policy on the database handle), see the [texting policy](MANAGED-TEXTING-POLICY.md). |
 | Per-workspace credentials | **Already true** once each workspace has its own database; see [credentials](MANAGED-CREDENTIALS.md). |
@@ -61,60 +62,67 @@ needs (a restricted, revocable key where the provider offers one).
 
 ## Keys
 
+**The service holds no key that opens a workspace.** This is the owner's rule (2026-12-11): the operator must not be able to read customer data by design.
+
 ```
-operator master key (32 bytes, NOT in the data folder: environment, secrets manager or a KMS)
-     --HKDF-SHA256(salt = this workspace's random salt, info = workspace id + purpose)-->  database | files | secrets
+customer passphrase --Argon2id--> key --unwraps--> data key (32 random bytes, made in the workspace)
+recovery key / key file / passkey (PRF) are further slots that unwrap the same data key
+data key --HKDF--> database | files | secrets            (exactly the self-hosted vault, src/server/vault/)
 ```
 
-- The master key comes from `SHOUTFETTI_MANAGED_MASTER_KEY` (base64, 32 bytes). It is never written to disk by Shoutfetti. In
-  production it should be unwrapped from a KMS or a secrets manager at start. That replacement is the `KeyService` interface; the
-  local one is only the simplest correct implementation.
-- Each workspace's salt (`workspace.salt`, 0600) sits beside its data. Different workspaces get unrelated keys.
-- **Deleting a workspace deletes its salt first**, so a copy of its file in an old backup or snapshot cannot be opened any more
-  (crypto-shredding). This only holds while backups contain no copy of the salt: back up data and salts separately, and never
-  keep the master key with either.
-- The database is encrypted with SQLCipher-style page encryption (ChaCha20-Poly1305), as in self-hosted mode.
+- Each workspace runs the **same passphrase vault as a self-hosted install** (`keystore.json` beside its data holds only the wrapped data key). The
+  control plane never receives the passphrase's key, and a workspace process is started with **no key at all**.
+- A new workspace is empty and **waits for its customer to choose a passphrase** (the app's first-run page). It cannot be left unprotected.
+- A workspace is **locked** whenever its process is not running or its customer has locked it. Idle shutdown, a crash, an operator suspend/resume, adding a hostname, or a
+  restart all lock it; the customer unlocks it by typing the passphrase (or tapping a passkey) in their session. While locked, the workspace sends nothing,
+  and the operator has no route in: no read API, no impersonation, no export, no "log in as". The operator can suspend, delete (crypto-shred), and see counters.
+- The **operator master key** (if kept at all) protects only the control plane's own metadata database (accounts, plans, audit). It wraps no workspace key
+  and derives none. A test opens every workspace file with the master key and with every key the old design would have derived: nothing opens.
+- A lost passphrase **and** recovery key means the data is gone; nobody, including us, can recover it. That is the point.
 
 ## What the managed edition protects, and what it does not
 
-Protects:
+Protects (data at rest, and casual or insider access):
 
-- A stolen disk, volume snapshot or backup of the data folders, without the master key.
-- One customer's data being read through another customer's account, bug or file (separate files, separate keys, a second
-  workspace fence, tests that fail when either breaks).
-- Leftover data after a workspace is deleted (the salt is destroyed first).
-- Social, email and other credentials in one workspace being usable from another (each workspace's secrets are sealed with its own key).
+- A stolen disk, snapshot or backup of the data folders: workspace files are encrypted under a key only the customer's secrets unwrap, and the service holds none.
+- The operator, and any operator tooling, reading a **locked** workspace: there is no route that returns content, and the operator cannot unlock one.
+- One customer reaching another's data (separate files, separate keys, separate processes, tests that fail when any breaks).
+- Leftovers after delete: the wrapped key and the files are removed together, and the workspace's send queue is destroyed with it.
+- Credentials of one workspace being usable from another.
 
-Does **not** protect:
+Does **not** protect (we do not claim otherwise):
 
-- **Us.** The server holds the master key and runs the code, so the operator (and anyone who gets control of the running server) can
-  read every workspace's data while it runs. This is the opposite of self-hosting, where only the owner's passphrase opens the data
-  and we hold nothing. Say so in the terms and privacy page in plain words. It is **not** end-to-end encryption and must never be
-  described as such.
-- Data in memory while a workspace is running, logs we write, and what we send to carriers, mail and social providers.
-- A customer's own weak sign-in (passkeys are required, as in self-hosted mode).
-- Availability. One host and one master key are a single point of failure until the operator designs backups of data, salts and the key
-  separately.
-- Anything about the legal use of the product. See the [compliance notes](COMPLIANCE.md).
+- **A malicious or compromised operator with root on the host.** While a customer has a workspace unlocked, its keys are in that process's memory and can be captured
+  by someone who controls the machine. The same person can serve modified client code (the web app is delivered by the service) that records the passphrase as it is typed.
+  We protect data at rest and from casual or insider access, and we block our own tooling from content. We do **not** claim protection from a compromised operator, and it is **not** end-to-end encryption.
+- **Metadata:** accounts, email addresses, plan, usage counters, IP addresses, when a workspace is unlocked, how many posts are queued and when they are due.
+- **The send queue** while a post is scheduled (below).
+- Data in memory while unlocked, logs we write, and what we send to carriers, mail and social providers.
+- A customer's weak passphrase or weak email account (the emailed link signs them in to the service; the passphrase opens the data).
+- Availability. One host is a single point of failure until backups are designed.
+- Legal use of the product. See the [compliance notes](COMPLIANCE.md).
 
-Operator access must be an explicit written policy (who can open a workspace, why, logged), not a convenience. That policy is a
-decision for the owner (see the report that came with this change).
+### The send queue: scheduled posts while locked
 
-## Dogfooding: moving the owner's own instance in (accepted trade-off)
+A scheduled post must go out when nobody is signed in, which a locked workspace cannot do. So scheduling a post seals **only what that one post needs** (final text, its files,
+the target account and the minimum posting credential) into an **envelope addressed to a send key**. The unlocked workspace can add an envelope but not read it back;
+the control plane and every operator route hold only the public half of the send key and can count and delete envelopes but not open one. The **send worker**, a separate process, holds the
+private half (a file now, a KMS or HSM interface later; never in the repository, a log or an API answer), opens an envelope at send time, posts, and deletes it (also on failure after three tries, on a cancel by the customer, 25 minutes after its time, and on workspace delete).
+The result comes back as a receipt with a short code, never content.
 
-The owner's self-hosted install uses the **passphrase vault**: the owner holds the only key, and the server holds nothing that opens the data.
-When that install is imported into a managed workspace (see [the cutover runbook](MANAGED-CUTOVER.md)), this changes, and it should be said plainly:
+What this means, plainly: **while a post is scheduled the service holds that post and its posting credential and could technically read them.** A compromised send worker, or
+someone with root on its host, could read the queue. Everything else in the workspace stays locked. Customers see what is queued and can remove any item.
+Use the narrowest token each network offers ([scopes](MANAGED-CREDENTIALS.md#least-privilege-scopes-per-network)).
 
-- The data is **re-encrypted under keys derived from the operator master key**, not the owner's passphrase. The passphrase of the move file
-  is used once, to read the file, and is not kept.
-- Because the operator is also the owner, the operator can technically read that workspace. For other customers the same is true of every
-  managed workspace (see above). For the dogfood workspace it is **accepted** as the price of running one service instead of two.
-- Sealed credentials (texting, email, social tokens) are opened with the old key and sealed again under the workspace secrets key. The old key
-  is not stored. The Cloudflare Worker from the old install is not carried over, and passkeys are not carried (the owner signs in by the emailed link).
-- **Self-hosting with the passphrase vault stays available and unchanged** for everyone who wants a copy only they can open. Nothing in
-  the managed edition weakens it.
-- Texting is off for every managed workspace by default. The operator can switch it on for one workspace, with a written reason, which is
-  audited (`POST /cp/admin/api/workspaces/:id/texting`). The customer default stays off.
+**Status:** the key, envelopes, queue, send worker, lifecycle (sent, failed, cancelled, expired, shredded) and the counts-only operator view are built and tested
+(`test/managed-sendqueue.test.ts`). **Not built:** the binding from a scheduled social post to an envelope and from the send worker to each network's publisher, so today a scheduled post in a hosted workspace goes out only while its customer has the workspace unlocked. Texts and email campaigns are not in the queue at all and also need the workspace unlocked.
+
+## Dogfooding: the owner's own instance
+
+The owner's instance moves in as an ordinary tenant (see [the cutover runbook](MANAGED-CUTOVER.md)). They keep their **passphrase**: the move file is read with it and the workspace
+is then protected by a passphrase of their choosing, exactly like a self-hosted install. The operator, who is also the owner, has **no more access to this workspace than to anyone's**: locked unless
+the owner unlocks it. Their scheduled posts use the same send queue as everyone's. Texting is off by default; the operator can switch it on for one workspace with a written reason (audited).
+Self-hosting remains available and unchanged.
 
 ## Request routing
 

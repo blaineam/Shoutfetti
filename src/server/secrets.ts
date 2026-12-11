@@ -43,20 +43,6 @@ export class SecretBox {
     this.#key = key;
   }
 
-  /** The plain text if this key sealed it (the tag proves it), or null. Never throws. */
-  tryOpen(sealed: string): string | null {
-    if (sealed.length < 40 || !/^[A-Za-z0-9+/]+=*$/.test(sealed)) return null;
-    const data = Buffer.from(sealed, 'base64');
-    if (data.length < 29) return null;
-    try {
-      const decipher = createDecipheriv('aes-256-gcm', this.#key, data.subarray(0, 12));
-      decipher.setAuthTag(data.subarray(12, 28));
-      return Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString('utf8');
-    } catch {
-      return null;
-    }
-  }
-
   seal(text: string): string {
     const iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', this.#key, iv);

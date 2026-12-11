@@ -13,27 +13,26 @@ cannot read or use them, and deleting a workspace destroys them (see [keys](MANA
 Two things were global and are not any more: the workspace id (now `db.workspace`) and, in managed mode, the passphrase vault
 (replaced by the key service). Nothing else needed to move.
 
-### What server-held-key storage protects, and what it does not
+### What customer-held keys protect, and what they do not
 
-In the managed edition a credential is sealed (AES-256-GCM) with the **workspace's secrets key**, derived from the operator's master key
-and that workspace's salt. The control plane starts the workspace's process and hands it that key; the process unseals a credential
-when it needs to use it (to send a mail, to call a network).
+A credential is sealed (AES-256-GCM) with the workspace's secrets key, which comes from the customer's passphrase and exists only while the workspace is unlocked.
 
-Protects:
+Protects: a stolen disk or backup (sealed under a key we do not hold); another customer's workspace (separate file, key and process); a locked workspace (no operator route returns a credential); a deleted workspace.
 
-- A stolen disk, volume snapshot or backup of the data folders, without the master key: every credential in them is sealed.
-- One customer's credentials being read or used from another customer's workspace: separate files, separate keys, separate processes
-  (tests open one workspace's file with another's key and it fails).
-- Credentials of a deleted workspace: its salt is destroyed first, so nothing left in a backup can be unsealed.
-- The master key reaching a workspace process: it never does.
+Does **not** protect: a compromised or malicious operator with root, who could read keys from the memory of an unlocked workspace or serve modified client code; credentials in memory while unlocked or sent to a provider; **a credential placed in the send queue** for a scheduled post (the service holds it until the post is sent, then deletes it, and could technically read it meanwhile).
+Give each key only the rights Shoutfetti needs, and revoke it if you leave.
 
-Does **not** protect:
+#### Least-privilege scopes per network
 
-- **Us.** The server holds the master key and unseals a credential to use it, so the operator, or anyone who controls the running
-  server, can use or read every customer's credentials. Tell customers this in the terms, and tell them to give each key only the
-  rights Shoutfetti needs (a restricted, revocable key where the provider has one), and to revoke it if they leave.
-- A credential in memory while the workspace runs, or sent to a provider; logs we write; the provider's own handling.
-- A customer's weak email account: it signs them in ([sign-in](MANAGED-CONTROLPLANE.md#sign-up-and-sign-in)).
+Ask for, and document to customers, only what publishing needs, so a leaked queue entry does the least harm. These are the intended minimums; confirm each against the network's current developer terms before launch.
+
+| Network | Intended minimum |
+| --- | --- |
+| Facebook Pages / Instagram | A Page access token with page publishing only (no ads, messaging or insights), for the one Page; Instagram content publishing for the one account |
+| X | OAuth 2.0 user token with post-write and offline access only (no direct messages, follows or likes) |
+| Bluesky | An app password (never the account password) |
+| LinkedIn / Pinterest / Threads / TikTok / YouTube | Only the publish scope each offers (post/share, pin write, content publish, video upload); no analytics, messaging or account management |
+| SmartPost | A token limited to creating and following posts |
 
 ## The model: bring your own
 

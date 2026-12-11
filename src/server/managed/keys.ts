@@ -1,3 +1,7 @@
+// LEGACY, NOT USED BY THE HOSTED SERVICE. Server-held workspace keys derived from an operator master key: the first design of the managed
+// foundation. The hosted service (controlplane/) no longer holds any key that opens a workspace: each workspace is the self-hosted
+// passphrase vault and only its customer's secret unlocks it (docs/MANAGED.md). `NoServerKeys` below is what the control plane uses.
+//
 // Managed edition: the keys a workspace's data is sealed with, held by the server instead of typed in as a passphrase.
 //
 //   operator master key (32 bytes, outside the data folder: environment, a secrets manager or a KMS)
@@ -58,5 +62,15 @@ export class LocalKeyService implements KeyService {
 
   shred(_workspaceId: number, dir: string): void {
     rmSync(join(dir, SALT_FILE), { force: true });
+  }
+}
+
+/** The hosted service's key service: there are none. A workspace's keys exist only while its customer has it unlocked, inside its own process. */
+export class NoServerKeys implements KeyService {
+  keysFor(): Keys {
+    throw new Error('The service holds no key that opens a workspace; its customer unlocks it.');
+  }
+  shred(): void {
+    // Nothing to destroy: deleting the workspace's folder (and with it the wrapped key) is the shred.
   }
 }

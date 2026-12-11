@@ -104,8 +104,9 @@ Self-hosting stays free and open source. The managed edition is the same app run
 
 - [x] A workspace id on every database handle, every query scoped, guarded by tests ([how](MANAGED.md#what-exists-today))
 - [x] A database file and keys for each workspace, held by a key service; a mode flag; texting off by policy
-- [ ] Route a request to its workspace (control plane, one origin per workspace, process per workspace) and take the vault key from the key service
-- [ ] Choose a KMS or secrets manager for the master key; back up data and salts apart from it
+- [x] Route a request to its workspace (control plane, process per workspace); keys are the customer's, not the service's
+- [ ] Bind the send queue to the networks' publishers so scheduled posts go out while a workspace is locked; move the send key to a KMS or HSM
+- [ ] Back up workspace folders and the control plane database apart from the master key
 - [ ] [Credentials and developer apps](MANAGED-CREDENTIALS.md): decide which networks get a shared Shoutfetti app (owner applies, reviews take months)
 - [ ] [Texting policy](MANAGED-TEXTING-POLICY.md): carrier registration, abuse handling and the multi-level-marketing gate before any customer texts
 - [x] Per-tenant usage meter, hard quotas and plan table with a margin check (no prices set)

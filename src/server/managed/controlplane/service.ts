@@ -4,6 +4,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { UserError } from '../../normalize.ts';
 import type { DB } from '../../db.ts';
 import { msg } from '../../../shared/i18n/core.ts';
+import { join } from 'node:path';
+import { SendQueue } from '../sendqueue.ts';
 import type { WorkspaceStore } from '../store.ts';
 import { UsageMeter } from '../usage.ts';
 import type { CpConfig } from './config.ts';
@@ -240,6 +242,8 @@ export class ControlPlane {
     this.db.prepare('DELETE FROM cp_hosts WHERE workspace_id = ?').run(id);
     await this.pool.stop(id);
     this.store.destroy(id);
+    // Its send queue goes with it: a deleted workspace leaves no envelope to be sent later.
+    this.queueOf(id).destroy();
     // The customer's sign-in is not needed once nothing is left to sign in to.
     const left = this.db.prepare("SELECT 1 FROM cp_workspaces WHERE account_id = ? AND status != 'deleted'").get(ws.accountId);
     if (!left) {
@@ -263,15 +267,23 @@ export class ControlPlane {
   // ---- Operator view: metadata only ----------------------------------------------------------
 
   /** One row per workspace: who, status, plan, usage, running or not. Nothing a customer made. */
+  /** A workspace's send queue folder. The control plane can count what is in it and delete it; it holds no key that opens an envelope. */
+  queueOf(id: number): SendQueue {
+    return new SendQueue(join(this.config.root, 'sendqueue', String(id)));
+  }
+
   overview() {
     return this.db.prepare('SELECT w.*, a.email FROM cp_workspaces w JOIN cp_accounts a ON a.id = w.account_id ORDER BY w.id').all().map((r) => {
       const ws = workspaceOf(r);
       const plan = this.meter.planOf(ws.id);
+      const queue = this.queueOf(ws.id).meta();
       return {
         id: ws.id, email: String(r.email), name: ws.name, status: ws.status, createdAt: ws.createdAt, lastSeen: ws.lastSeen, running: this.pool.isRunning(ws.id), texting: ws.texting,
         plan: plan?.key ?? null,
         storageBytes: this.meter.used(ws.id, 'storageBytes'),
         pooledPosts: this.meter.used(ws.id, 'pooledPosts'),
+        // Counts, the next time and failure codes only. There is no route that returns an envelope.
+        sendQueue: { queued: queue.length, nextDue: queue[0]?.dueAt ?? null, failing: queue.filter((m) => m.lastError).map((m) => m.lastError) },
       };
     });
   }

@@ -2,7 +2,7 @@
 import { serve } from '@hono/node-server';
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { LocalKeyService } from '../keys.ts';
+import { NoServerKeys } from '../keys.ts';
 import { WorkspaceStore } from '../store.ts';
 import { UsageMeter } from '../usage.ts';
 import { createControlPlane } from './app.ts';
@@ -26,11 +26,11 @@ function folderBytes(dir: string): number {
 export async function startControlPlane(env: NodeJS.ProcessEnv = process.env) {
   if (env.SHOUTFETTI_MODE !== 'managed') throw new Error('The control plane runs only with SHOUTFETTI_MODE=managed.');
   const config = loadCpConfig(env);
-  const keys = new LocalKeyService(config.master);
+  const keys = new NoServerKeys();
   const store = new WorkspaceStore(config.root, keys);
   const db = openCpDb(config.root, config.master);
   const meter = new UsageMeter(db);
-  const pool: WorkerPool = new WorkerPool(config, keys, {
+  const pool: WorkerPool = new WorkerPool(config, {
     publicOrigin: (id) => cp.publicOriginOf(id),
     texting: (id) => cp.textingOf(id),
     due: (id, dueAt) => void db.prepare('UPDATE cp_workspaces SET next_due = ? WHERE id = ?').run(dueAt, id),
@@ -40,9 +40,7 @@ export async function startControlPlane(env: NodeJS.ProcessEnv = process.env) {
   pool.startTimer();
 
   const tick = async () => {
-    // Wake a stopped workspace whose scheduled work has come due; and count storage from the disk so deletions give space back.
-    const due = db.prepare("SELECT id, name FROM cp_workspaces WHERE status = 'active' AND next_due IS NOT NULL AND next_due <= ?").all(Date.now());
-    for (const w of due) if (!pool.isRunning(Number(w.id)) && meter.planOf(Number(w.id))) await pool.ensure(Number(w.id), String(w.name)).catch(() => undefined);
+    // A locked workspace cannot send, so nothing is woken for scheduled work; count storage from the disk so deletions give space back.
     for (const w of db.prepare("SELECT id FROM cp_workspaces WHERE status != 'deleted'").all()) meter.measure(Number(w.id), 'storageBytes', folderBytes(store.dirOf(Number(w.id))));
   };
   const timers = [setInterval(() => void tick().catch(() => undefined), 60_000)];

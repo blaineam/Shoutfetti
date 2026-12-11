@@ -1,12 +1,11 @@
 // One process per workspace, owned here. A workspace process holds its own file key (the media key in vault/storage.ts is process-wide),
-// its own memory and its own scratch folder, so tenants share nothing but this parent. The parent hands it keys on standard input and
-// then only ever dials the loopback port that process itself reported.
+// its own memory and its own scratch folder, so tenants share nothing but this parent. The parent hands it NO data key: a workspace
+// starts locked and only its customer's passphrase opens it. It gets a proof secret on standard input and the parent then only dials the loopback port that process itself reported.
 import { type ChildProcess, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import type { KeyService } from '../keys.ts';
 import { makeProof, type Mode, PROOF_HEADER, WORKSPACE_HEADER } from '../proof.ts';
 import type { CpConfig } from './config.ts';
 
@@ -35,15 +34,13 @@ export class WorkerPool {
   readonly #running = new Map<number, Running>();
   readonly #starting = new Map<number, Promise<Running>>();
   readonly #config: CpConfig;
-  readonly #keys: KeyService;
   readonly #hooks: PoolHooks;
   readonly #max: number;
   readonly #clock: () => number;
   #timer: NodeJS.Timeout | null = null;
 
-  constructor(config: CpConfig, keys: KeyService, hooks: PoolHooks, { max = 40, clock = () => Date.now() }: { max?: number; clock?: () => number } = {}) {
+  constructor(config: CpConfig, hooks: PoolHooks, { max = 40, clock = () => Date.now() }: { max?: number; clock?: () => number } = {}) {
     this.#config = config;
-    this.#keys = keys;
     this.#hooks = hooks;
     this.#max = max;
     this.#clock = clock;
@@ -83,7 +80,6 @@ export class WorkerPool {
     }
     const dir = this.dirOf(id);
     mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const keys = this.#keys.keysFor(id, dir);
     const secret = randomBytes(32);
     const scratch = join(this.#config.scratchBase ?? join(this.#config.root, 'run'), String(id));
     mkdirSync(scratch, { recursive: true, mode: 0o700 });
@@ -98,9 +94,7 @@ export class WorkerPool {
     const child = spawn(command!, args, { env, stdio: ['pipe', 'pipe', 'inherit'] });
     const hello = JSON.stringify({
       id, name, secret: secret.toString('base64'), texting: this.#hooks.texting(id),
-      keys: { database: keys.database.toString('base64'), files: keys.files.toString('base64'), secrets: keys.secrets.toString('base64') },
     });
-    for (const key of [keys.database, keys.files, keys.secrets]) key.fill(0);
     child.stdin!.on('error', () => undefined);
     child.stdin!.write(`${hello}\n`);
 

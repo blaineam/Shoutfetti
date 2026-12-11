@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
-import { LocalKeyService } from '../src/server/managed/keys.ts';
+import { NoServerKeys } from '../src/server/managed/keys.ts';
 import { createControlPlane } from '../src/server/managed/controlplane/app.ts';
 import { loadCpConfig } from '../src/server/managed/controlplane/config.ts';
 import { openCpDb } from '../src/server/managed/controlplane/db.ts';
@@ -27,6 +27,8 @@ export class Mailbox implements Mailer {
   }
 }
 
+export const PASSPHRASE = 'correct horse battery staple one';
+
 export async function harness(t: TestContext, extra: Record<string, string> = {}) {
   const root = mkdtempSync(join(tmpdir(), 'sf-cp-'));
   const master = randomBytes(32);
@@ -35,13 +37,13 @@ export async function harness(t: TestContext, extra: Record<string, string> = {}
     SHOUTFETTI_CP_SIGNUP: 'open', SHOUTFETTI_CP_DEFAULT_PLAN: 'starter', SHOUTFETTI_CP_OPERATORS: 'op@example.com', ...extra,
   };
   const config = loadCpConfig(env);
-  const keys = new LocalKeyService(master);
+  const keys = new NoServerKeys();
   const store = new WorkspaceStore(config.root, keys);
   const db = openCpDb(config.root, config.master);
   const meter = new UsageMeter(db);
   let clock = Date.now();
   const mail = new Mailbox();
-  const pool: WorkerPool = new WorkerPool(config, keys, {
+  const pool: WorkerPool = new WorkerPool(config, {
     publicOrigin: (id) => cp.publicOriginOf(id),
     texting: (id) => cp.textingOf(id),
     due: (id, dueAt) => void db.prepare('UPDATE cp_workspaces SET next_due = ? WHERE id = ?').run(dueAt, id),
@@ -73,14 +75,26 @@ export async function harness(t: TestContext, extra: Record<string, string> = {}
     for (let waited = 0; !predicate() && waited < ms; waited += 20) await new Promise((r) => setTimeout(r, 20));
   }
   /** Signs a new customer up through the real flow and returns their browser. */
-  async function signUp(email: string): Promise<Jar> {
+  async function signUp(email: string, o: { setup?: boolean } = {}): Promise<Jar> {
     const r = await req('/cp/api/login', { method: 'POST', body: { email, acceptTerms: true } });
     if (r.status !== 200) throw new Error(`login ${r.status}`);
     await wait(() => mail.tokenFor(email) !== null);
     const j = jar();
     const done = await req('/cp/api/redeem', { method: 'POST', jar: j, body: { token: mail.tokenFor(email) } });
     if (done.status !== 200) throw new Error(`redeem ${done.status}`);
+    // A new workspace is empty and waiting for its customer to choose a passphrase. Most tests want one that is open.
+    if (o.setup !== false) await protect(j);
     return j;
   }
-  return { cp, web, req, signUp, mail, jar, root, master, keys, store, pool, db, meter, config, wait, advance: (ms: number) => { clock += ms; } };
+  /** The customer chooses a passphrase for a new workspace (the same call the app's first-run page makes). */
+  async function protect(j: Jar, passphrase = PASSPHRASE) {
+    const r = await req('/api/vault/setup', { method: 'POST', jar: j, body: { passphrase, code: '', skip: false } });
+    if (r.status !== 200) throw new Error(`setup ${r.status} ${await r.text()}`);
+    return (await r.json()) as { recoveryKey: string };
+  }
+  /** The customer types their passphrase into a locked workspace. */
+  async function unlock(j: Jar, passphrase = PASSPHRASE) {
+    return req('/api/vault/unlock', { method: 'POST', jar: j, body: { passphrase } });
+  }
+  return { cp, web, req, signUp, protect, unlock, mail, jar, root, master, keys, store, pool, db, meter, config, wait, advance: (ms: number) => { clock += ms; } };
 }

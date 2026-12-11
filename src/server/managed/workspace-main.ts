@@ -1,5 +1,5 @@
 // One managed workspace, as its own process. The control plane starts it, writes its keys and proof secret to its standard input
-// (so the master key is never in this process, and nothing secret is in its environment or on a command line), and talks to it over
+// (so no key of the service is in this process; it holds none that opens the workspace's data, which only the customer's passphrase unlocks, and nothing secret is in its environment or on a command line), and talks to it over
 // loopback only. When the control plane goes away, standard input closes and this process stops.
 import { createServer } from 'node:http';
 import { createInterface } from 'node:readline';
@@ -10,7 +10,7 @@ import { scratchDir } from '../vault/storage.ts';
 import { dataDirFrom } from '../config.ts';
 import { makeGate } from './gate.ts';
 
-interface Hello { id: number; name: string; texting?: boolean; secret: string; keys: { database: string; files: string; secrets: string } }
+interface Hello { id: number; name: string; texting?: boolean; secret: string }
 
 const lines = createInterface({ input: process.stdin });
 const first: string = await new Promise((resolve, reject) => {
@@ -18,14 +18,11 @@ const first: string = await new Promise((resolve, reject) => {
   lines.once('close', () => reject(new Error('The control plane closed the pipe before saying who this workspace is.')));
 });
 const hello = JSON.parse(first) as Hello;
-const keys = { database: Buffer.from(hello.keys.database, 'base64'), files: Buffer.from(hello.keys.files, 'base64'), secrets: Buffer.from(hello.keys.secrets, 'base64') };
-if (!Number.isSafeInteger(hello.id) || hello.id < 1 || keys.database.length !== 32 || keys.files.length !== 32 || keys.secrets.length !== 32) {
-  throw new Error('Bad hello from the control plane.');
-}
+if (!Number.isSafeInteger(hello.id) || hello.id < 1) throw new Error('Bad hello from the control plane.');
 const dataDir = dataDirFrom(process.env);
 scratchDir();
 const vault = new Vault(dataDir);
-const runtime = new Runtime({ vault, managed: { keys, id: hello.id, name: hello.name, texting: hello.texting === true }, log: () => undefined });
+const runtime = new Runtime({ vault, managed: { name: hello.name, texting: hello.texting === true }, log: () => undefined });
 await runtime.start();
 const secure = runtime.base.origin.startsWith('https:');
 const gate = makeGate({

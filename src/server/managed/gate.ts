@@ -48,7 +48,9 @@ export function makeGate(o: GateOptions): (request: Request) => Promise<Response
     if (url.pathname.startsWith('/_sf/')) return refuse(404, 'Not found');
     if (mode === 'a' && ANON_REFUSED.test(url.pathname)) return refuse(403, 'Forbidden');
     headers.set('host', host);
-    if (mode === 's') headers.set('cookie', `${o.cookieName}=${session()}`);
+    // A locked workspace has no database to hold a session: the app answers with its lock page and the passphrase calls only.
+    // The placeholder only tells the app this caller is the customer's own app, so it answers "locked" (423) instead of "try later".
+    if (mode === 's') headers.set('cookie', `${o.cookieName}=${o.db() ? session() : 'locked'}`);
 
     const init: RequestInit & { duplex?: 'half' } = { method: request.method, headers, redirect: 'manual' };
     if (request.method !== 'GET' && request.method !== 'HEAD') {

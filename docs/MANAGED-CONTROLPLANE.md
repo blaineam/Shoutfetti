@@ -10,20 +10,19 @@ Related: [managed edition](MANAGED.md) (what the keys protect), [credentials](MA
 ## The shape
 
 ```
-browser / phone app ──https──> control plane (one process, holds the master key)
+browser / phone app ──https──> control plane (one process; holds NO workspace key)
                                    │  its own small encrypted database: accounts, workspace id, plan, status, audit
                                    │  resolves the tenant (session, token or hostname), then forwards over loopback with a proof
-                                   ├──> workspace 1 process (keys on stdin, own port, own scratch folder, own database file)
+                                   ├──> workspace 1 process (no key: starts locked; own port, scratch folder, database file)
                                    ├──> workspace 2 process
                                    └──> ...
 ```
 
 - **One process per workspace.** The media file key (`vault/storage.ts` `setFileKey`) is process-wide, so tenants cannot share a
   process. Each workspace process also has its own memory, its own scratch folder and its own database file, and it is stopped when idle.
-- **The master key stays in the control plane.** A workspace process receives only the three keys derived for it (database, files,
-  secrets) on its standard input: not in its environment, not on a command line (a test checks `ps` for the master key). A compromised
-  workspace process cannot derive another workspace's keys.
-- **The control plane holds no content.** Its database (`controlplane.db`, encrypted under a key derived from the master key) has
+- **The service holds no workspace key.** A workspace process starts locked, with only a proof secret on its standard input. Its customer's passphrase (Argon2id, or a passkey) unlocks it inside that process, and idle shutdown, a crash or any restart locks it again.
+  The master key, if used, protects only `controlplane.db`.
+- **The control plane holds no content.** Its database (`controlplane.db`, encrypted under the master key) has
   accounts, workspace ids and names, plan comps, API-token hashes, hostnames and an audit log. It never opens a workspace's database.
 
 ## How a request finds its workspace
@@ -68,9 +67,9 @@ request, if an operator route can open a workspace, or if any signed-in route an
 | Suspend | Operator (non-payment, abuse) | Status `suspended`, API tokens revoked, process stopped. Nothing is read or deleted. Requests get 503 |
 | Resume | Operator | Back to `active` |
 | Export | Customer | The app's own "Move to another instance" (a bundle sealed by a passphrase the customer chooses), reached through the proxy |
-| Delete | Customer (types their email) or operator (types the id) | Process stopped, **salt destroyed first**, then the folder removed, tokens and hostnames dropped; the account's address is scrubbed. The same address can sign up again for a new empty workspace |
+| Delete | Customer (types their email) or operator (types the id) | Process stopped, then the folder removed (the wrapped key goes with it) and the workspace's send queue destroyed, tokens and hostnames dropped; the account's address is scrubbed. The same address can sign up again for a new empty workspace |
 | Comp | Operator | A plan with no payment behind it, with a recorded reason. New workspaces get `SHOUTFETTI_CP_DEFAULT_PLAN` until billing exists; with none set they wait for a comp |
-| Idle stop | Automatic | After `SHOUTFETTI_CP_IDLE_MINUTES` (default 20) with nothing in flight. The workspace reports its next scheduled work first, and the control plane wakes it when that is due (only a timestamp is kept) |
+| Idle stop | Automatic | After `SHOUTFETTI_CP_IDLE_MINUTES` (default 20) with nothing in flight. This **locks** the workspace: its customer types the passphrase again. Nothing is woken for scheduled work, because a locked workspace cannot send (see [the send queue](MANAGED.md#the-send-queue-scheduled-posts-while-locked)) |
 | Health | Automatic | Checked every 15 s; two misses and the process is replaced on the next request |
 
 **Quotas on real requests:** a workspace with no plan is held (402) and cannot use the app. Uploads to `/api/media` and
@@ -90,9 +89,8 @@ Put the admin path behind a second factor at the edge (for example Cloudflare Ac
 ## Bring-your-own credentials
 
 A customer enters their Twilio or Telnyx keys, mail server, SmartPost token and network apps in the app's own settings, exactly as a
-self-hosting owner does. In a managed workspace they are sealed with **that workspace's secrets key** (derived from the master key and
-the workspace's salt, `SecretBox` over `keys.secrets`), not with a key stored in the file. See
-[what server-held-key storage protects](MANAGED-CREDENTIALS.md#what-server-held-key-storage-protects-and-what-it-does-not).
+self-hosting owner does. They are sealed with the workspace's own secrets key, which exists only while the workspace is unlocked. See
+[what this protects](MANAGED-CREDENTIALS.md#what-customer-held-keys-protect-and-what-they-do-not).
 
 ## Running it
 
@@ -112,7 +110,7 @@ One container, configured by environment (no NAS-only assumptions):
 | `SHOUTFETTI_CP_IDLE_MINUTES`, `SHOUTFETTI_CP_HOST`, `SHOUTFETTI_CP_PORT` | Idle limit; bind address (default loopback); port (default 8800) |
 
 `npm run controlplane` starts it. A ready compose project (control plane and tunnel, no published ports, tmpfs scratch, the key mounted read-only) is in `deploy/managed/`. Behind Cloudflare, only the tunnel reaches it, and rate limits key on `cf-connecting-ip` as in the
-self-hosted server. Back up `workspaces/` and `controlplane.db` **separately from the master key and from each workspace's `workspace.salt`**,
+self-hosted server. Back up `workspaces/` and `controlplane.db` **separately from the master key** (a stolen backup of `workspaces/` is still sealed under each customer's passphrase),
 and test a restore.
 
 ## Sign-up, trial and limits (owner decisions, 2026-12-11)
@@ -133,11 +131,11 @@ and test a restore.
 
 ## Importing a self-hosted install
 
-A signed-in customer can use the normal "Restore from a move file" screen (the same code as [Move to another instance](guide/28-move-to-another-instance.md)).
-In a managed workspace it differs in four ways: no plaintext backup or `backup.key` is written, every sealed value is opened with the old key (the GCM tag proves it
-was the right one) and sealed again under the workspace secrets key, the old key is not kept, and the Cloudflare Worker is not carried. Contacts, settings, schedules,
-social posts and tokens, and media survive; texting, email and posting arrive switched off. `npm run sample:move` makes an invented move file for rehearsal and
-`npm run cutover:import` drives the same web calls from a terminal. The operator can switch texting on for one workspace with a reason (audited); it stays off for everyone else.
+A signed-in customer first chooses a passphrase for the new workspace, then uses the normal "Restore from a move file" screen (the same code as [Move to another instance](guide/28-move-to-another-instance.md)).
+Nothing is special in a hosted workspace: the file is read with the old passphrase, which is used once and not kept, everything is stored under the workspace's own passphrase vault, and
+the Cloudflare Worker is not carried. Contacts, settings, schedules, social posts and tokens, and media survive; texting, email and posting arrive switched off.
+`npm run sample:move` makes an invented move file for rehearsal and `npm run cutover:import` drives the same web calls from a terminal.
+The operator can switch texting on for one workspace with a reason (audited); it stays off for everyone else.
 
 The full runbook (rehearsal, swap, rollback, pre-flight) is [MANAGED-CUTOVER.md](MANAGED-CUTOVER.md).
 
@@ -151,4 +149,6 @@ The full runbook (rehearsal, swap, rollback, pre-flight) is [MANAGED-CUTOVER.md]
 - **Billing**: a plan field and a manual comp, nothing else. No payment code.
 - **Master-key rotation, KMS-backed keys, cross-host failover** ([managed edition](MANAGED.md#operating-it)).
 - **Meter wiring beyond storage**: pooled posts and pooled media are metered by the meter but nothing pooled exists to meter.
+- **The send queue is not bound to the publishers yet**: scheduled posts and campaigns in a hosted workspace go out only while their customer has it unlocked ([the send queue](MANAGED.md#the-send-queue-scheduled-posts-while-locked)).
+- **Customer-facing list of queued posts and the "keep sending" wording in the app** are not built.
 - **Texting stays off** for every managed workspace ([policy](MANAGED-TEXTING-POLICY.md)).

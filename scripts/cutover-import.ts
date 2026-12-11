@@ -14,11 +14,11 @@ const link = process.env.SHOUTFETTI_CP_LINK;
 if (!values.file || !base || !link) { console.error('Need --file, SHOUTFETTI_CP_URL and SHOUTFETTI_CP_LINK (the emailed sign-in link).'); process.exit(2); }
 const origin = new URL(base).origin;
 
-async function passphrase(): Promise<string> {
-  if (process.env.SHOUTFETTI_MOVE_PASSPHRASE) return process.env.SHOUTFETTI_MOVE_PASSPHRASE;
+async function passphrase(label: string, env: string): Promise<string> {
+  if (process.env[env]) return process.env[env]!;
   const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
   (rl as unknown as { _writeToOutput: (s: string) => void })._writeToOutput = () => undefined;
-  process.stdout.write('Passphrase of the move file (hidden): ');
+  process.stdout.write(`${label} (hidden): `);
   return new Promise((resolve) => rl.question('', (a) => { rl.close(); process.stdout.write('\n'); resolve(a); }));
 }
 
@@ -39,12 +39,21 @@ async function call(path: string, init: RequestInit & { json?: unknown } = {}) {
 const token = link.includes('#') ? link.slice(link.indexOf('#') + 1) : link;
 await call('/cp/api/redeem', { method: 'POST', json: { token } });
 console.log('Signed in.');
+// The workspace is the customer's own passphrase vault: a new one is waiting for a passphrase, a locked one for its passphrase. The service never sees either key.
+const vault = await call('/api/vault/status');
+if (vault.state === 'fresh') {
+  const made = await call('/api/vault/setup', { method: 'POST', json: { passphrase: await passphrase('Choose the passphrase for the new workspace', 'SHOUTFETTI_WORKSPACE_PASSPHRASE'), code: '', skip: false } });
+  console.log(`Workspace protected. Recovery key (write it down, it is shown once): ${made.recoveryKey}`);
+} else if (vault.state === 'locked') {
+  await call('/api/vault/unlock', { method: 'POST', json: { passphrase: await passphrase('Passphrase of the workspace', 'SHOUTFETTI_WORKSPACE_PASSPHRASE') } });
+  console.log('Workspace unlocked.');
+}
 const size = statSync(values.file).size;
 const up = await call('/api/migration/upload', {
   method: 'POST', headers: { 'content-type': 'application/octet-stream', 'content-length': String(size) },
   body: Readable.toWeb(createReadStream(values.file)) as unknown as ReadableStream, duplex: 'half',
 } as RequestInit);
-const opened = await call('/api/migration/open', { method: 'POST', json: { uploadId: up.uploadId, passphrase: await passphrase() } });
+const opened = await call('/api/migration/open', { method: 'POST', json: { uploadId: up.uploadId, passphrase: await passphrase('Passphrase of the move file', 'SHOUTFETTI_MOVE_PASSPHRASE') } });
 console.log(`File opened: ${opened.counts.contacts} contacts from ${opened.from}; it replaces ${opened.replaces.contacts} here.`);
 const done = await call('/api/migration/apply', { method: 'POST', json: { stageId: opened.stageId, confirm: true, media: true } });
 console.log(`Applied: ${done.counts.contacts} contacts, ${done.mediaCopied} pictures. Everything is switched off until you switch it on.`);

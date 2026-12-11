@@ -3,7 +3,7 @@
 Goal: `https://shoutfetti.wemiller.com` is served by the hosted stack (`/volume1/Docker/ShoutfettiHosted`), the owner is the first workspace and an operator.
 The old stack (`/volume1/Docker/Shoutfetti`) is **stopped, never deleted**, and is the rollback. Nothing below touches the old stack until the step marked **SWAP**.
 
-What changes for the owner: [the accepted trade-off](MANAGED.md#dogfooding-moving-the-owners-own-instance-in-accepted-trade-off) (server-held keys, operator can read), passkeys are replaced by the emailed sign-in link, email/social/texting arrive switched off.
+What changes for the owner: nothing about who can read the data. The owner keeps a passphrase and the workspace is **locked until they unlock it** ([the model](MANAGED.md#keys), [dogfooding](MANAGED.md#dogfooding-the-owners-own-instance)). Sign-in to the service is the emailed link (the old passkeys are not carried), and after each idle stop the owner types the passphrase again. Email, social and texting arrive switched off. Scheduled posts go out only while the workspace is unlocked until [the send queue is bound to the publishers](MANAGED.md#the-send-queue-scheduled-posts-while-locked): **do the swap only when that is acceptable, or after it ships.**
 
 ## 0. Before anything
 - Hosted stack deployed with `deploy/managed/.env` filled in by the owner (tunnel token typed by them, never pasted in chat), the operator email set, and mail working (the SMTP settings in `deploy/managed/.env.example`, or the log stub).
@@ -12,7 +12,7 @@ What changes for the owner: [the accepted trade-off](MANAGED.md#dogfooding-movin
 ## 1. Rehearsal (live instance keeps running)
 1. Start the hosted stack on a throwaway port/hostname (not `shoutfetti.wemiller.com`), side by side. Do not reuse the live tunnel.
 2. Make a **copy** of a backup. In the live app: Move to another instance, **untick "Switch everything off here when I download"**, set a passphrase, download. Never point the hosted stack at the live data folder.
-3. Sign in to the hosted rehearsal as the owner, choose Restore from a move file, upload, type the passphrase, apply. Or from a terminal: `SHOUTFETTI_CP_URL=... SHOUTFETTI_CP_LINK='<sign-in link>' npm run cutover:import -- --file backup.sfmove` (hidden passphrase prompt).
+3. Sign in to the hosted rehearsal as the owner, choose a passphrase for the new workspace (typed by them), then Restore from a move file, upload, type the passphrase, apply. Or from a terminal: `SHOUTFETTI_CP_URL=... SHOUTFETTI_CP_LINK='<sign-in link>' npm run cutover:import -- --file backup.sfmove` (hidden passphrase prompt).
 4. Check: contacts, settings, schedules, social drafts and tokens, pictures. Everything is switched off. Texting stays off.
 5. Dry practice of the whole file path without real data: `SHOUTFETTI_MOVE_PASSPHRASE=... npm run sample:move -- sample.sfmove`.
 6. Delete the rehearsal workspace afterwards (operator view: delete, which crypto-shreds it).
@@ -24,7 +24,7 @@ Exit 0 means nothing is due in the next hour (posts, runs, schedules). Exit 1 li
 ## 3. SWAP (only after the owner says go in chat)
 1. In the live app: Move to another instance with **"Switch everything off here" ticked**, download. This cancels waiting texts and scheduled posts: re-schedule them after.
 2. Stop the old container (`docker stop`), do not remove it or its data.
-3. Import the file into the hosted workspace (step 1.3). Verify as in 1.4.
+3. Import the file into the hosted workspace (step 1.3): the owner chooses the workspace passphrase first. Verify as in 1.4.
 4. Point the existing tunnel/service to the hosted stack (or move its token to the hosted compose). Check `https://shoutfetti.wemiller.com/healthz` and sign in with the emailed link.
 5. Switch email and social back on in the workspace. Texting: ask the operator flag (`POST /cp/admin/api/workspaces/:id/texting` with a reason) only if wanted.
 6. Re-schedule anything cancelled in step 1.

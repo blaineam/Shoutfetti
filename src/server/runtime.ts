@@ -58,8 +58,6 @@ export interface VaultStatus {
 
 /** What the signed-in parts of the app are given, so they can change the vault. */
 export interface Controls {
-  /** True in a managed workspace: its keys belong to the service, so a moved-in install is re-sealed under them. */
-  managed?: boolean;
   status(): VaultStatus;
   protect(passphrase: string): Promise<{ recoveryKey: string }>;
   lock(): Promise<void>;
@@ -84,7 +82,8 @@ export interface Options {
    * Managed edition only: this process IS one workspace. Its keys come from the control plane (never typed in, never on disk), so it
    * starts unlocked and cannot be locked, protected or re-keyed from inside. Self-hosted installs never set this.
    */
-  managed?: { keys: Keys; id: number; name: string; texting?: boolean };
+  /** A hosted workspace: the same passphrase vault as a self-hosted install, so the service holds no key that opens it. Only its name and whether the operator allowed texting come from outside. */
+  managed?: { name: string; texting?: boolean };
 }
 
 interface Services {
@@ -147,13 +146,8 @@ export class Runtime {
   // ---- Starting ----------------------------------------------------------------------------
 
   async start(): Promise<void> {
-    if (this.#managed) {
-      setFileKey(this.#managed.keys.files);
-      this.#run(this.#managed.keys);
-      if (this.#useTimers) this.#timers.push(setInterval(() => void this.watch(), 30_000));
-      return;
-    }
     const mode = this.vault.mode;
+    if (this.#managed && (mode === 'unprotected' || this.env.SHOUTFETTI_ENCRYPTION === 'off')) throw new Error('A hosted workspace is always protected by its customer\'s passphrase.');
     if (mode === 'unprotected' || (mode === 'fresh' && this.env.SHOUTFETTI_ENCRYPTION === 'off')) {
       this.#run(null);
     } else if (mode === 'fresh') {
@@ -197,14 +191,12 @@ export class Runtime {
     let edgeKey: string | null = null;
     const managed = this.#managed;
     if (managed) {
-      // This workspace's own file, under its own workspace id and the managed policy (texting off). Its credentials are sealed with
-      // the key the control plane derived for it, not one stored in the file.
-      this.#raw = db;
       // Inside its own file a workspace is always workspace 1, like a self-hosted install, so a moved-in install and a restored copy line up.
-      // The file, the key and the process are what keep tenants apart (docs/MANAGED.md); `managed.id` names it to the control plane only.
+      // The file, the key and the process are what keep tenants apart (docs/MANAGED.md). Texting is off unless the operator allowed it.
+      this.#raw = db;
       db = createWorkspace(db, 1, managed.name, managed.texting ? { texting: true } : MANAGED_POLICY);
-      box = new SecretBox(managed.keys.secrets);
-    } else if (keys) {
+    }
+    if (keys) {
       // Keys that used to be files beside the data live inside it now. A new one (from "npm run setup") is taken in and its file wiped.
       const loose = join(dataDir, 'edge.key');
       if (existsSync(loose)) {
@@ -338,7 +330,7 @@ export class Runtime {
   }
 
   async lock(): Promise<void> {
-    if (this.state !== 'unlocked' || this.#managed) return;
+    if (this.state !== 'unlocked') return;
     const db = this.services?.db;
     if (db) this.#rememberDue(db);
     const publisher = this.services?.publisher;
@@ -400,14 +392,6 @@ export class Runtime {
   }
 
   controls(): Controls {
-    if (this.#managed) {
-      const refuse = () => { throw new UserError(msg('The service looks after this for you.'), 403); };
-      return {
-        managed: true,
-        status: () => this.status(), protect: refuse, lock: async () => undefined, changePassphrase: refuse, newRecovery: refuse,
-        addKeyfile: refuse, removeKeyfile: refuse, setAutolock: refuse, addPasskey: refuse, removePasskey: refuse,
-      };
-    }
     return {
       status: () => this.status(),
       protect: (passphrase) => this.protect(passphrase),
@@ -460,7 +444,9 @@ export class Runtime {
 
   async setup(passphrase: string, code: string, skip: boolean): Promise<{ recoveryKey: string | null }> {
     if (this.state !== 'fresh') throw new UserError(msg('This is already set up.'), 409);
-    if (!this.freshCode || code.trim() !== this.freshCode) throw new UserError(msg('That setup code is not right. It is printed in the log where Shoutfetti started.'), 403);
+    // In a hosted workspace the service has already signed the customer in, and a workspace that is not protected is not allowed.
+    if (this.#managed && skip) throw new UserError(msg('The service looks after this for you.'), 403);
+    if (!this.#managed && (!this.freshCode || code.trim() !== this.freshCode)) throw new UserError(msg('That setup code is not right. It is printed in the log where Shoutfetti started.'), 403);
     if (skip) {
       this.#run(null);
       return { recoveryKey: null };
