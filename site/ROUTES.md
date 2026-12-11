@@ -1,6 +1,6 @@
 # Route contract: marketing site served by the control plane
 
-Build: `npm run site:build` (Node 24, no dependencies) writes `site/dist/`. Self-contained: no CDN, no external fetch, no inline script or style. One small same-origin script (`/assets/site.js`) adds the FAQ open/close and the phone menu; every page reads fine without it.
+Build: `npm run site:build` (Node 24, no dependencies) writes `site/dist/`. Self-contained: no CDN, no external fetch, no script at all, no inline script or style. FAQ answers are always shown and the phone menu is a plain list.
 
 The control plane serves, GET and HEAD only, for a request on its own address with no customer session (a signed-in customer's `/` keeps going to their workspace):
 
@@ -8,7 +8,7 @@ The control plane serves, GET and HEAD only, for a request on its own address wi
 | --- | --- |
 | `/`, `/features/`, `/pricing/`, `/faq/` | `dist/index.html`, `dist/<page>/index.html` (English) |
 | `/<lang>/`, `/<lang>/features/`, `/<lang>/pricing/`, `/<lang>/faq/` for `de es fr it ja ko pt-BR zh-Hans` | `dist/<lang>/...` |
-| `/assets/*` | `dist/assets/*` (css, js, icon, share picture, screenshots; safe to cache a day) |
+| `/assets/*` | `dist/assets/*` (css, icon, share picture, screenshots; safe to cache a day) |
 | `/robots.txt`, `/sitemap.xml` | the same names in `dist/` |
 
 A trailing-slash path serves its `index.html`; the no-slash form redirects to it. Serve from a fixed map built at start (no path traversal).

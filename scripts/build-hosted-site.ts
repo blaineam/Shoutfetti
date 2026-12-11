@@ -1,7 +1,7 @@
 // Builds the hosted-edition marketing site (landing, features, pricing, FAQ) as a self-contained static folder in nine languages.
 // Source of truth: site/src/ (hosted.json = the one file the owner edits; strings/<lang>.json = all visible text).
 // Output: site/dist/ , served by the control plane at "/" (English) and "/<lang>/". Root-absolute links, no external fetches,
-// no inline script. Pages read fine with scripts off. Run: npm run site:build   (add --check to build into memory and verify only)
+// no script at all (the control plane's policy allows none). Run: npm run site:build   (add --check to build into memory and verify only)
 import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +29,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'site/src');
 const OUT = join(ROOT, 'site/dist');
 const ASSETS_FROM: [string, string][] = [
-  ['site/assets/hosted.css', 'assets/hosted.css'], ['site/assets/site.js', 'assets/site.js'],
+  ['site/assets/hosted.css', 'assets/hosted.css'],
   ['docs/site/assets/shoutfetti.css', 'assets/shoutfetti.css'], ['docs/site/assets/icon.svg', 'assets/icon.svg'], ['docs/site/assets/og.jpg', 'assets/og.jpg'],
   ['site/vendor/app-showcase.css', 'assets/vendor/app-showcase.css'], ['site/vendor/depth.css', 'assets/vendor/depth.css'], ['site/vendor/tools.css', 'assets/vendor/tools.css'],
 ];
@@ -96,7 +96,6 @@ function head(c: Ctx, title: string, desc: string): string {
   <link rel="stylesheet" href="${assets}/hosted.css">
 ${alts}${legal ? '' : `
   <link rel="alternate" hreflang="x-default" href="${self('en')}">`}
-  <script src="${assets}/site.js"></script>
 </head>
 `;
 }
@@ -114,7 +113,6 @@ function nav(c: Ctx): string {
         <span class="nav-brand-name">Shoutfetti</span>
       </a>
       <a class="sf-signin-quick" href="${esc(c.d.signinPath)}">${esc(c.t['nav.signin'])}</a>
-      <button class="mobile-menu-toggle" aria-label="${esc(c.t['nav.menu'])}">☰</button>
       <ul class="nav-links">
         <li><a href="${href('')}" class="nav-link"${here('')}>${esc(c.t['nav.overview'])}</a></li>
         <li><a href="${href('features/')}" class="nav-link"${here('features/')}>${esc(c.t['nav.features'])}</a></li>
@@ -180,7 +178,7 @@ const faqAnswerKey = (_c: Ctx, id: string) => (id === 'open' ? 'faq.open.a' : id
 
 function faqItem(c: Ctx, id: string): string {
   return `<div class="faq-item" id="${id}">
-            <h3 class="faq-q"><button class="faq-question" aria-expanded="false" aria-controls="a-${id}"><span>${esc(c.t[`faq.${id}.q`])}</span><span class="faq-icon" aria-hidden="true">▼</span></button></h3>
+            <h3 class="faq-q">${esc(c.t[`faq.${id}.q`])}</h3>
             <div class="faq-answer" id="a-${id}"><p>${esc(c.t[faqAnswerKey(c, id)])}</p></div>
           </div>`;
 }
