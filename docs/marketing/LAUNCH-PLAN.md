@@ -2,7 +2,7 @@
 
 Status: draft for owner approval (2026-12-11). **Nothing is published, scheduled, submitted or deployed.** Every date below is relative to
 "L", the day the owner opens sign-up, because that day is not decided. Read [MESSAGING.md](MESSAGING.md) first; the claims rules there bind
-every item here. Page source: `site/src/`; built pages: `dist/site/`.
+every item here. Page source: `site/src/`; built pages: `site/dist/`.
 
 ## 0. Gates: do not start the calendar until all are true
 

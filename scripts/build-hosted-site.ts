@@ -1,6 +1,6 @@
 // Builds the hosted-edition marketing site (landing, features, pricing, FAQ) as a self-contained static folder in nine languages.
 // Source of truth: site/src/ (hosted.json = the one file the owner edits; strings/<lang>.json = all visible text).
-// Output: dist/site/ , served by the control plane at "/" (English) and "/<lang>/". Root-absolute links, no external fetches,
+// Output: site/dist/ , served by the control plane at "/" (English) and "/<lang>/". Root-absolute links, no external fetches,
 // no script at all (the control plane's policy allows none). Run: npm run site:build   (add --check to build into memory and verify only)
 import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
@@ -27,7 +27,7 @@ export interface HostedData {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'site/src');
-const OUT = join(ROOT, 'dist/site');
+const OUT = join(ROOT, 'site/dist');
 const ASSETS_FROM: [string, string][] = [
   ['site/assets/hosted.css', 'assets/hosted.css'],
   ['docs/site/assets/shoutfetti.css', 'assets/shoutfetti.css'], ['docs/site/assets/icon.svg', 'assets/icon.svg'], ['docs/site/assets/og.jpg', 'assets/og.jpg'],
@@ -464,7 +464,7 @@ ${body}
 const read = (rel: string) => readFileSync(join(ROOT, rel));
 const lastmod = (year: number) => `${year}-12-11`;
 
-/** Every file the build would write, keyed by path under dist/site. Pure: no disk writes. Text files are strings; assets are bytes. */
+/** Every file the build would write, keyed by path under site/dist. Pure: no disk writes. Text files are strings; assets are bytes. */
 export function renderAll(data = loadData(), strings: (l: Locale) => Record<string, string> = loadStrings, year = 2026): Map<string, string> {
   const out = new Map<string, string>();
   for (const l of LOCALES) {
@@ -515,10 +515,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const files = renderAll();
   const assets = assetFiles();
   if (process.argv.includes('--check')) {
-    console.log(`ok: ${files.size} pages and ${assets.size} assets would be written to dist/site`);
+    console.log(`ok: ${files.size} pages and ${assets.size} assets would be written to site/dist`);
   } else {
     writeAll(files, assets);
-    console.log(`wrote ${files.size} pages and ${assets.size} assets to dist/site`);
+    console.log(`wrote ${files.size} pages and ${assets.size} assets to site/dist`);
     const todo = legalPlaceholders(loadData());
     if (todo.length) console.log(`LEGAL DRAFT: the terms and privacy notice are a draft for the owner/lawyer to review (see site/LEGAL-DRAFT.md). Unset placeholders:\n  - ${todo.join('\n  - ')}`);
   }
