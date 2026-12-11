@@ -23,5 +23,14 @@
       "period": "month",
       "storageGB": 2
     }
-  ]
+  ],
+  "legal": {
+    "operatorName": "",
+    "contactEmail": "",
+    "governingLaw": "",
+    "effectiveDate": "",
+    "hostingLocation": "",
+    "backupRetention": "",
+    "logRetention": ""
+  }
 }

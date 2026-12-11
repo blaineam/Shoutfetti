@@ -1,0 +1,112 @@
+{
+  "title": "Terms of Service · Shoutfetti hosted",
+  "description": "The terms for using the Shoutfetti hosted service: your account, your passphrase, acceptable use, the trial plan, availability and leaving.",
+  "h1": "Terms of Service",
+  "standfirst": "These terms cover the Shoutfetti hosted service. They are written to be read. If anything here surprises you, email us before you join.",
+  "sections": [
+    {
+      "id": "about", "h": "1. Who these terms are between",
+      "p": [
+        "The hosted service is run by {operator} (\"we\", \"us\"). \"You\" is the person who creates the account. If you use Shoutfetti for a business, a club or a church, you confirm you may accept these terms for it.",
+        "You accept these terms by ticking the box when you join, or by using the service. Last updated: {date}.",
+        "These terms cover only the hosted service. The free, open-source Shoutfetti app you run yourself is licensed under the AGPL-3.0 and is not covered here."
+      ]
+    },
+    {
+      "id": "service", "h": "2. What the service is",
+      "p": [
+        "We run Shoutfetti for you: a private workspace with posts, email, contacts and consent records, and flyers. You connect your own email and social accounts. The service is young and changes. We may add, change or remove features, and we will try to tell you before a change that affects you."
+      ]
+    },
+    {
+      "id": "account", "h": "3. Your account",
+      "ul": [
+        "You sign in with a one-time link we email to you. Give us an email address you control, and keep your email account secure, because whoever can read that email can reach your account.",
+        "One person, one account. Do not share your sign-in or your passphrase.",
+        "You must be old enough to enter a contract where you live."
+      ]
+    },
+    {
+      "id": "keys", "h": "4. Your passphrase and recovery key",
+      "p": [
+        "Your workspace is encrypted with a key that only your passphrase (or passkey) unlocks, and we do not store a key that opens it. That is the point, and it has a cost: if you lose your passphrase and your recovery key, your data is gone and nobody, including us, can recover it. We cannot reset it for you.",
+        "Keep your recovery key somewhere safe. Export your data from time to time (see section 10)."
+      ]
+    },
+    {
+      "id": "content", "h": "5. Your content and your accounts",
+      "ul": [
+        "Your content stays yours. You give us only the permission needed to store it, process it and send it as you instruct.",
+        "You bring your own accounts: your own email service, social accounts and developer apps. You are responsible for following their rules and for what they charge you. Networks can limit, suspend or change their service, and we are not responsible for that.",
+        "You are responsible for everything you send or post through your workspace."
+      ]
+    },
+    {
+      "id": "use", "h": "6. Acceptable use",
+      "p": ["Do not use the service to:"],
+      "ul": [
+        "send spam, or message people who have not agreed to hear from you;",
+        "break the law, including laws on marketing, privacy, consent and consumer protection where you or your audience live;",
+        "break the rules of a network, email provider or carrier you connect;",
+        "harass, defraud or mislead people, impersonate someone, or send illegal or harmful content;",
+        "attack, probe or overload the service, try to reach another customer's workspace, or work around a limit.",
+        "We may suspend a workspace that breaks these rules. Suspending stops the workspace from running; it does not require us to read anything in it."
+      ]
+    },
+    {
+      "id": "texting", "h": "7. Texting",
+      "p": [
+        "Texting is off in the hosted service. We may switch it on for one workspace, with a recorded reason. If it is on, you must use your own carrier account, text only people who agreed to receive texts from you, honour every opt-out at once, and follow carrier and legal rules. Texts to people who did not opt in are not allowed. Imported contact lists do not count as consent."
+      ]
+    },
+    {
+      "id": "plans", "h": "8. Plans, the trial and paying",
+      "p": [
+        "A new workspace starts on a small trial plan with {trial} of storage. Nothing is charged today and we do not ask for a card. There is no billing yet. Prices for paid plans are not set. Before anything costs money you will be shown the price and asked to agree, and your workspace will not be charged without that. We may change or end the trial plan, and we will tell you first.",
+        "{support}"
+      ]
+    },
+    {
+      "id": "availability", "h": "9. Availability and backups",
+      "p": [
+        "We aim to keep the service running, but we do not promise it will always be available, error-free or fast. It runs on a small setup, and it can be down for maintenance or when something fails. Backups are made on a best-effort basis and are not a promise. Keep your own export of anything you cannot lose. Networks, email providers and carriers can also fail or change, outside our control.",
+        "Scheduled posts go out only if the service and the network are working at the time. We do not promise a post will be sent at the exact time, or at all."
+      ]
+    },
+    {
+      "id": "leaving", "h": "10. Leaving, export and deletion",
+      "ul": [
+        "You can leave at any time. Use \"Move to another instance\" inside the app to take a copy of your data, sealed with a passphrase you choose, and move it to your own Shoutfetti.",
+        "You can delete your workspace yourself. Deleting removes its keys and files and destroys its queued posts, and it cannot be undone. Copies in our backups stay sealed and unreadable, because the keys are gone.",
+        "If a paid plan ever lapses, we intend to pause the workspace rather than delete it. Deleting is your action."
+      ]
+    },
+    {
+      "id": "end", "h": "11. Ending your access",
+      "p": [
+        "We may suspend or close an account that breaks these terms, puts the service or other people at risk, or that we must close to follow the law. Where we reasonably can, we will tell you why and give you a chance to export your data."
+      ]
+    },
+    {
+      "id": "limits", "h": "12. What we are not responsible for",
+      "p": [
+        "The service is provided \"as is\", without promises beyond those in these terms. To the extent the law allows, we are not liable for indirect or consequential losses, lost profits, lost data or lost audience. Our total liability to you for any claim about the service is limited to what you paid us for it in the 12 months before the claim (which is nothing while the service has no charge). Nothing in these terms limits liability that the law does not allow us to limit.",
+        "Section 4 and section 9 are part of this: lost passphrases cannot be recovered, and backups are not a promise."
+      ]
+    },
+    {
+      "id": "changes", "h": "13. Changes to these terms",
+      "p": [
+        "We may update these terms. If a change matters, we will email you or show a notice before it applies. If you keep using the service after that, you accept the new terms. If you do not agree, you can export your data and leave."
+      ]
+    },
+    {
+      "id": "law", "h": "14. Governing law",
+      "p": ["These terms are governed by the laws of {law}, and disputes go to the courts there, unless the law where you live gives you rights that cannot be waived."]
+    },
+    {
+      "id": "contact", "h": "15. Contact",
+      "p": ["Questions about these terms: {email}. See also our <privacy>Privacy Notice</privacy>."]
+    }
+  ]
+}

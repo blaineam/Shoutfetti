@@ -12,6 +12,9 @@ const NATIVE: Record<Locale, string> = {
   en: 'English', de: 'Deutsch', es: 'Español', fr: 'Français', it: 'Italiano', ja: '日本語', ko: '한국어', 'pt-BR': 'Português (Brasil)', 'zh-Hans': '简体中文',
 };
 export const PAGES = ['', 'features/', 'pricing/', 'faq/'] as const;
+/** Legal pages: English only until the owner or a lawyer has approved the text. Served at /terms/ and /privacy/. */
+export const LEGAL_PAGES = ['terms/', 'privacy/'] as const;
+export interface Legal { operatorName: string; contactEmail: string; governingLaw: string; effectiveDate: string; hostingLocation: string; backupRetention: string; logRetention: string }
 
 export interface Plan { key: 'trial' | 'hosted'; enabled: boolean; priceCents: number | null; period: 'month'; storageGB?: number; storageMB?: number }
 export interface HostedData {
@@ -19,7 +22,7 @@ export interface HostedData {
   signupPath: string; signinPath: string;
   /** The public address of the site, with a trailing slash. Used only for canonical, language and sitemap addresses. */
   publicBase: string; guideUrl: string; repoUrl: string; legalBase: string;
-  currency: string; pricesConfirmed: boolean; plans: Plan[];
+  currency: string; pricesConfirmed: boolean; plans: Plan[]; legal: Legal;
 }
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -41,6 +44,7 @@ export function loadData(path = join(SRC, 'hosted.json')): HostedData {
   for (const k of ['signupPath', 'signinPath'] as const) {
     if (!/^\/[A-Za-z0-9._~\-/]*$/.test(d[k]) || d[k].startsWith('//')) throw new Error(`${k} must be a path on this site, like /join`);
   }
+  if (d.legal.contactEmail && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(d.legal.contactEmail)) throw new Error('legal.contactEmail is not an email address');
   if (!/^https:\/\/[^/]+\/$/.test(d.publicBase)) throw new Error('publicBase must be an https:// address ending in /');
   if (!/^https:\/\/[^/]+$/.test(d.legalBase)) throw new Error('legalBase must be an https:// origin with no trailing slash');
   return d;
@@ -68,7 +72,8 @@ function priceFor(c: Ctx, p: Plan): string | null {
 function head(c: Ctx, title: string, desc: string): string {
   const assets = '/assets';
   const self = (l: Locale) => `${c.d.publicBase}${urlOf(l, c.page).slice(1)}`;
-  const alts = LOCALES.map((l) => `  <link rel="alternate" hreflang="${l}" href="${self(l)}">`).join('\n');
+  const legal = (LEGAL_PAGES as readonly string[]).includes(c.page);
+  const alts = legal ? '' : LOCALES.map((l) => `  <link rel="alternate" hreflang="${l}" href="${self(l)}">`).join('\n');
   return `<!DOCTYPE html>
 <html lang="${c.l}">
 <head>
@@ -89,8 +94,8 @@ function head(c: Ctx, title: string, desc: string): string {
   <link rel="stylesheet" href="${assets}/vendor/tools.css">
   <link rel="stylesheet" href="${assets}/shoutfetti.css">
   <link rel="stylesheet" href="${assets}/hosted.css">
-${alts}
-  <link rel="alternate" hreflang="x-default" href="${self('en')}">
+${alts}${legal ? '' : `
+  <link rel="alternate" hreflang="x-default" href="${self('en')}">`}
   <script src="${assets}/site.js"></script>
 </head>
 `;
@@ -126,7 +131,7 @@ function nav(c: Ctx): string {
 
 function footer(c: Ctx): string {
   const langs = LOCALES.map((l) =>
-    `<li><a href="${urlOf(l, c.page)}" hreflang="${l}" lang="${l}"${l === c.l ? ' aria-current="true"' : ''}>${esc(NATIVE[l])}</a></li>`).join('\n          ');
+    `<li><a href="${urlOf(l, (LEGAL_PAGES as readonly string[]).includes(c.page) ? '' : c.page)}" hreflang="${l}" lang="${l}"${l === c.l ? ' aria-current="true"' : ''}>${esc(NATIVE[l])}</a></li>`).join('\n          ');
   return `  <footer class="footer">
     <div class="footer-content">
       <nav class="sf-langs" aria-label="${esc(c.t['lang.label'])}">
@@ -137,8 +142,8 @@ function footer(c: Ctx): string {
       </nav>
       <div class="footer-links">
         <a href="${esc(c.d.repoUrl)}" class="footer-link" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="${esc(c.d.legalBase)}/privacy/" class="footer-link">${esc(c.t['footer.privacy'])}</a>
-        <a href="${esc(c.d.legalBase)}/terms/" class="footer-link">${esc(c.t['footer.terms'])}</a>
+        <a href="/privacy/" class="footer-link">${esc(c.t['footer.privacy'])}</a>
+        <a href="/terms/" class="footer-link">${esc(c.t['footer.terms'])}</a>
         <a href="${esc(c.d.legalBase)}/support/" class="footer-link">${esc(c.t['footer.support'])}</a>
       </div>
       <p class="sf-copy">${esc(c.t['footer.copy'].replace('{year}', String(c.year)))}</p>
@@ -423,6 +428,41 @@ ${FAQ_GROUPS.map((g) => `      <div class="dp-faq-group" id="${g.id}">
 ` + closing(c) + footer(c);
 }
 
+const LEGAL_FIELDS: [keyof Legal, string][] = [
+  ['operatorName', 'operator name (who runs the service, in the terms and the privacy notice)'], ['contactEmail', 'contact email address'],
+  ['governingLaw', 'governing law and courts (terms section 14)'], ['effectiveDate', 'date the terms and notice were last updated'],
+  ['hostingLocation', 'where the service runs (privacy section 11)'], ['backupRetention', 'how long backups are kept (privacy section 8)'],
+  ['logRetention', 'how long logs are kept (privacy section 7)'],
+];
+/** The legal fields the owner has not filled in yet. Each shows as a marked "to be set" in the text until then. */
+export const legalPlaceholders = (d: HostedData) => LEGAL_FIELDS.filter(([k]) => !d.legal[k].trim()).map(([k, what]) => `legal.${k}: ${what}`);
+
+interface LegalDoc { title: string; description: string; h1: string; standfirst: string; sections: { id: string; h: string; p?: string[]; ul?: string[] }[] }
+function pageLegal(c: Ctx, kind: 'terms' | 'privacy'): string {
+  const doc = JSON.parse(readFileSync(join(SRC, 'legal', `${kind}.en.json`), 'utf8')) as LegalDoc;
+  const L = c.d.legal;
+  const trial = c.d.plans.find((p) => p.key === 'trial')?.storageMB ?? 512;
+  const todo = (label: string) => `<span class="sf-todo">[to be set: ${esc(label)}]</span>`;
+  const val = (v: string, label: string) => (v.trim() ? esc(v.trim()) : todo(label));
+  const tokens: Record<string, string> = {
+    operator: val(L.operatorName, 'operator name'), email: L.contactEmail.trim() ? `<a href="mailto:${esc(L.contactEmail.trim())}">${esc(L.contactEmail.trim())}</a>` : todo('contact email'),
+    law: val(L.governingLaw, 'governing law'), date: val(L.effectiveDate, 'date'), hosting: val(L.hostingLocation, 'hosting location'),
+    backup: val(L.backupRetention, 'backup retention'), logs: val(L.logRetention, 'log retention'), trial: `${trial} MB`, support: esc(c.t['note.support']),
+  };
+  const fill = (text: string) => esc(text).replace(/\{(\w+)\}/g, (m, k: string) => tokens[k] ?? m)
+    .replace(/&lt;privacy&gt;(.*?)&lt;\/privacy&gt;/g, '<a href="/privacy/">$1</a>').replace(/&lt;terms&gt;(.*?)&lt;\/terms&gt;/g, '<a href="/terms/">$1</a>');
+  const body = doc.sections.map((sec) => `    <section class="dp-section sf-legal" id="${sec.id}">
+      <h2>${esc(sec.h)}</h2>
+${(sec.p ?? []).map((x) => `      <p>${fill(x)}</p>`).join('\n')}${sec.ul ? `\n      <ul class="sf-points">\n${sec.ul.map((x) => `        <li>${fill(x)}</li>`).join('\n')}\n      </ul>` : ''}
+    </section>`).join('\n');
+  return head(c, doc.title, doc.description) + nav(c) + `  <main id="main">
+${pageHeader(c, doc.h1, doc.standfirst)}
+${body}
+  </main>
+
+` + closing(c) + footer(c);
+}
+
 const read = (rel: string) => readFileSync(join(ROOT, rel));
 const lastmod = (year: number) => `${year}-12-11`;
 
@@ -437,11 +477,14 @@ export function renderAll(data = loadData(), strings: (l: Locale) => Record<stri
       out.set(posix.join(urlOf(l, page).slice(1), 'index.html'), html);
     }
   }
+  const en = strings('en');
+  for (const page of LEGAL_PAGES) out.set(posix.join(page, 'index.html'), pageLegal({ l: 'en', t: en, d: data, page, year }, page === 'terms/' ? 'terms' : 'privacy'));
   out.set('robots.txt', `User-agent: *\nAllow: /\nDisallow: /cp/\n\nSitemap: ${data.publicBase}sitemap.xml\n`);
   const entries = LOCALES.flatMap((l) => PAGES.map((page) => {
     const alts = LOCALES.map((a) => `    <xhtml:link rel="alternate" hreflang="${a}" href="${data.publicBase}${urlOf(a, page).slice(1)}"/>`).join('\n');
     return `  <url>\n    <loc>${data.publicBase}${urlOf(l, page).slice(1)}</loc>\n    <lastmod>${lastmod(year)}</lastmod>\n${alts}\n  </url>`;
   }));
+  for (const page of LEGAL_PAGES) entries.push(`  <url>\n    <loc>${data.publicBase}${page}</loc>\n    <lastmod>${lastmod(year)}</lastmod>\n  </url>`);
   out.set('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${entries.join('\n')}\n</urlset>\n`);
   return out;
 }
@@ -472,5 +515,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   } else {
     writeAll(files, assets);
     console.log(`wrote ${files.size} pages and ${assets.size} assets to site/dist`);
+    const todo = legalPlaceholders(loadData());
+    if (todo.length) console.log(`LEGAL DRAFT: the terms and privacy notice are a draft for the owner/lawyer to review (see site/LEGAL-DRAFT.md). Unset placeholders:\n  - ${todo.join('\n  - ')}`);
   }
 }

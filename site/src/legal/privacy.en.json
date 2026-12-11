@@ -1,0 +1,102 @@
+{
+  "title": "Privacy Notice · Shoutfetti hosted",
+  "description": "What the Shoutfetti hosted service collects, what it cannot see, who else is involved, how long things are kept and how to export or delete your data.",
+  "h1": "Privacy Notice",
+  "standfirst": "This notice covers the Shoutfetti hosted service and this site. We try to say plainly what we can and cannot see.",
+  "sections": [
+    {
+      "id": "who", "h": "1. Who we are",
+      "p": [
+        "The hosted service is run by {operator}. Contact: {email}. Last updated: {date}. The free app you run yourself is not covered: there, nobody but you holds your data."
+      ]
+    },
+    {
+      "id": "see", "h": "2. What we can see",
+      "p": ["Even when your workspace is locked, the service itself holds some information about your account:"],
+      "ul": [
+        "your email address, your language and your sign-in history;",
+        "your plan, your storage use and other usage counters;",
+        "IP addresses of requests, and when your workspace is unlocked;",
+        "how many posts are queued, and when they are due;",
+        "a record of what an operator did to a workspace (suspend, resume, delete, change plan), and when."
+      ]
+    },
+    {
+      "id": "cannot", "h": "3. What we cannot see",
+      "p": [
+        "Your workspace (contacts, drafts, pictures, campaigns, settings and the keys to your own accounts) is stored encrypted with a key that only your passphrase or passkey unlocks. We do not store a key that opens it. While it is locked, we cannot open it: there is no admin read, no export and no \"log in as\".",
+        "This is not end-to-end encryption. Honest limits: while your workspace is unlocked, its keys are in memory on our server, and someone with root access to that server could capture them or serve modified app code that records your passphrase. We do not claim protection from a compromised or malicious operator."
+      ]
+    },
+    {
+      "id": "queue", "h": "4. Scheduled posts",
+      "p": [
+        "A scheduled post has to go out when you are not signed in. For that we hold the post, its pictures or files, the target account and the posting credential it needs, in a sealed queue that our sending process opens at send time. While a post is queued, the service holds it and could technically read it. It is removed after it is sent, when it fails after three tries, when you cancel it, 25 minutes after its time, or when you delete the workspace. Everything else in your workspace stays locked."
+      ]
+    },
+    {
+      "id": "cookies", "h": "5. Cookies and tracking",
+      "p": [
+        "We set one sign-in cookie, only to keep you signed in. This site has no advertising, no analytics and no tracking scripts, and loads nothing from other companies. We do not sell or rent your information, and we do not use it for advertising."
+      ]
+    },
+    {
+      "id": "others", "h": "6. Who else is involved",
+      "ul": [
+        "Email delivery: sign-in links are sent through an email provider we choose, which sees your address and the message.",
+        "Network provider: the service sits behind Cloudflare, which carries your traffic and sees request details such as IP addresses.",
+        "Your own accounts: when you post or send, the network, email provider or carrier you connected receives what you send, under your account and your agreement with them. Their privacy rules apply.",
+        "Payments: there are none yet. When there are, we will name the payment provider here before taking any."
+      ]
+    },
+    {
+      "id": "logs", "h": "7. Logs",
+      "p": [
+        "We write operational logs (for example, errors and failed sign-in emails). They can contain IP addresses and technical details. We do not intend them to hold your content, but we do not promise they never will. Logs are kept for {logs}."
+      ]
+    },
+    {
+      "id": "keep", "h": "8. How long we keep things",
+      "ul": [
+        "Sign-in links work once and expire in 15 minutes.",
+        "Your workspace and account details stay until you delete them. When you delete the workspace, its keys and files are removed, queued posts are destroyed and your email address is scrubbed from the account record.",
+        "Backups of the sealed workspace files are kept for {backup}. After you delete, copies in backups stay sealed and unreadable because the keys are gone.",
+        "A record of operator actions is kept for security and accountability."
+      ]
+    },
+    {
+      "id": "yours", "h": "9. Your choices and rights",
+      "ul": [
+        "Export: use \"Move to another instance\" in the app to take everything with you.",
+        "Delete: you can delete your workspace yourself, at any time.",
+        "Ask: you can email us to see, correct or delete the account details we hold, and to raise a concern. Depending on where you live, you may have more rights, and we will respect them."
+      ]
+    },
+    {
+      "id": "contacts", "h": "10. Your contacts' information",
+      "p": [
+        "You decide who is in your workspace and why. You are responsible for having a lawful reason and, where required, consent to contact them. We store their details only to run the service for you, inside your locked workspace."
+      ]
+    },
+    {
+      "id": "where", "h": "11. Where it is stored",
+      "p": ["The service runs on our own equipment in {hosting}. Cloudflare and the other providers above may handle data in other places."]
+    },
+    {
+      "id": "children", "h": "12. Children",
+      "p": ["The service is not for children. Do not create an account if you are not old enough to enter a contract where you live."]
+    },
+    {
+      "id": "changes", "h": "13. Changes",
+      "p": ["If this notice changes in a way that matters, we will email you or show a notice first."]
+    },
+    {
+      "id": "note", "h": "14. A note on paying",
+      "p": ["{support}"]
+    },
+    {
+      "id": "contact", "h": "15. Contact",
+      "p": ["Questions or requests: {email}. See also our <terms>Terms of Service</terms>."]
+    }
+  ]
+}

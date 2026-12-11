@@ -5,7 +5,7 @@ import { readFileSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { LOCALES, assetFiles, loadData, loadStrings, renderAll, type HostedData } from '../scripts/build-hosted-site.ts';
+import { LOCALES, assetFiles, legalPlaceholders, loadData, loadStrings, renderAll, type HostedData } from '../scripts/build-hosted-site.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const en = loadStrings('en');
@@ -125,7 +125,7 @@ test('the site is self-contained: every style, script and picture comes from /as
     if (name.endsWith('.js')) assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|import\(|https?:\/\//.test(buf.toString('utf8')), `${name}: talks to the network`);
   }
   assert.match(pages.get('robots.txt')!, /Sitemap: https:\/\/[^\s]+sitemap\.xml/);
-  assert.equal((pages.get('sitemap.xml')!.match(/<url>/g) ?? []).length, LOCALES.length * 4);
+  assert.equal((pages.get('sitemap.xml')!.match(/<url>/g) ?? []).length, LOCALES.length * 4 + 2);
 });
 
 test('the build command works from a clean checkout', () => {
@@ -164,4 +164,39 @@ test('claims we cannot make stay out of the English copy', () => {
 test('no yellow, gold or amber in the stylesheet', () => {
   const css = readFileSync(join(ROOT, 'site/assets/hosted.css'), 'utf8').toLowerCase();
   assert.ok(!/(yellow|gold|amber|#f[a-f0-9]{2}[0-9a-f]00|#ffc|#fc0|#ffd)/.test(css));
+});
+
+test('terms and privacy pages exist, are linked from every page footer, and match what is built', () => {
+  const pages = renderAll();
+  for (const [path, html] of pages) {
+    if (!path.endsWith('.html')) continue;
+    assert.ok(html.includes('href="/terms/"') && html.includes('href="/privacy/"'), `${path}: footer must link to /terms/ and /privacy/`);
+  }
+  const terms = pages.get('terms/index.html')!.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const privacy = pages.get('privacy/index.html')!.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  for (const need of ['nobody, including us, can recover it', 'Texting is off', 'There is no billing yet', 'not set', 'Acceptable use', 'bring your own accounts', 'as is', 'Governing law', 'Membership is completely optional'])
+    assert.ok(terms.toLowerCase().includes(need.toLowerCase()), `terms must cover: ${need}`);
+  for (const need of ['not end-to-end encryption', 'could technically read it', 'IP addresses', 'no advertising, no analytics', 'no admin read', 'Cloudflare', 'scrubbed', 'Move to another instance'])
+    assert.ok(privacy.toLowerCase().includes(need.toLowerCase()), `privacy must cover: ${need}`);
+  for (const text of [terms, privacy]) {
+    for (const bad of ['we do not log', 'no logs', 'zero-knowledge', 'we can never read', 'guarantee', 'hipaa', 'gdpr compliant', 'soc 2'])
+      assert.ok(!text.toLowerCase().includes(bad), `legal text must not say: ${bad}`);
+    assert.ok(!/\$\s?\d|\d\s?(usd|dollars)/i.test(text), 'legal text must show no price');
+  }
+});
+
+test('unset legal fields show as marked placeholders and are listed; set fields replace them', () => {
+  const html = renderAll().get('terms/index.html')!;
+  assert.ok(html.includes('sf-todo') && html.includes('[to be set: governing law]'));
+  assert.equal(legalPlaceholders(data).length, 7);
+  const filled = { operatorName: 'Example Operator', contactEmail: 'help@example.test', governingLaw: 'Example State, USA', effectiveDate: '2026-12-11', hostingLocation: 'Example', backupRetention: '30 days', logRetention: '14 days' };
+  const done = renderAll(withData({ legal: filled }));
+  assert.equal(legalPlaceholders(withData({ legal: filled })).length, 0);
+  for (const page of ['terms/index.html', 'privacy/index.html']) {
+    const h = done.get(page)!;
+    assert.ok(!h.includes('sf-todo') && h.includes('mailto:help@example.test') && h.includes('Example Operator'), `${page}: fields not applied`);
+  }
+  const tmp = mkdtempSync(join(tmpdir(), 'hosted-'));
+  writeFileSync(join(tmp, 'h.json'), JSON.stringify({ ...data, legal: { ...filled, contactEmail: 'not an email' } }));
+  assert.throws(() => loadData(join(tmp, 'h.json')), /contactEmail/);
 });
