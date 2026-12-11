@@ -15,7 +15,7 @@ need SHOUTFETTI_CP_ORIGIN; need TUNNEL_TOKEN; need SHOUTFETTI_CP_OPERATORS
 grep -q '^SHOUTFETTI_CP_ORIGIN=https://' .env || { echo "STOP: the origin is not https"; exit 1; }
 [ -s secrets/master.key ] && [ -s secrets/send.key ] || { echo "STOP: run make-keys.sh first"; exit 1; }
 docker compose ps --status running --services 2>/dev/null | grep -q controlplane || { echo "STOP: the hosted stack is not running (docker compose up -d --build) and rehearsed"; exit 1; }
-curl -fsS "http://${SHOUTFETTI_LAN_BIND:-127.0.0.1}:${SHOUTFETTI_LAN_PORT:-8800}/cp/healthz" >/dev/null || { echo "STOP: the hosted stack does not answer"; exit 1; }
+curl -fsS -H "Host: $(grep '^SHOUTFETTI_CP_ORIGIN=' .env | cut -d= -f2- | sed 's#^[a-z]*://##')" "http://${SHOUTFETTI_LAN_BIND:-127.0.0.1}:${SHOUTFETTI_LAN_PORT:-8800}/cp/healthz" >/dev/null || { echo "STOP: the hosted stack does not answer"; exit 1; }
 echo "   Pre-flight (nothing due in the next hour) must have exited 0 just now: npm run cutover:preflight"
 printf "   Type SWAP to continue: "; read -r answer; [ "$answer" = SWAP ] || exit 1
 echo "2/6 stop the old containers (not removed)"
