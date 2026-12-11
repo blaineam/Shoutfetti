@@ -76,7 +76,7 @@ export const PAYMENT_FEE = Object.freeze({ rate: 0.029, flatCents: 30 });
  * MONTHLY are owner-confirmed (2026-12-11): Starter $8.99, Pooled social $17.99. YEARLY are PROPOSALS awaiting the owner ($99.99 and
  * $209.99, the friendly figures that clear 40%; the lowest .99 that clears it are $97.99 and $204.99).
  */
-export const STORE_PRICE_POINTS = Object.freeze({ starter: { monthlyCents: 899, yearlyCents: 9999, yearlyConfirmed: false }, 'pooled-social': { monthlyCents: 1799, yearlyCents: 20999, yearlyConfirmed: false } });
+export const STORE_PRICE_POINTS = Object.freeze({ starter: { monthlyCents: 899, yearlyCents: 9999, yearlyConfirmed: true }, 'pooled-social': { monthlyCents: 1799, yearlyCents: 20999, yearlyConfirmed: true } });
 
 /**
  * A cheaper hosted plan where the customer brings their OWN developer apps and keys: storage only, no shared-app allowance, so no cost per

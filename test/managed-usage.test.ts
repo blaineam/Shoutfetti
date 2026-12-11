@@ -150,12 +150,12 @@ test('the meter refuses to assign a plan that is below the level, at runtime', (
   assert.throws(() => strict.assign(1, 'starter'), /below the 50% margin level/);
 });
 
-test('store price points: monthly are the owner\'s, yearly are proposals that clear 40%, and the single table matches the plans', async () => {
+test('store price points: all four are the owner\'s and clear 40%, and the single table matches the plans', async () => {
   const { STORE_PRICE_POINTS, assessPlan } = await import('../src/server/managed/usage.ts');
   for (const p of DEFAULT_PLANS.filter((x) => x.priceCents !== null)) {
     const pt = STORE_PRICE_POINTS[p.key as keyof typeof STORE_PRICE_POINTS];
     assert.deepEqual([p.store!.monthlyCents, p.store!.yearlyCents], [pt.monthlyCents, pt.yearlyCents], p.key);
-    assert.equal(pt.yearlyConfirmed, false, 'yearly store prices wait for the owner');
+    assert.equal(pt.yearlyConfirmed, true, 'owner approved the yearly store prices');
     assert.deepEqual(sellProblemsAt(p, 0.4), [], `${p.key} store prices clear 40%`);
     assert.ok(assessPlan(p, 0.4).filter((a) => a.channel !== 'web').every((a) => a.headroomCents >= 0));
   }

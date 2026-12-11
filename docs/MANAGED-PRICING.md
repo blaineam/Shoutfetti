@@ -11,10 +11,10 @@ Enforced three ways: `test/managed-usage.test.ts` fails the build if a shipped p
 | Plan | Monthly | Yearly | App Store / Play (monthly, yearly) | Quota |
 |---|---|---|---|---|
 | Trial | free | | | 512 MB storage, a small allowance per network (budget under $1 of usage) |
-| Starter | $5.99 | $59.99 | $8.99, $99.99 (yearly proposed) | 2 GB storage; X 70 units, YouTube 4, Facebook/Instagram/Threads 120 each a month |
-| Pooled social | $12.99 | $129.99 | $17.99, $209.99 (yearly proposed) | 5 GB storage, 3 GB shared media, X 200 units, YouTube 12, 300 each for the others |
+| Starter | $5.99 | $59.99 | $8.99, $99.99 (approved) | 2 GB storage; X 70 units, YouTube 4, Facebook/Instagram/Threads 120 each a month |
+| Pooled social | $12.99 | $129.99 | $17.99, $209.99 (approved) | 5 GB storage, 3 GB shared media, X 200 units, YouTube 12, 300 each for the others |
 
-Store monthly prices are the owner's (2026-12-11): Starter $8.99, Pooled social $17.99. Store yearly prices are **proposals awaiting the owner**: the lowest that clears 40% is $97.85 and $204.47, so the friendly figures are Starter $99.99 and Pooled $209.99 (the lowest .99 that clear it: $97.99 and $204.99). All of these are in `STORE_PRICE_POINTS` (`src/server/managed/usage.ts`), the single table the app sessions and the licensing catalog should use. The stores take 30% (15% only if the owner joins their small-business programmes).
+**Store prices, owner-approved 2026-12-11:** Starter $8.99 a month and $99.99 a year; Pooled social $17.99 and $209.99. They are in `STORE_PRICE_POINTS` (`src/server/managed/usage.ts`), the single table the app sessions and the licensing catalog use. The stores take 30% (15% only if the owner joins their small-business programmes). Every store cell clears 40%.
 A unit of X allowance is one plain X post; a post with a link uses 14.
 
 ## The table at 30% (the current level)
@@ -79,9 +79,9 @@ each `{"clientId":"...","clientSecret":"..."}`. Run `deploy/managed/make-keys.sh
 
 ## Store prices against the level
 
-With the store monthly prices at $8.99 and $17.99 and the proposed yearly prices, every store cell clears 40%. Margin left and headroom (cents, over the 30% floor / over 40%):
+With the approved store prices, every store cell clears 40%. Margin left and headroom (cents, over the 30% floor / over 40%):
 
-| Plan | Store monthly | Store yearly (proposed) |
+| Plan | Store monthly | Store yearly |
 |---|---|---|
 | Starter | 42% left, +112 / +22 | 41% left, +1,056 / +56 |
 | Pooled social | 41% left, +205 / +25 | 41% left, +2,244 / +144 |
