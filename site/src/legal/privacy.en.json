@@ -7,7 +7,7 @@
     {
       "id": "who", "h": "1. Who we are",
       "p": [
-        "The hosted service is run by {operator}. Contact: {email}. Last updated: {date}. The free app you run yourself is not covered: there, nobody but you holds your data."
+        "The hosted service is run by {operator}. General contact: {email}. Privacy and policy matters: {policy}. Last updated: {date}. The free app you run yourself is not covered: there, nobody but you holds your data."
       ]
     },
     {
@@ -69,7 +69,7 @@
       "ul": [
         "Export: use \"Move to another instance\" in the app to take everything with you.",
         "Delete: you can delete your workspace yourself, at any time.",
-        "Ask: you can email us to see, correct or delete the account details we hold, and to raise a concern. Depending on where you live, you may have more rights, and we will respect them."
+        "Ask: you can email {policy} to see, correct or delete the account details we hold, and to raise a concern. Depending on where you live, you may have more rights, and we will respect them."
       ]
     },
     {
@@ -96,7 +96,7 @@
     },
     {
       "id": "contact", "h": "15. Contact",
-      "p": ["Questions or requests: {email}. See also our <terms>Terms of Service</terms>."]
+      "p": ["Questions or requests about privacy or these policies: {policy}. See also our <terms>Terms of Service</terms>."]
     }
   ]
 }

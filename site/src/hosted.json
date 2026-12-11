@@ -25,12 +25,13 @@
     }
   ],
   "legal": {
-    "operatorName": "",
-    "contactEmail": "",
-    "governingLaw": "",
-    "effectiveDate": "",
-    "hostingLocation": "",
+    "operatorName": "Blaine Miller (an individual)",
+    "contactEmail": "apps@wemiller.com",
+    "governingLaw": "the State of California, USA",
+    "effectiveDate": "2026-12-11",
+    "hostingLocation": "the United States, West Coast (Pacific time)",
     "backupRetention": "",
-    "logRetention": ""
+    "logRetention": "",
+    "policyEmail": "policies@wemiller.com"
   }
 }

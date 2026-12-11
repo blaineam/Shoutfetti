@@ -14,7 +14,7 @@ const NATIVE: Record<Locale, string> = {
 export const PAGES = ['', 'features/', 'pricing/', 'faq/'] as const;
 /** Legal pages: English only until the owner or a lawyer has approved the text. Served at /terms/ and /privacy/. */
 export const LEGAL_PAGES = ['terms/', 'privacy/'] as const;
-export interface Legal { operatorName: string; contactEmail: string; governingLaw: string; effectiveDate: string; hostingLocation: string; backupRetention: string; logRetention: string }
+export interface Legal { operatorName: string; contactEmail: string; policyEmail: string; governingLaw: string; effectiveDate: string; hostingLocation: string; backupRetention: string; logRetention: string }
 
 export interface Plan { key: 'trial' | 'hosted'; enabled: boolean; priceCents: number | null; period: 'month'; storageGB?: number; storageMB?: number }
 export interface HostedData {
@@ -44,7 +44,7 @@ export function loadData(path = join(SRC, 'hosted.json')): HostedData {
   for (const k of ['signupPath', 'signinPath'] as const) {
     if (!/^\/[A-Za-z0-9._~\-/]*$/.test(d[k]) || d[k].startsWith('//')) throw new Error(`${k} must be a path on this site, like /join`);
   }
-  if (d.legal.contactEmail && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(d.legal.contactEmail)) throw new Error('legal.contactEmail is not an email address');
+  for (const k of ['contactEmail', 'policyEmail'] as const) if (d.legal[k] && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(d.legal[k])) throw new Error(`legal.${k} is not an email address`);
   if (!/^https:\/\/[^/]+\/$/.test(d.publicBase)) throw new Error('publicBase must be an https:// address ending in /');
   if (!/^https:\/\/[^/]+$/.test(d.legalBase)) throw new Error('legalBase must be an https:// origin with no trailing slash');
   return d;
@@ -427,7 +427,7 @@ ${FAQ_GROUPS.map((g) => `      <div class="dp-faq-group" id="${g.id}">
 }
 
 const LEGAL_FIELDS: [keyof Legal, string][] = [
-  ['operatorName', 'operator name (who runs the service, in the terms and the privacy notice)'], ['contactEmail', 'contact email address'],
+  ['operatorName', 'operator name (who runs the service, in the terms and the privacy notice)'], ['contactEmail', 'general contact email address'], ['policyEmail', 'policy contact email address (terms, privacy, legal)'],
   ['governingLaw', 'governing law and courts (terms section 14)'], ['effectiveDate', 'date the terms and notice were last updated'],
   ['hostingLocation', 'where the service runs (privacy section 11)'], ['backupRetention', 'how long backups are kept (privacy section 8)'],
   ['logRetention', 'how long logs are kept (privacy section 7)'],
@@ -442,8 +442,9 @@ function pageLegal(c: Ctx, kind: 'terms' | 'privacy'): string {
   const trial = c.d.plans.find((p) => p.key === 'trial')?.storageMB ?? 512;
   const todo = (label: string) => `<span class="sf-todo">[to be set: ${esc(label)}]</span>`;
   const val = (v: string, label: string) => (v.trim() ? esc(v.trim()) : todo(label));
+  const mail = (v: string, label: string) => (v.trim() ? `<a href="mailto:${esc(v.trim())}">${esc(v.trim())}</a>` : todo(label));
   const tokens: Record<string, string> = {
-    operator: val(L.operatorName, 'operator name'), email: L.contactEmail.trim() ? `<a href="mailto:${esc(L.contactEmail.trim())}">${esc(L.contactEmail.trim())}</a>` : todo('contact email'),
+    operator: val(L.operatorName, 'operator name'), email: mail(L.contactEmail, 'contact email'), policy: mail(L.policyEmail, 'policy email'),
     law: val(L.governingLaw, 'governing law'), date: val(L.effectiveDate, 'date'), hosting: val(L.hostingLocation, 'hosting location'),
     backup: val(L.backupRetention, 'backup retention'), logs: val(L.logRetention, 'log retention'), trial: `${trial} MB`, support: esc(c.t['note.support']),
   };

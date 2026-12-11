@@ -106,7 +106,7 @@
     },
     {
       "id": "contact", "h": "15. Contact",
-      "p": ["Questions about these terms: {email}. See also our <privacy>Privacy Notice</privacy>."]
+      "p": ["Questions about these terms: {policy}. See also our <privacy>Privacy Notice</privacy>."]
     }
   ]
 }

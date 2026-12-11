@@ -6,7 +6,7 @@
 
 Until set, each shows on the page as a dashed "[to be set: ...]" and `npm run site:build` lists it.
 
-- `operatorName`: who runs the service (the legal person or business name).
+- `operatorName`: set to "Blaine Miller (an individual)"; the owner should confirm the exact legal name.
 - `contactEmail`: the operator's contact address (also the address for privacy requests).
 - `governingLaw`: governing law and courts (terms section 14).
 - `effectiveDate`: "last updated" date.

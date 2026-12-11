@@ -187,14 +187,16 @@ test('terms and privacy pages exist, are linked from every page footer, and matc
 
 test('unset legal fields show as marked placeholders and are listed; set fields replace them', () => {
   const html = renderAll().get('terms/index.html')!;
-  assert.ok(html.includes('sf-todo') && html.includes('[to be set: governing law]'));
-  assert.equal(legalPlaceholders(data).length, 7);
-  const filled = { operatorName: 'Example Operator', contactEmail: 'help@example.test', governingLaw: 'Example State, USA', effectiveDate: '2026-12-11', hostingLocation: 'Example', backupRetention: '30 days', logRetention: '14 days' };
+  assert.equal(html.includes('sf-todo'), false, 'terms has no blanks once the owner values are set');
+  const blank = withData({ legal: { operatorName: '', contactEmail: '', policyEmail: '', governingLaw: '', effectiveDate: '', hostingLocation: '', backupRetention: '', logRetention: '' } });
+  assert.equal(legalPlaceholders(blank).length, 8);
+  assert.ok(renderAll(blank).get('terms/index.html')!.includes('[to be set: governing law]'));
+  const filled = { operatorName: 'Example Operator', contactEmail: 'help@example.test', policyEmail: 'policy@example.test', governingLaw: 'Example State, USA', effectiveDate: '2026-12-11', hostingLocation: 'Example', backupRetention: '30 days', logRetention: '14 days' };
   const done = renderAll(withData({ legal: filled }));
   assert.equal(legalPlaceholders(withData({ legal: filled })).length, 0);
   for (const page of ['terms/index.html', 'privacy/index.html']) {
     const h = done.get(page)!;
-    assert.ok(!h.includes('sf-todo') && h.includes('mailto:help@example.test') && h.includes('Example Operator'), `${page}: fields not applied`);
+    assert.ok(!h.includes('sf-todo') && h.includes('mailto:policy@example.test') && h.includes('Example Operator'), `${page}: fields not applied`);
   }
   const tmp = mkdtempSync(join(tmpdir(), 'hosted-'));
   writeFileSync(join(tmp, 'h.json'), JSON.stringify({ ...data, legal: { ...filled, contactEmail: 'not an email' } }));
