@@ -1,5 +1,5 @@
-// What the Plan and billing screen needs to know, as one typed shape. Today it is filled from the control plane's /cp/api/me (plan and
-// storage only); when the billing API exists, only `fromControlPlane` changes. Billing is not open, so every change is shown as unavailable.
+// What the Plan and billing screen needs to know, as one typed shape. Filled from the control plane's GET /cp/api/plan.
+// Until billing opens, every change is shown as unavailable.
 export type PlanState = 'trial' | 'active' | 'grace' | 'expired' | 'refunded' | 'store';
 
 export interface PlanView {
@@ -11,20 +11,19 @@ export interface PlanView {
   period: 'monthly' | 'yearly' | null;
   /** Cancelled at the end of the period, and can still be resumed. */
   cancelling: boolean;
-  /** For the `store` state: where the plan is managed. */
+  /** For the `store` state: where the plan is managed, and the address to manage it at. */
   store: 'App Store' | 'Google Play' | null;
-  /** Each metered thing: bytes or posts used, and the plan's limit when known. */
+  manageUrl?: string | null;
+  /** A plan with nothing to pay: no buttons. */
+  complimentary?: boolean;
+  /** Each metered thing: bytes or posts used, and the plan's limit when known. Labels: Storage, or `<network>:posts`. */
   usage: Array<{ label: string; unit: 'bytes' | 'posts'; used: number; limit: number | null }>;
   /** False until billing opens: changes are then listed as unavailable, never as buttons that do nothing. */
   billingOpen: boolean;
-}
-
-export function fromControlPlane(me: { plan: string | null; storageBytes: number }): PlanView {
-  const key = me.plan ?? 'trial';
-  return {
-    key, state: key === 'trial' ? 'trial' : 'active', endsAt: null, period: null, cancelling: false, store: null,
-    usage: [{ label: 'Storage', unit: 'bytes', used: me.storageBytes, limit: null }], billingOpen: false,
-  };
+  offers?: Array<{ key: string; monthlyCents: number; yearlyCents: number }>;
+  /** Which actions the control plane will accept now. Only these are shown as buttons. */
+  can?: { checkout: boolean; change: boolean; cancel: boolean; resume: boolean; portal: boolean };
+  notes?: { optional: string; ending: string };
 }
 
 const base: PlanView = { key: 'starter', state: 'active', endsAt: Date.UTC(2027, 0, 11), period: 'monthly', cancelling: false, store: null, usage: [
@@ -39,4 +38,11 @@ export const PLAN_FIXTURES: Record<PlanState, PlanView> = {
   expired: { ...base, state: 'expired', endsAt: Date.UTC(2026, 11, 30) },
   refunded: { ...base, state: 'refunded', endsAt: null },
   store: { ...base, state: 'store', store: 'App Store' },
+};
+
+/** Billing open, on a paid plan, with every action allowed: for testing the buttons. */
+export const PLAN_OPEN_FIXTURE: PlanView = {
+  ...PLAN_FIXTURES.active, billingOpen: true, can: { checkout: false, change: true, cancel: true, resume: false, portal: true },
+  offers: [{ key: 'starter', monthlyCents: 599, yearlyCents: 5999 }, { key: 'pooled-social', monthlyCents: 1299, yearlyCents: 12999 }],
+  usage: [...PLAN_FIXTURES.active.usage, { label: 'x:posts', unit: 'posts', used: 30, limit: 100 }],
 };

@@ -154,6 +154,21 @@ test('plan and billing: every state reads honestly, shows no fake buttons, and c
   assert.match(screens.active!, /Available when billing opens\./);
 });
 
+test('plan and billing: when billing is open only the allowed actions are buttons', () => {
+  const html = ui.planOpen();
+  assert.match(html, /Update payment method<\/button>/);
+  assert.match(html, /Cancel at the end of the period<\/button>/);
+  assert.doesNotMatch(html, /Resume plan/, 'resume is not allowed on an active plan');
+  assert.match(html, /Starter, \$5\.99 a month<\/button>/);
+  assert.match(html, /X allowance/);
+  assert.match(html, /A post with a link counts as 14\./);
+  assert.doesNotMatch(html, /Available when billing opens/);
+  assert.match(ui.planStore(), /Manage in the App Store/);
+  const comp = ui.planComp();
+  assert.doesNotMatch(comp, /<button/, 'a plan with nothing to pay has no buttons');
+  assert.match(comp, /nothing to pay/);
+});
+
 test('social accounts: the limits and move tools are folded away until asked for', () => {
   const html = ui.accounts(status({ connected: true, accounts: [account({})], slotLimit: 0 }));
   const details = html.match(/<details class="card advanced"[^>]*>/);

@@ -1,5 +1,5 @@
 import { Check, CircleAlert } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { EmailStatus } from '../../../src/shared/email.ts';
 import type { SocialStatus } from '../../../src/shared/social.ts';
 import type { Settings as Values } from '../../../src/shared/types.ts';
@@ -8,9 +8,9 @@ import { api, useLoad } from '../api.ts';
 import { isHosted } from '../edition.ts';
 import { Dialog, ErrorNote, Loading, PageHead, SaveBar, Section, useAction, when } from '../ui.tsx';
 import { EmailSetup } from './Email.tsx';
-import { fromControlPlane } from '../plan.ts';
+import type { PlanView } from '../plan.ts';
 import { MoveInstance } from './MoveInstance.tsx';
-import { PlanPanel } from './PlanPanel.tsx';
+import { type PlanAction, PlanPanel } from './PlanPanel.tsx';
 import { Protection, type VaultStatus } from './Protection.tsx';
 import { addPasskey, RecoveryCodes } from './SignIn.tsx';
 import { TextingSetup } from './Texting.tsx';
@@ -132,13 +132,27 @@ function ConnectedAccounts() {
   );
 }
 
-/** Hosted only. The control plane owns the plan and the money, so this reads from it; the screen itself is PlanPanel. */
+/** Hosted only. The control plane owns the plan and the money (GET /cp/api/plan and the actions beside it); this only shows it. */
 function PlanAndBilling() {
-  const me = useLoad<{ plan: string | null; storageBytes: number }>('/cp/api/me');
+  const plan = useLoad<PlanView>('/cp/api/plan');
+  const { run, busy, error } = useAction();
+  // Back from the payment page, the new state can take a few seconds to arrive.
+  useEffect(() => {
+    if (!location.href.includes('paid=1')) return;
+    let left = 5;
+    const timer = setInterval(() => { void plan.reload(); if (--left <= 0) clearInterval(timer); }, 3000);
+    return () => clearInterval(timer);
+  }, [plan.reload]);
+  const act = (action: PlanAction) => void run(async () => {
+    const body = 'plan' in action ? { plan: action.plan, period: action.period } : {};
+    const result = await api<{ url?: string }>(`/cp/api/plan/${action.kind}`, 'POST', body);
+    if (result.url) location.assign(result.url);
+    else await plan.reload();
+  });
   return (
     <>
-      <ErrorNote>{me.error}</ErrorNote>
-      {me.data ? <PlanPanel plan={fromControlPlane(me.data)} /> : !me.error && <Loading />}
+      <ErrorNote>{plan.error}</ErrorNote>
+      {plan.data ? <PlanPanel plan={plan.data} act={act} busy={busy} error={error} /> : !plan.error && <Loading />}
     </>
   );
 }

@@ -5,7 +5,7 @@ import { setHosted } from '../web/src/edition.ts';
 import { ConnectShell } from '../web/src/pages/ConnectShell.tsx';
 import { XConnect } from '../web/src/pages/XConnect.tsx';
 import { PlanPanel } from '../web/src/pages/PlanPanel.tsx';
-import { PLAN_FIXTURES } from '../web/src/plan.ts';
+import { PLAN_FIXTURES, PLAN_OPEN_FIXTURE } from '../web/src/plan.ts';
 import { Settings } from '../web/src/pages/Settings.tsx';
 import { SocialAccounts } from '../web/src/pages/SocialAccounts.tsx';
 import { EmptyState, SaveBar, Section, Steps } from '../web/src/ui.tsx';
@@ -40,3 +40,7 @@ export function xScreen(status: SocialStatus, hosted = false): string {
 export function planScreens(): Record<string, string> {
   return Object.fromEntries(Object.entries(PLAN_FIXTURES).map(([state, plan]) => [state, renderToStaticMarkup(<PlanPanel plan={plan} />)]));
 }
+
+export const planOpen = (): string => renderToStaticMarkup(<PlanPanel plan={PLAN_OPEN_FIXTURE} />);
+export const planStore = (): string => renderToStaticMarkup(<PlanPanel plan={{ ...PLAN_FIXTURES.store, manageUrl: 'https://apps.apple.com/account/subscriptions', billingOpen: true, can: { checkout: false, change: false, cancel: false, resume: false, portal: false } }} />);
+export const planComp = (): string => renderToStaticMarkup(<PlanPanel plan={{ ...PLAN_OPEN_FIXTURE, complimentary: true }} />);
