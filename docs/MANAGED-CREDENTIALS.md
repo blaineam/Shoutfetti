@@ -104,7 +104,9 @@ Nothing about launch has to change when a shared app is switched on for a networ
 This comes from the *Social media API access audit* session, which read the owner's own developer pages. Re-check each in the dashboard
 before relying on it; approvals change and this is a snapshot.
 
-- **Meta ("Shoutfetti" app, Business type): not approved for other people.** It was in **Development mode**, business verification
+- **Meta ("Shoutfetti" app, Business type): the owner reports access is now Live (2026-12-10).** That is the owner's word; this
+  repository's sessions have not seen the dashboard, so confirm which permissions are at Advanced access and whether business
+  verification passed before launching a shared app. What follows is the earlier snapshot, from before that approval. It was in **Development mode**, business verification
   **Unverified**, 0 required actions, and **all six permissions Shoutfetti asks for at Standard access**. Standard access is enough for
   the owner's own Pages and Instagram account, and nothing more. It was **not** in Live mode with Advanced access. If the owner has
   since switched it Live or been approved, that has not been seen by this repository's sessions. The Basic-settings privacy URL, icon and
@@ -123,7 +125,7 @@ Tick a box only when it has been seen in the dashboard.
 
 | Network | Needed before other people's accounts can sign in | Where we stand |
 | --- | --- | --- |
-| **Meta (Facebook, Instagram)** | Business verification; the app switched to Live (privacy URL, icon, contact email, data-deletion URL); **App Review for Advanced access** to each permission used (the six Pages and Instagram publishing permissions) with a screencast and test steps; Meta's annual data-use check-up; a login configuration if the app uses Facebook Login for Business | [ ] business verification: Unverified. [ ] Live: Development. [ ] Advanced access: Standard only. The owner believes it is approved; the dashboard did not show it. |
+| **Meta (Facebook, Instagram)** | Business verification; the app switched to Live (privacy URL, icon, contact email, data-deletion URL); **App Review for Advanced access** to each permission used (the six Pages and Instagram publishing permissions) with a screencast and test steps; Meta's annual data-use check-up; a login configuration if the app uses Facebook Login for Business | [ ] business verification: was Unverified. [x] Live: reported by the owner 2026-12-10. [ ] Advanced access per permission: confirm in the dashboard. |
 | **Instagram Login** (separate app) | The same app review and Live mode for the Instagram business-login permissions | [ ] Not started; owner is the only tester. |
 | **Threads** | App review and Live mode for the Threads permissions (a separate use case) | [ ] Not started. |
 | **YouTube / Google** | OAuth consent-screen verification (brand, privacy page, scopes), and a YouTube API compliance **audit** so uploads are not forced private for customers; quota extension if volume needs it | [~] Owner's own project appears audited from one public upload; verification for other users unconfirmed. |
