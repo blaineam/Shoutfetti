@@ -3,7 +3,7 @@
 // decrypted copy in a scratch folder that is kept in memory where the operating system allows it, and wiped after use.
 import { randomBytes } from 'node:crypto';
 import {
-  closeSync, createReadStream, createWriteStream, existsSync, fsyncSync, ftruncateSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, statSync, writeSync,
+  chmodSync, closeSync, createReadStream, createWriteStream, existsSync, fsyncSync, ftruncateSync, lstatSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, statSync, writeSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
@@ -36,6 +36,10 @@ export function scratchDir(): string {
   const base = wanted || (existsSync('/dev/shm') ? '/dev/shm' : tmpdir());
   const dir = join(base, `shoutfetti-scratch-${process.getuid?.() ?? 'u'}`);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
+  // The name is predictable and may sit in a shared tmp folder: only use it if it is a real directory we own, closed to others.
+  const st = lstatSync(dir);
+  if (!st.isDirectory() || (process.getuid && st.uid !== process.getuid())) throw new Error('scratch folder is not private to this user');
+  if (process.platform !== 'win32' && (st.mode & 0o077) !== 0) chmodSync(dir, 0o700);
   // Anything left by a crash is gone before anything new is made.
   for (const name of readdirSync(dir)) wipeFile(join(dir, name));
   scratch = dir;

@@ -9,7 +9,7 @@
 // What this means, stated plainly (docs/MANAGED.md): while a post is scheduled the service holds that post and its posting credential and
 // could technically read them; a compromised send worker or operator with root on its host could read the queue. Everything else stays locked.
 import { createCipheriv, createDecipheriv, createPrivateKey, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const SPKI = Buffer.from('302a300506032b656e032100', 'hex');
@@ -29,8 +29,13 @@ export function createSendKey(file: string): string {
   const rawPriv = privateKey.export({ type: 'pkcs8', format: 'der' }).subarray(-32);
   const rawPub = publicKey.export({ type: 'spki', format: 'der' }).subarray(-32);
   mkdirSync(join(file, '..'), { recursive: true, mode: 0o700 });
-  writeFileSync(file, `${rawPriv.toString('base64')}\n`, { mode: 0o600 });
-  chmodSync(file, 0o600);
+  try {
+    // 'wx' creates the file atomically at 0600 and refuses an existing file or a planted link, so there is no check-then-write gap.
+    writeFileSync(file, `${rawPriv.toString('base64')}\n`, { mode: 0o600, flag: 'wx' });
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'EEXIST') return readFileSync(pubFile, 'utf8').trim();
+    throw e;
+  }
   writeFileSync(pubFile, `${rawPub.toString('base64')}\n`);
   return rawPub.toString('base64');
 }
