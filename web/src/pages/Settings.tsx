@@ -1,5 +1,5 @@
 import { Check, CircleAlert } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { EmailStatus } from '../../../src/shared/email.ts';
 import type { SocialStatus } from '../../../src/shared/social.ts';
 import type { Settings as Values } from '../../../src/shared/types.ts';
@@ -136,13 +136,20 @@ function ConnectedAccounts() {
 function PlanAndBilling() {
   const plan = useLoad<PlanView>('/cp/api/plan');
   const { run, busy, error } = useAction();
-  // Back from the payment page, the new state can take a few seconds to arrive.
+  // Back from the payment page (#/settings/plan?paid=1), the paid plan can take several seconds to arrive from the payment provider.
+  // Say so, refresh until the plan is no longer the trial, and give up with a plain note after a minute.
+  const returned = String(globalThis.location?.href ?? '').includes('paid=1');
+  const [waited, setWaited] = useState(0);
+  const reload = useRef(plan.reload);
+  reload.current = plan.reload;
+  const settled = !!plan.data && plan.data.state !== 'trial';
   useEffect(() => {
-    if (!location.href.includes('paid=1')) return;
-    let left = 5;
-    const timer = setInterval(() => { void plan.reload(); if (--left <= 0) clearInterval(timer); }, 3000);
+    if (!returned || settled) return;
+    const timer = setInterval(() => { setWaited((n) => n + 1); void reload.current(); }, 2000);
     return () => clearInterval(timer);
-  }, [plan.reload]);
+  }, [returned, settled]);
+  const waiting = returned && !settled && waited < 30;
+  const late = returned && !settled && waited >= 30;
   const act = (action: PlanAction) => void run(async () => {
     const body = action.kind === 'checkout' ? { plan: action.plan, period: action.period } : {};
     const result = await api<{ url?: string }>(`/cp/api/plan/${action.kind}`, 'POST', body);
@@ -152,6 +159,8 @@ function PlanAndBilling() {
   return (
     <>
       <ErrorNote>{plan.error}</ErrorNote>
+      {waiting && <p role="status" className="muted">{t('Payment received. Finishing setting up your plan. This page updates by itself.')}</p>}
+      {late && <p role="status" className="muted">{t('Your payment is taking longer than usual to show here. Nothing is lost. Reload this page in a few minutes.')}</p>}
       {plan.data ? <PlanPanel plan={plan.data} act={act} busy={busy} error={error} /> : !plan.error && <Loading />}
     </>
   );

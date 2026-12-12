@@ -576,6 +576,13 @@ test('texting is available to every workspace (their own phone or carrier accoun
   const page = await (await h.req('/cp/admin', { jar: op, headers: { accept: 'text/html' } })).text();
   assert.match(page, /Turn texting off/);
   assert.ok(!page.includes('Turn texting on'));
+  // Pages name the script by content hash; only that exact address is cached for good, anything else is rechecked.
+  const ver = /\/cp\/page\.js\?v=([0-9a-f]{12})"/.exec(page)?.[1];
+  assert.ok(ver, 'the page names the script by content hash');
+  const hashed = await h.req(`/cp/page.js?v=${ver}`, { headers: { accept: '*/*' } });
+  assert.match(hashed.headers.get('cache-control') ?? '', /immutable/);
+  assert.equal((await h.req('/cp/page.js', { headers: { accept: '*/*' } })).headers.get('cache-control'), 'no-cache');
+  assert.equal((await h.req('/cp/page.js?v=stale', { headers: { accept: '*/*' } })).headers.get('cache-control'), 'no-cache');
   const asset = await (await h.req('/cp/page.js', { headers: { accept: '*/*' } })).text();
   assert.ok(asset.includes("/texting'") && asset.includes('prompt(admin.dataset.reason)') && asset.includes('enabled: false'));
   // A reason is required, then only that workspace goes off, audited.

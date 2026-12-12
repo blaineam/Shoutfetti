@@ -1,5 +1,7 @@
 // The one script the control plane's pages use. It builds text with textContent only (never innerHTML), so a customer's name
 // or email in a table cannot run as code.
+import { createHash } from 'node:crypto';
+
 export const PAGE_JS = `
 const say = (box, text, kind) => { if (box) { box.textContent = text; box.className = 'msg' + (kind ? ' ' + kind : ''); } };
 const offline = () => document.body.dataset.offline;
@@ -116,3 +118,6 @@ if (admin) {
   load();
 }
 `;
+
+/** A short content hash, so the script's address changes whenever its text does. */
+export const PAGE_JS_VERSION = createHash('sha256').update(PAGE_JS).digest('hex').slice(0, 12);

@@ -2,6 +2,7 @@
 // (so the content security policy allows no inline script). Every visible phrase goes through `t`, which uses the nine languages.
 import { page, escapeHtml, translator } from '../chrome.ts';
 import { msg } from '../../../shared/i18n/core.ts';
+import { PAGE_JS_VERSION } from './assets.ts';
 
 export { escapeHtml, translator };
 
@@ -11,7 +12,7 @@ export function steps(t: (k: string) => string, now: number, hidden = false): st
   return `<ol class="steps" data-steps${hidden ? ' hidden' : ''} aria-label="${escapeHtml(t(msg('Getting started')))}">${names.map((n, i) => `<li class="${i + 1 < now ? 'done' : i + 1 === now ? 'now' : ''}"${i + 1 === now ? ' aria-current="step"' : ''}>${escapeHtml(t(n))}</li>`).join('')}</ol>`;
 }
 
-const SCRIPT = '<script src="/cp/page.js"></script>';
+const SCRIPT = `<script src="/cp/page.js?v=${PAGE_JS_VERSION}"></script>`;
 
 function shell(language: string, title: string, body: string, opts: { lead?: string; wide?: boolean } = {}): string {
   const t = translator(language);

@@ -7,7 +7,7 @@ import { UserError } from '../../normalize.ts';
 import { fromAcceptHeader, msg, translate } from '../../../shared/i18n/core.ts';
 import { catalog } from '../../i18n.ts';
 import { QuotaExceeded } from '../usage.ts';
-import { PAGE_JS } from './assets.ts';
+import { PAGE_JS, PAGE_JS_VERSION } from './assets.ts';
 import { account, adminPage, enter, escapeHtml, landing, paused, signin } from './pages.ts';
 import { PoolFull } from './pool.ts';
 import { NETWORK_LABEL, SHARED_NETWORKS, type SharedNetwork } from './shared-apps.ts';
@@ -99,7 +99,12 @@ export function createControlPlane(cp: ControlPlane) {
     if (answerType) out.set('content-type', answerType);
     return new Response(await answer.arrayBuffer(), { status: answer.status, headers: out });
   });
-  r.public('get', '/cp/page.js', (c) => c.body(PAGE_JS, 200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=300' }));
+  // The pages ask for /cp/page.js?v=<content hash>, so a new build is a new address and may be cached for good.
+  // Without the matching hash (an old page, a stray link) the browser must check again each time.
+  r.public('get', '/cp/page.js', (c) => c.body(PAGE_JS, 200, {
+    'Content-Type': 'text/javascript; charset=utf-8',
+    'Cache-Control': c.req.query('v') === PAGE_JS_VERSION ? 'public, max-age=31536000, immutable' : 'no-cache',
+  }));
   r.public('get', '/cp/enter', (c) => html(c, enter(language(c), 'customer')));
   // Who a link is for and how long it has left, without using it up: the page shows this before the button is pressed.
   r.public('post', '/cp/api/peek', async (c) => c.json(cp.peek(String((await json<{ token?: unknown }>(c)).token ?? ''), 'customer')));

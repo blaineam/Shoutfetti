@@ -2663,5 +2663,7 @@
   "Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it, and texting stays off for it.": "이유가 필요하며 기록됩니다. 작업 공간이 다시 시작되고, 소유자가 잠금을 해제할 때까지 잠기며, 문자 메시지는 꺼진 상태로 유지됩니다.",
   "Remove complimentary plan": "무상 제공 요금제 해제",
   "Why? A reason is required and is recorded. The workspace goes back to the free trial. Nothing is deleted and it is not paused.": "이유는 필수이며 기록됩니다. 워크스페이스는 무료 체험으로 돌아갑니다. 아무것도 삭제되지 않으며 일시 중지되지도 않습니다.",
-  "This account has a paid plan. Cancel or refund it with the payment provider instead.": "이 계정에는 유료 요금제가 있습니다. 대신 결제 제공업체에서 취소하거나 환불하세요."
+  "This account has a paid plan. Cancel or refund it with the payment provider instead.": "이 계정에는 유료 요금제가 있습니다. 대신 결제 제공업체에서 취소하거나 환불하세요.",
+  "Payment received. Finishing setting up your plan. This page updates by itself.": "결제가 접수되었습니다. 요금제를 설정하는 중입니다. 이 페이지는 자동으로 업데이트됩니다.",
+  "Your payment is taking longer than usual to show here. Nothing is lost. Reload this page in a few minutes.": "결제가 여기에 표시되기까지 평소보다 오래 걸리고 있습니다. 잃어버리는 것은 없습니다. 몇 분 후에 이 페이지를 새로 고치세요."
 }

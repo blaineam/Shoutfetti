@@ -2663,5 +2663,7 @@
   "Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it, and texting stays off for it.": "理由は必須で、記録されます。ワークスペースが再起動され、所有者がロックを解除するまでロックされ、テキストメッセージはオフのままになります。",
   "Remove complimentary plan": "無料提供プランを外す",
   "Why? A reason is required and is recorded. The workspace goes back to the free trial. Nothing is deleted and it is not paused.": "理由は必須で、記録されます。ワークスペースは無料トライアルに戻ります。何も削除されず、一時停止もされません。",
-  "This account has a paid plan. Cancel or refund it with the payment provider instead.": "このアカウントには有料プランがあります。代わりに決済事業者でキャンセルまたは返金してください。"
+  "This account has a paid plan. Cancel or refund it with the payment provider instead.": "このアカウントには有料プランがあります。代わりに決済事業者でキャンセルまたは返金してください。",
+  "Payment received. Finishing setting up your plan. This page updates by itself.": "お支払いを受け付けました。プランを設定しています。このページは自動で更新されます。",
+  "Your payment is taking longer than usual to show here. Nothing is lost. Reload this page in a few minutes.": "お支払いの反映に通常より時間がかかっています。失われるものはありません。数分後にこのページを再読み込みしてください。"
 }

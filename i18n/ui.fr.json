@@ -2663,5 +2663,7 @@
   "Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it, and texting stays off for it.": "Pourquoi ? Un motif est obligatoire et il est enregistré. L’espace de travail redémarre et reste verrouillé jusqu’à ce que son propriétaire le déverrouille, et les SMS restent désactivés.",
   "Remove complimentary plan": "Retirer le forfait offert",
   "Why? A reason is required and is recorded. The workspace goes back to the free trial. Nothing is deleted and it is not paused.": "Pourquoi ? Un motif est obligatoire et il est enregistré. L’espace de travail revient à l’essai gratuit. Rien n’est supprimé et il n’est pas mis en pause.",
-  "This account has a paid plan. Cancel or refund it with the payment provider instead.": "Ce compte a un forfait payant. Annulez-le ou remboursez-le plutôt auprès du prestataire de paiement."
+  "This account has a paid plan. Cancel or refund it with the payment provider instead.": "Ce compte a un forfait payant. Annulez-le ou remboursez-le plutôt auprès du prestataire de paiement.",
+  "Payment received. Finishing setting up your plan. This page updates by itself.": "Paiement reçu. Nous finalisons votre forfait. Cette page se met à jour toute seule.",
+  "Your payment is taking longer than usual to show here. Nothing is lost. Reload this page in a few minutes.": "Votre paiement met plus de temps que d’habitude à apparaître ici. Rien n’est perdu. Rechargez cette page dans quelques minutes."
 }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fix: the plan page now follows a checkout to the end
+- Back from the payment page (`#/settings/plan?paid=1`) the page used to refresh five times over 15 seconds with nothing on screen, and the provider's events can take longer (13 seconds in the first test). It now says "Payment received. Finishing setting up your plan. This page updates by itself.", refreshes every 2 seconds until the plan is no longer the trial, and after a minute says plainly that the payment is taking longer than usual and nothing is lost. The timer no longer restarts on every render. Two new strings, all 8 languages.
+- `/cp/page.js` is now requested as `/cp/page.js?v=<content hash>`: that exact address is cached for a year (immutable), any other address is rechecked every time, so a deploy can never leave a browser on an old script. (The previous header in this tree was five minutes, not a year; the year-long header seen live is the web app's hashed `/assets/` files, which are safe because their names change with their content.) Test added.
+
 ### Fix: operator sign-in no longer asks for terms
 - The operator page (`/cp/admin`) sent its hidden `acceptTerms` field as the string "yes", the service wanted `true`, so the link was never sent ("Accept the terms and the privacy notice to continue."). An operator is not a customer: the terms check now applies to customer sign-up only, the hidden field is gone, and the reply is still the same for an operator and a stranger. No other form posts a string where a boolean is required (the only other string flag, the customer `signin`, accepts both). Test added.
 
