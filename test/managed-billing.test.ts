@@ -133,5 +133,5 @@ test('the operator sees plan, status and usage only; nothing about payment or co
   const f = setup();
   const h = await harness(t, {}, f.licensing);
   await h.signUp('a@example.com');
-  assert.deepEqual(Object.keys(h.cp.overview()[0]! as Record<string, unknown>).sort(), ['createdAt', 'email', 'id', 'lastSeen', 'name', 'plan', 'pooledPosts', 'running', 'sendQueue', 'status', 'storageBytes', 'texting']);
+  assert.deepEqual(Object.keys(h.cp.overview()[0]! as Record<string, unknown>).sort(), ['comped', 'createdAt', 'email', 'id', 'lastSeen', 'name', 'plan', 'pooledPosts', 'running', 'sendQueue', 'status', 'storageBytes', 'texting']);
 });

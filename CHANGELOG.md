@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Operator: Remove complimentary plan
+- A workspace on a complimentary plan (for example from `SHOUTFETTI_CP_DEFAULT_PLAN`) shows **Remove complimentary plan** in the operator list (`POST /cp/admin/api/workspaces/:id/uncomp`, reason required, audited). It goes back to the free trial so checkout can be tested again; it never touches a paid assignment, is refused for an account with a paid licence, deletes nothing and pauses nothing. Nine languages; tests added.
+
 ### Owner-run script to connect billing in Stripe test mode
 - `deploy/managed/connect-licensing.sh` (with `--dry-run`) checks licensing from the control plane's network and refuses unless it reports test mode, makes the service token without printing it, registers it, and sets the licence URL and billing open in `.env`, with backups; it restarts nothing and prints the restart commands and a verification checklist. `deploy/managed/billing-off.sh [--unlink]` turns billing back off. Tested against a stub `docker`, never against the real NAS.
 

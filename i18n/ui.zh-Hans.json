@@ -2660,5 +2660,8 @@
   "You are over this plan’s storage; uploads are paused until you free space or export. Nothing is deleted.": "您已超出此套餐的存储空间；在您释放空间或导出之前，上传会暂停。不会删除任何内容。",
   "Turn texting off": "关闭短信",
   "Texting was switched off for this workspace by the service operator. Contact them to ask why.": "服务运营者已关闭此工作区的短信。请向运营者询问原因。",
-  "Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it, and texting stays off for it.": "原因为必填项，并会被记录。这将重启工作区，并在其所有者解锁前保持锁定，短信将保持关闭。"
+  "Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it, and texting stays off for it.": "原因为必填项，并会被记录。这将重启工作区，并在其所有者解锁前保持锁定，短信将保持关闭。",
+  "Remove complimentary plan": "移除赠送套餐",
+  "Why? A reason is required and is recorded. The workspace goes back to the free trial. Nothing is deleted and it is not paused.": "原因必填，并会被记录。工作区将回到免费试用。不会删除任何内容，也不会暂停。",
+  "This account has a paid plan. Cancel or refund it with the payment provider instead.": "此账户有付费套餐。请改为通过支付服务商取消或退款。"
 }

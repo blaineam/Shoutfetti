@@ -68,3 +68,7 @@ without opening anyone's data.
 - Business entity, tax handling, and the Stripe account to use.
 - Which, if any, social networks to pool (see [credentials](MANAGED-CREDENTIALS.md#a-pooled-social-service-only-where-it-pays)).
 - The operator-access policy (who may open a workspace, when, logged).
+
+## Taking a complimentary plan away
+
+A complimentary plan (the owner's own workspace, a gift, or `SHOUTFETTI_CP_DEFAULT_PLAN`) has no subscription behind it, so the plan page shows it as active with no checkout. The operator list shows **Remove complimentary plan** on such a workspace (API: `POST /cp/admin/api/workspaces/:id/uncomp` with a `reason`, operator only, audited as `plan.uncomp`). The workspace goes back to the free trial; nothing is deleted and it is not paused. It never touches a paid assignment and is refused (409) for an account with an active or grace Stripe, App Store or Play licence. A workspace with no complimentary plan, or already on the trial, is a no-op. The same effect without the button: `POST /cp/admin/api/workspaces/:id/comp` with `{"plan":"trial","reason":"..."}`.

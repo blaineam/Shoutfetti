@@ -2660,5 +2660,8 @@
   "You are over this plan’s storage; uploads are paused until you free space or export. Nothing is deleted.": "Superas el almacenamiento de este plan; las subidas están en pausa hasta que liberes espacio o exportes. No se borra nada.",
   "Turn texting off": "Desactivar mensajes de texto",
   "Texting was switched off for this workspace by the service operator. Contact them to ask why.": "El operador del servicio desactivó los mensajes de texto en este espacio de trabajo. Pregúntale el motivo.",
-  "Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it, and texting stays off for it.": "¿Por qué? Se requiere un motivo y queda registrado. Esto reinicia el espacio de trabajo y lo bloquea hasta que su propietario lo desbloquee, y los mensajes de texto siguen desactivados."
+  "Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it, and texting stays off for it.": "¿Por qué? Se requiere un motivo y queda registrado. Esto reinicia el espacio de trabajo y lo bloquea hasta que su propietario lo desbloquee, y los mensajes de texto siguen desactivados.",
+  "Remove complimentary plan": "Quitar el plan de cortesía",
+  "Why? A reason is required and is recorded. The workspace goes back to the free trial. Nothing is deleted and it is not paused.": "¿Por qué? Se requiere un motivo y queda registrado. El espacio de trabajo vuelve a la prueba gratuita. No se borra nada ni se pausa.",
+  "This account has a paid plan. Cancel or refund it with the payment provider instead.": "Esta cuenta tiene un plan de pago. Cancélalo o reembólsalo con el proveedor de pagos."
 }

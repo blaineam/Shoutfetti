@@ -103,6 +103,9 @@ if (admin) {
       if (w.status !== 'deleted' && w.texting) { const b = document.createElement('button'); b.className = 'plain'; b.textContent = L.TextingOff;
         b.addEventListener('click', async () => { const reason = (prompt(admin.dataset.reason) || '').trim(); if (!reason) return; try { await post('/cp/admin/api/workspaces/' + w.id + '/texting', { enabled: false, reason }); load(); } catch (e) { say(document.querySelector('.msg'), e.message); } });
         td.append(b); }
+      if (w.status !== 'deleted' && w.comped) { const b = document.createElement('button'); b.className = 'plain'; b.textContent = L.Uncomp;
+        b.addEventListener('click', async () => { const reason = (prompt(admin.dataset.uncomp) || '').trim(); if (!reason) return; try { await post('/cp/admin/api/workspaces/' + w.id + '/uncomp', { reason }); load(); } catch (e) { say(document.querySelector('.msg'), e.message); } });
+        td.append(b); }
       if (w.status === 'active') act(L.Suspend, '/suspend'); if (w.status === 'suspended') act(L.Resume, '/resume'); if (w.status !== 'deleted') act(L.Delete, '/delete', true);
     }
     admin.replaceChildren(table);

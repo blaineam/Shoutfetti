@@ -2660,5 +2660,8 @@
   "You are over this plan’s storage; uploads are paused until you free space or export. Nothing is deleted.": "이 플랜의 저장 공간을 초과했습니다. 공간을 확보하거나 내보낼 때까지 업로드가 일시 중지됩니다. 삭제되는 것은 없습니다.",
   "Turn texting off": "문자 메시지 끄기",
   "Texting was switched off for this workspace by the service operator. Contact them to ask why.": "서비스 운영자가 이 작업 공간의 문자 메시지를 껐습니다. 이유는 운영자에게 문의하세요.",
-  "Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it, and texting stays off for it.": "이유가 필요하며 기록됩니다. 작업 공간이 다시 시작되고, 소유자가 잠금을 해제할 때까지 잠기며, 문자 메시지는 꺼진 상태로 유지됩니다."
+  "Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it, and texting stays off for it.": "이유가 필요하며 기록됩니다. 작업 공간이 다시 시작되고, 소유자가 잠금을 해제할 때까지 잠기며, 문자 메시지는 꺼진 상태로 유지됩니다.",
+  "Remove complimentary plan": "무상 제공 요금제 해제",
+  "Why? A reason is required and is recorded. The workspace goes back to the free trial. Nothing is deleted and it is not paused.": "이유는 필수이며 기록됩니다. 워크스페이스는 무료 체험으로 돌아갑니다. 아무것도 삭제되지 않으며 일시 중지되지도 않습니다.",
+  "This account has a paid plan. Cancel or refund it with the payment provider instead.": "이 계정에는 유료 요금제가 있습니다. 대신 결제 제공업체에서 취소하거나 환불하세요."
 }

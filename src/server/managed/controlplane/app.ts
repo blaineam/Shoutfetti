@@ -225,6 +225,12 @@ export function createControlPlane(cp: ControlPlane) {
   r.admin('post', '/cp/admin/api/workspaces/:id/suspend', async (c, who) => { const id = await target(c); await cp.suspend(id, who, 'operator'); return c.json({ ok: true }); });
   r.admin('post', '/cp/admin/api/workspaces/:id/resume', async (c, who) => { const id = await target(c); cp.resume(id, who); return c.json({ ok: true }); });
   r.admin('post', '/cp/admin/api/workspaces/:id/delete', async (c, who) => { const id = await target(c); await cp.destroy(id, who); return c.json({ ok: true }); });
+  r.admin('post', '/cp/admin/api/workspaces/:id/uncomp', async (c, who) => {
+    const body = await json<{ reason?: unknown }>(c);
+    const id = Number(c.req.param('id'));
+    if (!Number.isSafeInteger(id)) throw new UserError(msg('Confirm the workspace.'));
+    return c.json({ ok: true, changed: cp.uncomp(id, String(body.reason ?? ''), who) });
+  });
   r.admin('post', '/cp/admin/api/workspaces/:id/comp', async (c, who) => {
     const body = await json<{ plan?: unknown; reason?: unknown }>(c);
     const id = Number(c.req.param('id'));

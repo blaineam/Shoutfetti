@@ -2660,5 +2660,8 @@
   "You are over this plan’s storage; uploads are paused until you free space or export. Nothing is deleted.": "このプランの保存容量を超えています。空き容量を作るか書き出すまで、アップロードは一時停止されます。何も削除されません。",
   "Turn texting off": "テキストメッセージをオフにする",
   "Texting was switched off for this workspace by the service operator. Contact them to ask why.": "サービスの運営者がこのワークスペースのテキストメッセージをオフにしました。理由は運営者に問い合わせてください。",
-  "Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it, and texting stays off for it.": "理由は必須で、記録されます。ワークスペースが再起動され、所有者がロックを解除するまでロックされ、テキストメッセージはオフのままになります。"
+  "Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it, and texting stays off for it.": "理由は必須で、記録されます。ワークスペースが再起動され、所有者がロックを解除するまでロックされ、テキストメッセージはオフのままになります。",
+  "Remove complimentary plan": "無料提供プランを外す",
+  "Why? A reason is required and is recorded. The workspace goes back to the free trial. Nothing is deleted and it is not paused.": "理由は必須で、記録されます。ワークスペースは無料トライアルに戻ります。何も削除されず、一時停止もされません。",
+  "This account has a paid plan. Cancel or refund it with the payment provider instead.": "このアカウントには有料プランがあります。代わりに決済事業者でキャンセルまたは返金してください。"
 }

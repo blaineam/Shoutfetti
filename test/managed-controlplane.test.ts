@@ -236,7 +236,7 @@ test('operator view: only an operator, only metadata, every action audited', asy
   assert.equal(redeemed.status, 200);
   const rows = await (await h.req('/cp/admin/api/overview', { jar: op })).json() as Array<Record<string, unknown>>;
   assert.equal(rows.length, 1);
-  assert.deepEqual(Object.keys(rows[0]!).sort(), ['createdAt', 'email', 'id', 'lastSeen', 'name', 'plan', 'pooledPosts', 'running', 'sendQueue', 'status', 'storageBytes', 'texting']);
+  assert.deepEqual(Object.keys(rows[0]!).sort(), ['comped', 'createdAt', 'email', 'id', 'lastSeen', 'name', 'plan', 'pooledPosts', 'running', 'sendQueue', 'status', 'storageBytes', 'texting']);
   assert.ok(!JSON.stringify(rows).includes('Al'));
   // Destructive actions need the id typed again.
   assert.equal((await h.req('/cp/admin/api/workspaces/1/suspend', { method: 'POST', jar: op, body: {} })).status, 400);
@@ -593,4 +593,48 @@ test('texting is available to every workspace (their own phone or carrier accoun
   assert.match(await off.text(), /switched off for this workspace by the service operator/);
   // The operator can put it back (API only).
   assert.equal((await h.req('/cp/admin/api/workspaces/1/texting', { method: 'POST', jar: op, body: { enabled: true, reason: 'resolved' } })).status, 200);
+});
+
+test('the operator can take a complimentary plan away: back to the trial, audited, never a paid plan, never data, never a pause', async (t) => {
+  const h = await harness(t, { SHOUTFETTI_CP_DEFAULT_PLAN: 'starter' });
+  const a = await h.signUp('a@example.com');
+  await h.signUp('b@example.com');
+  const plan = async () => (await (await h.req('/cp/api/plan', { jar: a })).json()) as { key: string; state: string; complimentary: boolean };
+  assert.deepEqual([(await plan()).key, (await plan()).complimentary], ['starter', true]);
+  const uncomp = (id: number, jar: unknown, body: unknown) => h.req(`/cp/admin/api/workspaces/${id}/uncomp`, { method: 'POST', jar: jar as never, body: body as never });
+  // A customer cannot use it.
+  assert.equal((await uncomp(1, a, { reason: 'me' })).status, 401);
+  await h.req('/cp/admin/api/login', { method: 'POST', body: { email: 'op@example.com', acceptTerms: true } });
+  await h.wait(() => h.mail.tokenFor('op@example.com') !== null);
+  const op = h.jar();
+  assert.equal((await h.req('/cp/admin/api/redeem', { method: 'POST', jar: op, body: { token: h.mail.tokenFor('op@example.com') } })).status, 200);
+  // The list marks the comped workspaces; the page carries the button and its reason prompt.
+  const rows = async () => await (await h.req('/cp/admin/api/overview', { jar: op })).json() as Array<{ id: number; plan: string; comped: boolean; status: string }>;
+  assert.deepEqual((await rows()).map((r) => [r.id, r.plan, r.comped]), [[1, 'starter', true], [2, 'starter', true]]);
+  assert.match(await (await h.req('/cp/admin', { jar: op, headers: { accept: 'text/html' } })).text(), /Remove complimentary plan/);
+  // A reason is required; an unknown workspace is a 404.
+  assert.equal((await uncomp(1, op, { reason: '  ' })).status, 400);
+  assert.equal((await uncomp(99, op, { reason: 'test' })).status, 404);
+  // Workspace 1 goes back to the trial; workspace 2 is untouched; nothing is paused.
+  const done = await uncomp(1, op, { reason: 'owner re-testing checkout' });
+  assert.equal(done.status, 200);
+  assert.deepEqual(await done.json(), { ok: true, changed: true });
+  assert.deepEqual([(await plan()).key, (await plan()).state, (await plan()).complimentary], ['trial', 'trial', false]);
+  const after = await rows();
+  assert.deepEqual(after.map((r) => [r.id, r.plan, r.comped, r.status]), [[1, 'trial', false, 'active'], [2, 'starter', true, 'active']]);
+  const log = await (await h.req('/cp/admin/api/audit', { jar: op })).json() as Array<{ action: string; workspaceId: number; detail: string }>;
+  assert.ok(log.some((e) => e.action === 'plan.uncomp' && e.workspaceId === 1 && e.detail === 'starter -> trial: owner re-testing checkout'));
+  // A second removal is a no-op.
+  assert.deepEqual(await (await uncomp(1, op, { reason: 'again' })).json(), { ok: true, changed: false });
+  // A paid assignment is never touched: remove the comp of workspace 2 while it also holds a paid assignment.
+  h.cp.meter.assign(2, 'pooled-social');
+  assert.equal((await uncomp(2, op, { reason: 'paid wins' })).status, 200);
+  assert.equal(h.cp.meter.planOf(2)?.key, 'pooled-social', 'the paid assignment stays');
+  // An account with a paid licence is refused, and nothing changes.
+  h.cp.meter.comp(1, 'starter', 'gift');
+  h.cp.db.prepare("UPDATE cp_accounts SET lic_source = 'stripe', lic_status = 'active' WHERE id = 1").run();
+  const refused = await uncomp(1, op, { reason: 'try' });
+  assert.equal(refused.status, 409);
+  assert.match(await refused.text(), /paid plan/);
+  assert.equal(h.cp.meter.planOf(1)?.key, 'starter');
 });

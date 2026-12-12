@@ -297,6 +297,20 @@ export class UsageMeter {
       .run(workspaceId, planKey, reason.slice(0, 200), now());
   }
 
+  /**
+   * Takes a workspace's complimentary plan away and returns the plan key it had, or null if it had none. Only the comp row goes: a paid
+   * assignment (`plan_of`) is never touched, and nothing else is deleted. The caller decides what the workspace is on afterwards.
+   */
+  uncomp(workspaceId: number): string | null {
+    const row = this.#db.prepare('DELETE FROM plan_comp WHERE workspace_id = ? RETURNING plan').get(workspaceId);
+    return row ? String(row.plan) : null;
+  }
+
+  /** True when the workspace's plan is a complimentary one: a comp row and no paid assignment. */
+  isComp(workspaceId: number): boolean {
+    return !this.#db.prepare('SELECT 1 FROM plan_of WHERE workspace_id = ?').get(workspaceId) && !!this.#db.prepare('SELECT 1 FROM plan_comp WHERE workspace_id = ?').get(workspaceId);
+  }
+
   planOf(workspaceId: number): Plan | null {
     const row = this.#db.prepare('SELECT plan FROM plan_of WHERE workspace_id = ?').get(workspaceId)
       ?? this.#db.prepare('SELECT plan FROM plan_comp WHERE workspace_id = ?').get(workspaceId);

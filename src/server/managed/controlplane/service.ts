@@ -227,6 +227,25 @@ export class ControlPlane {
     audit(this.db, actor, 'plan.comp', id, `${plan}: ${reason}`);
   }
 
+  /**
+   * Takes a complimentary plan away: the workspace goes back to the trial (the same trial a new workspace gets), with a reason, audited.
+   * Never touches a paid assignment, never deletes data, never pauses the workspace, and is refused for an account with a paid licence.
+   * A workspace with no complimentary plan is a no-op (it returns false).
+   */
+  uncomp(id: number, reason: string, actor: string): boolean {
+    const ws = this.#must(id);
+    if (!reason.trim()) throw new UserError(msg('Give a reason.'));
+    const lic = this.#licRow(ws.accountId);
+    if (['stripe', 'apple', 'play'].includes(String(lic?.lic_source ?? '')) && ['active', 'grace'].includes(String(lic?.lic_status ?? ''))) {
+      throw new UserError(msg('This account has a paid plan. Cancel or refund it with the payment provider instead.'), 409);
+    }
+    if (!this.meter.isComp(id) || this.meter.planOf(id)?.key === 'trial') return false;
+    const was = this.meter.uncomp(id);
+    this.meter.comp(id, 'trial', `complimentary plan removed: ${reason}`);
+    audit(this.db, actor, 'plan.uncomp', id, `${was} -> trial: ${reason}`);
+    return true;
+  }
+
   #must(id: number): Workspace {
     const row = this.db.prepare('SELECT * FROM cp_workspaces WHERE id = ?').get(id);
     if (!row) throw new UserError(msg('No such workspace.'), 404);
@@ -437,7 +456,7 @@ export class ControlPlane {
       const plan = this.meter.planOf(ws.id);
       const queue = this.queueOf(ws.id).meta();
       return {
-        id: ws.id, email: String(r.email), name: ws.name, status: ws.status, createdAt: ws.createdAt, lastSeen: ws.lastSeen, running: this.pool.isRunning(ws.id), texting: ws.texting,
+        id: ws.id, email: String(r.email), name: ws.name, status: ws.status, createdAt: ws.createdAt, lastSeen: ws.lastSeen, running: this.pool.isRunning(ws.id), texting: ws.texting, comped: this.meter.isComp(ws.id) && plan?.key !== 'trial',
         plan: plan?.key ?? null,
         storageBytes: this.meter.used(ws.id, 'storageBytes'),
         pooledPosts: this.meter.used(ws.id, 'pooledPosts'),
