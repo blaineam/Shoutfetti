@@ -186,7 +186,7 @@ const FAQ_GROUPS: { id: string; key: string; items: string[] }[] = [
   { id: 'security', key: 'faq.g.security', items: ['encrypted', 'notprotect', 'lost', 'others'] },
   { id: 'accounts', key: 'faq.g.accounts', items: ['byo', 'ownapps', 'keys'] },
   { id: 'texting', key: 'faq.g.texting', items: ['textoff', 'textself', 'textsoon'] },
-  { id: 'leaving', key: 'faq.g.leaving', items: ['leave', 'stop', 'cost', 'android', 'help', 'optional'] },
+  { id: 'leaving', key: 'faq.g.leaving', items: ['leave', 'stop', 'cost', 'tax', 'android', 'help', 'optional'] },
 ];
 const faqAnswerKey = (_c: Ctx, id: string) => (id === 'open' ? 'faq.open.a' : id === 'optional' ? 'note.support' : `faq.${id}.a`);
 
@@ -260,6 +260,7 @@ ${d.plans.filter((p) => p.enabled).map(card).join('\n')}
       </div>
 ${allowanceTable(c)}
       <p class="dp-lede sf-billing-later">${esc(t['pricing.billing.later'])}</p>
+      <p class="dp-lede">${esc(t['pricing.tax'])}</p>
       <p class="dp-lede">${esc(t['pricing.android'])}</p>`;
 }
 
