@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Hosted: the operator can turn texting on from the admin page
+- Texting is still off for every new workspace and nobody is switched on automatically. The operator view now has a **Turn texting on / off** button per workspace (and a Texting column). It asks for a reason (required, recorded in the audit log), and it restarts the workspace, which locks it until its owner unlocks it. Before this the only way was to post to the admin API by hand.
+- A workspace with texting off now says who can change it ("Only the service operator can turn it on, so ask them") instead of "not available on this plan yet". Self-hosted installs never see it. Nine languages. `test/managed-controlplane.test.ts`.
+
 ### Hosted: pictures and videos a network fetches (Instagram, Facebook) no longer fail with 401
 - A scheduled Instagram post on the hosted service gave up with "Instagram could not fetch the picture just now". The address Instagram fetches (`/m/<name>`) is on the service's own address, where a request without a sign-in is turned away, and a network sends no cookie. The address now names the workspace (`/m/<id>.<name>`); the control plane passes that one read-only path to that workspace without a session (it never reads one) and the workspace answers from its own public pictures, or 404. Every other path without a sign-in is still 401, and a workspace on its own hostname and a self-hosted install are unchanged. Posts to every network that fetches from this address (Instagram pictures and reels, the Facebook photo) use the same address. Texting pictures use another address and texting is off on the hosted service, so they are not changed. `test/managed-controlplane.test.ts`.
 

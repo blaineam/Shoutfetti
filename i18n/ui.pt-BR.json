@@ -2371,7 +2371,6 @@
   "Instagram could not fetch the picture just now. Shoutfetti will try again.": "O Instagram não conseguiu buscar a imagem agora. O Shoutfetti vai tentar de novo.",
   "Only a post with accounts that failed can be tried again.": "Só é possível tentar de novo uma publicação com contas que falharam.",
   "Try the failed accounts again": "Tentar de novo as contas que falharam",
-  "Texting is not available on this plan yet.": "As mensagens de texto ainda não estão disponíveis neste plano.",
   "A marketing desk for one-person businesses, run for you.": "Uma mesa de marketing para negócios de uma pessoa só, mantida para você.",
   "Active": "Ativo",
   "Are you sure? Deleting destroys the workspace's keys and cannot be undone.": "Tem certeza? Excluir destrói as chaves do espaço de trabalho e não pode ser desfeito.",
@@ -2658,5 +2657,9 @@
   "{plan}, {price} a month": "{plan}, {price} por mês",
   "{plan}, {price} a year": "{plan}, {price} por ano",
   "Manage subscription": "Gerenciar assinatura",
-  "You are over this plan’s storage; uploads are paused until you free space or export. Nothing is deleted.": "Você ultrapassou o armazenamento deste plano; os envios ficam em pausa até você liberar espaço ou exportar. Nada é apagado."
+  "You are over this plan’s storage; uploads are paused until you free space or export. Nothing is deleted.": "Você ultrapassou o armazenamento deste plano; os envios ficam em pausa até você liberar espaço ou exportar. Nada é apagado.",
+  "Texting is off for this workspace. Only the service operator can turn it on, so ask them.": "As mensagens de texto estão desativadas neste espaço de trabalho. Só o operador do serviço pode ativá-las; peça a ele.",
+  "Turn texting on": "Ativar mensagens de texto",
+  "Turn texting off": "Desativar mensagens de texto",
+  "Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it.": "Por quê? É obrigatório informar um motivo, que fica registrado. Isso reinicia o espaço de trabalho e o bloqueia até que o proprietário o desbloqueie."
 }

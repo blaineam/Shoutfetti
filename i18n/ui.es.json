@@ -2371,7 +2371,6 @@
   "Instagram could not fetch the picture just now. Shoutfetti will try again.": "Instagram no pudo obtener la imagen en este momento. Shoutfetti lo intentará de nuevo.",
   "Only a post with accounts that failed can be tried again.": "Solo se puede reintentar una publicación con cuentas que fallaron.",
   "Try the failed accounts again": "Reintentar las cuentas que fallaron",
-  "Texting is not available on this plan yet.": "Los mensajes de texto aún no están disponibles en este plan.",
   "A marketing desk for one-person businesses, run for you.": "Un escritorio de marketing para negocios de una sola persona, gestionado por nosotros.",
   "Active": "Activo",
   "Are you sure? Deleting destroys the workspace's keys and cannot be undone.": "¿Seguro? Al eliminar se destruyen las claves del espacio de trabajo y no se puede deshacer.",
@@ -2658,5 +2657,9 @@
   "{plan}, {price} a month": "{plan}, {price} al mes",
   "{plan}, {price} a year": "{plan}, {price} al año",
   "Manage subscription": "Gestionar suscripción",
-  "You are over this plan’s storage; uploads are paused until you free space or export. Nothing is deleted.": "Superas el almacenamiento de este plan; las subidas están en pausa hasta que liberes espacio o exportes. No se borra nada."
+  "You are over this plan’s storage; uploads are paused until you free space or export. Nothing is deleted.": "Superas el almacenamiento de este plan; las subidas están en pausa hasta que liberes espacio o exportes. No se borra nada.",
+  "Texting is off for this workspace. Only the service operator can turn it on, so ask them.": "Los mensajes de texto están desactivados en este espacio de trabajo. Solo el operador del servicio puede activarlos; pídeselo.",
+  "Turn texting on": "Activar mensajes de texto",
+  "Turn texting off": "Desactivar mensajes de texto",
+  "Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it.": "¿Por qué? Se requiere un motivo y queda registrado. Esto reinicia el espacio de trabajo y lo bloquea hasta que su propietario lo desbloquee."
 }

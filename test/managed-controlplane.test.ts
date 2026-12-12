@@ -73,7 +73,7 @@ test('requests reach the customer\'s own workspace process, signed in by the gat
 test('texting stays off in a managed workspace', async (t) => {
   const h = await harness(t);
   const jar = await h.signUp('ana@example.com');
-  const r = await h.req('/api/texting/status', { jar });
+  const r = await h.req('/api/texting', { jar });
   const text = await r.text();
   assert.ok(r.status >= 400 || /false|off|not available/i.test(text), text);
 });
@@ -553,4 +553,38 @@ test('a network fetching a published picture needs no sign-in: the address names
   }
   // Only a read: a write on that path is the same wall as everywhere else.
   assert.equal((await h.req(`/m/1.${name}`, { method: 'POST', body: {} })).status, 401);
+});
+
+test('texting is off for every new workspace; only the operator turns it on, with a recorded reason, and the admin page has the control', async (t) => {
+  const h = await harness(t);
+  const a = await h.signUp('a@example.com');
+  await h.signUp('b@example.com');
+  // Off by default, and what the customer sees says who can change it (not a dead end).
+  const status = await (await h.req('/api/texting', { jar: a })).text();
+  assert.match(status, /Only the service operator can turn it on/);
+  assert.ok(!status.includes('on this plan yet'));
+  // A customer cannot turn it on, whatever they send.
+  assert.equal((await h.req('/cp/admin/api/workspaces/1/texting', { method: 'POST', jar: a, body: { enabled: true, reason: 'me' } })).status, 401);
+  await h.req('/cp/admin/api/login', { method: 'POST', body: { email: 'op@example.com', acceptTerms: true } });
+  await h.wait(() => h.mail.tokenFor('op@example.com') !== null);
+  const op = h.jar();
+  assert.equal((await h.req('/cp/admin/api/redeem', { method: 'POST', jar: op, body: { token: h.mail.tokenFor('op@example.com') } })).status, 200);
+  // The page carries the control and its labels, and the list says which workspaces have it.
+  const page = await (await h.req('/cp/admin', { jar: op, headers: { accept: 'text/html' } })).text();
+  assert.match(page, /Turn texting on/);
+  assert.match(page, /Why\? A reason is required/);
+  const asset = await (await h.req('/cp/page.js', { headers: { accept: '*/*' } })).text();
+  assert.ok(asset.includes("/texting'") && asset.includes('prompt(admin.dataset.reason)'), 'the page script posts the reason to the texting route');
+  // A reason is required.
+  assert.equal((await h.req('/cp/admin/api/workspaces/1/texting', { method: 'POST', jar: op, body: { enabled: true, reason: '  ' } })).status, 400);
+  assert.equal((await h.req('/cp/admin/api/workspaces/1/texting', { method: 'POST', jar: op, body: { enabled: true, reason: 'owner asked' } })).status, 200);
+  const rows = await (await h.req('/cp/admin/api/overview', { jar: op })).json() as Array<{ id: number; texting: boolean }>;
+  assert.deepEqual(rows.map((r) => [r.id, r.texting]), [[1, true], [2, false]], 'only the one workspace changed');
+  const log = await (await h.req('/cp/admin/api/audit', { jar: op })).json() as Array<{ action: string; workspaceId: number; detail: string }>;
+  assert.ok(log.some((e) => e.action === 'texting.enable' && e.workspaceId === 1 && e.detail === 'owner asked'));
+  // The workspace was restarted, so it is locked until its owner unlocks it, and then texting is on.
+  assert.equal((await h.req('/api/contacts', { jar: a })).status, 423);
+  await h.unlock(a);
+  const after = await (await h.req('/api/texting', { jar: a })).text();
+  assert.ok(!after.includes('Only the service operator can turn it on'));
 });

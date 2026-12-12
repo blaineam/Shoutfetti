@@ -2371,7 +2371,6 @@
   "Instagram could not fetch the picture just now. Shoutfetti will try again.": "Instagram 暂时无法获取这张图片。Shoutfetti 会再试一次。",
   "Only a post with accounts that failed can be tried again.": "只有包含失败账号的帖子才能重试。",
   "Try the failed accounts again": "重试失败的账号",
-  "Texting is not available on this plan yet.": "此套餐暂不支持短信。",
   "A marketing desk for one-person businesses, run for you.": "为个人经营者准备的营销工作台，由我们为你运行。",
   "Active": "正常",
   "Are you sure? Deleting destroys the workspace's keys and cannot be undone.": "确定吗？删除会销毁该工作区的密钥，且无法撤销。",
@@ -2658,5 +2657,9 @@
   "{plan}, {price} a month": "{plan}，每月{price}",
   "{plan}, {price} a year": "{plan}，每年{price}",
   "Manage subscription": "管理订阅",
-  "You are over this plan’s storage; uploads are paused until you free space or export. Nothing is deleted.": "您已超出此套餐的存储空间；在您释放空间或导出之前，上传会暂停。不会删除任何内容。"
+  "You are over this plan’s storage; uploads are paused until you free space or export. Nothing is deleted.": "您已超出此套餐的存储空间；在您释放空间或导出之前，上传会暂停。不会删除任何内容。",
+  "Texting is off for this workspace. Only the service operator can turn it on, so ask them.": "此工作区已关闭短信。只有服务运营者可以开启，请联系运营者。",
+  "Turn texting on": "开启短信",
+  "Turn texting off": "关闭短信",
+  "Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it.": "原因为必填项，并会被记录。这将重启工作区，并在其所有者解锁前保持锁定。"
 }

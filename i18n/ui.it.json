@@ -2371,7 +2371,6 @@
   "Instagram could not fetch the picture just now. Shoutfetti will try again.": "Instagram non è riuscito a scaricare l’immagine in questo momento. Shoutfetti riproverà.",
   "Only a post with accounts that failed can be tried again.": "Si può riprovare solo un post con account non riusciti.",
   "Try the failed accounts again": "Riprova gli account non riusciti",
-  "Texting is not available on this plan yet.": "Gli SMS non sono ancora disponibili in questo piano.",
   "A marketing desk for one-person businesses, run for you.": "Una scrivania di marketing per attività di una sola persona, gestita per te.",
   "Active": "Attivo",
   "Are you sure? Deleting destroys the workspace's keys and cannot be undone.": "Sei sicuro? L'eliminazione distrugge le chiavi dell'area di lavoro e non si può annullare.",
@@ -2658,5 +2657,9 @@
   "{plan}, {price} a month": "{plan}, {price} al mese",
   "{plan}, {price} a year": "{plan}, {price} all’anno",
   "Manage subscription": "Gestisci abbonamento",
-  "You are over this plan’s storage; uploads are paused until you free space or export. Nothing is deleted.": "Hai superato lo spazio di questo piano: i caricamenti sono in pausa finché non liberi spazio o esporti. Non viene eliminato nulla."
+  "You are over this plan’s storage; uploads are paused until you free space or export. Nothing is deleted.": "Hai superato lo spazio di questo piano: i caricamenti sono in pausa finché non liberi spazio o esporti. Non viene eliminato nulla.",
+  "Texting is off for this workspace. Only the service operator can turn it on, so ask them.": "Gli SMS sono disattivati per questo spazio di lavoro. Solo l’operatore del servizio può attivarli: chiediglielo.",
+  "Turn texting on": "Attiva gli SMS",
+  "Turn texting off": "Disattiva gli SMS",
+  "Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it.": "Perché? Serve un motivo e viene registrato. Lo spazio di lavoro viene riavviato e bloccato finché il suo proprietario non lo sblocca."
 }

@@ -2371,7 +2371,6 @@
   "Instagram could not fetch the picture just now. Shoutfetti will try again.": "Instagram n’a pas pu récupérer l’image à l’instant. Shoutfetti va réessayer.",
   "Only a post with accounts that failed can be tried again.": "Seule une publication dont des comptes ont échoué peut être réessayée.",
   "Try the failed accounts again": "Réessayer les comptes en échec",
-  "Texting is not available on this plan yet.": "Les SMS ne sont pas encore disponibles avec cette offre.",
   "A marketing desk for one-person businesses, run for you.": "Un bureau de marketing pour les entreprises d'une seule personne, géré pour vous.",
   "Active": "Actif",
   "Are you sure? Deleting destroys the workspace's keys and cannot be undone.": "Êtes-vous sûr ? La suppression détruit les clés de l'espace de travail et ne peut pas être annulée.",
@@ -2658,5 +2657,9 @@
   "{plan}, {price} a month": "{plan}, {price} par mois",
   "{plan}, {price} a year": "{plan}, {price} par an",
   "Manage subscription": "Gérer l’abonnement",
-  "You are over this plan’s storage; uploads are paused until you free space or export. Nothing is deleted.": "Vous dépassez le stockage de cette formule : les envois sont suspendus jusqu’à ce que vous libériez de la place ou exportiez. Rien n’est supprimé."
+  "You are over this plan’s storage; uploads are paused until you free space or export. Nothing is deleted.": "Vous dépassez le stockage de cette formule : les envois sont suspendus jusqu’à ce que vous libériez de la place ou exportiez. Rien n’est supprimé.",
+  "Texting is off for this workspace. Only the service operator can turn it on, so ask them.": "Les SMS sont désactivés pour cet espace de travail. Seul l’opérateur du service peut les activer ; demandez-lui.",
+  "Turn texting on": "Activer les SMS",
+  "Turn texting off": "Désactiver les SMS",
+  "Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it.": "Pourquoi ? Un motif est obligatoire et il est enregistré. L’espace de travail redémarre et reste verrouillé jusqu’à ce que son propriétaire le déverrouille."
 }

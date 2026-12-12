@@ -92,14 +92,17 @@ if (admin) {
     const table = document.createElement('table');
     const head = table.insertRow();
     const L = JSON.parse(admin.dataset.labels);
-    for (const h of ['ID', L.Email, L.Status, L.Plan, L.Storage, L.Running, '']) { const th = document.createElement('th'); th.textContent = h; head.append(th); }
+    for (const h of ['ID', L.Email, L.Status, L.Plan, L.Storage, L.Running, L.Texting, '']) { const th = document.createElement('th'); th.textContent = h; head.append(th); }
     for (const w of rows) {
       const tr = table.insertRow();
-      cell(tr, w.id); cell(tr, w.email); cell(tr, w.status === 'active' ? L.Active : w.status === 'suspended' ? L.Paused : L.Deleted); cell(tr, w.plan || '-'); cell(tr, Math.round(w.storageBytes / 1048576) + ' MB'); cell(tr, w.running ? L.Yes : L.No);
+      cell(tr, w.id); cell(tr, w.email); cell(tr, w.status === 'active' ? L.Active : w.status === 'suspended' ? L.Paused : L.Deleted); cell(tr, w.plan || '-'); cell(tr, Math.round(w.storageBytes / 1048576) + ' MB'); cell(tr, w.running ? L.Yes : L.No); cell(tr, w.texting ? L.Yes : L.No);
       const td = cell(tr, '');
       const act = (label, path, ask) => { const b = document.createElement('button'); b.className = 'plain'; b.textContent = label;
         b.addEventListener('click', async () => { if (ask && !confirm(admin.dataset.confirm)) return; try { await post('/cp/admin/api/workspaces/' + w.id + path, { confirm: String(w.id) }); load(); } catch (e) { say(document.querySelector('.msg'), e.message); } });
         td.append(b); };
+      if (w.status !== 'deleted') { const b = document.createElement('button'); b.className = 'plain'; b.textContent = w.texting ? L.TextingOff : L.TextingOn;
+        b.addEventListener('click', async () => { const reason = (prompt(admin.dataset.reason) || '').trim(); if (!reason) return; try { await post('/cp/admin/api/workspaces/' + w.id + '/texting', { enabled: !w.texting, reason }); load(); } catch (e) { say(document.querySelector('.msg'), e.message); } });
+        td.append(b); }
       if (w.status === 'active') act(L.Suspend, '/suspend'); if (w.status === 'suspended') act(L.Resume, '/resume'); if (w.status !== 'deleted') act(L.Delete, '/delete', true);
     }
     admin.replaceChildren(table);

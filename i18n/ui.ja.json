@@ -2371,7 +2371,6 @@
   "Instagram could not fetch the picture just now. Shoutfetti will try again.": "Instagram が今は画像を取得できませんでした。Shoutfetti がもう一度試します。",
   "Only a post with accounts that failed can be tried again.": "失敗したアカウントがある投稿だけ、もう一度試せます。",
   "Try the failed accounts again": "失敗したアカウントをもう一度試す",
-  "Texting is not available on this plan yet.": "このプランでは、まだテキストメッセージを利用できません。",
   "A marketing desk for one-person businesses, run for you.": "一人で営むビジネスのためのマーケティングデスクを、こちらで運用します。",
   "Active": "有効",
   "Are you sure? Deleting destroys the workspace's keys and cannot be undone.": "本当によろしいですか？削除するとワークスペースの鍵が破棄され、元に戻せません。",
@@ -2658,5 +2657,9 @@
   "{plan}, {price} a month": "{plan}、月額{price}",
   "{plan}, {price} a year": "{plan}、年額{price}",
   "Manage subscription": "サブスクリプションを管理",
-  "You are over this plan’s storage; uploads are paused until you free space or export. Nothing is deleted.": "このプランの保存容量を超えています。空き容量を作るか書き出すまで、アップロードは一時停止されます。何も削除されません。"
+  "You are over this plan’s storage; uploads are paused until you free space or export. Nothing is deleted.": "このプランの保存容量を超えています。空き容量を作るか書き出すまで、アップロードは一時停止されます。何も削除されません。",
+  "Texting is off for this workspace. Only the service operator can turn it on, so ask them.": "このワークスペースではテキストメッセージがオフです。オンにできるのはサービスの運営者だけなので、運営者に依頼してください。",
+  "Turn texting on": "テキストメッセージをオンにする",
+  "Turn texting off": "テキストメッセージをオフにする",
+  "Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it.": "理由は必須で、記録されます。ワークスペースが再起動され、所有者がロックを解除するまでロックされます。"
 }
