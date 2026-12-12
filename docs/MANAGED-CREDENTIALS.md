@@ -39,7 +39,7 @@ Ask for, and document to customers, only what publishing needs, so a leaked queu
 Changed by the owner on 2026-12-11. For the hosted edition the service runs **one developer app per network: Meta (Facebook), Instagram,
 Threads, YouTube and X**, and every workspace signs in through them. The Social accounts screen shows only *Connect* and the connection's
 state: there is no client ID or secret form. Text, email, Bluesky, LinkedIn, Pinterest, TikTok and SmartPost stay the customer's own
-(texting off by default). **Self-hosted keeps bring-your-own for every network**, unchanged.
+(texting is open on the customer's own phone or carrier account). **Self-hosted keeps bring-your-own for every network**, unchanged.
 
 ### Where the secrets are, and who can read them
 

@@ -193,7 +193,7 @@ test('terms and privacy pages exist, are linked from every page footer, and matc
   }
   const terms = pages.get('terms/index.html')!.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const privacy = pages.get('privacy/index.html')!.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  for (const need of ['nobody, including us, can recover it', 'Texting is off', 'There is no billing yet', 'start when billing opens', 'Acceptable use', 'bring your own accounts', 'as is', 'Governing law', 'Membership is completely optional'])
+  for (const need of ['nobody, including us, can recover it', 'Texting runs through your own phone or your own carrier account', 'There is no billing yet', 'start when billing opens', 'Acceptable use', 'bring your own accounts', 'as is', 'Governing law', 'Membership is completely optional'])
     assert.ok(terms.toLowerCase().includes(need.toLowerCase()), `terms must cover: ${need}`);
   for (const need of ['not end-to-end encryption', 'could technically read it', 'IP addresses', 'no advertising, no analytics', 'no admin read', 'Cloudflare', 'scrubbed', 'Move to another instance'])
     assert.ok(privacy.toLowerCase().includes(need.toLowerCase()), `privacy must cover: ${need}`);

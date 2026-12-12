@@ -32,7 +32,7 @@ A signed-in customer manages their plan from the app's Settings: `GET /cp/api/pl
 
 - **Open sign-up, paid from the start** (owner decision, 2026-12-10). There is no free managed tier; the free option is self-hosting.
   Email address, then a link, then a passkey on the new workspace's own origin, then a plan. Passkeys only, as today.
-- Texting stays off until the [texting policy](MANAGED-TEXTING-POLICY.md) is done, whoever signs up. Open sign-up also needs the
+- Texting is open on the customer's own phone or carrier account, with the operator's per-workspace off switch ([texting policy](MANAGED-TEXTING-POLICY.md)). Open sign-up also needs the
   terms, privacy page and abuse handling in place first, because we will not know our customers.
 - Terms and privacy accepted at creation, with the text of [what operator access means](MANAGED.md#what-the-managed-edition-protects-and-what-it-does-not).
 - A workspace that stops paying is paused, never silently deleted. Deleting is the customer's action, and it shreds the keys.

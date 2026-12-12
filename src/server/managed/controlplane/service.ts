@@ -178,7 +178,7 @@ export class ControlPlane {
   }
 
   textingOf(id: number): boolean {
-    return Number(this.db.prepare('SELECT texting FROM cp_workspaces WHERE id = ?').get(id)?.texting ?? 0) === 1;
+    return Number(this.db.prepare('SELECT texting_off FROM cp_workspaces WHERE id = ?').get(id)?.texting_off ?? 0) !== 1;
   }
 
   adminOfSession(token: string | undefined): string | null {
@@ -247,7 +247,7 @@ export class ControlPlane {
   async setTexting(id: number, enabled: boolean, reason: string, actor: string): Promise<void> {
     this.#must(id);
     if (!reason.trim()) throw new UserError(msg('Give a reason.'));
-    this.db.prepare('UPDATE cp_workspaces SET texting = ? WHERE id = ?').run(enabled ? 1 : 0, id);
+    this.db.prepare('UPDATE cp_workspaces SET texting_off = ? WHERE id = ?').run(enabled ? 0 : 1, id);
     audit(this.db, actor, enabled ? 'texting.enable' : 'texting.disable', id, reason);
     await this.pool.stop(id);
   }

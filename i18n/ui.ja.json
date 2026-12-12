@@ -2658,8 +2658,7 @@
   "{plan}, {price} a year": "{plan}、年額{price}",
   "Manage subscription": "サブスクリプションを管理",
   "You are over this plan’s storage; uploads are paused until you free space or export. Nothing is deleted.": "このプランの保存容量を超えています。空き容量を作るか書き出すまで、アップロードは一時停止されます。何も削除されません。",
-  "Texting is off for this workspace. Only the service operator can turn it on, so ask them.": "このワークスペースではテキストメッセージがオフです。オンにできるのはサービスの運営者だけなので、運営者に依頼してください。",
-  "Turn texting on": "テキストメッセージをオンにする",
   "Turn texting off": "テキストメッセージをオフにする",
-  "Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it.": "理由は必須で、記録されます。ワークスペースが再起動され、所有者がロックを解除するまでロックされます。"
+  "Texting was switched off for this workspace by the service operator. Contact them to ask why.": "サービスの運営者がこのワークスペースのテキストメッセージをオフにしました。理由は運営者に問い合わせてください。",
+  "Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it, and texting stays off for it.": "理由は必須で、記録されます。ワークスペースが再起動され、所有者がロックを解除するまでロックされ、テキストメッセージはオフのままになります。"
 }

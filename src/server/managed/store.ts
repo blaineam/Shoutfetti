@@ -6,7 +6,7 @@ import { createWorkspace, DB_FILE, type DB, openDb, type Policy } from '../db.ts
 import type { Keys } from '../vault/vault.ts';
 import type { KeyService } from './keys.ts';
 
-/** Managed workspaces start with texting off: per-customer carrier registration, abuse handling and the MLM gate come first. */
+/** The default policy of a bare store (tests, tools). A running managed workspace gets `texting: true` from the control plane unless the operator's kill switch is on. */
 export const MANAGED_POLICY: Policy = Object.freeze({ texting: false });
 
 export interface Opened {

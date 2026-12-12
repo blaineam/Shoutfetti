@@ -17,7 +17,7 @@ iCloud+ lets you send only **from your own address**, not `noreply@`. So `SHOUTF
 1. Start the hosted stack for a rehearsal, side by side, overriding the public settings for this run (nothing is written to `.env`): `SHOUTFETTI_CP_ORIGIN=http://localhost:8800 SHOUTFETTI_LAN_BIND=127.0.0.1 SHOUTFETTI_CP_DEFAULT_PLAN=starter docker compose up -d --build controlplane`. It listens on the server's own loopback only; from your computer run `ssh -N -L 8800:127.0.0.1:8800 <server>` and open `http://localhost:8800` (a plain-http address that is not localhost is refused, because workspaces need a secure origin). With a mail server set, the sign-in link is emailed; add `SHOUTFETTI_CP_SMTP_HOST= SHOUTFETTI_CP_MAIL_STUB=log` to print it for an operator address in `docker compose logs controlplane` instead. Do not reuse the live tunnel. The trial plan's 512 MB ceiling is smaller than a real move file, so the rehearsal workspace uses `starter` (2 GB); for the real workspace the operator comps `starter` or larger first.
 2. Make a **copy** of a backup. In the live app: Move to another instance, **untick "Switch everything off here when I download"**, set a passphrase, download. Never point the hosted stack at the live data folder.
 3. Sign in to the hosted rehearsal as the owner, choose a passphrase for the new workspace (typed by them), then Restore from a move file, upload, type the passphrase, apply. Or from a terminal: `SHOUTFETTI_CP_URL=... SHOUTFETTI_CP_LINK='<sign-in link>' npm run cutover:import -- --file backup.sfmove` (hidden passphrase prompt).
-4. Check: contacts, settings, schedules, social drafts and tokens, pictures. Everything is switched off. Texting stays off.
+4. Check: contacts, settings, schedules, social drafts and tokens, pictures. Everything is switched off, texting included (live texting is the customer's own switch).
 5. Dry practice of the whole file path without real data: `SHOUTFETTI_MOVE_PASSPHRASE=... npm run sample:move -- sample.sfmove`.
 6. Delete the rehearsal workspace afterwards (operator view: delete, which crypto-shreds it).
 
@@ -30,7 +30,7 @@ Exit 0 means nothing is due in the next hour (posts, runs, schedules). Exit 1 li
 2. Stop the old container (`docker stop`), do not remove it or its data.
 3. Import the file into the hosted workspace (step 1.3): the owner chooses the workspace passphrase first. Verify as in 1.4.
 4. Point the existing tunnel/service to the hosted stack (or move its token to the hosted compose). Check `https://shoutfetti.wemiller.com/healthz` and sign in with the emailed link.
-5. Switch email and social back on in the workspace. Texting: ask the operator flag (`POST /cp/admin/api/workspaces/:id/texting` with a reason) only if wanted.
+5. Switch email and social back on in the workspace. Texting needs no operator step: pair the phone or add the carrier account, then confirm it.
 6. Re-schedule anything cancelled in step 1.
 
 ## 3b. The one-step swap script

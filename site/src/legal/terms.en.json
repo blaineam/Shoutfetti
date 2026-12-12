@@ -57,7 +57,7 @@
     {
       "id": "texting", "h": "7. Texting",
       "p": [
-        "Texting is off in the hosted service. We may switch it on for one workspace, with a recorded reason. If it is on, you must use your own carrier account, text only people who agreed to receive texts from you, honour every opt-out at once, and follow carrier and legal rules. Texts to people who did not opt in are not allowed. Imported contact lists do not count as consent."
+        "Texting runs through your own phone or your own carrier account. The service never sends a text itself and has no carrier account of its own: you either send from your own phone with Shortcuts, or you connect your own Twilio or Telnyx account, and the registration, the cost and the responsibility are yours. You must text only people who agreed to receive texts from you, honour every opt-out at once, and follow carrier and legal rules. Texts to people who did not opt in are not allowed. Imported contact lists do not count as consent. Do not use texting if you sell for a direct-sales or multi-level-marketing company, and never send recruiting or business-opportunity messages, because carriers restrict them. We may switch texting off for a workspace, with a recorded reason, for example after a carrier complaint."
       ]
     },
     {

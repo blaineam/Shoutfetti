@@ -134,9 +134,9 @@ and test a restore.
 
 A signed-in customer first chooses a passphrase for the new workspace, then uses the normal "Restore from a move file" screen (the same code as [Move to another instance](guide/28-move-to-another-instance.md)).
 Nothing is special in a hosted workspace: the file is read with the old passphrase, which is used once and not kept, everything is stored under the workspace's own passphrase vault, and
-the Cloudflare Worker is not carried. Contacts, settings, schedules, social posts and tokens, and media survive; texting, email and posting arrive switched off.
+the Cloudflare Worker is not carried. Contacts, settings, schedules, social posts and tokens, and media survive; email, posting and live texting arrive switched off (the customer switches them back on themselves).
 `npm run sample:move` makes an invented move file for rehearsal and `npm run cutover:import` drives the same web calls from a terminal.
-The operator can switch texting on for one workspace with a reason (audited); it stays off for everyone else.
+Texting is open to every workspace (their own phone or carrier account); the operator can switch it off for one workspace with a reason (audited), from the admin list or `POST /cp/admin/api/workspaces/:id/texting`.
 
 The full runbook (rehearsal, swap, rollback, pre-flight) is [MANAGED-CUTOVER.md](MANAGED-CUTOVER.md).
 
@@ -157,7 +157,7 @@ A customer who had an active or grace entitlement and is now expired, refunded o
 - **Meter wiring beyond storage**: pooled posts and pooled media are metered by the meter but nothing pooled exists to meter.
 - **The send queue is not bound to the publishers yet**: scheduled posts and campaigns in a hosted workspace go out only while their customer has it unlocked ([the send queue](MANAGED.md#the-send-queue-scheduled-posts-while-locked)).
 - **Customer-facing list of queued posts and the "keep sending" wording in the app** are not built.
-- **Texting stays off** for every managed workspace ([policy](MANAGED-TEXTING-POLICY.md)).
+- **Texting runs only on the customer's own phone or carrier account**, and the operator can switch it off per workspace ([policy](MANAGED-TEXTING-POLICY.md)).
 
 ## The public site and the front pages
 

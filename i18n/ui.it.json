@@ -2658,8 +2658,7 @@
   "{plan}, {price} a year": "{plan}, {price} all’anno",
   "Manage subscription": "Gestisci abbonamento",
   "You are over this plan’s storage; uploads are paused until you free space or export. Nothing is deleted.": "Hai superato lo spazio di questo piano: i caricamenti sono in pausa finché non liberi spazio o esporti. Non viene eliminato nulla.",
-  "Texting is off for this workspace. Only the service operator can turn it on, so ask them.": "Gli SMS sono disattivati per questo spazio di lavoro. Solo l’operatore del servizio può attivarli: chiediglielo.",
-  "Turn texting on": "Attiva gli SMS",
   "Turn texting off": "Disattiva gli SMS",
-  "Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it.": "Perché? Serve un motivo e viene registrato. Lo spazio di lavoro viene riavviato e bloccato finché il suo proprietario non lo sblocca."
+  "Texting was switched off for this workspace by the service operator. Contact them to ask why.": "L’operatore del servizio ha disattivato gli SMS per questo spazio di lavoro. Chiedigli il motivo.",
+  "Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it, and texting stays off for it.": "Perché? Serve un motivo e viene registrato. Lo spazio di lavoro viene riavviato e bloccato finché il suo proprietario non lo sblocca, e gli SMS restano disattivati."
 }

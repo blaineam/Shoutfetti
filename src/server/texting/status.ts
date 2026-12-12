@@ -14,7 +14,7 @@ import { msg } from '../../shared/i18n/core.ts';
 export function blockers(db: DB, config: Config): string[] {
   const settings = textingSettings(db);
   const out: string[] = [];
-  if (!db.policy.texting) out.push(msg('Texting is off for this workspace. Only the service operator can turn it on, so ask them.'));
+  if (!db.policy.texting) out.push(msg('Texting was switched off for this workspace by the service operator. Contact them to ask why.'));
   const footer = footerProblem(getSettings(db));
   if (footer) out.push(footer);
   if (!settings.contactEmail) out.push(msg('Add a contact email for your terms and privacy pages.'));
@@ -101,7 +101,7 @@ export function setLive(db: DB, config: Config, on: boolean, carrierApproved: bo
       switchOff(db, msg('Texting was switched off'));
       return;
     }
-    if (!db.policy.texting) throw new UserError(msg('Texting is off for this workspace. Only the service operator can turn it on, so ask them.'), 403);
+    if (!db.policy.texting) throw new UserError(msg('Texting was switched off for this workspace by the service operator. Contact them to ask why.'), 403);
     const waiting = blockers(db, config);
     if (waiting.length) throw new UserError(waiting.join(' '), 409);
     if (!carrierApproved) throw new UserError(msg('Confirm that your texting campaign has been approved.'), 409);

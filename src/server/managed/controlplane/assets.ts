@@ -100,8 +100,8 @@ if (admin) {
       const act = (label, path, ask) => { const b = document.createElement('button'); b.className = 'plain'; b.textContent = label;
         b.addEventListener('click', async () => { if (ask && !confirm(admin.dataset.confirm)) return; try { await post('/cp/admin/api/workspaces/' + w.id + path, { confirm: String(w.id) }); load(); } catch (e) { say(document.querySelector('.msg'), e.message); } });
         td.append(b); };
-      if (w.status !== 'deleted') { const b = document.createElement('button'); b.className = 'plain'; b.textContent = w.texting ? L.TextingOff : L.TextingOn;
-        b.addEventListener('click', async () => { const reason = (prompt(admin.dataset.reason) || '').trim(); if (!reason) return; try { await post('/cp/admin/api/workspaces/' + w.id + '/texting', { enabled: !w.texting, reason }); load(); } catch (e) { say(document.querySelector('.msg'), e.message); } });
+      if (w.status !== 'deleted' && w.texting) { const b = document.createElement('button'); b.className = 'plain'; b.textContent = L.TextingOff;
+        b.addEventListener('click', async () => { const reason = (prompt(admin.dataset.reason) || '').trim(); if (!reason) return; try { await post('/cp/admin/api/workspaces/' + w.id + '/texting', { enabled: false, reason }); load(); } catch (e) { say(document.querySelector('.msg'), e.message); } });
         td.append(b); }
       if (w.status === 'active') act(L.Suspend, '/suspend'); if (w.status === 'suspended') act(L.Resume, '/resume'); if (w.status !== 'deleted') act(L.Delete, '/delete', true);
     }

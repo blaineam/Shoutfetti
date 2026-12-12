@@ -40,8 +40,10 @@ export function openCpDb(root: string, master: Buffer): DB {
   db.check();
   db.exec('PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA busy_timeout = 5000; PRAGMA temp_store = MEMORY; PRAGMA journal_mode = WAL;');
   db.exec(SCHEMA);
-  // Added after the first release: whether the operator has explicitly switched texting on for this workspace (default off).
+  // Texting is available to every workspace (it runs on the customer's own phone or carrier account); this is the operator's kill switch.
+  // (The older `texting` column, an opt-in flag, is no longer read.)
   if (!db.prepare("SELECT 1 FROM pragma_table_info('cp_workspaces') WHERE name = 'texting'").get()) db.exec('ALTER TABLE cp_workspaces ADD COLUMN texting INTEGER NOT NULL DEFAULT 0');
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('cp_workspaces') WHERE name = 'texting_off'").get()) db.exec('ALTER TABLE cp_workspaces ADD COLUMN texting_off INTEGER NOT NULL DEFAULT 0');
   // The licensing service's account for this customer, the last status it reported, and when we last asked. No payment details.
   for (const [col, def] of [['lic_id', 'TEXT'], ['lic_status', 'TEXT'], ['lic_checked_at', 'INTEGER'], ['lic_paused', 'INTEGER NOT NULL DEFAULT 0'], ['lic_plan', 'TEXT'], ['lic_source', 'TEXT'], ['lic_period_end', 'INTEGER'], ['lic_period', 'TEXT'], ['lic_cancelling', 'INTEGER NOT NULL DEFAULT 0'], ['lic_manage_url', 'TEXT']] as const) {
     if (!db.prepare("SELECT 1 FROM pragma_table_info('cp_accounts') WHERE name = ?").get(col)) db.exec(`ALTER TABLE cp_accounts ADD COLUMN ${col} ${def}`);
@@ -55,7 +57,7 @@ export interface Account { id: number; email: string; createdAt: number; languag
 
 export const workspaceOf = (r: Record<string, unknown>): Workspace => ({
   id: Number(r.id), accountId: Number(r.account_id), name: String(r.name), status: r.status as Workspace['status'],
-  createdAt: Number(r.created_at), nextDue: r.next_due === null ? null : Number(r.next_due), lastSeen: r.last_seen === null ? null : Number(r.last_seen), texting: Number(r.texting) === 1,
+  createdAt: Number(r.created_at), nextDue: r.next_due === null ? null : Number(r.next_due), lastSeen: r.last_seen === null ? null : Number(r.last_seen), texting: Number(r.texting_off) !== 1,
 });
 
 export function audit(db: DB, actor: string, action: string, workspaceId: number | null, detail = ''): void {

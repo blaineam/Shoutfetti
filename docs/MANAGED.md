@@ -17,7 +17,7 @@ Related: [the control plane](MANAGED-CONTROLPLANE.md), [credentials and develope
 | Keys held by the customer, not the server | **Built** (decision of 2026-12-11): each workspace is the self-hosted passphrase vault; see [Keys](#keys). The earlier server-held design (`LocalKeyService`) is kept only as legacy code and is not used by the hosted service. |
 | Send queue for scheduled posts while locked | **Queue, envelopes and send worker built and tested; the binding to the networks' publishers is not built yet.** See [the send queue](#the-send-queue-scheduled-posts-while-locked). |
 | A mode flag, off by default | **Built** (`SHOUTFETTI_MODE=managed`, `src/server/managed/mode.ts`). |
-| Texting off for managed workspaces | **Built** (a policy on the database handle), see the [texting policy](MANAGED-TEXTING-POLICY.md). |
+| Texting only on the customer's own phone or carrier; operator off switch | **Built** (a policy on the database handle), see the [texting policy](MANAGED-TEXTING-POLICY.md). |
 | Per-workspace credentials | **Already true** once each workspace has its own database; see [credentials](MANAGED-CREDENTIALS.md). |
 | Per-tenant usage meter, hard quotas and a plan table | **Built** (`src/server/managed/usage.ts`, `test/managed-usage.test.ts`): a control-plane meter, atomic hard quotas, and a margin check. Not yet wired to a pooled provider, because none exists. No prices are set. |
 | Control plane: sign-up by emailed link, customer sign-in, routing each request to one workspace process, lifecycle (suspend, delete with crypto-shred, comp), operator view, cross-tenant tests | **Built, tested locally, not run in production.** See [the control plane](MANAGED-CONTROLPLANE.md). |
@@ -121,7 +121,7 @@ Use the narrowest token each network offers ([scopes](MANAGED-CREDENTIALS.md#lea
 
 The owner's instance moves in as an ordinary tenant (see [the cutover runbook](MANAGED-CUTOVER.md)). They keep their **passphrase**: the move file is read with it and the workspace
 is then protected by a passphrase of their choosing, exactly like a self-hosted install. The operator, who is also the owner, has **no more access to this workspace than to anyone's**: locked unless
-the owner unlocks it. Their scheduled posts use the same send queue as everyone's. Texting is off by default; the operator can switch it on for one workspace with a written reason (audited).
+the owner unlocks it. Their scheduled posts use the same send queue as everyone's. Texting is open on the customer's own phone or carrier account; the operator can switch it off for one workspace with a written reason (audited).
 Self-hosting remains available and unchanged.
 
 ## Request routing
