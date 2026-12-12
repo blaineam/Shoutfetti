@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Scaling analysis for the hosted edition (docs only)
+- [docs/SCALING.md](docs/SCALING.md): where one NAS, process-per-workspace and one tunnel run out (measured and from-the-code numbers, estimates labelled), a path to cloud nodes that keeps customer-held keys, cost per workspace as formulas (no vendor prices), whether infrastructure should become a term in the margin model, and the first steps in order with the owner decisions marked. Nothing built or changed.
+
 ### Hosted: the payment webhook is forwarded by the control plane
 - `POST /v1/webhooks/stripe` on the service's own address is passed to `SHOUTFETTI_CP_LICENCE_URL` (`/v1/webhooks/stripe`) with the raw body byte for byte and the `Stripe-Signature` header; the licensing service checks the signature. The body is never parsed, re-encoded or logged, no cookie or credential is forwarded, the body is capped at 256 KB, the wait is 10 seconds, and there is no rate limit so a retry always gets through. Answers 503 while the licensing address is unset and 502 if it does not answer. Only that exact path and POST; named in the route guard test. The Stripe webhook endpoint is therefore `https://shoutfetti.wemiller.com/v1/webhooks/stripe` and needs no Cloudflare route. `test/managed-webhook.test.ts`.
 
