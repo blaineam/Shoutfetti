@@ -222,7 +222,7 @@
   "pricing.android": "请在网页上订阅。Android 应用是来自我们自有软件源（类似 F-Droid）的已签名下载文件，使用您的账户登录；它不包含应用内购买。目前尚未推出。",
   "faq.android.q": "有 Android 应用吗？我该如何付费？",
   "faq.android.a": "您在网页上订阅。Android 应用是来自我们自有软件源（类似 F-Droid）的已签名下载文件，使用您的账户登录；它不包含应用内购买，也不在 Google Play 上架。目前尚未推出。推出时，我们会公布校验和及签名密钥指纹，方便您核对文件。",
-  "pricing.tax": "网页购买由 Stripe 作为 merchant of record(登记商户)处理。销售税和 VAT 由 Stripe 在结账时处理。",
+  "pricing.tax": "网页购买由 Stripe 作为 merchant of record 处理。销售税和 VAT 由 Stripe 在结账时处理。",
   "faq.tax.q": "谁处理付款,谁负责处理税务?",
-  "faq.tax.a": "网页购买由 Stripe 作为 merchant of record(登记商户)处理。销售税和 VAT 由 Stripe 在结账时处理。在 Apple 应用内完成的购买由 Apple 处理,税务由 Apple 自行处理。"
+  "faq.tax.a": "网页购买由 Stripe 作为 merchant of record 处理。销售税和 VAT 由 Stripe 在结账时处理。在 Apple 应用内完成的购买由 Apple 处理,税务由 Apple 自行处理。"
 }
