@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Owner-run script to connect billing in Stripe test mode
+- `deploy/managed/connect-licensing.sh` (with `--dry-run`) checks licensing from the control plane's network and refuses unless it reports test mode, makes the service token without printing it, registers it, and sets the licence URL and billing open in `.env`, with backups; it restarts nothing and prints the restart commands and a verification checklist. `deploy/managed/billing-off.sh [--unlink]` turns billing back off. Tested against a stub `docker`, never against the real NAS.
+
 ### Final prices: one price per plan, the same on the web and in the stores (owner decision)
 - **Starter $6.99 a month or $74.99 a year; Pooled social $14.99 or $159.99.** X allowances stay 70 and 200. The store price points equal the web prices (`STORE_PRICE_POINTS` and the plans' `store` fields; a test checks both). Every channel clears the 30% level with these allowances: lowest cells are the store yearly prices at 32% and 33%. The pricing page's numbers are read from these plan definitions, so they follow.
 - The margin test now also runs the cloud lines (`CLOUD`, `CLOUD_COSTS`, `cloudFixedCents`, sourced and assumed inputs in [docs/CLOUD-MARGIN.md](docs/CLOUD-MARGIN.md)) at launch, growth and scale: the same prices clear 30% there too.

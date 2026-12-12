@@ -9,3 +9,8 @@ A separate stack from any self-hosted Shoutfetti: its own folder, data, key and 
 5. **Public:** `docker compose --profile tunnel up -d --build`, with the tunnel's public hostname in Cloudflare pointing at `http://shoutfetti:8787` (the control plane answers to that name and port inside the compose network, so a tunnel that already routes there needs no change; the host-side port stays `SHOUTFETTI_LAN_PORT`, default 8800) and `SHOUTFETTI_CP_ORIGIN` set to that https address. Put Cloudflare Access (or similar) in front of `/cp/admin*` before opening sign-up.
 
 Details and limits: [docs/MANAGED-CONTROLPLANE.md](../../docs/MANAGED-CONTROLPLANE.md#running-it). Nothing here contains a secret.
+
+## Connecting billing (Stripe TEST mode, owner-run)
+
+`sh connect-licensing.sh --dry-run` runs the checks (licensing reachable from the control plane's network, its log says `"stripe":"test-mode"`, Own keys off) and shows what it would change; without `--dry-run` it makes the control plane's service token inside a container, writes it to `secrets/licence.key` (not shown), registers its hash in licensing's `.env` `SERVICE_KEYS`, and sets `SHOUTFETTI_CP_LICENCE_URL=http://licensing:8787` and `SHOUTFETTI_CP_BILLING_OPEN=1` in `.env` (backups kept). It restarts nothing: it prints the licensing recreate and the one control-plane restart for you to run, then a verification checklist. It refuses a licensing service that is not in test mode. On a Synology, files show as 777 whatever `chmod` says; the script says so and no ACL tool is installed to fix it. Rollback: `sh billing-off.sh` (billing off) or `sh billing-off.sh --unlink` (also blank the licence URL), then the restart it prints. This is separate from the cutover `rollback.sh`, which puts the old stack back.
+
