@@ -64,7 +64,7 @@
       "id": "plans", "h": "8. Plans, the trial and paying",
       "p": [
         "A new workspace starts on a small trial plan with {trial} of storage. Nothing is charged today and we do not ask for a card. There is no billing yet. Paid plans are listed on the pricing page and start when billing opens. Before anything costs money you will be shown the price and asked to agree, and your workspace will not be charged without that. We may change or end the trial plan, and we will tell you first.",
-        "Web payments are processed by Stripe. Web prices are shown before tax; any sales tax or VAT that applies is calculated and added at checkout, using the address you give there.",
+        "Web purchases are processed by Stripe as merchant of record: for a web purchase, Stripe is the seller, Stripe handles sales tax and VAT at checkout, and Stripe's own terms apply to the payment. A purchase made in an Apple app is sold by Apple, and Apple's terms apply to it.",
         "{support}"
       ]
     },

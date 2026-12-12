@@ -222,7 +222,7 @@
   "pricing.android": "Abbonati dal web. L'app Android è un download firmato dal nostro repository (in stile F-Droid) e accede al tuo account; non prevede acquisti in-app. Non è ancora disponibile.",
   "faq.android.q": "Esiste un'app Android e come si paga?",
   "faq.android.a": "L'abbonamento si sottoscrive dal web. L'app Android è un download firmato dal nostro repository (in stile F-Droid) e accede al tuo account; non prevede acquisti in-app e non è su Google Play. Non è ancora disponibile. Quando lo sarà, pubblicheremo un checksum e l'impronta della chiave di firma, così potrai verificare il file.",
-  "pricing.tax": "I prezzi sul web sono mostrati al netto delle imposte; l'eventuale imposta sulle vendite o IVA (VAT) applicabile viene calcolata e aggiunta al momento del pagamento.",
-  "faq.tax.q": "I prezzi includono le imposte?",
-  "faq.tax.a": "No. I prezzi sul web sono mostrati al netto delle imposte; l'eventuale imposta sulle vendite o IVA (VAT) applicabile viene calcolata e aggiunta al momento del pagamento, in base all'indirizzo che inserisci in quella fase. I pagamenti web e il calcolo delle imposte sono gestiti da Stripe."
+  "pricing.tax": "Gli acquisti sul web sono elaborati da Stripe in qualità di merchant of record. Stripe gestisce l'imposta sulle vendite e l'IVA (VAT) al momento del pagamento.",
+  "faq.tax.q": "Chi elabora i pagamenti e chi gestisce le imposte?",
+  "faq.tax.a": "Gli acquisti sul web sono elaborati da Stripe in qualità di merchant of record. Stripe gestisce l'imposta sulle vendite e l'IVA (VAT) al momento del pagamento. Un acquisto effettuato in un'app Apple è gestito da Apple, che si occupa direttamente delle imposte."
 }

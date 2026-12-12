@@ -222,7 +222,7 @@
   "pricing.android": "Subscribe on the web. The Android app is a signed download from our own repository (F-Droid style) and signs in to your account; it takes no in-app purchases. It is not available yet.",
   "faq.android.q": "Is there an Android app, and how do I pay?",
   "faq.android.a": "You subscribe on the web. The Android app is a signed download from our own repository (F-Droid style) and signs in to your account; it takes no in-app purchases, and it is not on Google Play. It is not available yet. When it is, we will publish a checksum and the signing-key fingerprint so you can check the file.",
-  "pricing.tax": "Web prices are shown before tax; any sales tax or VAT that applies is calculated and added at checkout.",
-  "faq.tax.q": "Do the prices include tax?",
-  "faq.tax.a": "No. Web prices are shown before tax; any sales tax or VAT that applies is calculated and added at checkout, using the address you give there. Web payments and the tax calculation are handled by Stripe."
+  "pricing.tax": "Web purchases are processed by Stripe as merchant of record. Stripe handles sales tax and VAT at checkout.",
+  "faq.tax.q": "Who processes payments, and who handles tax?",
+  "faq.tax.a": "Web purchases are processed by Stripe as merchant of record. Stripe handles sales tax and VAT at checkout. A purchase made in an Apple app is handled by Apple, who handle tax themselves."
 }

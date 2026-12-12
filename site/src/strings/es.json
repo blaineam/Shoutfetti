@@ -222,7 +222,7 @@
   "pricing.android": "Suscríbete en la web. La app de Android es una descarga firmada desde nuestro propio repositorio (al estilo de F-Droid) e inicia sesión en tu cuenta; no admite compras dentro de la app. Todavía no está disponible.",
   "faq.android.q": "¿Hay una app de Android y cómo se paga?",
   "faq.android.a": "Te suscribes en la web. La app de Android es una descarga firmada desde nuestro propio repositorio (al estilo de F-Droid) e inicia sesión en tu cuenta; no admite compras dentro de la app y no está en Google Play. Todavía no está disponible. Cuando lo esté, publicaremos una suma de comprobación y la huella de la clave de firma para que puedas verificar el archivo.",
-  "pricing.tax": "Los precios en la web se muestran antes de impuestos; el impuesto sobre las ventas o el IVA (VAT) que corresponda se calcula y se añade al pagar.",
-  "faq.tax.q": "¿Los precios incluyen impuestos?",
-  "faq.tax.a": "No. Los precios en la web se muestran antes de impuestos; el impuesto sobre las ventas o el IVA (VAT) que corresponda se calcula y se añade al pagar, según la dirección que indiques allí. Los pagos web y el cálculo de impuestos los gestiona Stripe."
+  "pricing.tax": "Las compras en la web las procesa Stripe como comerciante de registro (merchant of record). Stripe gestiona el impuesto sobre las ventas y el VAT al pagar.",
+  "faq.tax.q": "¿Quién procesa los pagos y quién se encarga de los impuestos?",
+  "faq.tax.a": "Las compras en la web las procesa Stripe como comerciante de registro (merchant of record). Stripe gestiona el impuesto sobre las ventas y el VAT al pagar. Una compra realizada en una app de Apple la gestiona Apple, que se ocupa por sí misma de los impuestos."
 }

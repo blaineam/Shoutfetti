@@ -47,7 +47,7 @@
         "Email delivery: sign-in links are sent through an email provider we choose, which sees your address and the message.",
         "Network provider: the service sits behind Cloudflare, which carries your traffic and sees request details such as IP addresses.",
         "Your own accounts: when you post or send, the network, email provider or carrier you connected receives what you send, under your account and your agreement with them. Their privacy rules apply.",
-        "Payments: web payments will be processed by Stripe, which also calculates tax. Stripe receives your payment details and the billing address you give at checkout, and the address is used to work out tax. Card details go to Stripe, not to us. Billing is not open yet."
+        "Payments: web purchases will be processed by Stripe as merchant of record, which also handles sales tax and VAT. Stripe receives your payment details and the billing address you give at checkout, and its own privacy policy applies to what it collects. Card details go to Stripe, not to us. Billing is not open yet."
       ]
     },
     {
