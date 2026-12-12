@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fix: operator sign-in no longer asks for terms
+- The operator page (`/cp/admin`) sent its hidden `acceptTerms` field as the string "yes", the service wanted `true`, so the link was never sent ("Accept the terms and the privacy notice to continue."). An operator is not a customer: the terms check now applies to customer sign-up only, the hidden field is gone, and the reply is still the same for an operator and a stranger. No other form posts a string where a boolean is required (the only other string flag, the customer `signin`, accepts both). Test added.
+
 ### Operator: Remove complimentary plan
 - A workspace on a complimentary plan (for example from `SHOUTFETTI_CP_DEFAULT_PLAN`) shows **Remove complimentary plan** in the operator list (`POST /cp/admin/api/workspaces/:id/uncomp`, reason required, audited). It goes back to the free trial so checkout can be tested again; it never touches a paid assignment, is refused for an account with a paid licence, deletes nothing and pauses nothing. Nine languages; tests added.
 

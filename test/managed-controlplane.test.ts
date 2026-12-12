@@ -638,3 +638,24 @@ test('the operator can take a complimentary plan away: back to the trial, audite
   assert.match(await refused.text(), /paid plan/);
   assert.equal(h.cp.meter.planOf(1)?.key, 'starter');
 });
+
+test('operator sign-in needs only an email (no terms): same answer for an operator and a stranger; customer sign-up still needs the terms', async (t) => {
+  const h = await harness(t);
+  const adminPage = await (await h.req('/cp/admin', { headers: { accept: 'text/html' } })).text();
+  assert.ok(!adminPage.includes('acceptTerms'), 'the operator form carries no terms field');
+  const ask = async (email: string) => { const r = await h.req('/cp/admin/api/login', { method: 'POST', body: { email } }); return [r.status, await r.text()] as const; };
+  const operator = await ask('op@example.com');
+  const stranger = await ask('stranger@example.com');
+  assert.deepEqual(operator, [200, '{"ok":true}']);
+  assert.deepEqual(stranger, operator, 'the reply does not say who is an operator');
+  await h.wait(() => h.mail.tokenFor('op@example.com') !== null);
+  assert.equal(h.mail.tokenFor('stranger@example.com'), null, 'only an operator is sent a link');
+  // The string a form sends for a checkbox-less field no longer matters either.
+  assert.equal((await h.req('/cp/admin/api/login', { method: 'POST', body: { email: 'op@example.com', acceptTerms: 'yes' } })).status, 200);
+  // Customers still have to accept the terms.
+  const noTerms = await h.req('/cp/api/login', { method: 'POST', body: { email: 'new@example.com' } });
+  assert.equal(noTerms.status, 400);
+  assert.match(await noTerms.text(), /Accept the terms/);
+  const stringTerms = await h.req('/cp/api/login', { method: 'POST', body: { email: 'new@example.com', acceptTerms: 'yes' } });
+  assert.equal(stringTerms.status, 400, 'a string is not an acceptance');
+});

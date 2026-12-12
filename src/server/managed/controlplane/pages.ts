@@ -107,7 +107,7 @@ export function adminPage(language: string, signedIn: boolean): string {
   const t = translator(language);
   if (!signedIn) {
     return shell(language, msg('Operator sign-in'), `<form data-post="/cp/admin/api/login" data-ok="${escapeHtml(t(msg('If that address can sign in, a link is on its way. It works once and expires in 15 minutes.')))}">
-<label for="email">${escapeHtml(t(msg('Your email address')))}</label><input id="email" name="email" type="email" required><input type="hidden" name="acceptTerms" value="yes">
+<label for="email">${escapeHtml(t(msg('Your email address')))}</label><input id="email" name="email" type="email" required>
 <button type="submit">${escapeHtml(t(msg('Email me a sign-in link')))}</button><div class="msg" role="status"></div></form>`);
   }
   return shell(language, msg('Workspaces'), `<p class="note">${escapeHtml(t(msg('This view shows who the customers are and how much they use. It cannot open anyone\'s content.')))}</p>
