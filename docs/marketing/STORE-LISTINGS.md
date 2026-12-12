@@ -9,7 +9,7 @@ copy alone only updates en-US).
 
 Open questions for the owner, before anything is filed:
 1. **Review risk.** A client that is useless without a server the reviewer does not have needs a demo server and credentials in the review notes. Provide a read-only demo workspace on the owner's instance.
-2. **Selling hosted inside the app.** Hosted billing is on the web only (Stripe). Apple and Google each have rules about linking out to pay; check both before the listing or any screen links to the web price. This copy therefore never mentions a hosted price or a web checkout. Membership (native extras) is the in-app purchase.
+2. **Selling hosted inside the app.** Hosted billing is on the web only (Stripe). Apple and Google each have rules about linking out to pay; check both before the listing or any screen links to the web price. Prices are the same on the web and in the stores (Starter $6.99/$74.99, Pooled social $14.99/$159.99), but this copy still never mentions a hosted price or a web checkout. Membership (native extras) is the in-app purchase.
 3. The "hosted workspace, when it opens" wording must be removed from both listings if hosted is not open on the day of submission.
 
 ## App Store Connect (iPhone, iPad, Mac)

@@ -1,5 +1,5 @@
 {
-  "_readme": "The one file the owner edits to launch. signupPath / signinPath: where every Join and Sign in link goes (the control plane serves them). Plans: only 'enabled' lives here. Prices, storage and every allowance are READ from the control plane's plan table (src/server/managed/usage.ts) when the site is built, so the site cannot show numbers the service does not enforce. pricesConfirmed: true shows the prices; every enabled paid plan then needs a monthly and a yearly price in usage.ts. Web prices only. Billing is not built: paid plans start when it opens. Then run: npm run site:build",
+  "_readme": "The one file the owner edits to launch. signupPath / signinPath: where every Join and Sign in link goes (the control plane serves them). Plans: only 'enabled' lives here. Prices, storage and every allowance are READ from the control plane's plan table (src/server/managed/usage.ts) when the site is built, so the site cannot show numbers the service does not enforce. pricesConfirmed: true shows the prices; every enabled paid plan then needs a monthly and a yearly price in usage.ts. One price per plan, the same on the web and in the stores. Billing is not built: paid plans start when it opens. Then run: npm run site:build",
   "signupPath": "/join",
   "signinPath": "/signin",
   "publicBase": "https://shoutfetti.wemiller.com/",
