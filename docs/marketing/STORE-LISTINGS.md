@@ -3,7 +3,7 @@
 Status: draft, English only, nothing submitted (owner holds submissions until previewed and approved). The apps are clients of a Shoutfetti
 server (see `Apps/Shoutfetti-Apple/docs/DESIGN.md` and `Shoutfetti-Android/docs/DESIGN.md`); prices, product ids and the membership split are
 still proposals there. Rules applied: no other platform is named in an Apple listing and none in the Google listing (owner rule for
-App Store Connect copy), the optional-support note is in both, no prices, no certifications, no approval claims, texting stated as off in hosted.
+App Store Connect copy), the optional-support note is in both, no prices, no certifications, no approval claims, texting stated as running from the customer's own phone or carrier account, never ours.
 Localise into the nine languages with the same strings machine as the site before submitting (`rocket meta --locale all`; the English
 copy alone only updates en-US).
 
@@ -36,7 +36,7 @@ WHAT YOU CAN DO
 - Members get more: a native composer, a calendar view, a photo picker, a share extension, several servers and background alerts.
 
 YOUR ACCOUNTS, YOUR AUDIENCE
-Shoutfetti uses your own email service and your own social accounts, so your audience and your keys stay yours. People join from a sign-up page and confirm for themselves, unsubscribe works at once, and every consent change is kept as history. Texting is off in the hosted edition; it stays in the self-hosted app, with your own carrier account.
+Shoutfetti uses your own email service and your own social accounts, so your audience and your keys stay yours. People join from a sign-up page and confirm for themselves, unsubscribe works at once, and every consent change is kept as history. Texting never goes through us: it runs from your own phone or your own carrier account, only to people who opted in, and not for direct-sales sellers.
 
 PRIVACY
 No tracking. The app holds an address, a token and a cache. Everything else stays on the server you chose.
@@ -49,7 +49,7 @@ Nine languages: English, German, Spanish, French, Italian, Japanese, Korean, Bra
 
 What's New (first version): `Hello. Connect your own Shoutfetti server, see what is coming up, and pause, resume or cancel a run.`
 
-Review notes: say the app needs a server; give the demo server address and a read-only token; say texting is not offered in the hosted edition; say hosted billing is not sold in the app.
+Review notes: say the app needs a server; give the demo server address and a read-only token; say the service never sends texts (customers use their own phone or carrier account); say hosted billing is not sold in the app.
 
 ## Google Play (Android)
 
@@ -72,7 +72,7 @@ WHAT YOU CAN DO
 - Connect to your own server by address, with a token you create on the server.
 
 YOUR ACCOUNTS, YOUR AUDIENCE
-Shoutfetti uses your own email service and your own social accounts. People join from a sign-up page and confirm for themselves, unsubscribe works at once, and every consent change is kept as history. Texting is off in the hosted edition; it stays in the self-hosted app, with your own carrier account.
+Shoutfetti uses your own email service and your own social accounts. People join from a sign-up page and confirm for themselves, unsubscribe works at once, and every consent change is kept as history. Texting never goes through us: it runs from your own phone or your own carrier account, only to people who opted in, and not for direct-sales sellers.
 
 PRIVACY
 No tracking. The app holds an address, a token and a cache. Everything else stays on the server you chose.

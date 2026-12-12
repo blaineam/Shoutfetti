@@ -25,7 +25,7 @@ SmartPost's plans: Free $0; Premium $6.99/mo or $66.99/yr; Pro $14.99/mo or $144
 | Free forever tier | Yes | Self-hosting is free forever. Hosted has a small trial, no free tier (owner decision) | They have it for hosted-style use; ours is self-host |
 | Mobile apps | App Store and Google Play | Companion apps in progress, not released | We lack it today |
 | Edit a scheduled post | Not stated | No: cancel and schedule again (`ROADMAP.md` known gap) | Unknown for them; we lack it |
-| Email, contacts and consent history, flyers, labels, short links, live chat, repeating sends | Not stated on their page | Built (email through your own provider; texting only in the self-hosted app) | We have them; do not claim "they lack them", only "in one tool" |
+| Email, contacts and consent history, flyers, labels, short links, live chat, repeating sends | Not stated on their page | Built (email through your own provider; texting from the customer's own phone or carrier account) | We have them; do not claim "they lack them", only "in one tool" |
 | Data lock | "Appropriate security measures"; stores OAuth tokens, encrypted credentials kept up to seven days after disconnect (their policy) | Workspace encrypted with a key only your passphrase or passkey unlocks; no admin read while locked. Not end-to-end; scheduled posts are the exception | We have a different, stronger-by-design claim, honestly limited |
 | Self-host, export | Not stated | AGPL, self-hostable, in-app "Move to another instance" | We have it |
 | Languages | Not stated | Nine | We have it |
@@ -62,7 +62,7 @@ sit well below Starter. The workspace, the lock, email, flyers, contacts and eve
 **Name.** "Own keys" (alternates: "Bring your keys", "Starter, own keys"). Plain and honest; it says what the customer does.
 
 **Included.** Storage only: 2 GB (the same as Starter; 1 GB is possible if the control plane prefers a lower ceiling). No shared-app allowance
-at all: networks connect only through the customer's own apps. Texting stays off. The same lock and the same export.
+at all: networks connect only through the customer's own apps. Texting works as on every plan (own phone or own carrier account; we never send). The same lock and the same export.
 
 **Price (from the control plane's model, 2026-12-11; code `OWN_KEYS_PLAN` in `usage.ts`, off behind `SHOUTFETTI_CP_OWN_KEYS=1`).** Model: storage only, no shared allowance, fixed 101 c a month, storage $0.03 per GB-month, processor 2.9% + 30 c, a 4% refund/chargeback/tax reserve, and an assumed 50 c a month of set-up help (their assumption; replace with real support cost).
 

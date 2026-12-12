@@ -55,7 +55,7 @@ Cadence matches the owner's existing campaigns (IG + X at 10:30, YouTube at 4:00
 - Draft all posts below as local drafts.
 
 **Week 1 (L to L+6): soft launch**
-- L: pages live; a plain announcement post: what it is, who it is for, "texting is off, here is why", link to pricing. Pinned.
+- L: pages live; a plain announcement post: what it is, who it is for, "texting runs on your own phone or carrier account, here is how", link to pricing. Pinned.
 - L: README paragraph; GitHub release note.
 - L+1: short video "One calendar for posts, email and flyers" (landing story 1).
 - L+3: post "Your accounts, your audience": what bring-your-own means.
@@ -70,7 +70,7 @@ Cadence matches the owner's existing campaigns (IG + X at 10:30, YouTube at 4:00
 - Fri: post a customer-style walkthrough for churches and clubs (made-up data).
 
 **Week 3: answer the doubts**
-- Mon: post "Why is texting off in the hosted edition?" with the carrier-registration reason.
+- Mon: post "How does texting work in the hosted edition?" (own phone or own carrier account, we never send).
 - Wed: video "Leave any time with your data": export and restore on a self-hosted copy.
 - Thu: "Free to self-host, forever": the AGPL and the guide; useful to the technical audience.
 - Fri: long-form post on the site's blog area (if one exists) or the repo Discussions: how the hosted edition keeps workspaces apart.
