@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Cloud margin analysis (docs only)
+- [docs/CLOUD-MARGIN.md](docs/CLOUD-MARGIN.md): the flat 100-cent server share replaced by named cloud lines (compute, shared fixed, storage, backups, egress, mail), every input labelled as an assumption or a cited published price; margins for the candidate price sets at the 30% store cut, the 15% small-business cut and the web fee, break-even workspaces, and the smallest fixes. Nothing enforced or changed.
+
 ### Scaling analysis for the hosted edition (docs only)
 - [docs/SCALING.md](docs/SCALING.md): where one NAS, process-per-workspace and one tunnel run out (measured and from-the-code numbers, estimates labelled), a path to cloud nodes that keeps customer-held keys, cost per workspace as formulas (no vendor prices), whether infrastructure should become a term in the margin model, and the first steps in order with the owner decisions marked. Nothing built or changed.
 
