@@ -67,34 +67,54 @@ export const PLANNING_COSTS: UnitCosts = Object.freeze({
 });
 /** Per customer per month, apart from usage: the sign-in mail (about 10 a month at $0.10 per 1,000 sent is 0.1 cent, rounded up to 1) and 100 cents for the share of the server and its upkeep. */
 export const FIXED_CENTS = 101;
+
+/**
+ * The same costs on a CLOUD host, as named lines (docs/CLOUD-MARGIN.md; analysis inputs, checked by tests, not enforced at runtime).
+ * Sourced (vendor pages read 2026-12-11): a Hetzner CAX31 node at EUR 21.49 a month, a CX23 control-plane machine at EUR 5.99 plus the
+ * Object Storage base fee of EUR 6.49 (1 TB storage and 1 TB egress included), object storage at about EUR 6.4 a TB-month, EU traffic
+ * 20 TB included and EUR 1.00 a TB beyond. ASSUMPTIONS: EUR 1 = USD 1.10; 40 running workspaces a node (the pool size); media in object
+ * storage with one backup copy (two copies); no load balancer or monitoring cost. Real invoices replace all of it.
+ */
+export const CLOUD = Object.freeze({
+  nodeCents: 2364, sharedFixedCents: 1373, runningPerNode: 40, objectCentsPerGB: 0.69, copies: 2, egressCentsPerGB: 0.11, mailCents: 1,
+});
+/** Per workspace per month: the node and the shared fixed cost spread over what they carry, plus mail. `running` is the share of workspaces running at once. */
+export const cloudFixedCents = (registered: number, running: number): number =>
+  CLOUD.nodeCents / Math.min(registered, Math.floor(CLOUD.runningPerNode / running)) + CLOUD.sharedFixedCents / registered + CLOUD.mailCents;
+/** Unit costs on the cloud: storage is object storage with its copies, egress is the host's, everything else as planned. */
+export const CLOUD_COSTS: UnitCosts = Object.freeze({
+  ...PLANNING_COSTS, storageBytes: (CLOUD.objectCentsPerGB * CLOUD.copies) / GB, pooledMediaBytes: CLOUD.egressCentsPerGB / GB,
+});
 /** The payment processor's cut of every charge on the web: 2.9% and 30 cents. */
 export const PAYMENT_FEE = Object.freeze({ rate: 0.029, flatCents: 30 });
 
 
 /**
  * The App Store and Google Play price points, one place for the app sessions and the licensing catalog (product ids use these).
- * MONTHLY are owner-confirmed (2026-12-11): Starter $8.99, Pooled social $17.99. YEARLY are PROPOSALS awaiting the owner ($99.99 and
- * $209.99, the friendly figures that clear 40%; the lowest .99 that clears it are $97.99 and $204.99).
+ * Owner decision (2026-12-11): ONE price per plan, identical on the web and in the stores: Starter $6.99 a month and $74.99 a year,
+ * Pooled social $14.99 and $159.99. The stores take 30% in the worst case (Apple's first subscription year), so the price clears the
+ * level there with the current allowances; the web path clears it with more room.
  */
-export const STORE_PRICE_POINTS = Object.freeze({ starter: { monthlyCents: 899, yearlyCents: 9999, yearlyConfirmed: true }, 'pooled-social': { monthlyCents: 1799, yearlyCents: 20999, yearlyConfirmed: true } });
+export const STORE_PRICE_POINTS = Object.freeze({ starter: { monthlyCents: 699, yearlyCents: 7499, yearlyConfirmed: true }, 'pooled-social': { monthlyCents: 1499, yearlyCents: 15999, yearlyConfirmed: true } });
 
 /**
  * A cheaper hosted plan where the customer brings their OWN developer apps and keys: storage only, no shared-app allowance, so no cost per
- * post to us. NOT offered: it is behind `SHOUTFETTI_CP_OWN_KEYS=1` (off) and absent from the pricing page. 50 cents a month is assumed for set-up
- * help (own keys mean more questions); prices are set when the owner decides, and `assessPlan` shows what clears each level.
+ * post to us. NOT offered and UNPRICED: the owner withdrew the earlier price approval (2026-12-11). It is behind `SHOUTFETTI_CP_OWN_KEYS=1`
+ * (off), absent from the pricing page, and cannot be assigned through billing (no price); the operator can still comp it. 50 cents a month is
+ * assumed for set-up help (own keys mean more questions).
  */
 export const OWN_KEYS_SUPPORT_CENTS = 50;
-export const OWN_KEYS_PLAN: Plan = Object.freeze({ key: 'own-keys', priceCents: 399, yearlyCents: 3999, store: { monthlyCents: 699, yearlyCents: 7999 }, extraCents: OWN_KEYS_SUPPORT_CENTS, quota: { storageBytes: 2 * 1024 ** 3 } });
+export const OWN_KEYS_PLAN: Plan = Object.freeze({ key: 'own-keys', priceCents: null, extraCents: OWN_KEYS_SUPPORT_CENTS, quota: { storageBytes: 2 * 1024 ** 3 } });
 /** The plans a service sells: the shipped ones, and own-keys only where the flag is on. */
 export const plansFor = (ownKeys: boolean): readonly Plan[] => (ownKeys ? [...DEFAULT_PLANS, OWN_KEYS_PLAN] : DEFAULT_PLANS);
 
-/** Owner-confirmed prices (2026-12-11). The trial stays unpriced: it is free, and a hard ceiling is what bounds it. */
+/** Owner-confirmed prices (2026-12-11): one price per plan, the same on the web and in the stores. The trial stays unpriced: it is free, and a hard ceiling is what bounds it. */
 export const DEFAULT_PLANS: readonly Plan[] = Object.freeze([
   // The launch plan until billing exists: a small hard ceiling, so open sign-up cannot cost more than this per customer.
   // A shared-app post here is a handful, to try it: X 14 units is one post with a link, or fourteen without.
   { key: 'trial', priceCents: null, quota: { storageBytes: 512 * 1024 ** 2, 'pooledPosts:x': 14, 'pooledPosts:youtube': 2, 'pooledPosts:meta': 30, 'pooledPosts:instagram': 30, 'pooledPosts:threads': 30 } },
-  { key: 'starter', priceCents: 599, yearlyCents: 5999, store: { monthlyCents: 899, yearlyCents: 9999 }, quota: { storageBytes: 2 * 1024 ** 3, 'pooledPosts:x': 70, 'pooledPosts:youtube': 4, 'pooledPosts:meta': 120, 'pooledPosts:instagram': 120, 'pooledPosts:threads': 120 } },
-  { key: 'pooled-social', priceCents: 1299, yearlyCents: 12999, store: { monthlyCents: 1799, yearlyCents: 20999 }, quota: { storageBytes: 5 * 1024 ** 3, pooledMediaBytes: 3 * 1024 ** 3, 'pooledPosts:x': 200, 'pooledPosts:youtube': 12, 'pooledPosts:meta': 300, 'pooledPosts:instagram': 300, 'pooledPosts:threads': 300 } },
+  { key: 'starter', priceCents: 699, yearlyCents: 7499, store: { monthlyCents: 699, yearlyCents: 7499 }, quota: { storageBytes: 2 * 1024 ** 3, 'pooledPosts:x': 70, 'pooledPosts:youtube': 4, 'pooledPosts:meta': 120, 'pooledPosts:instagram': 120, 'pooledPosts:threads': 120 } },
+  { key: 'pooled-social', priceCents: 1499, yearlyCents: 15999, store: { monthlyCents: 1499, yearlyCents: 15999 }, quota: { storageBytes: 5 * 1024 ** 3, pooledMediaBytes: 3 * 1024 ** 3, 'pooledPosts:x': 200, 'pooledPosts:youtube': 12, 'pooledPosts:meta': 300, 'pooledPosts:instagram': 300, 'pooledPosts:threads': 300 } },
 ]);
 
 /** Worst-case monthly cost of a plan in cents (every quota fully used). */

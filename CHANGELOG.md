@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Final prices: one price per plan, the same on the web and in the stores (owner decision)
+- **Starter $6.99 a month or $74.99 a year; Pooled social $14.99 or $159.99.** X allowances stay 70 and 200. The store price points equal the web prices (`STORE_PRICE_POINTS` and the plans' `store` fields; a test checks both). Every channel clears the 30% level with these allowances: lowest cells are the store yearly prices at 32% and 33%. The pricing page's numbers are read from these plan definitions, so they follow.
+- The margin test now also runs the cloud lines (`CLOUD`, `CLOUD_COSTS`, `cloudFixedCents`, sourced and assumed inputs in [docs/CLOUD-MARGIN.md](docs/CLOUD-MARGIN.md)) at launch, growth and scale: the same prices clear 30% there too.
+- **Own keys is unpriced and not offered** (the earlier price approval is withdrawn): its price and store fields are gone, billing cannot assign it, and the operator can still comp it behind `SHOUTFETTI_CP_OWN_KEYS=1`.
+- `docs/MANAGED-PRICING.md` regenerated from the plan definitions.
+
 ### Cloud margin analysis (docs only)
 - [docs/CLOUD-MARGIN.md](docs/CLOUD-MARGIN.md): the flat 100-cent server share replaced by named cloud lines (compute, shared fixed, storage, backups, egress, mail), every input labelled as an assumption or a cited published price; margins for the candidate price sets at the 30% store cut, the 15% small-business cut and the web fee, break-even workspaces, and the smallest fixes. Nothing enforced or changed.
 

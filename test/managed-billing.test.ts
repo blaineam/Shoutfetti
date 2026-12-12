@@ -27,7 +27,7 @@ test('a trial sees a plan view with offers, usage and the notes; checkout asks l
   assert.equal(view.state, 'trial');
   assert.equal(view.billingOpen, true);
   assert.deepEqual(view.offers.map((o: { key: string }) => o.key), ['starter', 'pooled-social']);
-  assert.deepEqual(view.offers.map((o: { monthlyCents: number; yearlyCents: number }) => [o.monthlyCents, o.yearlyCents]), [[599, 5999], [1299, 12999]]);
+  assert.deepEqual(view.offers.map((o: { monthlyCents: number; yearlyCents: number }) => [o.monthlyCents, o.yearlyCents]), [[699, 7499], [1499, 15999]]);
   assert.ok(view.usage.some((u: { label: string }) => u.label === 'Storage'));
   assert.match(view.notes.optional, /completely optional/);
   assert.match(view.notes.ending, /nothing is deleted/);

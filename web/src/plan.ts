@@ -45,6 +45,6 @@ export const PLAN_FIXTURES: Record<PlanState, PlanView> = {
 /** Billing open, on a paid plan, with every action allowed: for testing the buttons. */
 export const PLAN_OPEN_FIXTURE: PlanView = {
   ...PLAN_FIXTURES.active, billingOpen: true, can: { checkout: false, portal: true },
-  offers: [{ key: 'starter', monthlyCents: 599, yearlyCents: 5999 }, { key: 'pooled-social', monthlyCents: 1299, yearlyCents: 12999 }],
+  offers: [{ key: 'starter', monthlyCents: 699, yearlyCents: 7499 }, { key: 'pooled-social', monthlyCents: 1499, yearlyCents: 15999 }],
   usage: [...PLAN_FIXTURES.active.usage, { label: 'x:posts', unit: 'posts', used: 30, limit: 100 }],
 };

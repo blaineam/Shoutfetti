@@ -96,7 +96,7 @@ test('the confirmed prices pass the 30% worst-case margin on the planning costs,
   const byKey = new Map(DEFAULT_PLANS.map((p) => [p.key, p]));
   assert.equal(byKey.get('trial')!.priceCents, null);
   assert.deepEqual(planProblems(byKey.get('trial')!, PLANNING_COSTS, FIXED_CENTS, 0.3, PAYMENT_FEE), ['no confirmed price']);
-  assert.deepEqual([byKey.get('starter')!.priceCents, byKey.get('starter')!.yearlyCents, byKey.get('pooled-social')!.priceCents, byKey.get('pooled-social')!.yearlyCents], [599, 5999, 1299, 12999]);
+  assert.deepEqual([byKey.get('starter')!.priceCents, byKey.get('starter')!.yearlyCents, byKey.get('pooled-social')!.priceCents, byKey.get('pooled-social')!.yearlyCents], [699, 7499, 1499, 15999]);
   for (const key of ['starter', 'pooled-social']) {
     const plan = byKey.get(key)!;
     assert.deepEqual(planProblems(plan, PLANNING_COSTS, FIXED_CENTS, 0.3, PAYMENT_FEE), [], key);
@@ -104,7 +104,7 @@ test('the confirmed prices pass the 30% worst-case margin on the planning costs,
     assert.ok(w.monthly <= plan.priceCents! * 0.7 && w.yearly! <= plan.yearlyCents! * 0.7, key);
   }
   // A dearer X post would break the pooled plan: the check is real.
-  assert.ok(planProblems(byKey.get('pooled-social')!, { ...PLANNING_COSTS, 'pooledPosts:x': 3 }, FIXED_CENTS, 0.3, PAYMENT_FEE).length > 0);
+  assert.ok(planProblems(byKey.get('pooled-social')!, { ...PLANNING_COSTS, 'pooledPosts:x': 5 }, FIXED_CENTS, 0.3, PAYMENT_FEE).length > 0);
 });
 
 test('one margin level drives every plan, channel and period: shipped plans clear it, and a change that drops one under is refused', async () => {
@@ -150,31 +150,45 @@ test('the meter refuses to assign a plan that is below the level, at runtime', (
   assert.throws(() => strict.assign(1, 'starter'), /below the 50% margin level/);
 });
 
-test('store price points: all four are the owner\'s and clear 40%, and the single table matches the plans', async () => {
+test('one price per plan: the web and both stores charge the same, the single table matches the plans, and every channel clears 30%', async () => {
   const { STORE_PRICE_POINTS, assessPlan } = await import('../src/server/managed/usage.ts');
   for (const p of DEFAULT_PLANS.filter((x) => x.priceCents !== null)) {
     const pt = STORE_PRICE_POINTS[p.key as keyof typeof STORE_PRICE_POINTS];
     assert.deepEqual([p.store!.monthlyCents, p.store!.yearlyCents], [pt.monthlyCents, pt.yearlyCents], p.key);
-    assert.equal(pt.yearlyConfirmed, true, 'owner approved the yearly store prices');
-    assert.deepEqual(sellProblemsAt(p, 0.4), [], `${p.key} store prices clear 40%`);
-    assert.ok(assessPlan(p, 0.4).filter((a) => a.channel !== 'web').every((a) => a.headroomCents >= 0));
+    assert.deepEqual([p.priceCents, p.yearlyCents], [pt.monthlyCents, pt.yearlyCents], `${p.key}: the web price is the store price`);
+    assert.equal(pt.yearlyConfirmed, true);
+    assert.deepEqual(sellProblemsAt(p, 0.3), [], `${p.key} clears 30% in every channel`);
+    assert.ok(assessPlan(p, 0.4).filter((a) => a.channel === 'web').every((a) => a.headroomCents >= 0), `${p.key} clears 40% on the web`);
   }
-  assert.deepEqual([STORE_PRICE_POINTS.starter.monthlyCents, STORE_PRICE_POINTS['pooled-social'].monthlyCents], [899, 1799]);
-  assert.deepEqual(DEFAULT_PLANS.filter((p) => p.priceCents !== null).map((p) => [p.priceCents, p.yearlyCents]), [[599, 5999], [1299, 12999]], 'web prices unchanged');
+  assert.deepEqual(DEFAULT_PLANS.filter((p) => p.priceCents !== null).map((p) => [p.key, p.priceCents, p.yearlyCents]), [['starter', 699, 7499], ['pooled-social', 1499, 15999]]);
+  assert.deepEqual(DEFAULT_PLANS.map((p) => p.quota['pooledPosts:x']), [14, 70, 200], 'X allowances unchanged');
+});
+
+test('the same prices clear 30% on a cloud host at launch, growth and scale, with the cloud lines', async () => {
+  const { assessPlan, CLOUD_COSTS, cloudFixedCents } = await import('../src/server/managed/usage.ts');
+  // 50 workspaces on one node; 400 with half running; 4,000 with a tenth running. Sourced and assumed inputs: see docs/CLOUD-MARGIN.md.
+  for (const [registered, running] of [[50, 0.5], [400, 0.5], [4000, 0.1]] as const) {
+    const fixed = cloudFixedCents(registered, running);
+    for (const p of DEFAULT_PLANS.filter((x) => x.priceCents !== null)) {
+      for (const a of assessPlan(p, 0.3, CLOUD_COSTS, fixed)) assert.ok(a.margin >= 0.3, `${p.key} ${a.channel} ${a.period} at ${registered} workspaces: ${(a.margin * 100).toFixed(1)}%`);
+    }
+  }
+  assert.ok(cloudFixedCents(50, 0.5) < 101, 'the cloud launch share is below the flat 101 cents of the NAS model');
 });
 const sellProblemsAt = (p: Plan, level: number) => sellProblemsSync(p, level);
 import { sellProblems as sellProblemsSync } from '../src/server/managed/usage.ts';
 
-test('the own-keys plan: storage only, no shared allowance, clears 30% and 40% on the web, off unless flagged', async () => {
-  const { OWN_KEYS_PLAN, plansFor, OWN_KEYS_SUPPORT_CENTS, assessPlan } = await import('../src/server/managed/usage.ts');
+test('the own-keys plan: storage only, no shared allowance, UNPRICED (approval withdrawn), off unless flagged, cannot be billed', async () => {
+  const { OWN_KEYS_PLAN, plansFor, OWN_KEYS_SUPPORT_CENTS, trialProblems } = await import('../src/server/managed/usage.ts');
   assert.deepEqual(Object.keys(OWN_KEYS_PLAN.quota), ['storageBytes']);
   assert.equal(OWN_KEYS_SUPPORT_CENTS, 50);
+  assert.equal(OWN_KEYS_PLAN.priceCents, null);
+  assert.equal(OWN_KEYS_PLAN.store, undefined);
   assert.ok(!DEFAULT_PLANS.includes(OWN_KEYS_PLAN), 'not in the shipped list');
   assert.ok(!plansFor(false).some((p) => p.key === 'own-keys'));
   assert.ok(plansFor(true).some((p) => p.key === 'own-keys'));
-  assert.deepEqual(sellProblemsAt(OWN_KEYS_PLAN, 0.3), []);
-  for (const a of assessPlan(OWN_KEYS_PLAN, 0.4).filter((x) => x.channel === 'web')) assert.ok(a.margin >= 0.4, `${a.period}`);
+  assert.deepEqual(trialProblems(OWN_KEYS_PLAN), [], 'its worst case stays small');
   assert.throws(() => new UsageMeter(new DB(':memory:'), plansFor(false)).assign(1, 'own-keys'));
-  new UsageMeter(new DB(':memory:'), plansFor(true)).assign(1, 'own-keys');
-  assert.ok(sellProblemsAt({ ...OWN_KEYS_PLAN, priceCents: 150 }, 0.3).length > 0, 'a price under the level is refused');
+  assert.throws(() => new UsageMeter(new DB(':memory:'), plansFor(true)).assign(1, 'own-keys'), /no confirmed price/);
+  new UsageMeter(new DB(':memory:'), plansFor(true)).comp(1, 'own-keys', 'operator decision');
 });

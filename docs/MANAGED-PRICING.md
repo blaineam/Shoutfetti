@@ -1,6 +1,6 @@
 # Hosted prices and the margin check
 
-Prices were confirmed by the owner on 2026-12-11. **One named margin level, `MIN_MARGIN` (30% until the owner names another figure; `SHOUTFETTI_CP_MIN_MARGIN` overrides it),
+Prices were confirmed by the owner on 2026-12-11: **one price per plan, the same on the web and in the stores.** **One named margin level, `MIN_MARGIN` (30% until the owner names another figure; `SHOUTFETTI_CP_MIN_MARGIN` overrides it),
 drives every check.** A plan is sellable only if, in the worst case, the share of the price left after cost is at least that level. The worst case is: every quota used to the last unit,
 the fixed cost per customer, the channel's cut, and a reserve of 4% of the price for refunds, chargebacks and tax. It is tested for every channel and period the plan is sold in:
 web monthly, web yearly, App Store monthly and yearly, Google Play monthly and yearly. Code: `src/server/managed/usage.ts` (`MIN_MARGIN`, `RESERVE_RATE`, `CHANNEL_CUT`, `assessPlan`, `sellProblems`).
@@ -8,13 +8,13 @@ web monthly, web yearly, App Store monthly and yearly, Google Play monthly and y
 Enforced three ways: `test/managed-usage.test.ts` fails the build if a shipped plan is under the level; `UsageMeter.assign` refuses a plan under the level at runtime; and the operator view
 (Plans and margin, `GET /cp/admin/api/plans`) shows the level and each plan's margin, headroom, lowest price and most X units, with no customer data.
 
-| Plan | Monthly | Yearly | App Store / Play (monthly, yearly) | Quota |
+| Plan | Monthly | Yearly | App Store / Play (same price) | Quota |
 |---|---|---|---|---|
 | Trial | free | | | 512 MB storage, a small allowance per network (budget under $1 of usage) |
-| Starter | $5.99 | $59.99 | $8.99, $99.99 (approved) | 2 GB storage; X 70 units, YouTube 4, Facebook/Instagram/Threads 120 each a month |
-| Pooled social | $12.99 | $129.99 | $17.99, $209.99 (approved) | 5 GB storage, 3 GB shared media, X 200 units, YouTube 12, 300 each for the others |
+| Starter | $6.99 | $74.99 | $6.99, $74.99 | 2 GB storage; X 70 units, YouTube 4, Facebook/Instagram/Threads 120 each a month |
+| Pooled social | $14.99 | $159.99 | $14.99, $159.99 | 5 GB storage, 3 GB shared media, X 200 units, YouTube 12, 300 each for the others |
 
-**Store prices, owner-approved 2026-12-11:** Starter $8.99 a month and $99.99 a year; Pooled social $17.99 and $209.99. They are in `STORE_PRICE_POINTS` (`src/server/managed/usage.ts`), the single table the app sessions and the licensing catalog use. The stores take 30% (15% only if the owner joins their small-business programmes). Every store cell clears 40%.
+**Store prices:** the same as the web (owner decision, 2026-12-11; earlier higher store prices and the lower web prices are superseded). They are in `STORE_PRICE_POINTS` (`src/server/managed/usage.ts`), the single table the app sessions and the licensing catalog read, and the plans' `store` fields match it (a test checks it). The stores take 30% in the worst case, so the store path is the tight one.
 A unit of X allowance is one plain X post; a post with a link uses 14.
 
 ## The table at 30% (the current level)
@@ -23,16 +23,16 @@ Worst case per period, cents turned to dollars. "Headroom" is price above what t
 
 | Plan | Channel and period | Price | Worst-case cost | Margin left | Headroom | Lowest price | Max X units |
 |---|---|---|---|---|---|---|---|
-| Starter | web monthly | $5.99 | $2.83 | 53% | $1.36 | $3.84 | 160 |
-| Starter | web yearly | $59.99 | $29.88 | 50% | $12.11 | $40.80 | 137 |
-| Starter | store monthly | $5.99 | $4.16 | 31% | $0.04 | $5.89 | 72 |
-| Starter | store yearly | $79.99 | $52.64 | 34% | $3.36 | $70.67 | 88 |
-| Pooled social | web monthly | $12.99 | $5.63 | 57% | $3.47 | $7.50 | 431 |
-| Pooled social | web yearly | $129.99 | $62.43 | 52% | $28.56 | $84.73 | 358 |
-| Pooled social | store monthly | $12.99 | $8.85 | 32% | $0.25 | $12.31 | 216 |
-| Pooled social | store yearly | $149.99 | $104.16 | 31% | $0.84 | $147.67 | 204 |
+| Starter | web monthly | $6.99 | $2.90 | 58% | $1.99 | $3.84 | 202 |
+| Starter | web yearly | $74.99 | $30.91 | 59% | $21.58 | $40.80 | 189 |
+| Starter | store monthly | $6.99 | $4.50 | 36% | $0.40 | $5.89 | 96 |
+| Starter | store yearly | $74.99 | $50.94 | 32% | $1.56 | $70.67 | 78 |
+| Pooled social | web monthly | $14.99 | $5.76 | 62% | $4.73 | $7.50 | 515 |
+| Pooled social | web yearly | $159.99 | $64.50 | 60% | $47.49 | $84.73 | 463 |
+| Pooled social | store monthly | $14.99 | $9.53 | 36% | $0.97 | $12.31 | 264 |
+| Pooled social | store yearly | $159.99 | $107.56 | 33% | $4.44 | $147.67 | 224 |
 
-**Starter in the stores is the tightest cell: 4 cents of headroom.** Any rise in cost there needs a higher store price or less X.
+**The store yearly cells are the tightest** (Starter has $1.56 of headroom over 30%). Any rise in cost there needs a higher price or less X.
 
 ## If the owner picks a higher level
 
@@ -40,12 +40,11 @@ Most X units a month each plan can offer at each level (tightest channel and per
 
 | Level | Starter max X (web only / all channels) | Starter lowest web price m / y | Starter lowest store price m / y | Pooled max X (web only / all) | Pooled lowest web m / y | Pooled lowest store m / y |
 |---|---|---|---|---|---|---|
-| 30% | 137 / 72 | $3.84 / $40.80 | $5.89 / $70.67 | 358 / 204 | $7.50 / $84.73 | $12.31 / $147.67 |
-| 40% | 103 / 32 | $4.56 / $48.48 | $8.16 / $97.85 | 286 / 121 | $8.91 / $100.68 | $17.04 / $204.47 |
-| 50% | 70 / 0 | $5.62 / $59.73 | $13.25 / $159.00 | 214 / 37 | $10.98 / $124.04 | $27.69 / $332.25 |
+| 30% | 189 / 78 | $3.84 / $40.80 | $5.89 / $70.67 | 463 / 224 | $7.50 / $84.73 | $12.31 / $147.67 |
+| 40% | 148 / 36 | $4.56 / $48.48 | $8.16 / $97.85 | 374 / 135 | $8.91 / $100.68 | $17.04 / $204.47 |
+| 50% | 106 / 0 | $5.62 / $59.73 | $13.25 / $159.00 | 286 / 46 | $10.98 / $124.04 | $27.69 / $332.25 |
 
-At 40% the shipped web prices and X quotas still pass, but the store prices do not (Starter would need about $8.16 a month and $97.85 a year in the stores; Pooled $17.04 and $204.47), or X must drop to the "all channels" column.
-At 50% the web prices still pass with these X quotas; in the stores both plans would have to be repriced. Nothing here lowers the level to make a price fit.
+At 40% the web prices pass with room, but the store path does not: Starter would need X 70 down to 36 (or $8.16 a month and $97.85 a year in the stores) and Pooled social X 200 down to 135 (or $17.04 and $204.47). At 50% the web prices pass with X 70 and 200; in the stores both plans would need repricing. Nothing here lowers the level to make a price fit.
 
 ## X: first-class cost
 
@@ -79,24 +78,15 @@ each `{"clientId":"...","clientSecret":"..."}`. Run `deploy/managed/make-keys.sh
 
 ## Store prices against the level
 
-With the approved store prices, every store cell clears 40%. Margin left and headroom (cents, over the 30% floor / over 40%):
+The store price equals the web price, so the store path is the one that decides. Margin left and headroom (cents, over the 30% floor / over 40%; a negative number is short of that level):
 
 | Plan | Store monthly | Store yearly |
 |---|---|---|
-| Starter | 42% left, +112 / +22 | 41% left, +1,056 / +56 |
-| Pooled social | 41% left, +205 / +25 | 41% left, +2,244 / +144 |
+| Starter | 36% left, +40 / -30 | 32% left, +156 / -594 |
+| Pooled social | 36% left, +97 / -53 | 33% left, +444 / -1,156 |
 
-The operator view shows the headroom at 30% and at 40% for every cell.
+Both plans clear 30% in every channel; neither clears 40% in the stores with X 70 and 200. The operator view shows the headroom at 30% and at 40% for every cell. On a cloud host the same prices clear 30% at launch, growth and scale (see [CLOUD-MARGIN](CLOUD-MARGIN.md); a test checks it).
 
-## The own-keys plan (modelled, off)
+## The own-keys plan (modelled, off, unpriced)
 
-For a cheaper hosted plan where the customer brings their own developer apps and keys: storage only, no shared-app allowance, so no per-post cost to us. Assumes the usual 101-cent fixed cost, storage at the planning cost and **50 cents a month for set-up help** (own keys mean more questions; replace with the real figure). Behind `SHOUTFETTI_CP_OWN_KEYS=1`, not in the shipped plan list or the pricing page.
-
-Lowest price that clears each level (web monthly / web yearly; store monthly / store yearly):
-
-| Storage | 30% | 40% | 50% |
-|---|---|---|---|
-| 1 GB | $2.92 / $29.77; $4.28 / $51.34 | $3.47 / $35.37; $5.93 / $71.08 | $4.27 / $43.58; $9.63 / $115.50 |
-| 2 GB | $2.97 / $30.34; $4.37 / $52.34 | $3.53 / $36.05; $6.04 / $72.47 | $4.34 / $44.41; $9.82 / $117.75 |
-
-Candidate prices in code: **$3.99 a month, $39.99 a year on the web; $6.99 and $79.99 in the stores**, which clear 40% on the web and in the stores for 2 GB. A workspace on this plan is given no shared apps, shows the customer's own client id and secret forms, and the bring-your-own path works as in self-hosted.
+For a cheaper hosted plan where the customer brings their own developer apps and keys: storage only, no shared-app allowance, so no per-post cost to us. **It is not offered and has no price: the owner withdrew the earlier price approval on 2026-12-11.** The code is behind `SHOUTFETTI_CP_OWN_KEYS=1` (off), it is not on the pricing page, billing cannot assign it (no price), and the operator can still comp it. It assumes the usual fixed cost, storage at the planning cost and 50 cents a month for set-up help. A workspace on this plan is given no shared apps and shows the customer's own client id and secret forms.
