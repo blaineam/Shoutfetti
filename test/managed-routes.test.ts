@@ -15,6 +15,7 @@ const source = (name: string) => readFileSync(join(DIR, name), 'utf8');
 const PUBLIC = [
   'GET /cp/page.js', 'GET /cp/enter', 'GET /cp/healthz', 'POST /cp/api/login', 'POST /cp/api/redeem', 'POST /cp/api/peek', 'POST /cp/admin/api/peek',
   'GET /cp/admin', 'GET /cp/admin/enter', 'POST /cp/admin/api/login', 'POST /cp/admin/api/redeem',
+  'POST /v1/webhooks/stripe',
 ];
 
 test('every route has a kind, and the public ones are exactly the reviewed list', async (t) => {

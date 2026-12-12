@@ -1,4 +1,5 @@
 // Control-plane settings, all from the environment so the same container runs on a NAS or a cloud host.
+import { checkLicenceAddress } from './licensing.ts';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseMasterKey } from '../keys.ts';
@@ -30,6 +31,8 @@ export interface CpConfig {
   billingOpen: boolean;
   /** Whether the cheaper own-keys plan can be assigned (SHOUTFETTI_CP_OWN_KEYS=1). Off. */
   ownKeys: boolean;
+  /** The licensing service's origin (SHOUTFETTI_CP_LICENCE_URL), where the payment provider's webhook is forwarded. Null when unset. */
+  licenceUrl: string | null;
   /** The margin level every plan must clear (a share of the price, 0.3 = 30%). */
   minMargin: number;
   /** Whole-service ceilings for the shared apps. */
@@ -75,6 +78,7 @@ export function loadCpConfig(env: NodeJS.ProcessEnv = process.env): CpConfig {
     sharedAppsDir: env.SHOUTFETTI_CP_SHARED_DIR === undefined ? '/run/secrets' : env.SHOUTFETTI_CP_SHARED_DIR || null,
     billingOpen: env.SHOUTFETTI_CP_BILLING_OPEN === '1',
     ownKeys: env.SHOUTFETTI_CP_OWN_KEYS === '1',
+    licenceUrl: env.SHOUTFETTI_CP_LICENCE_URL ? checkLicenceAddress(env.SHOUTFETTI_CP_LICENCE_URL) : null,
     minMargin: Math.min(0.9, Math.max(0, Number(env.SHOUTFETTI_CP_MIN_MARGIN || 0.3))),
     caps: {
       perDay: { youtube: Number(env.SHOUTFETTI_CP_CAP_YOUTUBE_PER_DAY || 90), x: Number(env.SHOUTFETTI_CP_CAP_X_PER_DAY || 270) },

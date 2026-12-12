@@ -33,19 +33,23 @@ export interface Licensing {
   portal(o: { accountId: string; returnUrl: string }): Promise<string>;
 }
 
+/** The licensing service's address, checked: https, except plain http where the traffic never leaves the machine or the home network
+ * (loopback, a single-word docker service name such as http://licensing:8787, or a private LAN address). Returns its origin. */
+export function checkLicenceAddress(base: string): string {
+  const url = new URL(base);
+  const host = url.hostname;
+  const private10 = /^(10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(host);
+  const local = host === 'localhost' || host === '127.0.0.1' || (!host.includes('.') && !host.includes(':')) || private10;
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) throw new Error('The licensing service address must use https:// (plain http is allowed only for localhost, a docker service name or a private LAN address).');
+  return url.origin;
+}
+
 export class HttpLicensing implements Licensing {
   readonly #base: string;
   readonly #key: string;
   readonly #fetch: typeof fetch;
   constructor(base: string, key: string, fetcher: typeof fetch = fetch) {
-    const url = new URL(base);
-    // Plain http only where the traffic never leaves the machine or the home network: loopback, a single-word docker service name
-    // (http://licensing:8787 on the compose network) or a private LAN address. Anything else must be https.
-    const host = url.hostname;
-    const private10 = /^(10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(host);
-    const local = host === 'localhost' || host === '127.0.0.1' || (!host.includes('.') && !host.includes(':')) || private10;
-    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) throw new Error('The licensing service address must use https:// (plain http is allowed only for localhost, a docker service name or a private LAN address).');
-    this.#base = url.origin;
+    this.#base = checkLicenceAddress(base);
     this.#key = key.trim();
     this.#fetch = fetcher;
   }

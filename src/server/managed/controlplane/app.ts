@@ -67,6 +67,38 @@ export function createControlPlane(cp: ControlPlane) {
   });
 
   // ---- public ----
+  // The payment provider's webhook, passed on byte for byte to the licensing service, which checks the signature. The body is never parsed,
+  // re-encoded or logged here, no cookie or credential goes with it, and there is no rate limit (a retry must always get through).
+  r.webhook('/v1/webhooks/stripe', async (c) => {
+    if (!cp.config.licenceUrl) return c.json({ error: 'Not set up.' }, 503);
+    const MAX = 256 * 1024;
+    if (Number(c.req.header('content-length') ?? 0) > MAX) return c.json({ error: 'Too large.' }, 413);
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    if (c.req.raw.body) {
+      for await (const chunk of c.req.raw.body as unknown as AsyncIterable<Uint8Array>) {
+        total += chunk.byteLength;
+        if (total > MAX) return c.json({ error: 'Too large.' }, 413);
+        chunks.push(chunk);
+      }
+    }
+    const body = Buffer.concat(chunks);
+    const headers: Record<string, string> = {};
+    const type = c.req.header('content-type');
+    const signature = c.req.header('stripe-signature');
+    if (type) headers['content-type'] = type;
+    if (signature) headers['stripe-signature'] = signature;
+    let answer: Response;
+    try {
+      answer = await fetch(`${cp.config.licenceUrl}/v1/webhooks/stripe`, { method: 'POST', headers, body, signal: AbortSignal.timeout(10_000), redirect: 'manual' });
+    } catch {
+      return c.json({ error: 'The licensing service did not answer.' }, 502);
+    }
+    const out = new Headers();
+    const answerType = answer.headers.get('content-type');
+    if (answerType) out.set('content-type', answerType);
+    return new Response(await answer.arrayBuffer(), { status: answer.status, headers: out });
+  });
   r.public('get', '/cp/page.js', (c) => c.body(PAGE_JS, 200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=300' }));
   r.public('get', '/cp/enter', (c) => html(c, enter(language(c), 'customer')));
   // Who a link is for and how long it has left, without using it up: the page shows this before the button is pressed.

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Hosted: the payment webhook is forwarded by the control plane
+- `POST /v1/webhooks/stripe` on the service's own address is passed to `SHOUTFETTI_CP_LICENCE_URL` (`/v1/webhooks/stripe`) with the raw body byte for byte and the `Stripe-Signature` header; the licensing service checks the signature. The body is never parsed, re-encoded or logged, no cookie or credential is forwarded, the body is capped at 256 KB, the wait is 10 seconds, and there is no rate limit so a retry always gets through. Answers 503 while the licensing address is unset and 502 if it does not answer. Only that exact path and POST; named in the route guard test. The Stripe webhook endpoint is therefore `https://shoutfetti.wemiller.com/v1/webhooks/stripe` and needs no Cloudflare route. `test/managed-webhook.test.ts`.
+
 ### Hosted: texting is open on the customer's own phone or carrier; the operator has an off switch
 - Owner decision: the service never sends a text and has no carrier of its own. A hosted workspace texts from the customer's own phone (Shortcuts) or through their own Twilio or Telnyx account, with their own registration and responsibility, so there is **no operator approval step**. Before this the whole texting area (settings, phone shortcuts, carrier credentials, going live) was refused for every hosted workspace, so neither path worked. Nothing goes live until the customer sets up their number or account and confirms it. Self-hosted is unchanged.
 - The operator's kill switch stays: a **Turn texting off** button per workspace in the admin list (a reason is required and audited; it restarts the workspace and locks it until its owner unlocks it). Putting it back is the admin API only. A workspace switched off says so. New database column `texting_off`; the old opt-in column is no longer read.

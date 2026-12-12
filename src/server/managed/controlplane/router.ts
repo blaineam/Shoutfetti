@@ -55,6 +55,13 @@ export class Router {
     this.app[method](path, async (c) => { this.#own(c); this.#sameSite(c); return handler(c); });
   }
 
+  /** A call from the payment provider: public, POST only, and it carries no browser origin, so only the service's own host is checked.
+   * The handler must not trust the caller (the licensing service verifies the provider's signature). Named in the guard test. */
+  webhook(path: string, handler: (c: Context) => Response | Promise<Response>): void {
+    this.table.push({ method: 'POST', path, kind: 'public' });
+    this.app.post(path, async (c) => { this.#own(c); return handler(c); });
+  }
+
   customer(method: 'get' | 'post' | 'delete', path: string, handler: (c: Context, tenant: Tenant) => Response | Promise<Response>): void {
     this.table.push({ method: method.toUpperCase(), path, kind: 'customer' });
     this.app[method](path, async (c) => {
