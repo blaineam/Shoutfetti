@@ -1,6 +1,6 @@
-# Comparison, offering boosts and an "Own keys" plan
+# Comparison and offering boosts (the "Own keys" plan was not approved)
 
-Status: strategy draft for the owner, 2026-12-11. Nothing here is public and nothing is deployed. Competitor names appear in this internal
+Status: strategy draft for the owner, 2026-12-11. **Update 2026-12-11: the owner approved final prices (below) and decided Own keys is NOT offered; it must not appear in public copy. Section 3 is kept only as a record of the idea and its numbers.** Nothing here is public and nothing is deployed. Competitor names appear in this internal
 document only; the public site never names one (the build test and the owner rule both keep it that way).
 
 Sources: this repository as of `main` (README, `docs/ROADMAP.md`, `docs/SOCIAL.md`, `docs/MANAGED*.md`, `src/server/managed/usage.ts`), and the
@@ -9,7 +9,7 @@ competitor's own pages, read on 2026-12-11 (homepage with its plan table, suppor
 
 ## 1. Honest comparison with SmartPost
 
-SmartPost's plans: Free $0; Premium $6.99/mo or $66.99/yr; Pro $14.99/mo or $144.99/yr. Ours (web): Starter $5.99/$59.99; Pooled social $12.99/$129.99; trial free (512 MB).
+SmartPost's plans: Free $0; Premium $6.99/mo or $66.99/yr; Pro $14.99/mo or $144.99/yr. Ours (final, same on web and stores): Starter $6.99/mo or $74.99/yr; Pooled social $14.99/mo or $159.99/yr; trial free (512 MB).
 
 | Row | SmartPost (their page) | Shoutfetti today | Verdict |
 | --- | --- | --- | --- |
@@ -29,11 +29,11 @@ SmartPost's plans: Free $0; Premium $6.99/mo or $66.99/yr; Pro $14.99/mo or $144
 | Data lock | "Appropriate security measures"; stores OAuth tokens, encrypted credentials kept up to seven days after disconnect (their policy) | Workspace encrypted with a key only your passphrase or passkey unlocks; no admin read while locked. Not end-to-end; scheduled posts are the exception | We have a different, stronger-by-design claim, honestly limited |
 | Self-host, export | Not stated | AGPL, self-hostable, in-app "Move to another instance" | We have it |
 | Languages | Not stated | Nine | We have it |
-| Price | $6.99 / $14.99 | $5.99 / $12.99 | Cheaper by $1 and $2 a month; plans are not like for like |
+| Price | Premium $6.99 / $66.99 a year; Pro $14.99 / $144.99 a year | Starter $6.99 / $74.99 a year; Pooled social $14.99 / $159.99 a year | **Not cheaper.** Same monthly price, and our yearly is $8 and $15 higher. Do not claim a lower price, publicly or privately. Plans are not like for like (allowances differ) |
 
 What we can truthfully say publicly (with no competitor named): social, email, contacts with consent history and flyers in one tool; a
-customer-held passphrase lock (never "end-to-end"); open source, self-hostable and exportable; nine languages; a lower price. We cannot say "more
-features", and we should not say "cheaper" next to a named product. Their real advantages: engagement and comments, a public API, a free tier,
+customer-held passphrase lock (never "end-to-end"); open source, self-hostable and exportable; nine languages; and nothing about price being lower. We cannot say "more
+features", and we cannot say "cheaper" at all, since at the final prices we are level monthly and higher yearly. Their real advantages: engagement and comments, a public API, a free tier,
 unlimited accounts, proven breadth of networks, and store apps.
 
 ## 2. What to build or change, ranked
@@ -52,9 +52,11 @@ Value is for the funnel and retention; effort is rough; cost is our per-customer
 | 8 | **Team seats** | Medium | High: sharing a customer-held key conflicts with the "we hold no key" design | Support | Yes; defer. Extra workspaces cover agencies for now |
 | 9 | **A free hosted tier** | Medium | Low | Real, open-ended (owner decided "no free managed tier") | Yes; not recommended |
 
-Top three: **1** (own-keys switch plus a cheaper plan), **2** (edit and recover scheduled posts), **3** (read-only comments and results on the networks where it is cheap and safe).
+Top three, now that Own keys is not offered: **1** (the per-network own-app switch only if the owner wants it, with no new plan), **2** (edit and recover scheduled posts), **3** (read-only comments and results on the networks where it is cheap and safe).
 
-## 3. A cheaper "Own keys" hosted plan
+## 3. (Shelved, not offered) A cheaper "Own keys" hosted plan
+
+*The owner decided against offering this plan. The text below is an internal record; its prices are the old, pre-final ones and are not to be reused. Nothing here goes on the site, the store listings or any public page.*
 
 **Idea.** The customer creates their own developer apps (X, Meta, Google) and enters the keys. We then carry no per-post network cost, so the plan can
 sit well below Starter. The workspace, the lock, email, flyers, contacts and every feature are the same.
@@ -88,18 +90,12 @@ on Starter and above), and a plan change on the account page ("Switch to Starter
 
 **Site work when the owner approves:** add `own-keys` to the plan list in `site/src/hosted.json` (the build reads price and storage from `usage.ts`), add its nine-language name and blurb, a plan row in the allowance table ("none, your own apps"), and the order change in section 4.
 
-## 4. Funnel changes this implies
+## 4. Funnel changes
 
-- **Plan order on the pricing page and the landing plans section:** Trial (what you get today), then Own keys (lowest price), Starter ("we connect for you"), Pooled social. Add one comparison row, "Who creates the developer apps": you / you / us / us.
-- **Copy:** a short "Why is Own keys cheaper?" paragraph under the plan cards (the user-facing text above) and a "Which should I pick?" FAQ item: "Starter if you want to sign in with a click; Own keys if you do not mind setting up your own apps."
-- **The Join button stays one button**, starting the trial. Plan choice happens after the trial starts, once billing exists.
-- **The site reads plans from `usage.ts`.** A new plan key needs the plan added to the control plane's table first, then a nine-language string pair for its name and blurb. The build test will then check the numbers.
-- **Public wording stays comparison-free:** "cheaper than doing it all through us" is about our own plans only.
+With two paid plans only, the funnel stays as built: Trial, Starter, Pooled social, one Join button, prices generated from `usage.ts`. Nothing about Own keys goes on any page. Public wording stays comparison-free and never claims a lower price than anyone (we are level monthly and higher yearly than the other tool's comparable plans).
 
 ## What the owner must decide
 
-1. Approve the Own keys plan, its name and its price (proposed $3.99/mo, $39.99/yr web; $6.99 / $79.99 in the stores; margin about 46%).
-2. Approve the per-network own-app switch (recommendation 1), since it changes how the meter treats a workspace.
-3. Approve scope for reading comments and results (new Meta permissions and a review that takes months).
-4. Say whether to open a public posting API, or defer.
-5. Keep "no free hosted tier", or reconsider.
+Decided 2026-12-11: final prices (Starter $6.99 / $74.99, Pooled social $14.99 / $159.99, same on web and stores); Own keys not offered.
+
+Still open: the per-network own-app switch (recommendation 1, no new plan); scope for reading comments and results (new Meta permissions, a review that takes months); a public posting API, or defer; keep "no free hosted tier".
