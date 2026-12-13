@@ -80,7 +80,7 @@ export function enter(language: string, purpose: 'customer' | 'admin' = 'custome
 <div data-ready hidden><p class="who" data-who></p><p data-what></p><p class="note">${e(msg('We ask for a press so email scanners cannot use your link up.'))}</p>
 <button type="button" data-go>${e(msg('Finish signing in'))}</button><p class="note" data-expires></p><p class="note"><a href="/signin">${e(msg('Use a different address'))}</a></p></div>
 <div data-invalid hidden><p class="warn" role="alert" data-invalid-text></p><p><a href="/signin"><strong>${e(msg('Get a new link'))}</strong></a></p></div>
-<div data-pending hidden role="status"><h2>${e(msg('Waiting for approval'))}</h2><p>${e(msg('Your request is in. Every new account is approved by hand, and we cannot say how long it will take. We will email you when you are approved. You can close this page.'))}</p></div>
+<div data-pending hidden role="status"><h2>${e(msg('Waiting for approval'))}</h2><p>${e(msg('Your request is in. Every new account is approved by hand while we test the service. Nothing is available until yours is, and we cannot say how long that will take. We will email you when you are approved. You can close this page.'))}</p></div>
 <div class="msg" role="status"></div></div>`, { lead: msg('You are one press away.') });
 }
 

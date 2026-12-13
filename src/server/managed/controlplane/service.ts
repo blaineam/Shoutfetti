@@ -355,8 +355,8 @@ export class ControlPlane {
   async #announceRequest(accountId: number, email: string, language: string): Promise<void> {
     const t = translator(language);
     await this.mailer.send({
-      to: email, subject: t(msg('We received your request to join Shoutfetti')),
-      text: `${t(msg('Thank you. Every new account is approved by hand. Your request is in, and nothing is open for you yet.'))}\n\n${t(msg('We cannot say how long it will take. When you are approved, you will get one more email with a link to sign in.'))}\n\n${t(msg('If you did not ask for this, ignore this email. Nothing happens unless you are approved.'))}`,
+      to: email, subject: t(msg('We received your Shoutfetti request')),
+      text: `${t(msg('Thanks for asking for a Shoutfetti account. Each request is approved by hand while we test the service, and nothing is available until yours is. We will email you here when it is approved, and we cannot say how long that will take.'))}\n\n${t(msg('If you did not ask for this, ignore this email. Nothing happens unless you are approved.'))}`,
     }).catch((error: Error) => console.error(`CONTROL PLANE: confirmation failed: ${error.message}`));
     const en = translator('en');
     if (!this.#noticeAll('all')) {
@@ -369,8 +369,8 @@ export class ControlPlane {
     this.db.prepare('INSERT INTO cp_decisions (hash, account_id, expires_at) VALUES (?, ?, ?)').run(hash(token), accountId, this.clock() + DECISION_MS);
     for (const to of this.config.operators) {
       await this.mailer.send({
-        to, subject: en(msg('Someone asked to join Shoutfetti')),
-        text: `${en(msg('Someone asked to join Shoutfetti and is waiting for your approval.'))}\n\n${en(msg('Address'))}: ${email}\n${en(msg('Language'))}: ${language}\n\n${en(msg('Open this private link to approve or decline. Nothing happens until you press a button on the page. It works once and expires in 7 days.'))}\n\n${this.config.origin}/cp/admin/review#${token}`,
+        to, subject: en(msg('Shoutfetti: a new account is waiting for approval')),
+        text: `${en(msg('{email} asked for a Shoutfetti account.')).replace('{email}', email)}\n\n${en(msg('Open this private link to approve or decline. Nothing happens until you press a button on the page. It works once and expires in 7 days.'))}\n\n${this.config.origin}/cp/admin/review#${token}`,
       }).catch((error: Error) => console.error(`CONTROL PLANE: operator notice failed: ${error.message}`));
     }
   }
@@ -415,8 +415,8 @@ export class ControlPlane {
     const email = String(account.email);
     const token = this.#mintLink(email, language, 'customer', DECISION_LINK_MS);
     await this.mailer.send({
-      to: email, subject: t(msg('You are approved: sign in to Shoutfetti')),
-      text: `${t(msg('Your request was approved. Open this link to sign in. It works once and expires in 48 hours.'))}\n\n${this.config.origin}/cp/enter#${token}\n\n${t(msg('After that, sign in any time at'))} ${this.config.origin}/signin`,
+      to: email, subject: t(msg('Your Shoutfetti account is approved')),
+      text: `${t(msg('Your Shoutfetti account is approved.'))} ${t(msg('Open this link to sign in. It works once and expires in 48 hours.'))}\n\n${this.config.origin}/cp/enter#${token}\n\n${t(msg('After that, sign in any time at'))} ${this.config.origin}/signin\n\n${t(OPTIONAL_NOTE)}`,
     }).catch((error: Error) => console.error(`CONTROL PLANE: approval mail failed: ${error.message}`));
   }
 

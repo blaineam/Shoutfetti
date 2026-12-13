@@ -59,9 +59,9 @@ test('a request makes a pending account and nothing else: no session, no workspa
   assert.equal(h.cp.tenantOfSession(undefined), null);
   assert.equal(h.cp.tenantOfToken('sfc_nothing'), null);
   await h.wait(() => sentTo(h, 'op@example.com').some((m) => /review#/.test(m.text)));
-  const confirmation = sentTo(h, 'new@example.com').find((m) => /received your request/.test(m.subject))!;
+  const confirmation = sentTo(h, 'new@example.com').find((m) => /received your Shoutfetti request/.test(m.subject))!;
   assert.ok(confirmation, 'the requester is told it arrived');
-  assert.match(confirmation.text, /approved by hand/);
+  assert.match(confirmation.text, /Thanks for asking for a Shoutfetti account\. Each request is approved by hand while we test the service/, 'the same words as Lightpost\'s');
   assert.match(confirmation.text, /cannot say how long/);
   assert.doesNotMatch(confirmation.text, /#/, 'no link and no token for someone who is not approved');
   const notice = sentTo(h, 'op@example.com').find((m) => /review#/.test(m.text))!;
@@ -124,6 +124,8 @@ test('the review link decides only on a press: opening it changes nothing, one P
   const mail = sentTo(h, 'new@example.com').find((m) => /approved/.test(m.subject))!;
   assert.match(mail.text, /\/cp\/enter#/);
   assert.match(mail.text, /48 hours/);
+  assert.match(mail.subject, /Your Shoutfetti account is approved/);
+  assert.match(mail.text, /Paid features are completely optional/, 'the optional-support note rides on the mail that opens the service');
   const row = h.db.prepare('SELECT expires_at FROM cp_links ORDER BY rowid DESC LIMIT 1').get() as { expires_at: number };
   assert.ok(row.expires_at - Date.now() > 47 * 3600_000 && row.expires_at - Date.now() < 49 * 3600_000);
   const signedIn = await redeem(h, 'new@example.com');
