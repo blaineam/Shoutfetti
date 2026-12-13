@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fix: plan end and renewal dates showed as January 1970
+- The licensing service reports the end of a paid period in Unix seconds (Stripe's way); the plan page formats milliseconds, so "Your plan ends" read Jan 21, 1970 and every renewal date was wrong. The control plane now converts in one place (`periodEndMs`, used by the plan view); a value already in milliseconds is left alone, so rows saved before the fix read right too without a migration. `endsAt` is the only consumer of the stored period end: grace, pausing, meter windows and usage periods do not read it (the licensing poll keys on status). The old test fed milliseconds into the fake licensing service, which hid it; it now feeds seconds, plus a unit test with realistic values.
+
 ### Fix: the plan page now follows a checkout to the end
 - Back from the payment page (`#/settings/plan?paid=1`) the page used to refresh five times over 15 seconds with nothing on screen, and the provider's events can take longer (13 seconds in the first test). It now says "Payment received. Finishing setting up your plan. This page updates by itself.", refreshes every 2 seconds until the plan is no longer the trial, and after a minute says plainly that the payment is taking longer than usual and nothing is lost. The timer no longer restarts on every render. Two new strings, all 8 languages.
 - `/cp/page.js` is now requested as `/cp/page.js?v=<content hash>`: that exact address is cached for a year (immutable), any other address is rechecked every time, so a deploy can never leave a browser on an old script. (The previous header in this tree was five minutes, not a year; the year-long header seen live is the web app's hashed `/assets/` files, which are safe because their names change with their content.) Test added.

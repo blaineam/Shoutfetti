@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { type Entitlement, HttpLicensing, type Licensing } from '../src/server/managed/controlplane/licensing.ts';
+import { periodEndMs } from '../src/server/managed/controlplane/service.ts';
 import { harness } from './managed-cp-harness.ts';
 
 function setup() {
@@ -45,7 +46,7 @@ test('an active entitlement puts the workspace on the plan by tier and shows per
   const f = setup();
   const h = await harness(t, OPEN, f.licensing);
   const jar = await h.signUp('a@example.com');
-  Object.assign(f.e, { status: 'active', active: true, plan: 'starter-monthly', tier: 'starter', source: 'stripe', periodEnd: Date.UTC(2027, 0, 11), period: 'monthly' });
+  Object.assign(f.e, { status: 'active', active: true, plan: 'starter-monthly', tier: 'starter', source: 'stripe', periodEnd: Date.UTC(2027, 0, 11) / 1000, period: 'monthly' }); // the licensing service reports Unix seconds
   await h.cp.syncLicences();
   let view = await (await h.req('/cp/api/plan', { jar })).json() as Record<string, any>;
   assert.deepEqual([view.key, view.state, view.period, view.endsAt, view.cancelling], ['starter', 'active', 'monthly', Date.UTC(2027, 0, 11), false]);
@@ -134,4 +135,13 @@ test('the operator sees plan, status and usage only; nothing about payment or co
   const h = await harness(t, {}, f.licensing);
   await h.signUp('a@example.com');
   assert.deepEqual(Object.keys(h.cp.overview()[0]! as Record<string, unknown>).sort(), ['comped', 'createdAt', 'email', 'id', 'lastSeen', 'name', 'plan', 'pooledPosts', 'running', 'sendQueue', 'status', 'storageBytes', 'texting']);
+});
+
+test('the end of a paid period arrives in seconds and shows as the right date, never 1970', () => {
+  const end = Date.UTC(2027, 0, 11, 15, 30);
+  assert.equal(periodEndMs(end / 1000), end, 'seconds from the licensing service become milliseconds');
+  assert.equal(periodEndMs(String(end / 1000)), end);
+  assert.equal(periodEndMs(end), end, 'a value already in milliseconds is left alone');
+  assert.equal(periodEndMs(1_790_000_000), 1_790_000_000_000);
+  assert.deepEqual([periodEndMs(null), periodEndMs(0), periodEndMs('x'), periodEndMs(undefined)], [null, null, null, null]);
 });

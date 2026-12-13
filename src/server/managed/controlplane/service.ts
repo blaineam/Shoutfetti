@@ -398,7 +398,7 @@ export class ControlPlane {
     const paying = source === 'stripe' && (status === 'active' || status === 'grace');
     return {
       key, state,
-      endsAt: row?.lic_period_end ? Number(row.lic_period_end) : null,
+      endsAt: periodEndMs(row?.lic_period_end),
       period: (row?.lic_period as Period | null) ?? null,
       cancelling: Number(row?.lic_cancelling ?? 0) === 1,
       store,
@@ -470,4 +470,14 @@ export class ControlPlane {
   auditLog(limit = 200) {
     return this.db.prepare('SELECT at, actor, action, workspace_id AS workspaceId, detail FROM cp_audit ORDER BY id DESC LIMIT ?').all(limit);
   }
+}
+
+/**
+ * The licensing service reports the end of a paid period in Unix SECONDS (as Stripe does); the plan page wants milliseconds.
+ * Anything below 1e11 is seconds (that would be before March 1973 in milliseconds), so rows saved before this was converted read right too.
+ */
+export function periodEndMs(value: unknown): number | null {
+  const n = Number(value);
+  if (!value || !Number.isFinite(n) || n <= 0) return null;
+  return n < 1e11 ? n * 1000 : n;
 }
