@@ -306,6 +306,12 @@ export class UsageMeter {
     return row ? String(row.plan) : null;
   }
 
+  /** Drops a paid assignment whose licence is gone. A comp is never touched. Returns the plan key it had, or null. */
+  unassign(workspaceId: number): string | null {
+    const row = this.#db.prepare('DELETE FROM plan_of WHERE workspace_id = ? RETURNING plan').get(workspaceId);
+    return row ? String(row.plan) : null;
+  }
+
   /** True when the workspace's plan is a complimentary one: a comp row and no paid assignment. */
   isComp(workspaceId: number): boolean {
     return !this.#db.prepare('SELECT 1 FROM plan_of WHERE workspace_id = ?').get(workspaceId) && !!this.#db.prepare('SELECT 1 FROM plan_comp WHERE workspace_id = ?').get(workspaceId);

@@ -10,7 +10,7 @@ import type { WorkspaceStore } from '../store.ts';
 import { UsageMeter } from '../usage.ts';
 import type { CpConfig } from './config.ts';
 import { type Account, audit, type Workspace, workspaceOf } from './db.ts';
-import type { Licensing } from './licensing.ts';
+import { type Entitlement, isUnknownAccount, type Licensing } from './licensing.ts';
 import type { Mailer } from './mail.ts';
 import type { WorkerPool } from './pool.ts';
 import type { SharedApps } from './shared-apps.ts';
@@ -340,8 +340,15 @@ export class ControlPlane {
     if (!this.licensing) return out;
     for (const a of this.db.prepare("SELECT DISTINCT a.id, a.lic_id, a.lic_status, a.lic_paused FROM cp_accounts a JOIN cp_workspaces w ON w.account_id = a.id WHERE w.status != 'deleted'").all().filter((x) => onlyAccount === undefined || Number(x.id) === onlyAccount)) {
       try {
-        const licId = a.lic_id ? String(a.lic_id) : await this.licensing.ensureAccount(`cp:${a.id}`);
-        const e = await this.licensing.entitlement(licId);
+        let licId = a.lic_id ? String(a.lic_id) : await this.licensing.ensureAccount(`cp:${a.id}`);
+        let e: Entitlement;
+        try { e = await this.licensing.entitlement(licId); } catch (error) {
+          if (!a.lic_id || !isUnknownAccount(error)) throw error;
+          // The service no longer knows the stored id (it was switched to another licensing service): start again from nothing.
+          licId = await this.#rebind(Number(a.id));
+          a.lic_status = 'none'; a.lic_paused = 0;
+          e = await this.licensing.entitlement(licId);
+        }
         out.checked++;
         this.db.prepare('UPDATE cp_accounts SET lic_id = ?, lic_status = ?, lic_checked_at = ?, lic_plan = ?, lic_source = ?, lic_period_end = ?, lic_period = ?, lic_cancelling = ?, lic_manage_url = ? WHERE id = ?')
           .run(licId, e.status, this.clock(), e.plan, e.source, e.periodEnd, e.period, e.cancelling ? 1 : 0, e.manageUrl, a.id);
@@ -426,15 +433,46 @@ export class ControlPlane {
     return id;
   }
 
+  /**
+   * The licensing service answered "no such account" for a stored id: it was switched to another service, and the old ids mean nothing there.
+   * Mint the account again from our own reference (cp:<id>), forget everything the old service said, and put the workspaces where a customer
+   * with no licence is: a paid assignment goes (the next sync assigns it again if the new service has a live licence), a comp stays, a workspace
+   * the old licence had paused is resumed (no licence is never a reason to pause), and one left with no plan at all goes on the free trial.
+   * Nothing is deleted. Audited.
+   */
+  async #rebind(accountId: number): Promise<string> {
+    const id = await this.licensing!.ensureAccount(`cp:${accountId}`);
+    const was = this.db.prepare('SELECT lic_status, lic_paused FROM cp_accounts WHERE id = ?').get(accountId);
+    this.db.prepare("UPDATE cp_accounts SET lic_id = ?, lic_status = 'none', lic_checked_at = ?, lic_plan = NULL, lic_source = NULL, lic_period_end = NULL, lic_period = NULL, lic_cancelling = 0, lic_manage_url = NULL, lic_paused = 0 WHERE id = ?")
+      .run(id, this.clock(), accountId);
+    for (const w of this.db.prepare("SELECT id, status FROM cp_workspaces WHERE account_id = ? AND status != 'deleted'").all(accountId)) {
+      const wid = Number(w.id);
+      const dropped = this.meter.unassign(wid);
+      if (!this.meter.planOf(wid)) this.meter.comp(wid, 'trial', 'the licensing service no longer has this account');
+      if (w.status === 'suspended' && Number(was?.lic_paused ?? 0) === 1) this.resume(wid, 'licensing');
+      audit(this.db, 'licensing', 'licence.rebound', wid, `account no longer known (was ${String(was?.lic_status ?? 'none')}${dropped ? `, plan ${dropped} removed` : ''})`);
+    }
+    return id;
+  }
+
+  /** Runs one licensing call for a customer; if the service does not know their stored account, rebinds once and tries again. */
+  async #withLicence<T>(t: Tenant, call: (accountId: string) => Promise<T>): Promise<T> {
+    const accountId = await this.#licenceOf(t);
+    try { return await call(accountId); } catch (error) {
+      if (!isUnknownAccount(error)) throw error;
+      return await call(await this.#rebind(t.account.id));
+    }
+  }
+
   /** A hosted checkout page from the licensing service. A plan the customer's storage does not fit is refused first. */
   async startCheckout(t: Tenant, input: { plan: unknown; period: unknown }): Promise<string> {
     const plan = planByKey(input.plan);
     const period = periodOf(input.period, plan);
     assertFits(plan, this.meter.used(t.workspace.id, 'storageBytes'));
-    const accountId = await this.#licenceOf(t);
+    await this.#licenceOf(t);
     audit(this.db, t.account.email, 'billing.checkout', t.workspace.id, `${plan.key} ${period}`);
     try {
-      return await this.licensing!.checkout({ accountId, planId: planId(plan, period), successUrl: `${this.config.origin}/#/settings/plan?paid=1`, cancelUrl: `${this.config.origin}/#/settings/plan` });
+      return await this.#withLicence(t, (accountId) => this.licensing!.checkout({ accountId, planId: planId(plan, period), successUrl: `${this.config.origin}/#/settings/plan?paid=1`, cancelUrl: `${this.config.origin}/#/settings/plan` }));
     } catch (error) {
       console.error(`CONTROL PLANE: checkout failed: ${(error as Error).message}`);
       throw new UserError(msg('The payment provider could not do that right now. Nothing was changed. Try again in a few minutes.'), 502);
@@ -442,9 +480,9 @@ export class ControlPlane {
   }
   /** The provider's portal: switch plan, cancel, resume, payment method, invoices. */
   async openPortal(t: Tenant): Promise<string> {
-    const accountId = await this.#licenceOf(t);
+    await this.#licenceOf(t);
     try {
-      return await this.licensing!.portal({ accountId, returnUrl: `${this.config.origin}/#/settings/plan` });
+      return await this.#withLicence(t, (accountId) => this.licensing!.portal({ accountId, returnUrl: `${this.config.origin}/#/settings/plan` }));
     } catch (error) {
       console.error(`CONTROL PLANE: portal failed: ${(error as Error).message}`);
       throw new UserError(msg('The payment provider could not do that right now. Nothing was changed. Try again in a few minutes.'), 502);

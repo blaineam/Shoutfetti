@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
-import { type Entitlement, HttpLicensing, type Licensing } from '../src/server/managed/controlplane/licensing.ts';
+import { type Entitlement, HttpLicensing, type Licensing, LicensingError } from '../src/server/managed/controlplane/licensing.ts';
 import { periodEndMs } from '../src/server/managed/controlplane/service.ts';
 import { harness } from './managed-cp-harness.ts';
 
@@ -144,4 +144,57 @@ test('the end of a paid period arrives in seconds and shows as the right date, n
   assert.equal(periodEndMs(end), end, 'a value already in milliseconds is left alone');
   assert.equal(periodEndMs(1_790_000_000), 1_790_000_000_000);
   assert.deepEqual([periodEndMs(null), periodEndMs(0), periodEndMs('x'), periodEndMs(undefined)], [null, null, null, null]);
+});
+
+test('the licensing service is switched: stored account ids it does not know are minted again, comps stay, old paid assignments go, nothing is paused or deleted', async (t) => {
+  const f = setup();
+  const known = (id: string) => { if (id.startsWith('old-')) throw new LicensingError(404); };
+  const licensing: Licensing = {
+    ...f.licensing,
+    async entitlement(id) { known(id); return { ...f.e }; },
+    async checkout(o) { known(o.accountId); f.calls.push(`checkout ${o.accountId}`); return 'https://checkout.example/test'; },
+    async portal(o) { known(o.accountId); f.calls.push(`portal ${o.accountId}`); return 'https://portal.example/test'; },
+  };
+  const h = await harness(t, OPEN, licensing);
+  const jars = [await h.signUp('a@example.com'), await h.signUp('b@example.com'), await h.signUp('c@example.com'), await h.signUp('d@example.com')];
+  const stale = (n: number, status: string) => h.db.prepare('UPDATE cp_accounts SET lic_id = ?, lic_status = ?, lic_plan = ? WHERE id = ?').run(`old-${n}`, status, 'pooled-social-monthly', n);
+  const account = (n: number) => h.db.prepare('SELECT lic_id, lic_status, lic_plan, lic_paused FROM cp_accounts WHERE id = ?').get(n) as Record<string, unknown>;
+  // 1: a former test subscriber (paid assignment, no comp). 2: a comp from the operator. 3: paused by the old licence. 4: a customer who opens checkout and the portal.
+  stale(1, 'active'); h.meter.assign(1, 'pooled-social');
+  stale(2, 'none'); h.meter.comp(2, 'starter', 'owner');
+  stale(3, 'expired'); h.meter.assign(3, 'starter');
+  await h.cp.suspend(3, 'licensing', 'licence expired'); h.db.prepare('UPDATE cp_accounts SET lic_paused = 1 WHERE id = 3').run();
+  stale(4, 'none');
+  const out = await h.cp.syncLicences();
+  assert.deepEqual(out, { checked: 4, paused: 0, resumed: 0 });
+  for (const n of [1, 2, 3, 4]) assert.equal(account(n).lic_id, `lic-cp:${n}`, 'a new account id from our own reference');
+  assert.deepEqual([account(1).lic_status, account(1).lic_plan], ['none', null], 'what the old service said is forgotten');
+  assert.equal(h.meter.planOf(1)?.key, 'trial', 'the old paid plan does not outlive its licence; the workspace is on the free trial');
+  assert.equal(h.meter.isComp(1), true);
+  assert.equal(h.meter.planOf(2)?.key, 'starter', 'a complimentary plan stays');
+  assert.equal(h.meter.planOf(3)?.key, 'trial');
+  const status = (id: number) => (h.db.prepare('SELECT status FROM cp_workspaces WHERE id = ?').get(id) as { status: string }).status;
+  assert.deepEqual([1, 2, 3, 4].map(status), ['active', 'active', 'active', 'active'], 'nobody is paused, and the one the old licence had paused is resumed');
+  assert.equal(Number(account(3).lic_paused), 0);
+  assert.equal(h.cp.auditLog().filter((r) => r.action === 'licence.rebound').length, 4);
+  // Already moved: a second sync changes nothing more.
+  assert.equal(h.cp.auditLog().filter((r) => r.action === 'licence.rebound').length, (await h.cp.syncLicences(), 4));
+  // The same switch seen first by checkout and by the portal.
+  stale(4, 'none');
+  assert.equal((await (await post(h, jars[3], '/cp/api/plan/checkout', { plan: 'starter', period: 'monthly' })).json() as { url: string }).url, 'https://checkout.example/test');
+  assert.equal(account(4).lic_id, 'lic-cp:4');
+  stale(4, 'none');
+  assert.equal((await (await post(h, jars[3], '/cp/api/plan/portal')).json() as { url: string }).url, 'https://portal.example/test');
+  assert.deepEqual(f.calls.slice(-2), ['checkout lic-cp:4', 'portal lic-cp:4']);
+});
+
+test('a licence the new service does have is picked up after the switch', async (t) => {
+  const f = setup();
+  const licensing: Licensing = { ...f.licensing, async entitlement(id) { if (id.startsWith('old-')) throw new LicensingError(404); return { ...f.e, status: 'active', active: true, plan: 'starter-monthly', tier: 'starter', source: 'stripe' }; } };
+  const h = await harness(t, OPEN, licensing);
+  await h.signUp('a@example.com');
+  h.db.prepare("UPDATE cp_accounts SET lic_id = 'old-1', lic_status = 'active' WHERE id = 1").run();
+  await h.cp.syncLicences();
+  assert.equal(h.meter.planOf(1)?.key, 'starter');
+  assert.equal(h.meter.isComp(1), false, 'a paid assignment, from the new service');
 });

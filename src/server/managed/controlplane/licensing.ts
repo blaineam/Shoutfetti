@@ -35,6 +35,13 @@ export interface Licensing {
 
 /** The licensing service's address, checked: https, except plain http where the traffic never leaves the machine or the home network
  * (loopback, a single-word docker service name such as http://licensing:8787, or a private LAN address). Returns its origin. */
+/** The licensing service answered, and not with success. `status` is its HTTP status (404: it does not know that account). */
+export class LicensingError extends Error {
+  readonly status: number;
+  constructor(status: number) { super(`The licensing service answered ${status}.`); this.status = status; }
+}
+export const isUnknownAccount = (error: unknown): boolean => error instanceof LicensingError && error.status === 404;
+
 export function checkLicenceAddress(base: string): string {
   const url = new URL(base);
   const host = url.hostname;
@@ -59,7 +66,7 @@ export class HttpLicensing implements Licensing {
       headers: { authorization: `Bearer ${this.#key}`, ...(body ? { 'content-type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
-    if (!answer.ok) throw new Error(`The licensing service answered ${answer.status}.`);
+    if (!answer.ok) throw new LicensingError(answer.status);
     return (await answer.json().catch(() => ({}))) as Record<string, any>;
   }
   async ensureAccount(externalRef: string): Promise<string> {

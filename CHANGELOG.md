@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fix: switching to another licensing service no longer strands existing accounts
+- The stored licensing account ids (`cp_accounts.lic_id`) only mean something to the service that minted them. When the licensing service answers 404 for a stored id (a sync, checkout or the portal), the control plane now mints the account again from its own reference (`cp:<id>`), stores the new id, forgets the old status, plan, period and manage link, and retries once. A customer with a live licence on the new service is picked up by that same sync.
+- What a former test subscriber sees: a paid assignment from the old service is removed (it only ever came from the licence poll), so the workspace falls back to a complimentary plan if it has one, and otherwise to the free trial (a trial comp is written so it never ends up with no plan and no quota). A complimentary plan is never touched. Nobody is paused by this (no licence is never a reason to pause), a workspace the old licence had paused is resumed, and nothing is deleted. Data over the trial's storage stays; only new storage is refused until they pick a plan. Each rebind is audited as `licence.rebound`.
+
 ### Fix: plan end and renewal dates showed as January 1970
 - The licensing service reports the end of a paid period in Unix seconds (Stripe's way); the plan page formats milliseconds, so "Your plan ends" read Jan 21, 1970 and every renewal date was wrong. The control plane now converts in one place (`periodEndMs`, used by the plan view); a value already in milliseconds is left alone, so rows saved before the fix read right too without a migration. `endsAt` is the only consumer of the stored period end: grace, pausing, meter windows and usage periods do not read it (the licensing poll keys on status). The old test fed milliseconds into the fake licensing service, which hid it; it now feeds seconds, plus a unit test with realistic values.
 
