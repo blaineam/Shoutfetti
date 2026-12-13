@@ -11,8 +11,8 @@ export interface CpConfig {
   port: number;
   root: string;
   master: Buffer;
-  /** open: anyone may sign up. closed: only existing accounts can sign in. */
-  signup: 'open' | 'closed';
+  /** open: anyone may sign up. approval: anyone may ask, nothing works until an operator approves. closed: only existing accounts can sign in. */
+  signup: 'open' | 'approval' | 'closed';
   /** A plan key every new workspace is comped onto until billing exists. null: a new workspace waits for the operator to comp it. */
   defaultPlan: string | null;
   /** Operator email addresses (lowercase). Empty means the admin view is off. */
@@ -49,7 +49,7 @@ export function loadCpConfig(env: NodeJS.ProcessEnv = process.env): CpConfig {
   const local = url.hostname === 'localhost' || url.hostname.endsWith('.localhost');
   if (url.protocol !== 'https:' && !local) throw new Error('SHOUTFETTI_CP_ORIGIN must use https:// unless it is localhost. To rehearse on a server, use http://localhost:8800 and an SSH tunnel (ssh -N -L 8800:127.0.0.1:8800 <server>).');
   if (!env.SHOUTFETTI_MANAGED_ROOT) throw new Error('SHOUTFETTI_MANAGED_ROOT must name the folder that holds every workspace.');
-  const signup = env.SHOUTFETTI_CP_SIGNUP === 'open' ? 'open' : 'closed';
+  const signup = env.SHOUTFETTI_CP_SIGNUP === 'open' ? 'open' : env.SHOUTFETTI_CP_SIGNUP === 'approval' ? 'approval' : 'closed';
   const smtpHost = env.SHOUTFETTI_CP_SMTP_HOST;
   const from = env.SHOUTFETTI_CP_MAIL_FROM ?? '';
   if (smtpHost && !emailOk(from)) throw new Error('SHOUTFETTI_CP_MAIL_FROM must be an email address when SMTP is set.');

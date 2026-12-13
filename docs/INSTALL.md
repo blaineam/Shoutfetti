@@ -206,7 +206,7 @@ Set as environment variables.
 | `SHOUTFETTI_CP_ORIGIN` | none (required) | Managed edition control plane: its public `https://` address. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
 | `SHOUTFETTI_CP_HOST` | `127.0.0.1` | Control plane: the address it listens on. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
 | `SHOUTFETTI_CP_PORT` | `8800` | Control plane: the port it listens on. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
-| `SHOUTFETTI_CP_SIGNUP` | `closed` | Control plane: `open` lets anyone sign up; `closed` lets only existing accounts sign in. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
+| `SHOUTFETTI_CP_SIGNUP` | `closed` | Control plane: `open` lets anyone sign up; `approval` lets anyone ask and makes nothing until an operator approves (invite only); `closed` lets only existing accounts sign in. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
 | `SHOUTFETTI_CP_DEFAULT_PLAN` | none | Control plane: a plan key every new workspace is comped onto until billing exists. Blank: new workspaces wait for the operator. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
 | `SHOUTFETTI_CP_OPERATORS` | none | Control plane: comma-separated email addresses allowed into the operator view. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
 | `SHOUTFETTI_CP_SMTP_HOST` | none | Control plane: the operator's mail server for sign-in links. Without it no link can be sent. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |

@@ -80,7 +80,20 @@ export function enter(language: string, purpose: 'customer' | 'admin' = 'custome
 <div data-ready hidden><p class="who" data-who></p><p data-what></p><p class="note">${e(msg('We ask for a press so email scanners cannot use your link up.'))}</p>
 <button type="button" data-go>${e(msg('Finish signing in'))}</button><p class="note" data-expires></p><p class="note"><a href="/signin">${e(msg('Use a different address'))}</a></p></div>
 <div data-invalid hidden><p class="warn" role="alert" data-invalid-text></p><p><a href="/signin"><strong>${e(msg('Get a new link'))}</strong></a></p></div>
+<div data-pending hidden role="status"><h2>${e(msg('Waiting for approval'))}</h2><p>${e(msg('Your request is in. Every new account is approved by hand, and we cannot say how long it will take. We will email you when you are approved. You can close this page.'))}</p></div>
 <div class="msg" role="status"></div></div>`, { lead: msg('You are one press away.') });
+}
+
+/** The operators' decision page. The link's token stays in the address fragment, so it is never sent by a GET or read by a mail scanner; only a press on a button decides. */
+export function reviewPage(language: string): string {
+  const t = translator(language);
+  const e = (m: string) => escapeHtml(t(m));
+  return shell(language, msg('Approve or decline a request'), `<div data-review data-t-who="${escapeHtml(t(msg('{email} asked to join Shoutfetti. Nothing happens until you press a button.')))}"
+ data-t-approved="${escapeHtml(t(msg('Approved. They were emailed a sign-in link.')))}" data-t-declined="${escapeHtml(t(msg('Declined. They are not told.')))}" data-t-already="${escapeHtml(t(msg('That request was already decided.')))}" data-t-invalid="${escapeHtml(t(msg('That link has expired or was already used.')))}">
+<p class="note" data-checking role="status">${e(msg('Checking your link…'))}</p>
+<div data-ready hidden><p class="who" data-who></p><button type="button" data-approve>${e(msg('Approve'))}</button> <button type="button" class="plain" data-decline>${e(msg('Decline'))}</button></div>
+<div data-done hidden role="status"><p data-done-text></p></div><div data-invalid hidden><p class="warn" role="alert" data-invalid-text></p></div>
+<div class="msg" role="status"></div></div>`);
 }
 
 export function paused(language: string, why: 'plan' | 'suspended'): string {
@@ -112,7 +125,8 @@ export function adminPage(language: string, signedIn: boolean): string {
 <button type="submit">${escapeHtml(t(msg('Email me a sign-in link')))}</button><div class="msg" role="status"></div></form>`);
   }
   return shell(language, msg('Workspaces'), `<p class="note">${escapeHtml(t(msg('This view shows who the customers are and how much they use. It cannot open anyone\'s content.')))}</p>
-<div id="admin" data-admin data-labels="${escapeHtml(JSON.stringify({ Email: t(msg('Email')), Status: t(msg('Status')), Plan: t(msg('Plan')), Storage: t(msg('Storage')), Running: t(msg('Running')), Suspend: t(msg('Suspend')), Resume: t(msg('Resume')), Delete: t(msg('Delete')), Yes: t(msg('Yes')), No: t(msg('No')), Active: t(msg('Active')), Paused: t(msg('Paused')), Deleted: t(msg('Deleted')), Texting: t(msg('Texting')), TextingOff: t(msg('Turn texting off')), Uncomp: t(msg('Remove complimentary plan')) }))}" data-uncomp="${escapeHtml(t(msg('Why? A reason is required and is recorded. The workspace goes back to the free trial. Nothing is deleted and it is not paused.')))}" data-reason="${escapeHtml(t(msg('Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it, and texting stays off for it.')))}" data-confirm="${escapeHtml(t(msg('Are you sure? Deleting destroys the workspace\'s keys and cannot be undone.')))}"></div><div class="msg" role="status"></div>
+<div id="admin" data-admin data-labels="${escapeHtml(JSON.stringify({ Email: t(msg('Email')), Status: t(msg('Status')), Plan: t(msg('Plan')), Storage: t(msg('Storage')), Running: t(msg('Running')), Suspend: t(msg('Suspend')), Resume: t(msg('Resume')), Delete: t(msg('Delete')), Yes: t(msg('Yes')), No: t(msg('No')), Active: t(msg('Active')), Paused: t(msg('Paused')), Deleted: t(msg('Deleted')), Texting: t(msg('Texting')), TextingOff: t(msg('Turn texting off')), Uncomp: t(msg('Remove complimentary plan')), Revoke: t(msg('Revoke access')), Approve: t(msg('Approve')), Decline: t(msg('Decline')), Waiting: t(msg('Waiting')), Declined: t(msg('Declined')), Revoked: t(msg('Revoked')), NoRequests: t(msg('Nothing is waiting.')) }))}" data-revoke="${escapeHtml(t(msg('Why? A reason is required and is recorded. The workspace is paused and its sign-ins end. Nothing is deleted, and approving again brings it back.')))}" data-decline="${escapeHtml(t(msg('Why? A reason is required and is recorded. They are not told, and that address cannot ask again.')))}" data-uncomp="${escapeHtml(t(msg('Why? A reason is required and is recorded. The workspace goes back to the free trial. Nothing is deleted and it is not paused.')))}" data-reason="${escapeHtml(t(msg('Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it, and texting stays off for it.')))}" data-confirm="${escapeHtml(t(msg('Are you sure? Deleting destroys the workspace\'s keys and cannot be undone.')))}"></div><div class="msg" role="status"></div>
+<h2>${escapeHtml(t(msg('Requests')))}</h2><div id="requests" data-requests></div>
 <h2>${escapeHtml(t(msg('Plans and margin')))}</h2><div data-margin></div>
 <h2>${escapeHtml(t(msg('Operator actions')))}</h2><div id="audit" data-audit></div>`, { wide: true });
 }

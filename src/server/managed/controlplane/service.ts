@@ -14,6 +14,7 @@ import { type Entitlement, isUnknownAccount, type Licensing } from './licensing.
 import type { Mailer } from './mail.ts';
 import type { WorkerPool } from './pool.ts';
 import type { SharedApps } from './shared-apps.ts';
+import { translator } from '../chrome.ts';
 import { assertFits, ENDING_NOTE, offers, OPTIONAL_NOTE, type Period, periodOf, planByKey, planId, type PlanState } from './billing.ts';
 import { DEFAULT_PLANS } from '../usage.ts';
 
@@ -22,6 +23,8 @@ export const LINK_MS = 15 * 60_000;
 export const SESSION_MS = 30 * 24 * 3600_000;
 export const ADMIN_SESSION_MS = 8 * 3600_000;
 export const TOKEN_PREFIX = 'sfc_';
+export const DECISION_MS = 7 * 24 * 3600_000;
+const DECISION_LINK_MS = 48 * 3600_000;
 
 export function rateLimiter(limit: number, windowMs: number, clock: () => number = Date.now) {
   const hits = new Map<string, number[]>();
@@ -57,6 +60,13 @@ export class ControlPlane {
   readonly shared: SharedApps | null;
   readonly #byIp = rateLimiter(10, 15 * 60_000);
   readonly #byEmail = rateLimiter(5, 60 * 60_000);
+  // Approval mode: how many NEW requests one address, and the whole service, may make in a day, how many may wait at once, and how often the owners are mailed.
+  readonly #newByIp = rateLimiter(3, 24 * 3600_000);
+  readonly #newAll = rateLimiter(50, 24 * 3600_000);
+  readonly #noticeAll = rateLimiter(5, 3600_000);
+  readonly #digest = rateLimiter(1, 3600_000);
+  readonly #decide = rateLimiter(20, 15 * 60_000);
+  static readonly PENDING_CAP = 200;
 
   constructor(o: { db: DB; meter: UsageMeter; config: CpConfig; store: WorkspaceStore; pool: WorkerPool; mailer: Mailer; licensing?: Licensing | null; shared?: SharedApps | null; clock?: () => number }) {
     this.licensing = o.licensing ?? null;
@@ -78,25 +88,39 @@ export class ControlPlane {
     // An operator is not a customer: no terms to accept, only the allow-list (checked after the answer, so the reply is the same for everyone).
     if (input.purpose === 'customer' && input.acceptTerms !== true && !signinOnly) throw new UserError(msg('Accept the terms and the privacy notice to continue.'));
     if (!this.#byIp(input.ip) || !this.#byEmail(email)) throw new UserError(msg('Too many tries. Wait a minute.'), 429);
-    void this.#sendLink(email, input.language, input.purpose, signinOnly).catch((error: Error) => console.error(`CONTROL PLANE: sign-in link failed: ${error.stack ?? error.message}`));
+    void this.#sendLink(email, input.language, input.purpose, signinOnly, input.ip).catch((error: Error) => console.error(`CONTROL PLANE: sign-in link failed: ${error.stack ?? error.message}`));
   }
 
-  async #sendLink(email: string, language: string, purpose: 'customer' | 'admin', signinOnly = false): Promise<void> {
+  async #sendLink(email: string, language: string, purpose: 'customer' | 'admin', signinOnly = false, ip = 'direct'): Promise<void> {
     if (purpose === 'admin') {
       if (!this.config.operators.includes(email)) return;
     } else {
-      const known = this.db.prepare('SELECT 1 FROM cp_accounts WHERE email = ?').get(email);
-      if (!known && (signinOnly || this.config.signup !== 'open')) return;
+      const known = this.db.prepare('SELECT approval FROM cp_accounts WHERE email = ?').get(email);
+      // Only an approved account is sent a link. Pending, rejected and revoked addresses get the same reply and nothing else.
+      if (known) { if (known.approval !== 'approved') return; }
+      else if (signinOnly || this.config.signup === 'closed') return;
+      else if (this.config.signup === 'approval' && !this.#mayAsk(ip)) return;
     }
-    const token = randomBytes(32).toString('base64url');
-    this.db.prepare('DELETE FROM cp_links WHERE expires_at < ?').run(this.clock());
-    this.db.prepare('INSERT INTO cp_links (hash, email, purpose, accepted_terms, language, expires_at) VALUES (?, ?, ?, 1, ?, ?)')
-      .run(hash(token), email, purpose, language.slice(0, 8), this.clock() + LINK_MS);
+    const token = this.#mintLink(email, language, purpose, LINK_MS);
     const path = purpose === 'admin' ? '/cp/admin/enter' : '/cp/enter';
     await this.mailer.send({
       to: email, subject: msg('Your Shoutfetti sign-in link'),
       text: `${msg('Open this link to sign in to Shoutfetti. It works once and expires in 15 minutes.')}\n\n${this.config.origin}${path}#${token}\n\n${msg('If you did not ask for this, ignore this email. Nothing happens unless the link is opened.')}`,
     });
+  }
+
+  #mintLink(email: string, language: string, purpose: 'customer' | 'admin', ttlMs: number): string {
+    const token = randomBytes(32).toString('base64url');
+    this.db.prepare('DELETE FROM cp_links WHERE expires_at < ?').run(this.clock());
+    this.db.prepare('INSERT INTO cp_links (hash, email, purpose, accepted_terms, language, expires_at) VALUES (?, ?, ?, 1, ?, ?)')
+      .run(hash(token), email, purpose, language.slice(0, 8), this.clock() + ttlMs);
+    return token;
+  }
+
+  /** Approval mode, a new address: a few requests per address and per day, and a ceiling on how many can wait. Over any of them the request is quietly dropped. */
+  #mayAsk(ip: string): boolean {
+    const waiting = Number(this.db.prepare("SELECT count(*) AS n FROM cp_accounts WHERE approval = 'pending'").get()?.n ?? 0);
+    return this.#newByIp(ip) && this.#newAll('all') && waiting < ControlPlane.PENDING_CAP;
   }
 
   /** Uses a link up (once, atomically). A customer link makes the account, and its workspace, the first time. */
@@ -109,7 +133,7 @@ export class ControlPlane {
     return { email, minutes: Math.max(1, Math.ceil((Number(row.expires_at) - this.clock()) / 60_000)), firstTime: !known };
   }
 
-  redeem(token: string, purpose: 'customer' | 'admin'): { session: string; maxAge: number; created: boolean } {
+  redeem(token: string, purpose: 'customer' | 'admin'): { session: string; maxAge: number; created: boolean; pending?: boolean } {
     const row = this.db.prepare('DELETE FROM cp_links WHERE hash = ? AND purpose = ? RETURNING email, accepted_terms, language, expires_at').get(hash(String(token)), purpose);
     if (!row || Number(row.expires_at) < this.clock()) throw new UserError(msg('That link has expired or was already used. Ask for a new one.'), 410);
     const email = String(row.email);
@@ -121,9 +145,19 @@ export class ControlPlane {
       audit(this.db, email, 'admin.sign-in', null);
       return { session, maxAge: ADMIN_SESSION_MS / 1000, created: false };
     }
-    let account = this.db.prepare('SELECT id FROM cp_accounts WHERE email = ?').get(email);
+    let account = this.db.prepare('SELECT id, approval FROM cp_accounts WHERE email = ?').get(email);
     let created = false;
+    if (account && account.approval === 'pending') return { session: '', maxAge: 0, created: false, pending: true };
+    if (account && account.approval !== 'approved') throw new UserError(msg('That link has expired or was already used. Ask for a new one.'), 410);
     if (!account) {
+      if (this.config.signup === 'approval') {
+        // Nothing is made for them yet: no workspace, no session, no process. The operators are asked.
+        const id = Number(this.db.prepare("INSERT INTO cp_accounts (email, created_at, terms_at, language, approval) VALUES (?, ?, ?, ?, 'pending') RETURNING id")
+          .get(email, this.clock(), this.clock(), String(row.language))!.id);
+        audit(this.db, email, 'account.request', null, `account ${id}`);
+        void this.#announceRequest(id, email, String(row.language)).catch((error: Error) => console.error(`CONTROL PLANE: approval notice failed: ${error.message}`));
+        return { session: '', maxAge: 0, created: false, pending: true };
+      }
       if (this.config.signup !== 'open') throw new UserError(msg('Sign-up is closed right now.'), 403);
       const id = Number(this.db.prepare('INSERT INTO cp_accounts (email, created_at, terms_at, language) VALUES (?, ?, ?, ?) RETURNING id')
         .get(email, this.clock(), this.clock(), String(row.language))!.id);
@@ -155,7 +189,7 @@ export class ControlPlane {
   }
 
   #tenant(accountId: number): Tenant | null {
-    const account = this.db.prepare('SELECT id, email, created_at, language FROM cp_accounts WHERE id = ?').get(accountId);
+    const account = this.db.prepare("SELECT id, email, created_at, language FROM cp_accounts WHERE id = ? AND approval = 'approved'").get(accountId);
     const ws = this.db.prepare("SELECT * FROM cp_workspaces WHERE account_id = ? AND status != 'deleted' ORDER BY id LIMIT 1").get(accountId);
     if (!account || !ws) return null;
     return { account: { id: Number(account.id), email: String(account.email), createdAt: Number(account.created_at), language: String(account.language) }, workspace: workspaceOf(ws) };
@@ -315,6 +349,105 @@ export class ControlPlane {
     await this.pool.stop(id);
   }
 
+  // ---- Approval: ask first, nothing works until an operator says yes --------------------------------------------------------
+
+  /** Mails the requester "received" and the operators a notice with a private link. Never throws into the request. */
+  async #announceRequest(accountId: number, email: string, language: string): Promise<void> {
+    const t = translator(language);
+    await this.mailer.send({
+      to: email, subject: t(msg('We received your request to join Shoutfetti')),
+      text: `${t(msg('Thank you. Every new account is approved by hand. Your request is in, and nothing is open for you yet.'))}\n\n${t(msg('We cannot say how long it will take. When you are approved, you will get one more email with a link to sign in.'))}\n\n${t(msg('If you did not ask for this, ignore this email. Nothing happens unless you are approved.'))}`,
+    }).catch((error: Error) => console.error(`CONTROL PLANE: confirmation failed: ${error.message}`));
+    const en = translator('en');
+    if (!this.#noticeAll('all')) {
+      // A burst: one mail an hour says the list is longer, instead of one mail each.
+      if (this.#digest('all')) for (const to of this.config.operators) await this.mailer.send({ to, subject: en(msg('Several requests to join Shoutfetti are waiting')), text: `${en(msg('Several new requests are waiting for your approval. Open the operator page to see them.'))}\n\n${this.config.origin}/cp/admin` }).catch(() => undefined);
+      return;
+    }
+    const token = randomBytes(32).toString('base64url');
+    this.db.prepare('DELETE FROM cp_decisions WHERE expires_at < ?').run(this.clock());
+    this.db.prepare('INSERT INTO cp_decisions (hash, account_id, expires_at) VALUES (?, ?, ?)').run(hash(token), accountId, this.clock() + DECISION_MS);
+    for (const to of this.config.operators) {
+      await this.mailer.send({
+        to, subject: en(msg('Someone asked to join Shoutfetti')),
+        text: `${en(msg('Someone asked to join Shoutfetti and is waiting for your approval.'))}\n\n${en(msg('Address'))}: ${email}\n${en(msg('Language'))}: ${language}\n\n${en(msg('Open this private link to approve or decline. Nothing happens until you press a button on the page. It works once and expires in 7 days.'))}\n\n${this.config.origin}/cp/admin/review#${token}`,
+      }).catch((error: Error) => console.error(`CONTROL PLANE: operator notice failed: ${error.message}`));
+    }
+  }
+
+  /** Who a decision link is for, without using it up. */
+  reviewPeek(token: string): { email: string; state: string } {
+    const row = this.db.prepare('SELECT a.email, a.approval FROM cp_decisions d JOIN cp_accounts a ON a.id = d.account_id WHERE d.hash = ? AND d.expires_at > ?').get(hash(String(token)), this.clock());
+    if (!row) throw new UserError(msg('That link has expired or was already used.'), 410);
+    return { email: String(row.email), state: String(row.approval) };
+  }
+
+  /** The decision link: one use, either answer. A request already decided by someone else is left alone. */
+  async reviewDecide(token: string, decision: unknown, ip: string): Promise<{ email: string; result: 'approved' | 'declined' | 'already' }> {
+    if (!this.#decide(ip)) throw new UserError(msg('Too many tries. Wait a minute.'), 429);
+    if (decision !== 'approve' && decision !== 'reject') throw new UserError(msg('Choose approve or decline.'));
+    const row = this.db.prepare('DELETE FROM cp_decisions WHERE hash = ? AND expires_at > ? RETURNING account_id').get(hash(String(token)), this.clock());
+    if (!row) throw new UserError(msg('That link has expired or was already used.'), 410);
+    const id = Number(row.account_id);
+    const account = this.db.prepare('SELECT email, approval FROM cp_accounts WHERE id = ?').get(id);
+    if (!account) throw new UserError(msg('That link has expired or was already used.'), 410);
+    if (account.approval !== 'pending') return { email: String(account.email), result: 'already' };
+    if (decision === 'approve') { await this.approve(id, 'review-link'); return { email: String(account.email), result: 'approved' }; }
+    this.reject(id, 'declined from the review link', 'review-link');
+    return { email: String(account.email), result: 'declined' };
+  }
+
+  /** Lets an account in: a workspace if it has none (with the default plan), suspended ones back on, and the sign-in link by email (good for 48 hours, once). */
+  async approve(accountId: number, actor: string): Promise<void> {
+    const account = this.db.prepare('SELECT email, language, approval FROM cp_accounts WHERE id = ?').get(accountId);
+    if (!account) throw new UserError(msg('No such account.'), 404);
+    if (account.approval === 'approved') throw new UserError(msg('That account is already approved.'), 409);
+    this.db.prepare("UPDATE cp_accounts SET approval = 'approved' WHERE id = ?").run(accountId);
+    this.db.prepare('DELETE FROM cp_decisions WHERE account_id = ?').run(accountId);
+    const mine = this.db.prepare("SELECT id, status FROM cp_workspaces WHERE account_id = ? AND status != 'deleted'").all(accountId);
+    if (mine.length === 0) this.createWorkspace(accountId, 'My business', 'approval');
+    // A workspace a lapsed licence paused stays paused; one an earlier revoke paused comes back.
+    const licPaused = Number(this.db.prepare('SELECT lic_paused FROM cp_accounts WHERE id = ?').get(accountId)?.lic_paused ?? 0) === 1;
+    for (const w of mine) if (w.status === 'suspended' && !licPaused) this.resume(Number(w.id), actor);
+    audit(this.db, actor, 'account.approve', null, `account ${accountId}`);
+    const language = String(account.language);
+    const t = translator(language);
+    const email = String(account.email);
+    const token = this.#mintLink(email, language, 'customer', DECISION_LINK_MS);
+    await this.mailer.send({
+      to: email, subject: t(msg('You are approved: sign in to Shoutfetti')),
+      text: `${t(msg('Your request was approved. Open this link to sign in. It works once and expires in 48 hours.'))}\n\n${this.config.origin}/cp/enter#${token}\n\n${t(msg('After that, sign in any time at'))} ${this.config.origin}/signin`,
+    }).catch((error: Error) => console.error(`CONTROL PLANE: approval mail failed: ${error.message}`));
+  }
+
+  /** Declines a request. Silent: the requester is not told, and the address cannot ask again. */
+  reject(accountId: number, reason: string, actor: string): void {
+    if (!reason.trim()) throw new UserError(msg('Give a reason.'));
+    const account = this.db.prepare('SELECT approval FROM cp_accounts WHERE id = ?').get(accountId);
+    if (!account) throw new UserError(msg('No such account.'), 404);
+    if (account.approval === 'approved') throw new UserError(msg('That account is approved. Revoke it instead.'), 409);
+    this.db.prepare("UPDATE cp_accounts SET approval = 'rejected' WHERE id = ?").run(accountId);
+    this.db.prepare('DELETE FROM cp_decisions WHERE account_id = ?').run(accountId);
+    audit(this.db, actor, 'account.reject', null, `account ${accountId}: ${reason.slice(0, 200)}`);
+  }
+
+  /** Takes an approved account's access away: workspaces suspended, sign-ins ended. Nothing is deleted; approving again brings it back. */
+  async revoke(accountId: number, reason: string, actor: string): Promise<void> {
+    if (!reason.trim()) throw new UserError(msg('Give a reason.'));
+    const account = this.db.prepare('SELECT approval FROM cp_accounts WHERE id = ?').get(accountId);
+    if (!account) throw new UserError(msg('No such account.'), 404);
+    if (account.approval !== 'approved') throw new UserError(msg('That account is not approved.'), 409);
+    this.db.prepare("UPDATE cp_accounts SET approval = 'revoked' WHERE id = ?").run(accountId);
+    this.db.prepare("DELETE FROM cp_sessions WHERE account_id = ? AND kind = 'customer'").run(accountId);
+    for (const w of this.db.prepare("SELECT id, status FROM cp_workspaces WHERE account_id = ? AND status = 'active'").all(accountId)) await this.suspend(Number(w.id), actor, `access revoked: ${reason.slice(0, 120)}`);
+    audit(this.db, actor, 'account.revoke', null, `account ${accountId}: ${reason.slice(0, 200)}`);
+  }
+
+  /** Everyone not approved (waiting, declined, revoked): address, state, when. */
+  requests() {
+    return this.db.prepare("SELECT id, email, approval, created_at AS createdAt, language FROM cp_accounts WHERE approval != 'approved' ORDER BY id DESC LIMIT 500").all();
+  }
+
   // ---- Operator view: metadata only ----------------------------------------------------------
 
   /** One row per workspace: who, status, plan, usage, running or not. Nothing a customer made. */
@@ -338,7 +471,7 @@ export class ControlPlane {
   async syncLicences(onlyAccount?: number): Promise<{ checked: number; paused: number; resumed: number }> {
     const out = { checked: 0, paused: 0, resumed: 0 };
     if (!this.licensing) return out;
-    for (const a of this.db.prepare("SELECT DISTINCT a.id, a.lic_id, a.lic_status, a.lic_paused FROM cp_accounts a JOIN cp_workspaces w ON w.account_id = a.id WHERE w.status != 'deleted'").all().filter((x) => onlyAccount === undefined || Number(x.id) === onlyAccount)) {
+    for (const a of this.db.prepare("SELECT DISTINCT a.id, a.lic_id, a.lic_status, a.lic_paused FROM cp_accounts a JOIN cp_workspaces w ON w.account_id = a.id WHERE w.status != 'deleted' AND a.approval = 'approved'").all().filter((x) => onlyAccount === undefined || Number(x.id) === onlyAccount)) {
       try {
         let licId = a.lic_id ? String(a.lic_id) : await this.licensing.ensureAccount(`cp:${a.id}`);
         let e: Entitlement;
@@ -490,12 +623,12 @@ export class ControlPlane {
   }
 
   overview() {
-    return this.db.prepare('SELECT w.*, a.email FROM cp_workspaces w JOIN cp_accounts a ON a.id = w.account_id ORDER BY w.id').all().map((r) => {
+    return this.db.prepare('SELECT w.*, a.email, a.approval FROM cp_workspaces w JOIN cp_accounts a ON a.id = w.account_id ORDER BY w.id').all().map((r) => {
       const ws = workspaceOf(r);
       const plan = this.meter.planOf(ws.id);
       const queue = this.queueOf(ws.id).meta();
       return {
-        id: ws.id, email: String(r.email), name: ws.name, status: ws.status, createdAt: ws.createdAt, lastSeen: ws.lastSeen, running: this.pool.isRunning(ws.id), texting: ws.texting, comped: this.meter.isComp(ws.id) && plan?.key !== 'trial',
+        id: ws.id, accountId: ws.accountId, approval: String(r.approval), email: String(r.email), name: ws.name, status: ws.status, createdAt: ws.createdAt, lastSeen: ws.lastSeen, running: this.pool.isRunning(ws.id), texting: ws.texting, comped: this.meter.isComp(ws.id) && plan?.key !== 'trial',
         plan: plan?.key ?? null,
         storageBytes: this.meter.used(ws.id, 'storageBytes'),
         pooledPosts: this.meter.used(ws.id, 'pooledPosts'),
