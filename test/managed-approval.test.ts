@@ -64,6 +64,7 @@ test('a request makes a pending account and nothing else: no session, no workspa
   assert.match(confirmation.text, /Thanks for asking for a Shoutfetti account\. Each request is approved by hand while we test the service/, 'the same words as Lightpost\'s');
   assert.match(confirmation.text, /cannot say how long/);
   assert.doesNotMatch(confirmation.text, /#/, 'no link and no token for someone who is not approved');
+  assert.equal(confirmation.text, 'Thanks for asking for a Shoutfetti account. Each request is approved by hand while we test the service, and nothing is available until yours is. We will email you here when it is approved, and we cannot say how long that will take.', 'exactly Lightpost\'s text, nothing added');
   const notice = sentTo(h, 'op@example.com').find((m) => /review#/.test(m.text))!;
   assert.match(notice.text, /new@example\.com/);
   assert.match(notice.text, /\/cp\/admin\/review#/);

@@ -356,7 +356,7 @@ export class ControlPlane {
     const t = translator(language);
     await this.mailer.send({
       to: email, subject: t(msg('We received your Shoutfetti request')),
-      text: `${t(msg('Thanks for asking for a Shoutfetti account. Each request is approved by hand while we test the service, and nothing is available until yours is. We will email you here when it is approved, and we cannot say how long that will take.'))}\n\n${t(msg('If you did not ask for this, ignore this email. Nothing happens unless you are approved.'))}`,
+      text: `${t(msg('Thanks for asking for a Shoutfetti account. Each request is approved by hand while we test the service, and nothing is available until yours is. We will email you here when it is approved, and we cannot say how long that will take.'))}`,
     }).catch((error: Error) => console.error(`CONTROL PLANE: confirmation failed: ${error.message}`));
     const en = translator('en');
     if (!this.#noticeAll('all')) {
