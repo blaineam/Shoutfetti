@@ -1,7 +1,7 @@
 // The public marketing site, served at the service's own address from a folder built ahead of time (`npm run site:build`, copied into
 // the image as `site/`). The URL space is read from the folder once at start, so a request can only ever name a file that was listed:
 // there is no path joining and so no way out of the folder. It works without script; its policy allows only its own same-address file.
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { closeSync, fstatSync, openSync, readdirSync, readFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
 
 const TYPES: Record<string, string> = {
@@ -29,12 +29,19 @@ export class Site {
     } catch { return; }
     for (const name of names.sort()) {
       const full = join(folder, name);
-      let stat;
-      try { stat = statSync(full); } catch { continue; }
-      if (!stat.isFile() || name.split('/').some((p) => p.startsWith('.'))) continue;
+      if (name.split('/').some((p) => p.startsWith('.'))) continue;
       const type = TYPES[extname(name).toLowerCase()];
       if (!type) continue;
-      const file = { type, body: readFileSync(full), html: type.startsWith('text/html') };
+      // One open file: the kind check and the read are of the same file, so it cannot be swapped in between.
+      let body: Buffer;
+      try {
+        const fd = openSync(full, 'r');
+        try {
+          if (!fstatSync(fd).isFile()) continue;
+          body = readFileSync(fd);
+        } finally { closeSync(fd); }
+      } catch { continue; }
+      const file = { type, body, html: type.startsWith('text/html') };
       if (name === '404.html') { this.notFound = file; continue; }
       if (name === 'index.html') this.#files.set('/', file);
       else if (name.endsWith('/index.html')) {

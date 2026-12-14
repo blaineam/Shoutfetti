@@ -24,7 +24,6 @@ export interface Receipt { id: string; ws: number; at: number; ok: boolean; /** 
 /** Makes the send key if there is none. The private half stays in this file (0600); only the public half is returned and written beside it. */
 export function createSendKey(file: string): string {
   const pubFile = `${file}.pub`;
-  if (existsSync(file)) return readFileSync(pubFile, 'utf8').trim();
   const { publicKey, privateKey } = generateKeyPairSync('x25519');
   const rawPriv = privateKey.export({ type: 'pkcs8', format: 'der' }).subarray(-32);
   const rawPub = publicKey.export({ type: 'spki', format: 'der' }).subarray(-32);

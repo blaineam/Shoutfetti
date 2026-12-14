@@ -268,7 +268,7 @@ export function refreshMove(db: DB): MovePlan {
   let changed = false;
   for (const row of plan.rows) {
     if ((row.state !== 'copied' && row.state !== 'confirmed') || !row.postId) continue;
-    let result = { ok: false, why: '' };
+    let result: { ok: boolean; why: string };
     try {
       result = confirmed(db, row.postId);
     } catch {

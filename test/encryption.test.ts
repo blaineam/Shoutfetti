@@ -451,7 +451,6 @@ test('the owner is told when Shoutfetti restarted locked, and again when somethi
 
   const sent: Array<{ subject: string; text: string }> = [];
   const { rt, advance } = runtime(t, dir, {}, { notice: async (subject, text) => void sent.push({ subject, text }) });
-  rt.base.origin;
   await rt.start();
   await rt.watch();
   assert.equal(sent.length, 1);
