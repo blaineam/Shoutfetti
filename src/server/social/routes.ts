@@ -43,13 +43,41 @@ export interface SocialRouteHelpers {
   needSession: (c: Context<any>) => { actor: string };
   body: <T>(c: Context<any>) => Promise<T>;
   clock: () => number;
+  /** Hosted edition with a send queue: scheduled posts are sealed for the send worker, and are taken back before they are changed. */
+  queue?: { takeBack(postId: number): void; takeBackAll(): Promise<void>; soon(): void } | null;
 }
+
+/** Changes that can touch many scheduled posts at once. */
+const MANY = new Set(['/api/social/live', '/api/social/move/apply', '/api/social/move/finish', '/api/social/missed/reschedule-all', '/api/social/apply', '/api/social/token', '/api/social/drafts/bulk']);
+const ONE = /^\/api\/social\/(?:posts|missed)\/(\d{1,15})(?:\/|$)/;
 
 export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: SecretBox, h: SocialRouteHelpers): void {
   const { need, needSession, body, clock } = h;
   const id = (c: Context<any>) => Number(c.req.param('id'));
   const client = () => smartpost(db, box, config);
   const status = () => socialStatus(db, config);
+
+  const queue = h.queue;
+  if (queue) {
+    // A sealed post is taken back before its customer changes, moves or cancels it, so the send worker cannot send the old version
+    // meanwhile. If it is going out at this very moment, the change is refused and nothing has been altered.
+    app.use('/api/social/*', async (c, next) => {
+      if (c.req.method === 'GET' || c.req.method === 'HEAD') return next();
+      try {
+        need(c, 'read');
+      } catch {
+        return next(); // not signed in: the route says so itself, and nothing is taken back for a stranger
+      }
+      const one = ONE.exec(c.req.path);
+      if (one) queue.takeBack(Number(one[1]));
+      else if (MANY.has(c.req.path)) await queue.takeBackAll();
+      try {
+        await next();
+      } finally {
+        queue.soon();
+      }
+    });
+  }
 
   app.get('/api/social', (c) => {
     need(c, 'read');

@@ -37,6 +37,11 @@ export interface SocialContext {
   publishPicture?: (name: string, data: Uint8Array, type: string, keepDays?: number) => Promise<void>;
   /** Waiting for something to finish, such as X processing a video. Tests make it instant. */
   sleep?: (ms: number) => Promise<void>;
+  /**
+   * Hosted edition with a send queue: scheduled posts are published by the send worker, and only by it, so that a post can never go out
+   * twice. This process then publishes nothing itself; it still follows up on what SmartPost holds and tells the owner about missed posts.
+   */
+  sendsElsewhere?: boolean;
 }
 
 type Row = Record<string, any>;
@@ -71,7 +76,7 @@ export class Publisher {
       noteBeat(this.ctx.db, this.ctx.clock());
       // Posting straight to the networks never waits on SmartPost: its slow answers, limits and errors stay on its own side.
       await Promise.all([
-        this.direct.tick().then(() => notifyMissed({ db: this.ctx.db, box: this.ctx.box, clock: this.ctx.clock })).catch(() => 0),
+        (this.ctx.sendsElsewhere ? Promise.resolve() : this.direct.tick()).then(() => notifyMissed({ db: this.ctx.db, box: this.ctx.box, clock: this.ctx.clock })).catch(() => 0),
         this.#smartpost().catch((error) => write(this.ctx.db, 'problem', (error as Error).message)),
       ]);
     } finally {
@@ -112,7 +117,7 @@ export class Publisher {
       return;
     }
     if (!client) return;
-    if (socialIsLive(db)) {
+    if (socialIsLive(db) && !this.ctx.sendsElsewhere) {
       const queued = db.prepare(`SELECT * FROM social_posts WHERE workspace_id = ${db.workspace} AND state = 'queued' AND source = 'smartpost' AND not_before <= ? ORDER BY scheduled_at, id LIMIT 1`).get(now);
       if (queued) {
         this.#last = now;

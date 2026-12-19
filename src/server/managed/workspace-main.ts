@@ -2,6 +2,7 @@
 // (so no key of the service is in this process; it holds none that opens the workspace's data, which only the customer's passphrase unlocks, and nothing secret is in its environment or on a command line), and talks to it over
 // loopback only. When the control plane goes away, standard input closes and this process stops.
 import { createServer } from 'node:http';
+import { dirname } from 'node:path';
 import { createInterface } from 'node:readline';
 import { getRequestListener } from '@hono/node-server';
 import { Runtime } from '../runtime.ts';
@@ -30,7 +31,14 @@ if (shared) {
 }
 scratchDir();
 const vault = new Vault(dataDir);
-const runtime = new Runtime({ vault, managed: { name: hello.name, texting: hello.texting === true }, log: () => undefined });
+// With a send queue, scheduled posts are sealed for the send worker, so they go out while this workspace is locked. Only the public half of
+// the send key is here: this process can seal a post and can open none.
+const sendKey = Buffer.from(process.env.SHOUTFETTI_SEND_PUBLIC_KEY ?? '', 'base64');
+const queueDir = process.env.SHOUTFETTI_SEND_QUEUE ?? '';
+const sendQueue = sendKey.length === 32 && queueDir
+  ? { dir: queueDir, root: dirname(dirname(queueDir)), sendKey, workspace: hello.id, shared: process.env.SHOUTFETTI_SHARED_APPS ? JSON.parse(process.env.SHOUTFETTI_SHARED_APPS) as Record<string, string> : null }
+  : undefined;
+const runtime = new Runtime({ vault, managed: { name: hello.name, texting: hello.texting === true, sendQueue }, log: () => undefined });
 await runtime.start();
 const secure = runtime.base.origin.startsWith('https:');
 const gate = makeGate({

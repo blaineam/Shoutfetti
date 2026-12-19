@@ -31,6 +31,11 @@ services:
       SHOUTFETTI_CP_MAIL_STUB: ${SHOUTFETTI_CP_MAIL_STUB:-}
       SHOUTFETTI_CP_MAIL_FROM: ${SHOUTFETTI_CP_MAIL_FROM:-}
       SHOUTFETTI_CP_SCRATCH: /scratch
+      # The PUBLIC half of the send key: workspaces seal scheduled posts with it so the send worker can publish them while they are locked.
+      # An empty or missing file switches that off, and scheduled posts then wait for their customer to unlock.
+      SHOUTFETTI_SEND_PUBLIC_KEY_FILE: /run/secrets/send_key_pub
+      # How the send worker proves itself when a post goes through one of the service's own developer apps.
+      SHOUTFETTI_WORKER_KEY_FILE: /run/secrets/worker_key
       # The shared licensing service (who has paid). Blank: no pausing. The key is a file, never a variable.
       SHOUTFETTI_CP_LICENCE_URL: ${SHOUTFETTI_CP_LICENCE_URL:-}
       SHOUTFETTI_CP_LICENCE_KEY_FILE: ${SHOUTFETTI_CP_LICENCE_URL:+/run/secrets/licence_key}
@@ -47,6 +52,8 @@ services:
       - ${SHOUTFETTI_IMPORT_DIR:-../../../import}:/import:ro
     secrets:
       - master_key
+      - send_key_pub
+      - worker_key
       - licence_key
       - shared_meta
       - shared_instagram
@@ -67,6 +74,37 @@ services:
     ports:
       - "${SHOUTFETTI_LAN_BIND:-127.0.0.1}:${SHOUTFETTI_LAN_PORT:-8800}:8787"
 
+  # Publishes scheduled posts at their time, whether or not their customers are signed in (docs/MANAGED.md, the send queue). The only
+  # container with the private half of the send key. It has no port, no master key and no licence key, and reads the data folder only
+  # for the send queue. Run exactly one. Stopping or replacing it does not lock any workspace; posts wait and go out when it is back
+  # (a post more than 25 minutes late is not posted, and its customer is told).
+  sendworker:
+    build: ../..
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "1m", max-file: "3" }
+    command: ["node", "--disable-warning=ExperimentalWarning", "src/server/managed/sendworker-main.ts"]
+    environment:
+      SHOUTFETTI_MANAGED_ROOT: /data
+      SHOUTFETTI_SEND_KEY_FILE: /run/secrets/send_key
+      SHOUTFETTI_WORKER_KEY_FILE: /run/secrets/worker_key
+      SHOUTFETTI_BROKER: http://controlplane:8787
+      SHOUTFETTI_SCRATCH: /scratch
+      TZ: ${TZ:-America/New_York}
+    volumes:
+      - ./data:/data
+    secrets:
+      - send_key
+      - worker_key
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    # A post's pictures and videos are decrypted here only while it is being published.
+    tmpfs:
+      - /scratch:size=2g,mode=0700,uid=1000,gid=1000
+    stop_grace_period: 2m
+
   # Only with `docker compose --profile tunnel up -d`: the public door. Left off for a LAN-only rehearsal.
   tunnel:
     profiles: ["tunnel"]
@@ -86,6 +124,12 @@ services:
 secrets:
   master_key:
     file: ./secrets/master.key
+  send_key:
+    file: ./secrets/send.key
+  send_key_pub:
+    file: ./secrets/send.key.pub
+  worker_key:
+    file: ./secrets/worker.key
   licence_key:
     file: ./secrets/licence.key
   shared_meta:

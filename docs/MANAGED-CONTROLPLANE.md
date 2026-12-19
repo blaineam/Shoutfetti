@@ -70,7 +70,7 @@ request, if an operator route can open a workspace, or if any signed-in route an
 | Export | Customer | The app's own "Move to another instance" (a bundle sealed by a passphrase the customer chooses), reached through the proxy |
 | Delete | Customer (types their email) or operator (types the id) | Process stopped, then the folder removed (the wrapped key goes with it) and the workspace's send queue destroyed, tokens and hostnames dropped; the account's address is scrubbed. The same address can sign up again for a new empty workspace |
 | Comp | Operator | A plan with no payment behind it, with a recorded reason. New workspaces get `SHOUTFETTI_CP_DEFAULT_PLAN` until billing exists; with none set they wait for a comp |
-| Idle stop | Automatic | After `SHOUTFETTI_CP_IDLE_MINUTES` (default 20) with nothing in flight. This **locks** the workspace: its customer types the passphrase again. Nothing is woken for scheduled work, because a locked workspace cannot send (see [the send queue](MANAGED.md#the-send-queue-scheduled-posts-while-locked)) |
+| Idle stop | Automatic | After `SHOUTFETTI_CP_IDLE_MINUTES` (default 20) with nothing in flight. This **locks** the workspace: its customer types the passphrase again. Nothing is woken for scheduled work: with the send queue on, scheduled social posts were sealed for the send worker before the lock and go out without the workspace (see [the send queue](MANAGED.md#the-send-queue-scheduled-posts-while-locked)) |
 | Health | Automatic | Checked every 15 s; two misses and the process is replaced on the next request |
 
 **Quotas on real requests:** a workspace with no plan is held (402) and cannot use the app. Uploads to `/api/media` and
@@ -156,7 +156,7 @@ A customer who had an active or grace entitlement and is now expired, refunded o
 - **Billing**: a plan field and a manual comp, nothing else. No payment code.
 - **Master-key rotation, KMS-backed keys, cross-host failover** ([managed edition](MANAGED.md#operating-it)).
 - **Meter wiring beyond storage**: pooled posts and pooled media are metered by the meter but nothing pooled exists to meter.
-- **The send queue is not bound to the publishers yet**: scheduled posts and campaigns in a hosted workspace go out only while their customer has it unlocked ([the send queue](MANAGED.md#the-send-queue-scheduled-posts-while-locked)).
+- **The send queue covers social posts only, and has not been tried against a real network**: texts, email campaigns and automatic scheduling of drafts in a hosted workspace still happen only while their customer has it unlocked ([the send queue](MANAGED.md#the-send-queue-scheduled-posts-while-locked)).
 - **Customer-facing list of queued posts and the "keep sending" wording in the app** are not built.
 - **Texting runs only on the customer's own phone or carrier account**, and the operator can switch it off per workspace ([policy](MANAGED-TEXTING-POLICY.md)).
 

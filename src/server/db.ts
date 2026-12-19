@@ -463,6 +463,15 @@ const MIGRATIONS = [
   -- Secrets that used to be files beside the database (secrets.key, edge.key). Kept here so they sit inside the encrypted file.
   CREATE TABLE vault_secrets (name TEXT PRIMARY KEY, value TEXT NOT NULL);
   `,
+  `
+  -- Hosted edition: which scheduled posts are sealed in the send queue (so they go out while this workspace is locked), and the
+  -- encrypted copies of their files. box_key opens the sign-ins that come back in an answer; seq is the last answer taken in.
+  CREATE TABLE send_sealed (
+    post_id INTEGER PRIMARY KEY, envelope TEXT NOT NULL, fingerprint TEXT NOT NULL, prints TEXT NOT NULL,
+    box_key TEXT NOT NULL, seq INTEGER NOT NULL DEFAULT 0, sealed_at INTEGER NOT NULL
+  );
+  CREATE TABLE send_media (sha TEXT PRIMARY KEY, blob TEXT NOT NULL, key TEXT NOT NULL);
+  `,
 ];
 
 export const DB_FILE = 'shoutfetti.db';

@@ -1976,6 +1976,7 @@
   "The service hit a problem and changed nothing. Try again in a minute. If it keeps happening, contact the operator.": "The service hit a problem and changed nothing. Try again in a minute. If it keeps happening, contact the operator.",
   "The service is busy. Try again in a moment.": "The service is busy. Try again in a moment.",
   "The service looks after this for you.": "The service looks after this for you.",
+  "The service that sends scheduled posts is not answering right now. Your posts are kept and go out when it is back.": "The service that sends scheduled posts is not answering right now. Your posts are kept and go out when it is back.",
   "The shortcut has not run yet. Run it once.": "The shortcut has not run yet. Run it once.",
   "The shortcut has run on your iPhone.": "The shortcut has run on your iPhone.",
   "The signature looks like it contains a placeholder.": "The signature looks like it contains a placeholder.",

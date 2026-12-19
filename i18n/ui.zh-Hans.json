@@ -2699,5 +2699,6 @@
   "Open this link to sign in. It works once and expires in 48 hours.": "打开此链接即可登录。链接仅可使用一次，48 小时后失效。",
   "Shoutfetti: a new account is waiting for approval": "Shoutfetti：有新账户等待批准",
   "{email} asked for a Shoutfetti account.": "{email} 申请了 Shoutfetti 账户。",
-  "Your request is in. Every new account is approved by hand while we test the service. Nothing is available until yours is, and we cannot say how long that will take. We will email you when you are approved. You can close this page.": "你的请求已收到。测试期间每个新账户都由人工批准，批准之前无法使用任何功能，我们也无法说明需要多长时间。获批后会通过邮件通知你。你可以关闭此页面。"
+  "Your request is in. Every new account is approved by hand while we test the service. Nothing is available until yours is, and we cannot say how long that will take. We will email you when you are approved. You can close this page.": "你的请求已收到。测试期间每个新账户都由人工批准，批准之前无法使用任何功能，我们也无法说明需要多长时间。获批后会通过邮件通知你。你可以关闭此页面。",
+  "The service that sends scheduled posts is not answering right now. Your posts are kept and go out when it is back.": "发送定时帖子的服务目前没有响应。你的帖子已保留，服务恢复后会发出。"
 }

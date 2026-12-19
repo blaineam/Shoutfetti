@@ -64,8 +64,8 @@ test('every setting in the docs is one the app reads, and every one the app read
   const used = new Set([...source.matchAll(/env\.(SHOUTFETTI_[A-Z_]+)/g)].map((m) => m[1]!));
   const install = read(join(root, 'docs/INSTALL.md'));
   for (const name of used) assert.ok(install.includes(`\`${name}\``), `INSTALL.md does not document ${name}`);
-  // Read by the command line or the development scripts, not by the server.
-  const clientOnly = new Set(['SHOUTFETTI_TOKEN', 'SHOUTFETTI_URL', 'SHOUTFETTI_DEMO_DATA', 'SHOUTFETTI_LOOK', 'SHOUTFETTI_DESKTOP_VERSION', 'SHOUTFETTI_IMPORT_DIR', 'SHOUTFETTI_LEGACY_DATA', 'SHOUTFETTI_CP_URL', 'SHOUTFETTI_CP_LINK', 'SHOUTFETTI_MOVE_PASSPHRASE', 'SHOUTFETTI_WORKSPACE_PASSPHRASE', 'SHOUTFETTI_LAN_BIND', 'SHOUTFETTI_BROKER', 'SHOUTFETTI_SHARED_APPS']);
+  // Read by the command line, the development scripts, a workspace process or the send worker, not by the files above.
+  const clientOnly = new Set(['SHOUTFETTI_TOKEN', 'SHOUTFETTI_URL', 'SHOUTFETTI_DEMO_DATA', 'SHOUTFETTI_LOOK', 'SHOUTFETTI_DESKTOP_VERSION', 'SHOUTFETTI_IMPORT_DIR', 'SHOUTFETTI_LEGACY_DATA', 'SHOUTFETTI_CP_URL', 'SHOUTFETTI_CP_LINK', 'SHOUTFETTI_MOVE_PASSPHRASE', 'SHOUTFETTI_WORKSPACE_PASSPHRASE', 'SHOUTFETTI_LAN_BIND', 'SHOUTFETTI_BROKER', 'SHOUTFETTI_SHARED_APPS', 'SHOUTFETTI_SEND_QUEUE', 'SHOUTFETTI_SEND_KEY_FILE']);
   for (const file of files) {
     for (const [name] of read(file).matchAll(/SHOUTFETTI_[A-Z_]+/g)) assert.ok(used.has(name) || clientOnly.has(name), `${file}: ${name}`);
   }

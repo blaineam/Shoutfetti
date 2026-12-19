@@ -2699,5 +2699,6 @@
   "Open this link to sign in. It works once and expires in 48 hours.": "このリンクを開いてサインインしてください。1回のみ有効で、48時間後に失効します。",
   "Shoutfetti: a new account is waiting for approval": "Shoutfetti: 新しいアカウントが承認待ちです",
   "{email} asked for a Shoutfetti account.": "{email} が Shoutfetti のアカウントをリクエストしました。",
-  "Your request is in. Every new account is approved by hand while we test the service. Nothing is available until yours is, and we cannot say how long that will take. We will email you when you are approved. You can close this page.": "リクエストを受け付けました。テスト期間中、新しいアカウントはすべて手作業で承認しており、承認されるまでは何もご利用いただけません。時期はお約束できません。承認されたらメールでお知らせします。このページは閉じて構いません。"
+  "Your request is in. Every new account is approved by hand while we test the service. Nothing is available until yours is, and we cannot say how long that will take. We will email you when you are approved. You can close this page.": "リクエストを受け付けました。テスト期間中、新しいアカウントはすべて手作業で承認しており、承認されるまでは何もご利用いただけません。時期はお約束できません。承認されたらメールでお知らせします。このページは閉じて構いません。",
+  "The service that sends scheduled posts is not answering right now. Your posts are kept and go out when it is back.": "予約投稿を送信するサービスが現在応答していません。投稿は保持されており、サービスが復旧すると送信されます。"
 }

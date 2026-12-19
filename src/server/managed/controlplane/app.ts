@@ -283,6 +283,9 @@ export function createControlPlane(cp: ControlPlane) {
       // passes, anonymously (a session is never read), and the workspace answers from its own public pictures or says 404.
       workspace = cp.workspaceForMedia(Number(media[1]));
       if (!workspace) return c.text('No such picture.', 404);
+      // A picture the send worker published for a post that is going out while the workspace is locked. Public by nature, and gone when the post is out.
+      const queued = cp.queueOf(workspace.id).readPublic(media[2]!);
+      if (queued) return new Response(new Uint8Array(queued.data), { headers: { 'content-type': queued.type, 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' } });
       mode = 'a';
       forwardPath = `/m/${media[2]}`;
     } else if (own) {
@@ -320,6 +323,9 @@ export function createControlPlane(cp: ControlPlane) {
       workspace = cp.workspaceOfHost(host.replace(/:\d+$/, ''));
       if (!workspace) return c.text(msg('Unknown host.'), 421);
       mode = 'a';
+      const picture = c.req.method === 'GET' || c.req.method === 'HEAD' ? /^\/m\/([A-Za-z0-9_-]{8,40}\.(?:jpg|png|gif))$/.exec(new URL(c.req.url).pathname) : null;
+      const queued = picture ? cp.queueOf(workspace.id).readPublic(picture[1]!) : null;
+      if (queued) return new Response(new Uint8Array(queued.data), { headers: { 'content-type': queued.type, 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' } });
     }
     if (workspace.status === 'suspended') {
       return mode === 's' && c.req.header('accept')?.includes('text/html')
