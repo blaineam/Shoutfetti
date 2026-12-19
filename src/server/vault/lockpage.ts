@@ -102,7 +102,7 @@ button:disabled{opacity:.55;cursor:default}.links{font-size:.88rem;text-align:ce
 #nojs{visibility:hidden;margin:0;height:0;overflow:hidden}body:not([data-ready]) #nojs{animation:nojs 0s 4s forwards}@keyframes nojs{to{visibility:visible;height:auto;margin:.6rem 0}}
 pre{font-size:1.1rem;line-height:1.6;white-space:pre-wrap;word-break:break-all;background:var(--soft);padding:1rem;border-radius:.7rem;user-select:all;border:1px dashed var(--accent)}
 .check{display:flex;gap:.6rem;align-items:flex-start;font-weight:400}.check input{margin-top:.3rem;width:1.15rem;height:1.15rem;accent-color:var(--accent)}
-</style></head><body data-state="${state}"${managed ? ' data-managed="1"' : ''}><main>
+</style></head><body data-state="${state}"><main>
 ${steps}<h1>${escape(trUi(language, title))}</h1><p>${escape(trUi(language, lead))}</p>${notice}${error}
 ${form}<p class="err" id="err" role="alert"></p><p class="err" id="nojs">${say(msg('This page could not finish loading. Reload it. If it happens again, turn off content blockers for this site and contact the operator.'))}</p><div id="after"></div>
 <script type="application/json" id="words">${JSON.stringify(w).replace(/</g, '\\u003c')}</script>

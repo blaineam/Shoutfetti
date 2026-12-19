@@ -3,7 +3,7 @@
 // decrypted copy in a scratch folder that is kept in memory where the operating system allows it, and wiped after use.
 import { randomBytes } from 'node:crypto';
 import {
-  chmodSync, closeSync, createReadStream, createWriteStream, existsSync, fsyncSync, ftruncateSync, lstatSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, statSync, writeSync,
+  chmodSync, closeSync, constants, createReadStream, createWriteStream, existsSync, fstatSync, fsyncSync, ftruncateSync, lstatSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, statSync, writeSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
@@ -59,9 +59,10 @@ export function wipeFile(path: string): void {
     // Not there.
   }
   try {
-    const size = statSync(path).size;
-    const fd = openSync(path, 'r+');
+    // The size comes from the open file, so it is the size of the file that is overwritten. O_NOFOLLOW (where there is one) refuses a link.
+    const fd = openSync(path, constants.O_RDWR | (constants.O_NOFOLLOW ?? 0));
     try {
+      const size = fstatSync(fd).size;
       const zeros = Buffer.alloc(1 << 20);
       for (let done = 0; done < size; done += zeros.length) writeSync(fd, zeros, 0, Math.min(zeros.length, size - done), done);
       fsyncSync(fd);

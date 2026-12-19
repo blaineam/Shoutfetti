@@ -206,7 +206,7 @@ export async function run(vault: Vault, backupDir: string, report: (p: Progress)
 
   if (journal.phase === 'media') {
     await encryptMedia(dir, keys.files, report);
-    setJournal(dir, (journal = { ...journal, phase: 'swap' }));
+    setJournal(dir, { ...journal, phase: 'swap' });
   }
 
   report({ phase: 'swap', done: 0, total: 1 });
