@@ -104,6 +104,10 @@ services:
     tmpfs:
       - /scratch:size=2g,mode=0700,uid=1000,gid=1000
     stop_grace_period: 2m
+    healthcheck:
+      # It has no port: healthy means it looked at the queues in the last two minutes.
+      test: ["CMD", "node", "-e", "const a=JSON.parse(require('fs').readFileSync('/data/sendqueue/worker.beat','utf8')).at;process.exit(Date.now()-a<120000?0:1)"]
+      interval: 60s
 
   # Only with `docker compose --profile tunnel up -d`: the public door. Left off for a LAN-only rehearsal.
   tunnel:
