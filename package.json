@@ -105,5 +105,8 @@
     "smtp-server": "^3.21.8",
     "typescript": "^7.0.2",
     "vite": "^8.4.0"
+  },
+  "overrides": {
+    "domutils": "^4.1.0"
   }
 }
