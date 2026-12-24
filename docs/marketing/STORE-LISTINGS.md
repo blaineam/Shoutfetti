@@ -42,7 +42,7 @@ PRIVACY
 No tracking. The app holds an address, a token and a cache. Everything else stays on the server you chose.
 
 AN HONEST NOTE
-Membership is completely optional. Shoutfetti is one of more than 24 apps maintained by one person in his spare time, and they don't earn enough to live on. Your support funds new features and the fixes each new device and software update requires. If you find Shoutfetti useful, it is appreciated, and the free app stays free either way. Running your own Shoutfetti server stays free too.
+Membership is completely optional. Shoutfetti is one of more than 24 apps that one person makes as a hobby project, not as a full-time job. Your support funds new features and the fixes each new device and software update requires. If you find Shoutfetti useful, it is appreciated, and the free app stays free either way. Running your own Shoutfetti server stays free too.
 
 Nine languages: English, German, Spanish, French, Italian, Japanese, Korean, Brazilian Portuguese and Simplified Chinese.
 ```
@@ -78,7 +78,7 @@ PRIVACY
 No tracking. The app holds an address, a token and a cache. Everything else stays on the server you chose.
 
 AN HONEST NOTE
-Membership is completely optional. Shoutfetti is one of more than 24 apps maintained by one person in his spare time, and they don't earn enough to live on. Your support funds new features and the fixes each new device and software update requires. If you find Shoutfetti useful, it is appreciated, and the free app stays free either way. Running your own Shoutfetti server stays free too.
+Membership is completely optional. Shoutfetti is one of more than 24 apps that one person makes as a hobby project, not as a full-time job. Your support funds new features and the fixes each new device and software update requires. If you find Shoutfetti useful, it is appreciated, and the free app stays free either way. Running your own Shoutfetti server stays free too.
 
 Nine languages: English, German, Spanish, French, Italian, Japanese, Korean, Brazilian Portuguese and Simplified Chinese.
 ```

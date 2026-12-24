@@ -16,7 +16,7 @@ export function offers(): Array<{ key: string; monthlyCents: number; yearlyCents
 }
 
 /** The note every plan and paywall screen carries (the portfolio wording; nine languages come from the catalog). */
-export const OPTIONAL_NOTE = msg('Paid features are completely optional. Paying funds new features and the fixes each new device or operating system update requires. Shoutfetti is made and kept up by one person, in spare time, alongside more than twenty-four other apps, and it does not earn enough to live on. If you find it useful, your support is appreciated. The free app stays free either way, and self-hosting Shoutfetti stays free forever.');
+export const OPTIONAL_NOTE = msg('Paid features are completely optional. Paying funds new features and the fixes each new device or operating system update requires. Shoutfetti is made and kept up by one person as a hobby project, not a full-time job, alongside more than twenty-four other apps. If you find it useful, your support is appreciated. The free app stays free either way, and self-hosting Shoutfetti stays free forever.');
 
 /** What happens to the data when a plan ends or is cancelled: nothing is deleted. */
 export const ENDING_NOTE = msg('If your plan ends, nothing is deleted. Your workspace is paused and read-only until you subscribe again, and you can export your data or move to your own copy at any time.');

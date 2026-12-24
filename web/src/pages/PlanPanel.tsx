@@ -87,7 +87,7 @@ export function PlanPanel({ plan, act = () => undefined, busy = false, error = '
       <Section title={t('Close your workspace')} hint={t('Deleting it removes your data and its keys for good. This is on your account page, and asks you to confirm.')} danger>
         <a className="button danger" href="/cp/account">{t('Delete this workspace')}</a>
       </Section>
-      <p className="muted support-note">{plan.notes?.optional ?? t('Paid features are completely optional. Paying funds new features and the fixes each new device or operating system update requires. Shoutfetti is made and kept up by one person, in spare time, alongside more than twenty-four other apps, and it does not earn enough to live on. If you find it useful, your support is appreciated. The free app stays free either way, and self-hosting Shoutfetti stays free forever.')}</p>
+      <p className="muted support-note">{plan.notes?.optional ?? t('Paid features are completely optional. Paying funds new features and the fixes each new device or operating system update requires. Shoutfetti is made and kept up by one person as a hobby project, not a full-time job, alongside more than twenty-four other apps. If you find it useful, your support is appreciated. The free app stays free either way, and self-hosting Shoutfetti stays free forever.')}</p>
     </>
   );
 }

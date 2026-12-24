@@ -53,8 +53,8 @@ Short form for a title or a listing: **Reach your people, without a pile of tool
 The optional-support note, in all nine languages, on the pricing page, the landing page closing, the FAQ ("Is paying really optional?"),
 any checkout, paywall, invoice email and store listing. Use the existing text, never new wording per page:
 
-> Membership is completely optional. Shoutfetti is one of more than 24 apps maintained by one person in his spare time, and they don't
-> earn enough to live on. Your support funds new features and the fixes each new device and software update requires. If you find
+> Membership is completely optional. Shoutfetti is one of more than 24 apps that one person makes as a hobby project, not as a
+> full-time job. Your support funds new features and the fixes each new device and software update requires. If you find
 > Shoutfetti useful, it is appreciated, and the free app stays free either way. Running your own Shoutfetti server stays free too.
 
 (It is copied from `Shoutfetti-Apple/.../SupportNote.swift`; the test `test/hosted-site.test.ts` fails if the site's copy drifts from it.)

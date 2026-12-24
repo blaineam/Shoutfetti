@@ -9,8 +9,8 @@ Every place that asks for money (pricing page, sign-up, checkout, the credits sc
 the optional-support note, in all nine languages the app supports:
 
 > Paid features are completely optional. Paying funds new features and the fixes each new device or operating system update
-> requires. Shoutfetti is made and kept up by one person, in spare time, alongside more than twenty-four other apps, and it does not
-> earn enough to live on. If you find it useful, your support is appreciated. The free app stays free either way, and self-hosting Shoutfetti stays free forever.
+> requires. Shoutfetti is made and kept up by one person as a hobby project, not a full-time job, alongside more than twenty-four other
+> apps. If you find it useful, your support is appreciated. The free app stays free either way, and self-hosting Shoutfetti stays free forever.
 
 Reuse the portfolio wording and translations; do not write new copy per page. For the managed edition add one line that is true for
 it: **you can leave at any time and take your data with you (export, or move to your own copy: [moving](guide/28-move-to-another-instance.md))**.
