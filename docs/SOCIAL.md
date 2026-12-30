@@ -151,7 +151,7 @@ next free hour after all the platforms it names really have the version.
     "parts": [{ "network": "x", "text": "Demo 1.4.0 is out.", "media": [12] }, { "network": "youtube", "text": "…", "media": [13] }] }] }
 ```
 
-`store` is `apple` (the app's number; add `"mac": true` for the Mac app), `play` (package name), `microsoft` (store number), `github`
+`store` is `apple` (the app's number or bundle ID; add `"mac": true` for the Mac app), `play` (package name), `microsoft` (store number), `github`
 (`owner/name`, with `files` to wait for a file whose name holds one of those words) or `manual`. When a network has several accounts, name one
 with `"account"`, or choose it on the page. `gapHours` keeps posts of different apps apart.
 

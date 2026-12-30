@@ -221,7 +221,7 @@ export interface MissedPost {
 /** Where to see that a platform has a version. 'manual': only when a person or the release pipeline says so. */
 export interface ReleaseGate {
   store: 'apple' | 'play' | 'microsoft' | 'github' | 'manual';
-  /** The App Store number, Google Play package name, Microsoft Store number, or GitHub owner/name. */
+  /** The App Store number or bundle ID, Google Play package name, Microsoft Store number, or GitHub owner/name. */
   id: string;
   /** The lowest version that counts, when it is not the campaign's own. */
   minimum: string;

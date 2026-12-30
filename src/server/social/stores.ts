@@ -5,7 +5,7 @@ import type { ReleaseGate } from '../../shared/social.ts';
 import { UserError } from '../normalize.ts';
 
 const SHAPES: Record<ReleaseGate['store'], RegExp> = {
-  apple: /^\d{6,12}$/, play: /^[A-Za-z][\w]*(\.[\w]+)+$/, microsoft: /^[A-Z0-9]{12}$/i, github: /^[\w.-]{1,60}\/[\w.-]{1,100}$/, manual: /^$/,
+  apple: /^(\d{6,12}|[A-Za-z][\w-]*(\.[\w-]+)+)$/, play: /^[A-Za-z][\w]*(\.[\w]+)+$/, microsoft: /^[A-Z0-9]{12}$/i, github: /^[\w.-]{1,60}\/[\w.-]{1,100}$/, manual: /^$/,
 };
 const VERSION = /^\d{1,5}(\.\d{1,6}){1,3}$/;
 
@@ -38,7 +38,7 @@ export async function storeVersion(gate: ReleaseGate, fetcher: Fetcher = fetch):
     return r;
   };
   if (gate.store === 'apple') {
-    const r = await get(`https://itunes.apple.com/lookup?id=${gate.id}&country=us${gate.mac ? '&entity=macSoftware' : ''}&t=${Date.now()}`);
+    const r = await get(`https://itunes.apple.com/lookup?${/^\d+$/.test(gate.id) ? 'id' : 'bundleId'}=${gate.id}&country=us${gate.mac ? '&entity=macSoftware' : ''}&t=${Date.now()}`);
     const found = (await r.json()) as { results?: Array<{ version?: string }> };
     return String(found.results?.[0]?.version ?? '');
   }

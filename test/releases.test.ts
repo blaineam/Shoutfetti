@@ -220,6 +220,9 @@ test('each store is read from its own page', async () => {
   const gate = (store: string, id: string, more = {}) => cleanGate({ store, id, ...more }, '1.2.0');
   assert.equal(await storeVersion(gate('apple', '123456789'), answer('{"results":[{"version":"1.2.0"}]}')), '1.2.0');
   assert.equal(await storeVersion(gate('apple', '123456789'), answer('{"results":[]}')), '');
+  let asked = '';
+  await storeVersion(gate('apple', 'com.example.demo', { mac: true }), async (url) => { asked = url; return Response.json({ results: [] }); });
+  assert.match(asked, /^https:\/\/itunes\.apple\.com\/lookup\?bundleId=com\.example\.demo&country=us&entity=macSoftware/);
   assert.equal(await storeVersion(gate('play', 'com.example.demo'), answer('x [[["1.2.0"]],[[[34]]] y')), '1.2.0');
   assert.equal(await storeVersion(gate('play', 'com.example.demo'), answer('', 404)), '');
   assert.equal(await storeVersion(gate('microsoft', '9NBLGGH4NNS1'), answer('{"PackageFullName":"Me.Demo_1.1.9.0_x64__8w"},{"PackageFullName":"Me.Demo_1.2.0.0_x64__8w"}')), '1.2.0.0');

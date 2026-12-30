@@ -56,7 +56,7 @@ function statements(source: string): Array<{ sql: string; line: number }> {
 const touches = (sql: string, table: string) => new RegExp(`\\b(FROM|INTO|UPDATE|JOIN)\\s+${table}\\b`, 'i').test(sql);
 
 test('the tables that carry a workspace are the ones this guard knows about', () => {
-  assert.deepEqual(workspaceTables(), ['campaigns', 'contacts', 'flyers', 'media', 'schedules', 'settings', 'social_posts', 'suppressions']);
+  assert.deepEqual(workspaceTables(), ['campaigns', 'contacts', 'flyers', 'media', 'schedules', 'settings', 'social_posts', 'social_releases', 'suppressions']);
 });
 
 test('every query on a workspace table names workspace_id', () => {
