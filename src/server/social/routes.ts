@@ -25,6 +25,7 @@ import { NETWORKS, disconnectNetwork, finishNetworkLogin, saveNetworkApp, setPin
 import { connectBluesky, disconnectBluesky } from './bluesky-accounts.ts';
 import { disconnectX, finishXLogin, saveXApp, startXLogin } from './x-accounts.ts';
 import { connect, disconnect, refreshAccounts, setAutoFill, setSlotLimit, setSocialLive, smartpost, socialStatus, write } from './settings.ts';
+import { approveRelease, cancelRelease, chooseAccount, getRelease, listReleases, markLive, saveRelease } from './releases.ts';
 import { SocialError } from './smartpost.ts';
 
 /**
@@ -407,6 +408,35 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
     const input = await body<{ madeForKids?: boolean }>(c);
     return c.json(setAllKids(db, input.madeForKids, who.actor));
   });
+  // Release campaigns: made by a pipeline with a token that can edit, approved by a person (or a token that may send).
+  app.get('/api/social/releases', (c) => {
+    need(c, 'read');
+    return c.json(listReleases(db, clock()));
+  });
+  app.post('/api/social/releases', async (c) => {
+    const who = need(c, 'edit');
+    return c.json(saveRelease(db, await body(c), who.actor, clock()), 201);
+  });
+  app.get('/api/social/releases/:id', (c) => {
+    need(c, 'read');
+    return c.json(getRelease(db, id(c), clock()));
+  });
+  app.put('/api/social/releases/:id/account', async (c) => {
+    const who = need(c, 'edit');
+    const input = await body<{ network?: string; accountId?: number }>(c);
+    return c.json(chooseAccount(db, id(c), String(input.network ?? ''), Number(input.accountId), who.actor, clock()));
+  });
+  app.post('/api/social/releases/:id/approve', async (c) => {
+    const who = need(c, 'send');
+    const input = await body<{ digest?: string }>(c);
+    return c.json(approveRelease(db, id(c), String(input.digest ?? ''), who.actor, clock()));
+  });
+  app.post('/api/social/releases/:id/live', async (c) => {
+    const who = need(c, 'edit');
+    const input = await body<{ platform?: string }>(c);
+    return c.json(markLive(db, id(c), String(input.platform ?? ''), who.actor, clock()));
+  });
+  app.delete('/api/social/releases/:id', (c) => c.json(cancelRelease(db, id(c), need(c, 'edit').actor, clock())));
   app.get('/api/social/downtime', (c) => {
     need(c, 'read');
     return c.json(recentDowntime(db, clock()));

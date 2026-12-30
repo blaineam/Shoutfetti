@@ -112,6 +112,7 @@ export function disconnect(db: DB, actor: string): void {
 export function switchSocialOff(db: DB, reason = msg('Posting was switched off.')): void {
   write(db, 'live', false);
   db.prepare(`UPDATE social_posts SET state = 'held', note = ? WHERE workspace_id = ${db.workspace} AND state IN ('queued','uploading')`).run(reason);
+  db.prepare(`UPDATE social_releases SET state = 'waiting', approved_digest = '', note = ? WHERE workspace_id = ${db.workspace} AND state = 'approved'`).run(reason);
 }
 
 export function setSocialLive(db: DB, on: boolean, actor: string): void {

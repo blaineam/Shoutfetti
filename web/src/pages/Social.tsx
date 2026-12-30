@@ -8,6 +8,7 @@ import { Calendar, type CalendarRun, type PlannedRepeat } from './SocialCalendar
 import type { Schedule } from './Schedules.tsx';
 import { type ComposerDraft, Composer, newDraft } from './SocialComposer.tsx';
 import { SocialMissed } from './SocialMissed.tsx';
+import { SocialReleases } from './SocialReleases.tsx';
 import { SocialAccounts } from './SocialAccounts.tsx';
 import { PostDetails } from './SocialDetails.tsx';
 import { OutsideDetails, OutsideNote, useOutsidePosts } from './SocialOutside.tsx';
@@ -15,7 +16,7 @@ import { duration, fileSize, MediaThumb, PostRow } from './socialParts.tsx';
 import { useUploader, UploadButton } from './SocialUpload.tsx';
 import { t } from '../i18n.ts';
 
-type Tab = 'calendar' | 'library' | 'connection';
+type Tab = 'calendar' | 'releases' | 'library' | 'connection';
 const ATTENTION = ['held', 'failed', 'partial', 'unknown'];
 
 export function Social({ action }: { action: string }) {
@@ -25,7 +26,7 @@ export function Social({ action }: { action: string }) {
   const runs = useLoad<CalendarRun[]>('/api/runs');
   const repeats = useLoad<{ schedules: Schedule[] }>('/api/schedules');
   const planned: PlannedRepeat[] = (repeats.data?.schedules ?? []).flatMap((s) => s.upcoming.map((at) => ({ at, name: s.name, channel: s.channel })));
-  const [tab, setTab] = useState<Tab>(action === 'library' || action === 'connection' ? action : 'calendar');
+  const [tab, setTab] = useState<Tab>(action === 'library' || action === 'connection' || action === 'releases' ? action : 'calendar');
   const [draft, setDraft] = useState<ComposerDraft | null>(() => (action === 'new' ? newDraft() : null));
   const [open, setOpen] = useState<number | null>(null);
   const [done, setDone] = useState('');
@@ -84,7 +85,7 @@ export function Social({ action }: { action: string }) {
       )}
       <Tabs
         label={t('Show')} value={tab} onChange={(next) => { if (mayLeave()) setTab(next); }}
-        options={[['calendar', t('Calendar')], ['library', t('Pictures and video')], ['connection', t('Accounts')]]}
+        options={[['calendar', t('Calendar')], ['releases', t('Releases')], ['library', t('Pictures and video')], ['connection', t('Accounts')]]}
       />
       {tab === 'calendar' && (
         <>
@@ -107,6 +108,7 @@ export function Social({ action }: { action: string }) {
           />
         </>
       )}
+      {tab === 'releases' && <SocialReleases accounts={accounts} media={media.data ?? []} reload={reload} />}
       {tab === 'library' && <Library media={media.data} reload={media.reload} used={status.data?.storageBytes ?? 0} />}
       {tab === 'connection' && status.data && <SocialAccounts status={status.data} reload={reload} />}
       {openedOutside && (

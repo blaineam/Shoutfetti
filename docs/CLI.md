@@ -86,6 +86,7 @@ shoutfetti social upload clip.mp4
 shoutfetti social template > posts.csv
 shoutfetti social drafts posts.csv
 shoutfetti social drafts posts.csv --apply
+shoutfetti social releases    # campaigns that ride a release, and what each is waiting for
 shoutfetti social auto on     # schedule drafts by themselves as room opens in SmartPost
 shoutfetti social auto off
 shoutfetti social schedule --drafts

@@ -217,3 +217,59 @@ export interface MissedPost {
   /** The soonest open time for it now. */
   suggestedAt: number;
 }
+
+/** Where to see that a platform has a version. 'manual': only when a person or the release pipeline says so. */
+export interface ReleaseGate {
+  store: 'apple' | 'play' | 'microsoft' | 'github' | 'manual';
+  /** The App Store number, Google Play package name, Microsoft Store number, or GitHub owner/name. */
+  id: string;
+  /** The lowest version that counts, when it is not the campaign's own. */
+  minimum: string;
+  /** GitHub: a release counts once it has a file whose name holds one of these. */
+  files?: string[];
+  /** App Store: look at the Mac app. */
+  mac?: boolean;
+}
+
+export interface ReleasePart {
+  network: Platform;
+  text: string;
+  media: number[];
+  /** The account it goes to. 0 when none is connected, or several are and nobody has chosen. */
+  accountId: number;
+}
+
+export interface ReleasePost {
+  key: string;
+  name: string;
+  /** Platforms that must all have the version before it goes out. */
+  platforms: string[];
+  afterDays: number;
+  youTubeTitle: string;
+  /** YouTube's question. Null when the plan does not answer it. */
+  madeForKids: boolean | null;
+  parts: ReleasePart[];
+}
+
+export interface ReleaseCampaign {
+  id: number;
+  app: string;
+  version: string;
+  state: 'waiting' | 'approved' | 'done' | 'cancelled';
+  gates: Record<string, ReleaseGate>;
+  /** The hours of the day a post may go out, in this time zone, and the least time between two campaign posts of any app. */
+  hours: number[];
+  timeZone: string;
+  gapHours: number;
+  posts: ReleasePost[];
+  /** What a yes is given to: the words, files, accounts and platforms. */
+  digest: string;
+  /** When each platform was first seen to have the version. */
+  live: Record<string, number>;
+  made: Record<string, { postIds: number[]; at: number; note: string }>;
+  note: string;
+  /** What stops it being approved. */
+  problems: string[];
+  warnings: string[];
+  createdAt: string;
+}

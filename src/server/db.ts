@@ -463,6 +463,25 @@ const MIGRATIONS = [
   -- Secrets that used to be files beside the database (secrets.key, edge.key). Kept here so they sit inside the encrypted file.
   CREATE TABLE vault_secrets (name TEXT PRIMARY KEY, value TEXT NOT NULL);
   `,
+  // 14: release campaigns
+  `
+  -- The posts for one release of an app. They are not calendar drafts, so nothing that schedules drafts by itself can touch them.
+  CREATE TABLE social_releases (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id),
+    app TEXT NOT NULL, version TEXT NOT NULL,
+    -- waiting: for a person's yes. approved: posts go out as stores have the version. done, cancelled.
+    state TEXT NOT NULL CHECK (state IN ('waiting','approved','done','cancelled')),
+    body TEXT NOT NULL,
+    -- What the yes was given to. Anything different needs a new one.
+    approved_digest TEXT NOT NULL DEFAULT '',
+    -- When each platform was first seen to have the version, and what became of each post.
+    live TEXT NOT NULL DEFAULT '{}', made TEXT NOT NULL DEFAULT '{}',
+    note TEXT NOT NULL DEFAULT '', check_at INTEGER NOT NULL DEFAULT 0,
+    actor TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX social_releases_once ON social_releases(workspace_id, app, version) WHERE state IN ('waiting','approved');
+  `,
 ];
 
 export const DB_FILE = 'shoutfetti.db';

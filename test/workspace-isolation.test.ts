@@ -13,6 +13,7 @@ import { addPhoto, deleteMedia, listMedia, photoThumbnail } from '../src/server/
 import { deleteSchedule, getSchedule, listSchedules, saveSchedule } from '../src/server/schedules.ts';
 import { getSettings, saveSettings } from '../src/server/settings.ts';
 import { getPost, listPosts, saveDraft } from '../src/server/social/posts.ts';
+import { cancelRelease, getRelease, listReleases, markLive, saveRelease } from '../src/server/social/releases.ts';
 import { UserError } from '../src/server/normalize.ts';
 import { workspaceTables } from './workspace-tables.ts';
 
@@ -133,6 +134,18 @@ test('social posts', () => {
   notFound(() => saveDraft(b, draft('Hijack'), 't', post.id));
   assert.equal(getPost(a, post.id).content, 'Alpha post');
   assert.equal(listPosts(a).length, 1);
+  shared.close();
+});
+
+test('release campaigns', () => {
+  COVERED.add('social_releases');
+  const { shared, a, b } = two();
+  const release = saveRelease(a, { app: 'Demo', version: '1.0.0', gates: { web: { store: 'manual' } }, posts: [{ key: 'one', platforms: ['web'], parts: [{ network: 'x', text: 'Hi' }] }] }, 't', AT);
+  assert.deepEqual(listReleases(b, AT), []);
+  notFound(() => getRelease(b, release.id, AT));
+  notFound(() => cancelRelease(b, release.id, 't', AT));
+  notFound(() => markLive(b, release.id, 'web', 't', AT));
+  assert.equal(getRelease(a, release.id, AT).state, 'waiting');
   shared.close();
 });
 

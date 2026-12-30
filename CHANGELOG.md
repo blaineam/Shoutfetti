@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### New: release campaigns, one yes for all the posts of a new version
+- **Social, then Releases** shows the posts that came with a new version of an app, with their clips, their words for each network, and what each one waits for. **Approve all** is one press for the whole campaign. A post then goes on the calendar once every platform it waits for really has the version: the App Store, Google Play, the Microsoft Store or GitHub Releases, read every half hour from their public pages, or marked by hand or by the release pipeline. Test builds (`-rc`, `-beta`, pre-releases) never count.
+- The yes covers exactly what was shown (words, files, accounts, platforms, times). Anything that changes takes it back, and so does switching posting off. A token with only Read and Edit can bring a campaign (`POST /api/social/releases`) and cannot approve it.
+- Posts of different apps are spaced out, first posts go before follow-ups, and a post that found no room for three weeks is let go. A newer version's yes stops what is left of the older one.
+- `shoutfetti social releases` lists them. New table `social_releases` (migration 14); nothing that schedules drafts by itself reads it. Nine languages, tests in `test/releases.test.ts`.
+
 ### Fix: file races closed in the vault scratch wipe, the send key and the hosted site loader (code scanning)
 - Scratch-file wipe (`wipeFile`) now opens the file once (refusing a link where the system supports it) and takes its size from that open file, instead of checking the path and opening it afterwards.
 - Creating the send key no longer checks whether the key exists before writing: it creates the file exclusively (`wx`, 0600) and treats "already exists" as the answer. The on-disk format is unchanged.

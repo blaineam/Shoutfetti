@@ -1,5 +1,6 @@
 // The command line talks to the server's API, so it obeys the same rules as the web app.
 // Only the "admin" commands, which maintain the server itself, open its files directly.
+import type { ReleaseCampaign } from '../shared/social.ts';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -35,6 +36,7 @@ const HELP = `shoutfetti: bulk actions from the command line
   social schedule --drafts               the same, for every draft whose time is still ahead
   social schedule --apply --plan ID      schedule exactly what that plan showed
   social cancel <id>
+  social releases                        campaigns that ride a release, and what each is waiting for
   social auto on|off                     schedule drafts by themselves as room opens in SmartPost
 
   labels sheets | themes                 the label sheets and designs to choose from
@@ -248,6 +250,16 @@ async function social(command: string | undefined, target: string | undefined, o
     const list = await client.get<Array<{ id: number; state: string; scheduledAt: number; content: string; note: string }>>('/api/social/posts');
     if (options.json) console.log(JSON.stringify(list));
     else for (const p of list) console.log(`${p.id}\t${p.state}\t${new Date(p.scheduledAt).toISOString()}\t${printable(p.content.slice(0, 60))}${p.note ? `\t${printable(p.note)}` : ''}`);
+    return EXIT.ok;
+  }
+  if (command === 'releases') {
+    const list = await client.get<ReleaseCampaign[]>('/api/social/releases');
+    if (options.json) console.log(JSON.stringify(list));
+    else for (const c of list) {
+      const left = Object.keys(c.gates).filter((g) => !c.live[g]);
+      console.log(`${c.id}\t${c.state}\t${printable(c.app)} ${c.version}\t${c.posts.length} posts${left.length ? `\tnot out yet: ${left.join(', ')}` : ''}${c.note ? `\t${printable(c.note)}` : ''}`);
+      for (const problem of c.problems) console.log(`\tproblem: ${printable(problem)}`);
+    }
     return EXIT.ok;
   }
   if (command === 'auto') {

@@ -110,7 +110,9 @@ export function deleteSocialMedia(db: DB, dataDir: string, id: number, actor: st
   const media = getSocialMedia(db, id);
   const used = db.prepare(`SELECT media FROM social_posts WHERE workspace_id = ${db.workspace} AND state NOT IN ${FINISHED}`).all()
     .some((p) => (JSON.parse(p.media as string) as number[]).includes(id));
-  if (used) throw new UserError(msg('A post that is not finished uses this file.'), 409);
+  const campaign = db.prepare(`SELECT 1 FROM social_releases r, json_each(r.body, '$.posts') p, json_each(p.value, '$.parts') q, json_each(q.value, '$.media') m
+    WHERE r.workspace_id = ${db.workspace} AND r.state IN ('waiting','approved') AND m.value = ? LIMIT 1`).get(id);
+  if (used || campaign) throw new UserError(msg('A post that is not finished uses this file.'), 409);
   db.prepare('DELETE FROM social_media WHERE id = ?').run(id);
   rmSync(join(mediaDir(dataDir), media.file), { force: true });
   audit(db, actor, 'social.media.delete', `id ${id}`);

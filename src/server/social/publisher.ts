@@ -13,6 +13,7 @@ import { checkPost } from './rules.ts';
 import { accounts, autoFill, refreshAccounts, slotLimit, smartpost, socialIsLive, write } from './settings.ts';
 import { DirectPublisher } from './direct.ts';
 import { noteBeat, noteStart, notifyMissed } from './missed.ts';
+import { runReleases } from './releases.ts';
 import { type RemotePost, type SmartPost, SocialError } from './smartpost.ts';
 
 const MINUTE = 60_000;
@@ -41,6 +42,8 @@ export interface SocialContext {
 
 type Row = Record<string, any>;
 
+const RELEASES_EVERY_MS = 5 * 60_000;
+
 export class Publisher {
   ctx: SocialContext;
   direct: DirectPublisher;
@@ -48,6 +51,7 @@ export class Publisher {
   #last = 0;
   #filled = 0;
   #directFilled = 0;
+  #released = 0;
 
   constructor(ctx: SocialContext) {
     this.ctx = ctx;
@@ -73,11 +77,20 @@ export class Publisher {
       await Promise.all([
         this.direct.tick().then(() => notifyMissed({ db: this.ctx.db, box: this.ctx.box, clock: this.ctx.clock })).catch(() => 0),
         this.#smartpost().catch((error) => write(this.ctx.db, 'problem', (error as Error).message)),
+        this.#releases().catch((error) => console.error(`RELEASE CAMPAIGNS: ${(error as Error).stack}`)),
       ]);
     } finally {
       releasePlain();
       this.#busy = false;
     }
+  }
+
+  /** Approved campaigns whose version has reached its stores. */
+  async #releases(): Promise<void> {
+    const at = this.ctx.clock();
+    if (at - this.#released < RELEASES_EVERY_MS) return;
+    this.#released = at;
+    await runReleases(this.ctx.db, at);
   }
 
   /** Whether SmartPost has anything to do. A person with their own accounts and nothing routed through SmartPost makes no call to it. */

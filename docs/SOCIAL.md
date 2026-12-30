@@ -132,6 +132,29 @@ Clearing the number or disconnecting SmartPost switches it off.
 SmartPost's API has no drafts, so Shoutfetti's drafts stay on your computer and do not appear in
 SmartPost's own Drafts page.
 
+## Posts that ride a release
+
+If you make apps, the posts about a new version can be made by your own release pipeline and wait here under **Social**, then
+**Releases**. You see every clip and every word for each network, and press **Approve all** once. Each post then goes on the calendar at the
+next free hour after all the platforms it names really have the version.
+
+- **What it checks.** The App Store, Google Play, the Microsoft Store and GitHub Releases, every half hour, from their public pages. For
+  anything else, or to be quicker, press **It is out**, or have the pipeline call `POST /api/social/releases/<id>/live`. Test builds never count.
+- **What your yes covers.** Exactly what you saw. If a word, file, account or platform changes, it asks again. Switching posting off takes the yes back.
+- **Bringing a campaign.** Upload the files (`POST /api/social/media?name=clip.mp4`), then send the campaign with a token that has only Read
+  and Edit. That token can neither approve nor post.
+
+```json
+{ "app": "Demo", "version": "1.4.0", "hour": 9, "timeZone": "America/Los_Angeles", "gapHours": 24,
+  "gates": { "windows": { "store": "github", "id": "you/demo", "files": ["windows"] }, "ios": { "store": "apple", "id": "123456789" } },
+  "posts": [{ "key": "news", "name": "What is new", "platforms": ["windows"], "afterDays": 0, "youTubeTitle": "Demo 1.4.0", "madeForKids": false,
+    "parts": [{ "network": "x", "text": "Demo 1.4.0 is out.", "media": [12] }, { "network": "youtube", "text": "…", "media": [13] }] }] }
+```
+
+`store` is `apple` (the app's number; add `"mac": true` for the Mac app), `play` (package name), `microsoft` (store number), `github`
+(`owner/name`, with `files` to wait for a file whose name holds one of those words) or `manual`. When a network has several accounts, name one
+with `"account"`, or choose it on the page. `gapHours` keeps posts of different apps apart.
+
 ## Posts made in SmartPost
 
 The calendar and **Home** also show posts you made in SmartPost itself, so you can see everything

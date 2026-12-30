@@ -128,13 +128,13 @@ const requireLive = (db: DB) => {
 };
 
 /** Schedules one already-approved post at once, through the same checks as a person's would get. Returns its number. */
-export function scheduleCopy(db: DB, draft: SocialDraft, actor: string, at: number): number {
+export function scheduleCopy(db: DB, draft: SocialDraft, actor: string, at: number, detail = 'moved from SmartPost'): number {
   requireLive(db);
   const found = check(db, draft, at);
   if (found.problems.length) throw new UserError(found.problems.map((p) => p.message).join('; '), 409);
   if (waiting(db, rowKey(db, draft))) throw new UserError(msg('Already scheduled'), 409);
   const id = insert(db, draft, 'queued', actor);
-  audit(db, actor, 'social.schedule', 'moved from SmartPost');
+  audit(db, actor, 'social.schedule', detail);
   return id;
 }
 
