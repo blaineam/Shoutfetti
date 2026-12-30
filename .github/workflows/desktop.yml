@@ -29,13 +29,15 @@ jobs:
   channel:
     name: Who gets this version
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions: { contents: read, actions: write }   # reads the test runs of the tagged commit, and starts the ones it lacks
     outputs:
       release: ${{ steps.c.outputs.release }}
       testers: ${{ steps.c.outputs.testers }}
+      production: ${{ steps.c.outputs.production }}
+      core: ${{ steps.c.outputs.core }}
     steps:
       - id: c
-        uses: blaineam/ark/release@2928728f403962702b1f021f1ba82784c17119c5 # release-tags
+        uses: blaineam/ark/release@3544e916508da947d5d74025fa80f7341bc4aabf # release-tags
 
   build:
     needs: channel
@@ -178,6 +180,12 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: blaineam/ark/release/notes@3544e916508da947d5d74025fa80f7341bc4aabf # release-tags
+        with:
+          version: ${{ needs.channel.outputs.core }}
+          testers: ${{ needs.channel.outputs.testers }}
+          prefix: v
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: out
@@ -215,8 +223,24 @@ jobs:
           JS
           sha256sum * | grep -v SHA256SUMS > SHA256SUMS.txt
           cat SHA256SUMS.txt
-          gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 || gh release create "$TAG" --repo "$REPO" --draft --title "Shoutfetti $TAG" --notes "Desktop installers for $TAG."
+          gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 || gh release create "$TAG" --repo "$REPO" --draft --title "Shoutfetti $TAG" --notes-file ../release-notes.md
           gh release upload "$TAG" --repo "$REPO" --clobber *
           # Shown only now, with every file in place, so an app that checks for updates never finds half a release.
           kind=(--prerelease=false --latest); [ "$TESTERS" != true ] || kind=(--prerelease --latest=false)
           gh release edit "$TAG" --repo "$REPO" --draft=false "${kind[@]}"
+
+  # After a plain release main moves on to the next version by itself. GitHub starts nothing for this push.
+  next-version:
+    name: Move main to the next version
+    needs: [channel, release]
+    if: needs.channel.outputs.production == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: blaineam/ark/release/next@3544e916508da947d5d74025fa80f7341bc4aabf # release-tags
+        with:
+          version: ${{ needs.channel.outputs.core }}
+          production: ${{ needs.channel.outputs.production }}
+          prefix: v

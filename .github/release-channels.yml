@@ -9,6 +9,7 @@ build_steps: ["desktop/build: Stage the server*", "desktop/build: The staged ser
 tags:
   - prefix: v
     destinations:
+      - { name: next version on main, who: everyone, match: '^git -C \S+/main .*push -q origin HEAD:main' }
       - { name: hidden draft, who: testers, match: '^gh release (create .*--draft|upload) ' }
       - { name: GitHub pre-release, who: testers, match: '^gh release edit .*--draft=false --prerelease --latest=false' }
       - { name: GitHub release and app update, who: everyone, match: '^gh release edit .*--draft=false --prerelease=false --latest$' }

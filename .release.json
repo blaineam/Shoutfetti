@@ -1,0 +1,16 @@
+{
+  "versions": [
+    { "file": "package.json", "match": "^  \"version\": \"([\\d.]+)\"" },
+    { "file": "desktop/src-tauri/Cargo.toml", "match": "^version = \"([\\d.]+)\"" },
+    { "file": "desktop/src-tauri/tauri.conf.json", "match": "^  \"version\": \"([\\d.]+)\"" }
+  ],
+  "workflows": ["desktop.yml"],
+  "stages": {
+    "lint": [{ "workflow": "ci.yml", "jobs": "check", "always": true }],
+    "build": [{ "workflow": "ci.yml", "jobs": "check", "always": true }, { "inside": "desktop/build" }],
+    "unit": [{ "workflow": "ci.yml", "jobs": "check", "always": true }],
+    "qa": "No separate QA suite yet: the unit stage covers the app's logic.",
+    "e2e": "No walk through the finished app on GitHub yet.",
+    "cross-device": "Shoutfetti runs on one computer at a time."
+  }
+}
