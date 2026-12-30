@@ -1,0 +1,14 @@
+# Where each release tag of this repository may go. The rule: a plain tag is for everyone, an rc is for testers only.
+# .github/workflows/release-rule.yml plays both kinds against the real workflows and fails when a tester tag reaches
+# anything marked "everyone", when a plain tag misses one, or when something is sent to a place not listed here.
+repository: blaineam/Shoutfetti
+version: '99.0.0'
+files:
+  "desktop/release": [out/Shoutfetti-setup.exe, out/Shoutfetti-setup.exe.sig]
+build_steps: ["desktop/build: Stage the server*", "desktop/build: The staged server*"]
+tags:
+  - prefix: v
+    destinations:
+      - { name: hidden draft, who: testers, match: '^gh release (create .*--draft|upload) ' }
+      - { name: GitHub pre-release, who: testers, match: '^gh release edit .*--draft=false --prerelease --latest=false' }
+      - { name: GitHub release and app update, who: everyone, match: '^gh release edit .*--draft=false --prerelease=false --latest$' }

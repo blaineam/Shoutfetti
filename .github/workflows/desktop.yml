@@ -1,5 +1,7 @@
-# The desktop app: builds the macOS (Apple silicon), Windows (x64) and Linux (x64, arm64) installers, tests them, and on a version tag attaches them
-# to that release (as a draft, with checksums and the signed update manifest). Nothing is published for you.
+# The desktop app: builds the macOS (Apple silicon), Windows (x64) and Linux (x64, arm64) installers, tests them, and on a version tag publishes
+# them with checksums and the signed update manifest. The tag decides who gets it, by the rule every app shares (blaineam/ark, release/):
+# vX.Y.Z is the latest release, which the site links and the app updates to; vX.Y.Z-rc.N is a pre-release that neither one offers.
+# Any other tag is refused before anything is built.
 #
 # Signing is driven by secrets and skipped when they are absent, so this runs (unsigned) on any fork. See docs/DESKTOP.md for
 # exactly which secrets exist and how to make them:
@@ -24,7 +26,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  channel:
+    name: Who gets this version
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      release: ${{ steps.c.outputs.release }}
+      testers: ${{ steps.c.outputs.testers }}
+    steps:
+      - id: c
+        uses: blaineam/ark/release@2928728f403962702b1f021f1ba82784c17119c5 # release-tags
+
   build:
+    needs: channel
     strategy:
       fail-fast: false
       matrix:
@@ -158,8 +172,8 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    if: needs.channel.outputs.release == 'true'
+    needs: [channel, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -168,10 +182,11 @@ jobs:
         with:
           path: out
           merge-multiple: true
-      - name: Checksums, update manifest, and a draft release to attach them to
+      - name: Checksums, update manifest, and the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          TESTERS: ${{ needs.channel.outputs.testers }}
           REPO: ${{ github.repository }}
         run: |
           cd out
@@ -202,3 +217,6 @@ jobs:
           cat SHA256SUMS.txt
           gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 || gh release create "$TAG" --repo "$REPO" --draft --title "Shoutfetti $TAG" --notes "Desktop installers for $TAG."
           gh release upload "$TAG" --repo "$REPO" --clobber *
+          # Shown only now, with every file in place, so an app that checks for updates never finds half a release.
+          kind=(--prerelease=false --latest); [ "$TESTERS" != true ] || kind=(--prerelease --latest=false)
+          gh release edit "$TAG" --repo "$REPO" --draft=false "${kind[@]}"

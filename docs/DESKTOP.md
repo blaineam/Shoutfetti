@@ -152,8 +152,9 @@ npm run desktop:smoke      # checks the staged server's doors, clean stop and re
 ```
 
 The `desktop` workflow does the same on a macOS Apple silicon runner, a Windows runner and Ubuntu x64 and arm64 runners on every pull request that touches it, runs the
-shell's tests, and on a `v*` tag attaches the installers, `SHA256SUMS.txt` and `latest.json` to a **draft** release. Nothing is
-published for you.
+shell's tests, and on a `v*` tag attaches the installers, `SHA256SUMS.txt` and `latest.json` to a release and publishes it.
+The tag decides who gets it: `vX.Y.Z` becomes the latest release, which the app updates to, and `vX.Y.Z-rc.N` a pre-release that no
+installed copy is offered.
 
 **What you must provide (repository secrets).** Without them the build still works and is unsigned.
 
