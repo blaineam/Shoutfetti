@@ -2748,7 +2748,7 @@
   "{email} asked for a Shoutfetti account.": "{email} ha chiesto un account Shoutfetti.",
   "Your request is in. Every new account is approved by hand while we test the service. Nothing is available until yours is, and we cannot say how long that will take. We will email you when you are approved. You can close this page.": "La tua richiesta è stata ricevuta. Durante i test ogni nuovo account viene approvato a mano. Finché il tuo non è approvato non è disponibile nulla e non possiamo dire quanto ci vorrà. Ti scriveremo quando sarai approvato. Puoi chiudere questa pagina.",
   "The service that sends scheduled posts is not answering right now. Your posts are kept and go out when it is back.": "Il servizio che invia i post programmati al momento non risponde. I tuoi post sono conservati e partiranno quando tornerà attivo.",
-  "A device of mine: everything I can do, only while unlocked": "Un mio dispositivo: tutto ciò che posso fare io, solo quando è sbloccato",
+  "All, only while unlocked": "Tutto, solo da sbloccato",
   "Choose what the token may do.": "Scegli cosa può fare il token.",
   "For this the service keeps a key that opens your workspace, apart from your data. Whoever controls the server could use it to read your workspace and post as you. You can turn it off at any time, and the key is then destroyed.": "Per questo il servizio conserva una chiave che apre il tuo spazio di lavoro, separata dai tuoi dati. Chi controlla il server potrebbe usarla per leggere il tuo spazio e pubblicare a tuo nome. Puoi disattivarlo in qualsiasi momento e la chiave viene distrutta.",
   "Keep working while locked": "Continua a lavorare anche da bloccato",
@@ -2762,9 +2762,9 @@
   "Turning this off destroys the key the service holds.": "Disattivandolo si distrugge la chiave conservata dal servizio.",
   "What it may do": "Cosa può fare",
   "Withdraw this token": "Ritira questo token",
-  "Work that runs by itself needs your passphrase once, to make its token.": "Il lavoro che va da solo ha bisogno della tua passphrase una volta, per creare il suo token.",
-  "Work that runs by itself: see and prepare things, also while locked": "Lavoro che va da solo: vedere e preparare, anche da bloccato",
-  "Work that runs by itself: see, prepare, post and send, also while locked": "Lavoro che va da solo: vedere, preparare, pubblicare e inviare, anche da bloccato",
+  "A token that works while locked takes your passphrase once. Without posting, it can see your workspace and bring things in, and your yes stays with you.": "Un token che lavora anche da bloccato richiede la tua passphrase una volta. Senza pubblicare, può vedere il tuo spazio e portarci cose, e il sì resta tuo.",
+  "Prepare, also while locked": "Preparare, anche bloccato",
+  "Post too, also while locked": "Anche postare, da bloccato",
   "Your passphrase": "La tua passphrase",
   "Your posts and sends go on without you. Enter your passphrase to see or change anything.": "I tuoi post e i tuoi invii proseguono senza di te. Inserisci la passphrase per vedere o cambiare qualcosa."
 }

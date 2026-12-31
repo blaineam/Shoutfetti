@@ -2748,7 +2748,7 @@
   "{email} asked for a Shoutfetti account.": "{email} が Shoutfetti のアカウントをリクエストしました。",
   "Your request is in. Every new account is approved by hand while we test the service. Nothing is available until yours is, and we cannot say how long that will take. We will email you when you are approved. You can close this page.": "リクエストを受け付けました。テスト期間中、新しいアカウントはすべて手作業で承認しており、承認されるまでは何もご利用いただけません。時期はお約束できません。承認されたらメールでお知らせします。このページは閉じて構いません。",
   "The service that sends scheduled posts is not answering right now. Your posts are kept and go out when it is back.": "予約投稿を送信するサービスが現在応答していません。投稿は保持されており、サービスが復旧すると送信されます。",
-  "A device of mine: everything I can do, only while unlocked": "自分の端末: 自分ができることすべて、ロック解除中のみ",
+  "All, only while unlocked": "すべて、ロック解除中のみ",
   "Choose what the token may do.": "トークンでできることを選んでください。",
   "For this the service keeps a key that opens your workspace, apart from your data. Whoever controls the server could use it to read your workspace and post as you. You can turn it off at any time, and the key is then destroyed.": "このため、サービスはワークスペースを開く鍵をデータとは別に保管します。サーバーを管理する人は、その鍵でワークスペースを読んだり、あなたとして投稿したりできる可能性があります。いつでもオフにでき、そのとき鍵は破棄されます。",
   "Keep working while locked": "ロック中も動かし続ける",
@@ -2762,9 +2762,9 @@
   "Turning this off destroys the key the service holds.": "オフにすると、サービスが持つ鍵は破棄されます。",
   "What it may do": "できること",
   "Withdraw this token": "このトークンを取り消す",
-  "Work that runs by itself needs your passphrase once, to make its token.": "自動で動く作業用のトークンを作るには、一度だけパスフレーズが必要です。",
-  "Work that runs by itself: see and prepare things, also while locked": "自動で動く作業: 閲覧と準備、ロック中も可",
-  "Work that runs by itself: see, prepare, post and send, also while locked": "自動で動く作業: 閲覧、準備、投稿、送信、ロック中も可",
+  "A token that works while locked takes your passphrase once. Without posting, it can see your workspace and bring things in, and your yes stays with you.": "ロック中も動くトークンには、一度だけパスフレーズが必要です。投稿を許可しない場合、ワークスペースの閲覧と取り込みだけができ、承認はあなたが行います。",
+  "Prepare, also while locked": "準備、ロック中も可",
+  "Post too, also while locked": "投稿も、ロック中も可",
   "Your passphrase": "あなたのパスフレーズ",
   "Your posts and sends go on without you. Enter your passphrase to see or change anything.": "投稿と送信はあなたがいなくても続きます。見たり変更したりするには、パスフレーズを入力してください。"
 }

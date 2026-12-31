@@ -5,7 +5,7 @@
 ### New: a hosted workspace can keep working while it is locked
 - **Your account, then Keep working while locked**: release campaigns, scheduled texts and emails, and access tokens carry on with nobody there, also after a restart, an update or a quiet hour. Turning it on takes the passphrase once. Screens still ask for it, as before.
 - It is off by default and offered only to the operators' own accounts (or `SHOUTFETTI_CP_KEEP_OPEN`), because for this the service holds a key. `docs/MANAGED.md` says exactly what that costs.
-- **Access tokens** on the account page are listed, can be withdrawn, and can be held to *see and prepare* or *see, prepare, post and send*. Only those work behind locked screens. A new token is shown when it is made.
+- **Access tokens** on the account page are listed, can be withdrawn, and can be held to *prepare* or *prepare and post*. Only those work behind locked screens. A new token is shown when it is made.
 - Tools that use an access token can write as well as read.
 - An existing workspace is brought up to date with the posts it has waiting left as they are (`test/managed-keepopen.test.ts`).
 

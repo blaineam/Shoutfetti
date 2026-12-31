@@ -111,9 +111,9 @@ export function account(language: string, info: { email: string; workspace: stri
   const e = (m: string) => escapeHtml(t(m));
   const pass = (id: string) => `<label for="${id}">${e(msg('Your passphrase'))}</label><input id="${id}" name="passphrase" type="password" autocomplete="current-password">`;
   const choices = (now: string | null) => ([
-    ['all', msg('A device of mine: everything I can do, only while unlocked')],
-    ['read edit', msg('Work that runs by itself: see and prepare things, also while locked')],
-    ['read edit send', msg('Work that runs by itself: see, prepare, post and send, also while locked')],
+    ['all', msg('All, only while unlocked')],
+    ['read edit', msg('Prepare, also while locked')],
+    ['read edit send', msg('Post too, also while locked')],
   ] as const).map(([value, label]) => `<option value="${value}"${(now ?? 'all') === value ? ' selected' : ''}>${e(label)}</option>`).join('');
   const keep = info.keeps
     ? `<p class="msg ok">${e(msg('On. Posts, release campaigns, scheduled sends and access tokens carry on while you are away, also after a restart or an update. Your screens still ask for your passphrase.'))}</p>
@@ -128,7 +128,7 @@ export function account(language: string, info: { email: string; workspace: stri
 <p><a href="/">${escapeHtml(t(msg('Open Shoutfetti')))}</a></p>
 ${info.keeps || info.mayKeep ? `<h2>${e(msg('Keep working while locked'))}</h2>${keep}` : ''}
 <h2>${escapeHtml(t(msg('Phone and desktop apps')))}</h2>${tokens}<form data-post="/cp/api/tokens" data-token><label for="n">${escapeHtml(t(msg('Name this device')))}</label><input id="n" name="name" type="text" maxlength="60" required>
-<label for="can">${e(msg('What it may do'))}</label><select id="can" name="can">${choices(null)}</select><p class="note">${e(msg('Work that runs by itself needs your passphrase once, to make its token.'))}</p>${pass('np')}
+<label for="can">${e(msg('What it may do'))}</label><select id="can" name="can">${choices(null)}</select><p class="note">${e(msg('A token that works while locked takes your passphrase once. Without posting, it can see your workspace and bring things in, and your yes stays with you.'))}</p>${pass('np')}
 <button type="submit">${escapeHtml(t(msg('Make an access token')))}</button><div class="msg" role="status"></div></form>
 <h2>${escapeHtml(t(msg('Take your data with you')))}</h2><p>${escapeHtml(t(msg('Open Shoutfetti, then Settings, then Move to another instance, to download everything protected by a passphrase you choose.')))}</p>
 <h2>${escapeHtml(t(msg('Delete this workspace')))}</h2><p>${escapeHtml(t(msg('This deletes everything and destroys its keys. It cannot be undone. Type your email address to confirm.')))}</p>

@@ -2748,7 +2748,7 @@
   "{email} asked for a Shoutfetti account.": "{email} a demandé un compte Shoutfetti.",
   "Your request is in. Every new account is approved by hand while we test the service. Nothing is available until yours is, and we cannot say how long that will take. We will email you when you are approved. You can close this page.": "Votre demande est enregistrée. Chaque nouveau compte est approuvé à la main pendant la phase de test. Rien n’est disponible avant l’approbation du vôtre, et nous ne pouvons pas dire combien de temps cela prendra. Nous vous écrirons dès votre approbation. Vous pouvez fermer cette page.",
   "The service that sends scheduled posts is not answering right now. Your posts are kept and go out when it is back.": "Le service qui envoie les publications programmées ne répond pas pour le moment. Vos publications sont conservées et partiront à son retour.",
-  "A device of mine: everything I can do, only while unlocked": "Un de mes appareils : tout ce que je peux faire, seulement quand c’est déverrouillé",
+  "All, only while unlocked": "Tout, si déverrouillé",
   "Choose what the token may do.": "Choisissez ce que le jeton peut faire.",
   "For this the service keeps a key that opens your workspace, apart from your data. Whoever controls the server could use it to read your workspace and post as you. You can turn it off at any time, and the key is then destroyed.": "Pour cela, le service garde une clé qui ouvre votre espace de travail, à part de vos données. La personne qui contrôle le serveur pourrait s’en servir pour lire votre espace et publier en votre nom. Vous pouvez l’arrêter à tout moment, et la clé est alors détruite.",
   "Keep working while locked": "Continuer à travailler même verrouillé",
@@ -2762,9 +2762,9 @@
   "Turning this off destroys the key the service holds.": "La désactivation détruit la clé que garde le service.",
   "What it may do": "Ce qu’il peut faire",
   "Withdraw this token": "Retirer ce jeton",
-  "Work that runs by itself needs your passphrase once, to make its token.": "Le travail qui tourne tout seul a besoin de votre phrase secrète une fois, pour créer son jeton.",
-  "Work that runs by itself: see and prepare things, also while locked": "Travail qui tourne tout seul : voir et préparer, même verrouillé",
-  "Work that runs by itself: see, prepare, post and send, also while locked": "Travail qui tourne tout seul : voir, préparer, publier et envoyer, même verrouillé",
+  "A token that works while locked takes your passphrase once. Without posting, it can see your workspace and bring things in, and your yes stays with you.": "Un jeton qui fonctionne même verrouillé demande votre phrase secrète une fois. Sans publier, il peut voir votre espace et y déposer des choses, et l’accord reste le vôtre.",
+  "Prepare, also while locked": "Préparer, même verrouillé",
+  "Post too, also while locked": "Publier aussi, verrouillé",
   "Your passphrase": "Votre phrase secrète",
   "Your posts and sends go on without you. Enter your passphrase to see or change anything.": "Vos publications et vos envois continuent sans vous. Entrez votre phrase secrète pour voir ou modifier quoi que ce soit."
 }
