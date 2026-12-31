@@ -5,6 +5,9 @@
 // encrypted store of its own beside the queue, watches the stores, and puts each post in the queue when its app is out. It runs the very
 // same campaign code a workspace runs. The workspace itself is never opened, and nothing in it can be read this way.
 //
+// An account the worker holds no sign-in for is connected here by its owner, at the network itself: a fresh sign-in, kept in the line's own
+// store and nowhere else. That takes the owner in a browser. An access token cannot do it.
+//
 // Offered only to the owners named in config.ts (`keepOpen`): docs/MANAGED.md says what it changes. The control plane checks the token and
 // seals the call; it holds no key that opens a call, a campaign or an account.
 import { timingSafeEqual } from 'node:crypto';
@@ -19,7 +22,8 @@ import { SecretBox } from '../secrets.ts';
 import { addSocialMedia } from '../social/media.ts';
 import { cancelPost, listPosts } from '../social/posts.ts';
 import { approveRelease, cancelRelease, chooseAccount, getRelease, listReleases, markLive, runReleases, saveRelease } from '../social/releases.ts';
-import { accounts, provideApps } from '../social/settings.ts';
+import { type DirectAccount, directAccounts, finishInstagramLogin, finishLogin, startInstagramLogin, startLogin } from '../social/meta-accounts.ts';
+import { accounts, provideApps, read as readSetting } from '../social/settings.ts';
 import type { Fetcher } from '../social/stores.ts';
 import { EncryptedFile } from '../vault/files.ts';
 import { fileKey, setFileKey } from '../vault/storage.ts';
@@ -42,13 +46,19 @@ export interface LineOptions {
   root: string;
   privateKey: Buffer;
   workerKey: Buffer;
+  /** The control plane's address, which makes the one request of a sign-in that needs the service's own app secret. */
+  broker?: string;
   env?: NodeJS.ProcessEnv;
   clock?: () => number;
   fetcher?: Fetcher;
 }
-interface Open { ws: number; db: DB; box: SecretBox; config: Config; shared: Record<string, string> | null; queue: QueueSync }
+interface Open { ws: number; db: DB; box: SecretBox; config: Config; shared: Record<string, string> | null; queue: QueueSync; fetch: typeof fetch }
 /** What the line needs besides its accounts, kept from the last envelope seen: where the service is, and its shared apps. */
 type Setting = Pick<Standing, 'config' | 'shared'>;
+
+/** Accounts the owner connected to the line itself, and when. */
+interface Added { at: number; accounts: DirectAccount[] }
+const ADDED = '__added';
 
 type Entry = { id?: unknown };
 const entries = (value: unknown): Entry[] => (Array.isArray(value) ? value : value && typeof value === 'object' ? [value] : []) as Entry[];
@@ -141,10 +151,14 @@ export class TokenLine {
       });
       // Clips wait here encrypted, like everything else in the line.
       setFileKey(key('files'));
-      if (setting.shared && Object.keys(setting.shared).length) new SharedClient({ id: ws, secret: this.#o.workerKey, broker: '', apps: setting.shared as Partial<Record<SharedNetwork, string>>, mode: 'w' }).provide();
-      else provideApps({});
+      let relayed = globalThis.fetch;
+      if (setting.shared && Object.keys(setting.shared).length) {
+        const client = new SharedClient({ id: ws, secret: this.#o.workerKey, broker: this.#o.broker ?? '', apps: setting.shared as Partial<Record<SharedNetwork, string>>, mode: 'w' });
+        client.provide();
+        relayed = client.wrapFetch(globalThis.fetch);
+      } else provideApps({});
       const queue = new QueueSync({ db, box, config, clock: this.#clock, dir, root: this.#o.root, sendKey: publicOf(this.#o.privateKey), workspace: ws, shared: setting.shared, home });
-      return await work({ ws, db, box, config, shared: setting.shared, queue });
+      return await work({ ws, db, box, config, shared: setting.shared, queue, fetch: relayed });
     } finally {
       provideApps({});
       setFileKey(before);
@@ -158,7 +172,8 @@ export class TokenLine {
   /**
    * Brings the line's accounts up to date and notes when the workspace's own posts go out, so a campaign keeps clear of them. The accounts
    * are the ones the workspace sealed for this worker: all it has, once it has been open with this version, and before that the ones its
-   * waiting posts go to. Null: this worker holds no account of this workspace, so there is nothing to post to.
+   * waiting posts go to. One the owner connected to the line itself comes before both, until the workspace has been open again: from then on
+   * what it left is the whole truth, so an account disconnected there is gone here. Null: this worker holds no account of this workspace, so there is nothing to post to.
    */
   #refresh(ws: number, home: string, db: DB, box: SecretBox): Setting | null {
     const queue = new SendQueue(home);
@@ -172,7 +187,9 @@ export class TokenLine {
       }
     }).sort((a, b) => b.at - a.at);
     let standing: Standing | null = null;
+    let left = 0;
     try {
+      left = statSync(join(home, STANDING)).mtimeMs;
       standing = openEnvelope(this.#o.privateKey, JSON.parse(readFileSync(join(home, STANDING), 'utf8')) as Envelope) as Standing;
     } catch { /* none yet */ }
 
@@ -197,6 +214,9 @@ export class TokenLine {
       }
     };
     const parsed = (social: Record<string, string>) => Object.fromEntries(Object.entries(social).map(([k, v]) => [k, JSON.parse(v) as unknown]));
+    const added = read(ADDED) as Added | undefined;
+    if (added && standing && left > added.at) db.prepare('DELETE FROM social WHERE key = ?').run(ADDED);
+    else if (added) take({ metaAccounts: added.accounts }, box);
     if (standing) take(parsed(standing.social), new SecretBox(Buffer.from(standing.boxKey, 'hex')));
     else {
       for (const { p } of waiting) take(parsed(p.social), new SecretBox(Buffer.from(p.boxKey, 'hex')));
@@ -234,10 +254,50 @@ export class TokenLine {
     return setting;
   }
 
+  #added(db: DB): DirectAccount[] {
+    const row = db.prepare('SELECT value FROM social WHERE key = ?').get(ADDED);
+    return row ? (JSON.parse(String(row.value)) as Added).accounts : [];
+  }
+
+  /** The way back from Facebook or Instagram. The code is swapped here, so the control plane sees no Page's token. */
+  async #connect(o: Open, network: 'meta' | 'instagram', code: string, state: string, actor: string): Promise<number> {
+    const { db, box, config } = o;
+    const before = new Set(directAccounts(db).map((a) => a.sealedToken));
+    const earlier = this.#added(db);
+    const real = globalThis.fetch;
+    let count: number;
+    globalThis.fetch = o.fetch;
+    try {
+      count = await (network === 'instagram' ? finishInstagramLogin : finishLogin)(db, box, config, code, state, this.#clock(), actor);
+    } finally {
+      globalThis.fetch = real;
+    }
+    const fresh = directAccounts(db).filter((a) => !before.has(a.sealedToken));
+    // Signing in with Facebook again says anew which Pages there are. An Instagram account signed in to by itself stays either way.
+    const kept = earlier.filter((a) => !fresh.some((f) => f.id === a.id) && (network === 'instagram' || a.login === 'instagram'));
+    db.prepare('INSERT OR REPLACE INTO social (key, value) VALUES (?, ?)').run(ADDED, JSON.stringify({ at: Date.now(), accounts: [...fresh, ...kept] } satisfies Added));
+    return count;
+  }
+
+  /** Destroys the sign-ins made here. An account the workspace itself has sealed for the worker stays. */
+  #forget(db: DB): void {
+    const gone = new Set(this.#added(db).map((a) => a.id));
+    transaction(db, () => {
+      db.prepare('DELETE FROM social WHERE key = ?').run(ADDED);
+      const row = db.prepare("SELECT value FROM social WHERE key = '__accounts'").get();
+      if (!row) return;
+      const held = JSON.parse(String(row.value)) as Record<string, unknown>;
+      held.metaAccounts = entries(held.metaAccounts).filter((a) => !gone.has(Number(a.id)));
+      db.prepare("UPDATE social SET value = ? WHERE key = '__accounts'").run(JSON.stringify(held));
+      // Still listed until the next look otherwise.
+      db.prepare("DELETE FROM social WHERE key = 'metaAccounts'").run();
+    });
+  }
+
   async #handle(o: Open, call: SealedCall, inbox: string): Promise<LineAnswer> {
     const { db, box, config, queue } = o;
     const at = this.#clock();
-    const need = (scope: 'read' | 'edit' | 'send') => {
+    const need = (scope: 'read' | 'edit' | 'send' | 'connect') => {
       if (!call.scopes.includes(scope)) throw new UserError(msg('This token does not have the "{scope}" permission.', { scope }), 403);
     };
     const input = (call.json && typeof call.json === 'object' ? call.json : {}) as Record<string, unknown>;
@@ -264,6 +324,24 @@ export class TokenLine {
       need('read');
       const own = new Set(db.prepare(`SELECT id FROM social_posts WHERE workspace_id = ${db.workspace} AND source != ?`).all(MIRROR).map((r) => Number(r.id)));
       return ok(listPosts(db).filter((p) => own.has(p.id)));
+    }
+    // Connecting an account: the control plane asks for this only for its owner, signed in with a browser.
+    if (route === 'GET /api/social/connect') {
+      need('connect');
+      const own = new Set(this.#added(db).map((a) => a.id));
+      return ok({ accounts: accounts(db).map(({ id, name, platform, canPublish }) => ({ name, platform, canPublish, added: own.has(id) })) });
+    }
+    if (call.path.startsWith('/api/social/connect/')) {
+      need('connect');
+      const network = input.network === 'instagram' ? 'instagram' : 'meta';
+      if (route === 'POST /api/social/connect/start') {
+        if (!readSetting<unknown>(db, network === 'instagram' ? 'metaIgApp' : 'metaApp', null)) {
+          throw new UserError(msg('The service does not have a {network} app set up yet.', { network: network === 'instagram' ? 'Instagram' : 'Facebook' }), 503);
+        }
+        return ok({ url: network === 'instagram' ? startInstagramLogin(db, config, at) : startLogin(db, config, at) });
+      }
+      if (route === 'POST /api/social/connect/finish') return ok({ count: await this.#connect(o, network, String(input.code ?? ''), String(input.state ?? ''), call.actor) });
+      if (route === 'POST /api/social/connect/forget') { this.#forget(db); return ok({ ok: true }); }
     }
     const m = /^(GET|PUT|POST|DELETE) \/api\/social\/(releases|posts)\/(\d{1,12})(?:\/(account|approve|live))?$/.exec(route);
     const id = Number(m?.[3]);

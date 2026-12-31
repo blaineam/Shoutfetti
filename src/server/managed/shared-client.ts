@@ -66,6 +66,8 @@ export class SharedClient {
       const body = init?.body == null ? '' : typeof init.body === 'string' ? init.body : init.body instanceof URLSearchParams ? init.body.toString() : null;
       const carries = has(decodeURIComponent(url)) || [...headers.values()].some(has) || (body !== null && has(decodeURIComponent(body)));
       if (!carries) return real(input as RequestInfo, init);
+      // fetch names a form's type itself, but what goes to the control plane is only its text.
+      if (init?.body instanceof URLSearchParams && !headers.has('content-type')) headers.set('content-type', 'application/x-www-form-urlencoded;charset=UTF-8');
       if (body === null) throw new Error('A request that needs the service’s secret must have a plain text body.');
       const answer = await this.#call('/cp/internal/shared/relay', { method: init?.method ?? 'GET', url, headers: Object.fromEntries(headers), body });
       const relayed = (await answer.json().catch(() => null)) as { status: number; body: string; contentType?: string; error?: string } | null;

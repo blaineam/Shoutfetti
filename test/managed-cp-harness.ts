@@ -30,7 +30,7 @@ export class Mailbox implements Mailer {
 
 export const PASSPHRASE = 'correct horse battery staple one';
 
-export async function harness(t: TestContext, extra: Record<string, string> = {}, licensing: import('../src/server/managed/controlplane/licensing.ts').Licensing | null = null) {
+export async function harness(t: TestContext, extra: Record<string, string> = {}, licensing: import('../src/server/managed/controlplane/licensing.ts').Licensing | null = null, extraAllow: RegExp[] = []) {
   const root = mkdtempSync(join(tmpdir(), 'sf-cp-'));
   const master = randomBytes(32);
   const env = {
@@ -44,7 +44,7 @@ export async function harness(t: TestContext, extra: Record<string, string> = {}
   const meter = new UsageMeter(db, plansFor(config.ownKeys), undefined, config.minMargin);
   let clock = Date.now();
   const mail = new Mailbox();
-  const shared = new SharedApps({ db, meter, dir: config.sharedAppsDir === '/run/secrets' ? null : config.sharedAppsDir, caps: config.caps, clock: () => clock });
+  const shared = new SharedApps({ db, meter, dir: config.sharedAppsDir === '/run/secrets' ? null : config.sharedAppsDir, caps: config.caps, clock: () => clock, extraAllow });
   const pool: WorkerPool = new WorkerPool(config, {
     publicOrigin: (id) => cp.publicOriginOf(id),
     sharedApps: (id) => shared.publicIdsFor(cp.meter.planOf(id)),

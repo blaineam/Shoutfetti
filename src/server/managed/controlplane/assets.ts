@@ -24,6 +24,7 @@ for (const form of document.querySelectorAll('form[data-post]')) {
     say(box, '');
     try {
       const j = await post(form.dataset.post, body);
+      if (form.dataset.leave !== undefined && j.url) return location.assign(j.url);
       if (form.dataset.token !== undefined && j.token) say(box, j.token, 'ok');
       else say(box, form.dataset.ok || '', form.dataset.ok ? 'ok' : '');
       if (form.dataset.hideOnOk !== undefined) for (const el of form.querySelectorAll('label, button')) el.hidden = true;
@@ -64,10 +65,30 @@ if (enter) {
       const done = await post(enter.dataset.enter, { token });
       history.replaceState(null, '', location.pathname);
       if (done.pending) { const st = document.querySelector('[data-steps]'); if (st) st.hidden = true; show('pending'); return; }
-      location.assign(enter.dataset.purpose === 'admin' ? '/cp/admin' : '/');
+      const back = localStorage.getItem('sf-back');
+      localStorage.removeItem('sf-back');
+      location.assign(enter.dataset.purpose === 'admin' ? '/cp/admin' : back === '/cp/campaigns' ? back : '/');
     } catch (err) { say(box, err.message, 'err'); busy(go, false); go.textContent = label; }
   });
 }
+const line = document.querySelector('[data-line]');
+if (line) (async () => {
+  const show = (name) => { for (const el of line.querySelectorAll('[data-checking], [data-out], [data-in]')) el.hidden = !el.hasAttribute('data-' + name); };
+  const box = line.lastElementChild;
+  try {
+    const r = await fetch('/cp/api/line').catch(() => { throw new Error(offline()); });
+    // Signed out: the emailed link brings them back here, in this browser.
+    if (r.status === 401) { localStorage.setItem('sf-back', '/cp/campaigns'); return show('out'); }
+    const j = await r.json().catch(() => ({}));
+    const rows = (j.accounts || []).map((a) => { const li = document.createElement('li'); li.textContent = a.name + ' (' + a.platform + ')' + (a.canPublish ? '' : ' ' + line.dataset.tAgain); return li; });
+    if (!rows.length) { const li = document.createElement('li'); li.textContent = line.dataset.tNone; rows.push(li); }
+    line.querySelector('[data-accounts]').replaceChildren(...rows);
+    line.querySelector('[data-added]').hidden = !(j.accounts || []).some((a) => a.added);
+    const problem = line.querySelector('[data-problem]');
+    problem.textContent = j.problem || j.error || ''; problem.hidden = !problem.textContent;
+    show('in');
+  } catch (err) { show(''); say(box, err.message, 'err'); }
+})();
 const review = document.querySelector('[data-review]');
 if (review) {
   const token = location.hash.slice(1);

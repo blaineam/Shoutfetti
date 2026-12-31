@@ -60,6 +60,10 @@ that started the sign-in, so a return only works for the workspace that is signe
 credential, so while a workspace is locked the operator cannot read one. **Honest limit:** while a workspace is unlocked, the operator's own
 code runs it, and the control plane sees the code and token in transit during an exchange. This is not end-to-end encryption.
 
+One exception, for the owners who may use the token line (see [release campaigns](MANAGED.md)): a sign-in they start at `/cp/campaigns` is taken in
+by the send worker's side and sealed there, because it is meant for posting while the workspace is locked. The control plane relays only the two
+requests that need the app's secret, so it sees that sign-in's code and first token, and no Page's own token.
+
 ### Limits, switches and abuse
 
 * Every plan, the trial included, has a monthly allowance per network (`pooledPosts:<network>`); a post uses 1 unit, an X post with a link 14.

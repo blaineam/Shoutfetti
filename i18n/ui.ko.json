@@ -2766,5 +2766,12 @@
   "Prepare, also while locked": "준비, 잠겨 있어도",
   "Post too, also while locked": "게시도, 잠겨 있어도",
   "Your passphrase": "내 암호 문구",
-  "Your posts and sends go on without you. Enter your passphrase to see or change anything.": "게시물과 발송은 사용자가 없어도 계속됩니다. 보거나 바꾸려면 암호 문구를 입력하세요."
+  "Your posts and sends go on without you. Enter your passphrase to see or change anything.": "게시물과 발송은 사용자가 없어도 계속됩니다. 보거나 바꾸려면 암호 문구를 입력하세요.",
+  "Accounts for release campaigns": "출시 캠페인용 계정",
+  "An Instagram account that is not linked to a Facebook Page is connected by itself.": "Facebook 페이지에 연결되지 않은 Instagram 계정은 따로 연결합니다.",
+  "Connect Facebook and Instagram": "Facebook 및 Instagram 연결",
+  "Connect Instagram": "Instagram 연결",
+  "Connect this account again.": "이 계정을 다시 연결하세요.",
+  "Posts for a new release go out by themselves through these accounts, also while your workspace is locked.": "새 출시 게시물은 작업 공간이 잠겨 있는 동안에도 이 계정들을 통해 저절로 게시됩니다.",
+  "Your passphrase is not needed here and your workspace stays locked. The service keeps these sign-ins so it can post for you.": "여기서는 암호 문구가 필요 없고 작업 공간은 잠긴 채로 있습니다. 서비스는 대신 게시할 수 있도록 이 로그인 정보를 보관합니다."
 }

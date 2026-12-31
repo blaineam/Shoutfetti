@@ -9,7 +9,7 @@ import { fromAcceptHeader, msg, translate } from '../../../shared/i18n/core.ts';
 import { catalog } from '../../i18n.ts';
 import { QuotaExceeded } from '../usage.ts';
 import { PAGE_JS, PAGE_JS_VERSION } from './assets.ts';
-import { account, adminPage, enter, escapeHtml, landing, paused, reviewPage, signin } from './pages.ts';
+import { account, adminPage, campaigns, enter, escapeHtml, landing, paused, reviewPage, signin } from './pages.ts';
 import { PoolFull } from './pool.ts';
 import { SCOPES_HEADER } from '../gate.ts';
 import { NETWORK_LABEL, SHARED_NETWORKS, type SharedNetwork } from './shared-apps.ts';
@@ -18,7 +18,7 @@ import { Router } from './router.ts';
 import { FILE_POLICY, SHARED_MEDIA_PATH } from '../../texting/public-media.ts';
 import { Site, SITE_CSP, type SiteFile } from './site.ts';
 import { audit } from './db.ts';
-import { ADMIN_SESSION_MS, type ControlPlane, rateLimiter, type Tenant } from './service.ts';
+import { ADMIN_SESSION_MS, type ControlPlane, type LineNetwork, rateLimiter, type Tenant } from './service.ts';
 
 const HOP = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade', 'host', 'content-length']);
 /** Uploads count against the plan's storage before they are forwarded. */
@@ -144,6 +144,9 @@ export function createControlPlane(cp: ControlPlane) {
     return c.json({ ok: true });
   });
 
+  // The accounts release campaigns go out on. The page holds nothing of anyone's: it asks for the rest once it is open, so it can be reached by a link.
+  r.public('get', '/cp/campaigns', (c) => html(c, campaigns(language(c))));
+
   // ---- customer ----
   r.customer('get', '/cp/account', (c, t) => {
     const plan = cp.meter.planOf(t.workspace.id);
@@ -177,6 +180,22 @@ export function createControlPlane(cp: ControlPlane) {
   r.customer('post', '/cp/api/keep-open/stop', async (c, t) => {
     r.person(c);
     await cp.stopKeepingOpen(t);
+    return c.json({ ok: true });
+  });
+  // Accounts for release campaigns, connected at the network itself while the workspace stays locked (sendline.ts). A person only, never a token.
+  r.customer('get', '/cp/api/line', async (c, t) => {
+    r.person(c);
+    const { accounts, problem } = await cp.lineAccounts(t);
+    return c.json({ accounts, problem: problem && translate(catalog('ui', language(c)), problem) });
+  });
+  r.customer('post', '/cp/api/line/connect', async (c, t) => {
+    r.person(c);
+    if (!perWorkspace(`ws${t.workspace.id}`)) throw new UserError(msg('Too many tries. Wait a minute.'), 429);
+    return c.json({ url: await cp.startLineLogin(t, (await json<{ network?: unknown }>(c)).network === 'instagram' ? 'instagram' : 'meta') });
+  });
+  r.customer('post', '/cp/api/line/forget', async (c, t) => {
+    r.person(c);
+    await cp.forgetLineAccounts(t);
     return c.json({ ok: true });
   });
   r.customer('get', '/cp/api/tokens', (c, t) => c.json(cp.listTokens(t)));
@@ -365,6 +384,13 @@ export function createControlPlane(cp: ControlPlane) {
         const next = url0(c);
         next.searchParams.set('sfr', '1');
         return html(c, `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${escapeHtml(next.pathname + next.search)}"><title>Shoutfetti</title><p>…</p>`);
+      }
+      // Back from a sign-in that began on the campaigns page: it belongs to the token line, and the workspace is not involved.
+      const back = c.req.method === 'GET' && !c.req.header('authorization') ? /^\/api\/social\/(meta|instagram)\/callback$/.exec(path) : null;
+      const state = url0(c).searchParams.get('state') ?? '';
+      if (back && tenant && cp.isLineLogin(tenant, back[1]!, state)) {
+        await cp.finishLineLogin(tenant, back[1] as LineNetwork, url0(c).searchParams.get('code') ?? '', state);
+        return c.redirect('/cp/campaigns', 302);
       }
       if (!workspace) {
         const wantsPage = c.req.method === 'GET' && (c.req.header('accept') ?? '').includes('text/html');

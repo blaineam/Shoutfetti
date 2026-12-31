@@ -2766,5 +2766,12 @@
   "Prepare, also while locked": "Preparar, aun bloqueado",
   "Post too, also while locked": "También publicar, bloqueado",
   "Your passphrase": "Tu frase de contraseña",
-  "Your posts and sends go on without you. Enter your passphrase to see or change anything.": "Tus publicaciones y envíos siguen sin ti. Escribe tu frase de contraseña para ver o cambiar algo."
+  "Your posts and sends go on without you. Enter your passphrase to see or change anything.": "Tus publicaciones y envíos siguen sin ti. Escribe tu frase de contraseña para ver o cambiar algo.",
+  "Accounts for release campaigns": "Cuentas para campañas de lanzamiento",
+  "An Instagram account that is not linked to a Facebook Page is connected by itself.": "Una cuenta de Instagram que no está vinculada a una página de Facebook se conecta por separado.",
+  "Connect Facebook and Instagram": "Conectar Facebook e Instagram",
+  "Connect Instagram": "Conectar Instagram",
+  "Connect this account again.": "Vuelve a conectar esta cuenta.",
+  "Posts for a new release go out by themselves through these accounts, also while your workspace is locked.": "Las publicaciones de una nueva versión salen solas por estas cuentas, también mientras tu espacio de trabajo está bloqueado.",
+  "Your passphrase is not needed here and your workspace stays locked. The service keeps these sign-ins so it can post for you.": "Aquí no hace falta tu frase de contraseña y tu espacio de trabajo sigue bloqueado. El servicio guarda estos inicios de sesión para poder publicar por ti."
 }

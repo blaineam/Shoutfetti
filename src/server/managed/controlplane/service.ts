@@ -47,6 +47,8 @@ export const normalizeEmail = (value: unknown): string => {
   return email;
 };
 
+/** The networks an owner can connect to their token line. */
+export type LineNetwork = 'meta' | 'instagram';
 export interface Tenant { account: Account; workspace: Workspace }
 export type Via = 'session' | 'token';
 
@@ -301,6 +303,55 @@ export class ControlPlane {
     if (call.method !== 'GET') audit(this.db, t.account.email, 'line.call', t.workspace.id, `${call.method} ${call.path}`);
     return askLine({ home: this.queueOf(t.workspace.id).dir, ws: t.workspace.id, sendKey: this.config.sendKey!, workerKey: this.config.workerKey! },
       { ...call, actor: 'token', scopes: scopes === null ? ['read', 'edit', 'send'] : scopes.split(' ') }, upload);
+  }
+
+  // ---- Accounts for the token line, connected by their owner while the workspace stays locked ------------------------------------------
+
+  /** Sign-ins at a network that were started here and have not come back yet, by the fingerprint of their state. */
+  readonly #logins = new Map<string, { ws: number; network: LineNetwork; at: number }>();
+  /** What went wrong with the last one, for the page the person comes back to. */
+  readonly #loginSaid = new Map<number, string>();
+
+  /** A call to the line that only its owner, signed in with a browser, can make. An access token never carries this permission. */
+  async #line<T>(t: Tenant, method: 'GET' | 'POST', path: string, json: unknown = null): Promise<T> {
+    if (!this.hasTokenLine(t.workspace.id)) throw new UserError(msg('That is not available for this account.'), 403);
+    if (t.workspace.status !== 'active') throw new UserError(msg('This workspace is paused. Nothing has been deleted. Contact the operator.'), 503);
+    const answer = await askLine({ home: this.queueOf(t.workspace.id).dir, ws: t.workspace.id, sendKey: this.config.sendKey!, workerKey: this.config.workerKey! },
+      { method, path: `/api/social/connect${path}`, name: '', json, actor: t.account.email, scopes: ['connect'] });
+    if (answer.status !== 200) throw new UserError((answer.body as { error?: string } | null)?.error ?? msg('The service could not reach your workspace. Try again in a moment.'), answer.status);
+    return answer.body as T;
+  }
+  async lineAccounts(t: Tenant): Promise<{ accounts: Array<{ name: string; platform: string; canPublish: boolean; added: boolean }>; problem: string }> {
+    return { ...(await this.#line<{ accounts: Array<{ name: string; platform: string; canPublish: boolean; added: boolean }> }>(t, 'GET', '')), problem: this.#loginSaid.get(t.workspace.id) ?? '' };
+  }
+  /** Where to send the owner to say yes at the network. */
+  async startLineLogin(t: Tenant, network: LineNetwork): Promise<string> {
+    const { url } = await this.#line<{ url: string }>(t, 'POST', '/start', { network });
+    this.#loginSaid.delete(t.workspace.id);
+    for (const [key, login] of this.#logins) if (this.clock() - login.at > LINK_MS) this.#logins.delete(key);
+    this.#logins.set(hash(new URL(url).searchParams.get('state') ?? ''), { ws: t.workspace.id, network, at: this.clock() });
+    return url;
+  }
+  /** Whether a person coming back from a network started from the line's page. Everyone else is on the way to their own workspace. */
+  isLineLogin(t: Tenant, network: string, state: string): boolean {
+    const login = this.#logins.get(hash(state));
+    return login !== undefined && login.ws === t.workspace.id && login.network === network;
+  }
+  /** Takes the answer in, once. What went wrong is kept for the page they land on. */
+  async finishLineLogin(t: Tenant, network: LineNetwork, code: string, state: string): Promise<void> {
+    this.#logins.delete(hash(state));
+    try {
+      if (!code) throw new UserError(network === 'instagram' ? msg('Instagram did not give permission, so nothing was connected.') : msg('Facebook did not give permission, so nothing was connected.'));
+      await this.#line(t, 'POST', '/finish', { network, code, state });
+      audit(this.db, t.account.email, 'line.connect', t.workspace.id, network);
+    } catch (error) {
+      if (!(error instanceof UserError)) throw error;
+      this.#loginSaid.set(t.workspace.id, error.message);
+    }
+  }
+  async forgetLineAccounts(t: Tenant): Promise<void> {
+    await this.#line(t, 'POST', '/forget', {});
+    audit(this.db, t.account.email, 'line.disconnect', t.workspace.id);
   }
   serviceKeyOf(id: number): string | null {
     const key = this.db.prepare("SELECT service_key FROM cp_workspaces WHERE id = ? AND status = 'active'").get(id)?.service_key;

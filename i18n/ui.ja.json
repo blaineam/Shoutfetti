@@ -2766,5 +2766,12 @@
   "Prepare, also while locked": "準備、ロック中も可",
   "Post too, also while locked": "投稿も、ロック中も可",
   "Your passphrase": "あなたのパスフレーズ",
-  "Your posts and sends go on without you. Enter your passphrase to see or change anything.": "投稿と送信はあなたがいなくても続きます。見たり変更したりするには、パスフレーズを入力してください。"
+  "Your posts and sends go on without you. Enter your passphrase to see or change anything.": "投稿と送信はあなたがいなくても続きます。見たり変更したりするには、パスフレーズを入力してください。",
+  "Accounts for release campaigns": "リリースキャンペーン用のアカウント",
+  "An Instagram account that is not linked to a Facebook Page is connected by itself.": "FacebookページにリンクしていないInstagramアカウントは、単独で接続します。",
+  "Connect Facebook and Instagram": "FacebookとInstagramを接続",
+  "Connect Instagram": "Instagramを接続",
+  "Connect this account again.": "このアカウントをもう一度接続してください。",
+  "Posts for a new release go out by themselves through these accounts, also while your workspace is locked.": "新しいリリースの投稿は、ワークスペースがロックされている間も、これらのアカウントから自動で公開されます。",
+  "Your passphrase is not needed here and your workspace stays locked. The service keeps these sign-ins so it can post for you.": "ここではパスフレーズは不要で、ワークスペースはロックされたままです。サービスは、あなたの代わりに投稿できるようにこれらのサインインを保持します。"
 }

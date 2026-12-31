@@ -2766,5 +2766,12 @@
   "Prepare, also while locked": "准备，锁定时也可以",
   "Post too, also while locked": "也可发帖，锁定时也可以",
   "Your passphrase": "你的密码短语",
-  "Your posts and sends go on without you. Enter your passphrase to see or change anything.": "你的帖子和发送会在你不在时继续。输入密码短语即可查看或更改内容。"
+  "Your posts and sends go on without you. Enter your passphrase to see or change anything.": "你的帖子和发送会在你不在时继续。输入密码短语即可查看或更改内容。",
+  "Accounts for release campaigns": "用于发布活动的账号",
+  "An Instagram account that is not linked to a Facebook Page is connected by itself.": "未关联 Facebook 主页的 Instagram 账号需要单独连接。",
+  "Connect Facebook and Instagram": "连接 Facebook 和 Instagram",
+  "Connect Instagram": "连接 Instagram",
+  "Connect this account again.": "请重新连接这个账号。",
+  "Posts for a new release go out by themselves through these accounts, also while your workspace is locked.": "新版本的帖子会通过这些账号自动发出，工作区锁定时也一样。",
+  "Your passphrase is not needed here and your workspace stays locked. The service keeps these sign-ins so it can post for you.": "这里不需要你的密码短语，你的工作区保持锁定。服务会保存这些登录信息，以便替你发帖。"
 }

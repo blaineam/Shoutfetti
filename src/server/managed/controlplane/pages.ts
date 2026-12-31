@@ -126,6 +126,7 @@ export function account(language: string, info: { email: string; workspace: stri
 <form data-post="/cp/api/tokens/revoke" data-then="/cp/account"><input type="hidden" name="id" value="${x.id}"><button class="plain" type="submit">${e(msg('Withdraw this token'))}</button><div class="msg" role="status"></div></form></details>`).join('\n');
   return shell(language, msg('Your account'), `<p><strong>${escapeHtml(info.email)}</strong></p><p>${escapeHtml(info.workspace)} · ${escapeHtml(t(info.status === 'active' ? msg('Active') : msg('Paused')))} · ${escapeHtml(info.plan ?? t(msg('No plan yet')))}</p>
 <p><a href="/">${escapeHtml(t(msg('Open Shoutfetti')))}</a></p>
+${info.mayKeep ? `<p><a href="/cp/campaigns">${e(msg('Accounts for release campaigns'))}</a></p>` : ''}
 ${info.keeps || info.mayKeep ? `<h2>${e(msg('Keep working while locked'))}</h2>${keep}` : ''}
 <h2>${escapeHtml(t(msg('Phone and desktop apps')))}</h2>${tokens}<form data-post="/cp/api/tokens" data-token><label for="n">${escapeHtml(t(msg('Name this device')))}</label><input id="n" name="name" type="text" maxlength="60" required>
 <label for="can">${e(msg('What it may do'))}</label><select id="can" name="can">${choices(null)}</select><p class="note">${e(msg('A token that works while locked takes your passphrase once. Without posting, it can see your workspace and bring things in, and your yes stays with you.'))}</p>${pass('np')}
@@ -134,6 +135,24 @@ ${info.keeps || info.mayKeep ? `<h2>${e(msg('Keep working while locked'))}</h2>$
 <h2>${escapeHtml(t(msg('Delete this workspace')))}</h2><p>${escapeHtml(t(msg('This deletes everything and destroys its keys. It cannot be undone. Type your email address to confirm.')))}</p>
 <form data-post="/cp/api/workspace/delete" data-ok="${escapeHtml(t(msg('Deleted.')))}" data-then="/"><input name="confirm" type="text" required autocomplete="off"><button type="submit">${escapeHtml(t(msg('Delete everything')))}</button><div class="msg" role="status"></div></form>
 <form data-post="/cp/api/logout" data-then="/"><button class="plain" type="submit">${escapeHtml(t(msg('Sign out')))}</button></form>${supportNote(t)}`);
+}
+
+/** Where an owner connects the accounts their release campaigns go out on. Everything about them is asked for by the script, once the page is open. */
+export function campaigns(language: string): string {
+  const t = translator(language);
+  const e = (m: string) => escapeHtml(t(m));
+  const connect = (network: string, label: string, plain = false) => `<form data-post="/cp/api/line/connect" data-leave><input type="hidden" name="network" value="${network}"><button${plain ? ' class="plain"' : ''} type="submit">${e(label)}</button><div class="msg" role="status"></div></form>`;
+  return shell(language, msg('Accounts for release campaigns'), `<div data-line data-t-again="${e(msg('Connect this account again.'))}" data-t-none="${e(msg('No accounts connected yet'))}">
+<p class="note" data-checking role="status">${e(msg('Loading…'))}</p>
+<div data-out hidden><p>${e(msg('Sign in first.'))}</p><p><a href="/signin"><strong>${e(msg('Sign in'))}</strong></a></p></div>
+<div data-in hidden><p class="warn" role="alert" data-problem hidden></p><ul data-accounts></ul>
+${connect('meta', msg('Connect Facebook and Instagram'))}
+<p class="note">${e(msg('An Instagram account that is not linked to a Facebook Page is connected by itself.'))}</p>
+${connect('instagram', msg('Connect Instagram'), true)}
+<p class="note">${e(msg('Your passphrase is not needed here and your workspace stays locked. The service keeps these sign-ins so it can post for you.'))}</p>
+<form data-post="/cp/api/line/forget" data-then="/cp/campaigns" data-added hidden><button class="plain" type="submit">${e(msg('Disconnect'))}</button><div class="msg" role="status"></div></form>
+<p class="note"><a href="/cp/account">${e(msg('Your account'))}</a></p></div>
+<div class="msg" role="status"></div></div>`, { lead: msg('Posts for a new release go out by themselves through these accounts, also while your workspace is locked.') });
 }
 
 export function adminPage(language: string, signedIn: boolean): string {
