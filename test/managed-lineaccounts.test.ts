@@ -135,11 +135,11 @@ test('Facebook and Instagram are connected behind the lock, and a campaign goes 
   w.store.out = true;
   await w.run();
   assert.equal(w.meta.state.published.length, 0);
-  w.set(NINE + 1000);
-  await w.run();
+  // Facebook holds it for its own time, and is asked a little later whether it is out.
+  for (const minutes of [0, 5, 15, 30]) { w.set(NINE + minutes * 60_000 + 1000); await w.run(); }
   const [post] = (await w.token('GET', '/api/social/posts')).body;
   assert.equal(post.state, 'published', JSON.stringify(post));
-  assert.equal(w.meta.state.posts.size, 1, 'out on the Page, once');
+  assert.deepEqual([...w.meta.state.posts.values()].map((p) => [p.caption, p.scheduledFor]), [['Demo is out', NINE]], 'on the Page once, for that time');
 });
 
 test('only the owner in a browser can connect an account, once for each time they ask, and a no is said', async (t) => {
