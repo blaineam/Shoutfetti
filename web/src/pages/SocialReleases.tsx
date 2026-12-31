@@ -83,7 +83,7 @@ export function SocialReleases({ accounts, media, reload }: { accounts: SocialAc
                             const file = media.find((m) => m.id === id);
                             if (!file) return <span key={id} className="badge bad">{t('A file is missing')}</span>;
                             return file.kind === 'video'
-                              ? <video key={id} className="player" src={`/api/social/media/${id}/file`} controls playsInline preload="metadata" />
+                              ? <video key={id} className="player" src={`/api/social/media/${id}/file#t=0.1`} controls playsInline preload="metadata" />
                               : <a key={id} href={`/api/social/media/${id}/file`} target="_blank" rel="noreferrer" aria-label={t('View {name}', { name: file.name })}><MediaThumb media={file} /></a>;
                           })}
                         </div>
@@ -92,7 +92,7 @@ export function SocialReleases({ accounts, media, reload }: { accounts: SocialAc
                     ))}
                   </div>
                   <p className="release-words">{texts[0]!.value}</p>
-                  {p.parts.some((part) => part.network === 'youtube') && <p className="muted">{t('YouTube title: {title}', { title: p.youTubeTitle })} {p.madeForKids === null ? '' : p.madeForKids ? t('Made for kids.') : t('Not made for kids.')}</p>}
+                  {p.parts.some((part) => part.network === 'youtube') && <p className="muted">{t('YouTube title: {title}', { title: p.youTubeTitle })} {p.madeForKids !== null && <><br />{p.madeForKids ? t('Made for kids.') : t('Not made for kids.')}</>}</p>}
                   {texts.length > 1 && (
                     <details>
                       <summary>{t('The words on each network')}</summary>

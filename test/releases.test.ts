@@ -254,7 +254,7 @@ test('a YouTube part carries its title and a category, so nothing is left to ask
   const w = await world(t);
   write(w.db, 'accounts', [account(9, 'youtube')]);
   const parts = [{ network: 'youtube', text: 'Out now', media: [w.tall.id] }];
-  const id = saveRelease(w.db, w.campaign({ posts: [w.post({ parts, youTubeTitle: 'Demo 1.2.0', madeForKids: false })] }), 'ci', NOON);
+  const { id } = saveRelease(w.db, w.campaign({ posts: [w.post({ parts, youTubeTitle: 'Demo 1.2.0', madeForKids: false })] }), 'ci', NOON);
   assert.equal(getRelease(w.db, id, NOON).posts[0]!.youTubeCategory, 28);
   assert.deepEqual(getRelease(w.db, id, NOON).problems, []);
   const digest = getRelease(w.db, id, NOON).digest;
