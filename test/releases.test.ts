@@ -242,6 +242,11 @@ test('each store is read from its own page', async () => {
   assert.equal(await storeVersion(gate('apple', '123456789'), answer('{"results":[{"version":"1.2.0"}]}')), '1.2.0');
   assert.equal(await storeVersion(gate('apple', '123456789'), answer('{"results":[]}')), '');
   let asked = '';
+  const priced = (price?: number): Fetcher => async () => Response.json({ results: [{ version: '2.0.0', price }] });
+  assert.equal(await storeVersion(gate('apple', '123456789', { free: true }), priced(4.99)), '');
+  assert.equal(await storeVersion(gate('apple', '123456789', { free: true }), priced()), '');
+  assert.equal(await storeVersion(gate('apple', '123456789', { free: true }), priced(0)), '2.0.0');
+  assert.equal(await storeVersion(gate('apple', '123456789'), priced(4.99)), '2.0.0');
   await storeVersion(gate('apple', 'com.example.demo', { mac: true }), async (url) => { asked = url; return Response.json({ results: [] }); });
   assert.match(asked, /^https:\/\/itunes\.apple\.com\/lookup\?bundleId=com\.example\.demo&country=us&entity=macSoftware/);
   assert.equal(await storeVersion(gate('play', 'com.example.demo'), answer('x [[["1.2.0"]],[[[34]]] y')), '1.2.0');

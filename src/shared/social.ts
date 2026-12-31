@@ -229,6 +229,8 @@ export interface ReleaseGate {
   files?: string[];
   /** App Store: look at the Mac app. */
   mac?: boolean;
+  /** App Store: the version counts only while the app costs nothing, for a post that says it is free now. */
+  free?: boolean;
 }
 
 export interface ReleasePart {

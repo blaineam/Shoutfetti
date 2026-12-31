@@ -17,7 +17,7 @@ export function cleanGate(input: unknown, version: string): ReleaseGate {
   if (!Object.hasOwn(SHAPES, store) || !SHAPES[store].test(id)) throw new UserError(msg('A platform needs a store Shoutfetti can check, and the app’s number or name there.'));
   if (!VERSION.test(minimum)) throw new UserError(msg('A version is numbers with dots, like 1.4.0.'));
   const files = (Array.isArray(g.files) ? g.files : []).map((f) => String(f).toLowerCase().slice(0, 60)).filter(Boolean).slice(0, 10);
-  return { store, id, minimum, ...(files.length ? { files } : {}), ...(g.mac === true ? { mac: true } : {}) };
+  return { store, id, minimum, ...(files.length ? { files } : {}), ...(g.mac === true ? { mac: true } : {}), ...(g.free === true ? { free: true } : {}) };
 }
 
 /** Compares only as many numbers as were asked for: the Microsoft Store's 1.4.0.0 is 1.4.0. */
@@ -39,8 +39,9 @@ export async function storeVersion(gate: ReleaseGate, fetcher: Fetcher = fetch):
   };
   if (gate.store === 'apple') {
     const r = await get(`https://itunes.apple.com/lookup?${/^\d+$/.test(gate.id) ? 'id' : 'bundleId'}=${gate.id}&country=us${gate.mac ? '&entity=macSoftware' : ''}&t=${Date.now()}`);
-    const found = (await r.json()) as { results?: Array<{ version?: string }> };
-    return String(found.results?.[0]?.version ?? '');
+    const found = (await r.json()) as { results?: Array<{ version?: string; price?: number }> };
+    const app = found.results?.[0];
+    return gate.free && app?.price !== 0 ? '' : String(app?.version ?? '');
   }
   if (gate.store === 'play') {
     const r = await get(`https://play.google.com/store/apps/details?id=${gate.id}&hl=en&gl=US`);

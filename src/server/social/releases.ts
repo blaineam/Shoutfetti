@@ -275,7 +275,7 @@ export async function runReleases(db: DB, at: number, fetcher?: Fetcher): Promis
     let note = '';
     for (const [name, gate] of Object.entries(body.gates)) {
       if (live[name] || !wanted.has(name) || gate.store === 'manual') continue;
-      const key = JSON.stringify([gate.store, gate.id, gate.files, gate.mac]);
+      const key = JSON.stringify([gate.store, gate.id, gate.files, gate.mac, gate.free]);
       if (!seen.has(key)) seen.set(key, storeVersion(gate, fetcher));
       try {
         const version = await seen.get(key)!;
