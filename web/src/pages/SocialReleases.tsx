@@ -7,7 +7,7 @@ import { EmptyState, ErrorNote, useAction } from '../ui.tsx';
 import { MediaThumb, PlatformBadge } from './socialParts.tsx';
 import { formatDate, t, tm } from '../i18n.ts';
 
-const PLACES: Record<string, string> = { ios: 'iPhone, iPad', mac: 'Mac', tv: 'Apple TV', watch: 'Apple Watch', vision: 'Vision Pro', android: 'Android', windows: 'Windows', linux: 'Linux', web: 'Web' };
+const PLACES: Record<string, string> = { ios: 'iPhone, iPad', mac: 'Mac', tv: 'Apple TV', watch: 'Apple Watch', vision: 'Vision Pro', android: 'Android', windows: 'Windows', linux: 'Linux', web: 'Web', page: 'Web page' };
 const place = (name: string) => PLACES[name] ?? name;
 const STATES: Record<ReleaseCampaign['state'], () => string> = {
   waiting: () => t('Waiting for your yes'), approved: () => t('Approved'), done: () => t('Finished'), cancelled: () => t('Cancelled'),
