@@ -29,7 +29,7 @@ import { getSettings, languageFor, saveSettings } from './settings.ts';
 import type { SecretBox } from './secrets.ts';
 import type { Controls } from './runtime.ts';
 import { migrationRoutes } from './migration-routes.ts';
-import { socialRoutes } from './social/routes.ts';
+import { type SocialRouteHelpers, socialRoutes } from './social/routes.ts';
 import { emailRunMessages, resolveUnknownEmail, testEmail } from './email/campaign.ts';
 import type { EmailContext } from './email/context.ts';
 import { listNotices, reviewEmailHold } from './email/events.ts';
@@ -78,7 +78,7 @@ function rateLimiter(limit: number, windowMs: number) {
 
 export function createApp(
   db: DB, config: Config, box: SecretBox, texting: TextingContext = makeContext(db, config, box, receive),
-  email: EmailContext = makeEmailContext(db, config, box), socialClock: () => number = () => Date.now(), vault?: Controls,
+  email: EmailContext = makeEmailContext(db, config, box), socialClock: () => number = () => Date.now(), vault?: Controls, sendQueue: SocialRouteHelpers['queue'] = null,
 ) {
   const app = new Hono<Env>();
   const secure = config.origin.startsWith('https:');
@@ -896,7 +896,7 @@ export function createApp(
       Number(input.contactId), input.scheme === 'dark' ? 'dark' : input.scheme === 'light' ? 'light' : undefined));
   });
 
-  socialRoutes(app, db, config, box, { need, needSession, body, clock: socialClock });
+  socialRoutes(app, db, config, box, { need, needSession, body, clock: socialClock, queue: sendQueue });
   migrationRoutes(app, db, config, box, {
     needSession, body, clock: socialClock,
     // A fresh instance has nobody signed in yet; its first-time setup code is what lets a move start there.

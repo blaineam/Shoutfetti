@@ -21,7 +21,7 @@ const SETTING: Record<SharedNetwork, (id: string) => [string, unknown]> = {
 /** The network a connected account's platform posts through, where one of the shared apps is behind it. */
 export const SHARED_OF_PLATFORM: Record<string, SharedNetwork> = { x: 'x', youtube: 'youtube', facebook: 'meta', instagram: 'instagram', threads: 'threads' };
 
-export interface SharedClientOptions { id: number; secret: Buffer; broker: string; apps: Partial<Record<SharedNetwork, string>>; fetch?: typeof fetch }
+export interface SharedClientOptions { id: number; secret: Buffer; broker: string; apps: Partial<Record<SharedNetwork, string>>; fetch?: typeof fetch; /** 'w' when the send worker asks for a workspace, with its own key. */ mode?: 'c' | 'w' }
 
 export class SharedClient {
   readonly #o: SharedClientOptions;
@@ -40,7 +40,7 @@ export class SharedClient {
 
   async #call(path: string, body: unknown): Promise<Response> {
     const headers = new Headers({ 'content-type': 'application/json', [WORKSPACE_HEADER]: String(this.#o.id) });
-    headers.set(PROOF_HEADER, makeProof(this.#o.secret, this.#o.id, 'c', 'POST', path));
+    headers.set(PROOF_HEADER, makeProof(this.#o.secret, this.#o.id, this.#o.mode ?? 'c', 'POST', path));
     return this.#fetch(`${this.#o.broker}${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
   }
 

@@ -41,7 +41,7 @@ for (const form of document.querySelectorAll('form[data-post]')) {
 const enter = document.querySelector('[data-enter]');
 if (enter) {
   const token = location.hash.slice(1);
-  const show = (name) => { for (const el of enter.querySelectorAll('[data-checking], [data-ready], [data-invalid]')) el.hidden = !el.hasAttribute('data-' + name); };
+  const show = (name) => { for (const el of enter.querySelectorAll('[data-checking], [data-ready], [data-invalid], [data-pending]')) el.hidden = !el.hasAttribute('data-' + name); };
   const box = enter.querySelector('.msg');
   const go = enter.querySelector('[data-go]');
   const fail = (text) => { enter.querySelector('[data-invalid-text]').textContent = text || enter.dataset.tInvalid; show('invalid'); };
@@ -61,12 +61,61 @@ if (enter) {
   go.addEventListener('click', async () => {
     busy(go, true); const label = go.textContent; go.textContent = document.body.dataset.working;
     try {
-      await post(enter.dataset.enter, { token });
+      const done = await post(enter.dataset.enter, { token });
       history.replaceState(null, '', location.pathname);
+      if (done.pending) { const st = document.querySelector('[data-steps]'); if (st) st.hidden = true; show('pending'); return; }
       location.assign(enter.dataset.purpose === 'admin' ? '/cp/admin' : '/');
     } catch (err) { say(box, err.message, 'err'); busy(go, false); go.textContent = label; }
   });
 }
+const review = document.querySelector('[data-review]');
+if (review) {
+  const token = location.hash.slice(1);
+  const show = (name) => { for (const el of review.querySelectorAll('[data-checking], [data-ready], [data-done], [data-invalid]')) el.hidden = !el.hasAttribute('data-' + name); };
+  const box = review.querySelector('.msg');
+  const fail = () => { review.querySelector('[data-invalid-text]').textContent = review.dataset.tInvalid; show('invalid'); };
+  (async () => {
+    if (!token) return fail();
+    try {
+      const j = await post('/cp/admin/api/review/peek', { token });
+      review.querySelector('[data-who]').textContent = review.dataset.tWho.replace('{email}', j.email);
+      show('ready');
+    } catch (err) { fail(); }
+  })();
+  const decide = async (decision, btn) => {
+    busy(btn, true);
+    try {
+      const j = await post('/cp/admin/api/review/decide', { token, decision });
+      history.replaceState(null, '', location.pathname);
+      review.querySelector('[data-done-text]').textContent = j.result === 'approved' ? review.dataset.tApproved : j.result === 'declined' ? review.dataset.tDeclined : review.dataset.tAlready;
+      show('done');
+    } catch (err) { say(box, err.message, 'err'); busy(btn, false); }
+  };
+  review.querySelector('[data-approve]').addEventListener('click', (e) => decide('approve', e.currentTarget));
+  review.querySelector('[data-decline]').addEventListener('click', (e) => decide('reject', e.currentTarget));
+}
+const requestsBox = document.querySelector('[data-requests]');
+const loadRequests = async () => {
+  if (!requestsBox) return;
+  const L = JSON.parse(document.querySelector('[data-admin]').dataset.labels);
+  const rows = await fetch('/cp/admin/api/requests').then((r) => r.json());
+  if (!rows.length) { const p = document.createElement('p'); p.className = 'note'; p.textContent = L.NoRequests; requestsBox.replaceChildren(p); return; }
+  const table = document.createElement('table'); const head = table.insertRow();
+  for (const h of ['ID', L.Email, L.Status, '']) { const th = document.createElement('th'); th.textContent = h; head.append(th); }
+  for (const q of rows) {
+    const tr = table.insertRow();
+    for (const v of [q.id, q.email, q.approval === 'pending' ? L.Waiting : q.approval === 'rejected' ? L.Declined : L.Revoked]) { const td = tr.insertCell(); td.textContent = v; }
+    const td = tr.insertCell();
+    const button = (label, path, ask) => { const b = document.createElement('button'); b.className = 'plain'; b.textContent = label;
+      b.addEventListener('click', async () => { let body = {}; if (ask) { const reason = (prompt(requestsBox.closest('body').querySelector('[data-admin]').dataset.decline) || '').trim(); if (!reason) return; body = { reason }; }
+        try { await post('/cp/admin/api/accounts/' + q.id + path, body); location.reload(); } catch (e) { say(document.querySelector('.msg'), e.message); } });
+      td.append(b); };
+    if (q.approval !== 'approved') button(L.Approve, '/approve', false);
+    if (q.approval === 'pending') button(L.Decline, '/reject', true);
+  }
+  requestsBox.replaceChildren(table);
+};
+loadRequests().catch(() => undefined);
 const marginBox = document.querySelector('[data-margin]');
 if (marginBox) {
   // Operator-only: the margin level, and per plan how much room is left. Prices, plan keys and counts only; never a customer's content.
@@ -107,6 +156,9 @@ if (admin) {
         td.append(b); }
       if (w.status !== 'deleted' && w.comped) { const b = document.createElement('button'); b.className = 'plain'; b.textContent = L.Uncomp;
         b.addEventListener('click', async () => { const reason = (prompt(admin.dataset.uncomp) || '').trim(); if (!reason) return; try { await post('/cp/admin/api/workspaces/' + w.id + '/uncomp', { reason }); load(); } catch (e) { say(document.querySelector('.msg'), e.message); } });
+        td.append(b); }
+      if (w.approval === 'approved' && w.status !== 'deleted') { const b = document.createElement('button'); b.className = 'plain'; b.textContent = L.Revoke;
+        b.addEventListener('click', async () => { const reason = (prompt(admin.dataset.revoke) || '').trim(); if (!reason) return; try { await post('/cp/admin/api/accounts/' + w.accountId + '/revoke', { reason }); location.reload(); } catch (e) { say(document.querySelector('.msg'), e.message); } });
         td.append(b); }
       if (w.status === 'active') act(L.Suspend, '/suspend'); if (w.status === 'suspended') act(L.Resume, '/resume'); if (w.status !== 'deleted') act(L.Delete, '/delete', true);
     }

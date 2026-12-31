@@ -92,8 +92,14 @@ export class Router {
     this.app.post(path, async (c) => {
       // Workspace processes call over loopback. Where the connection's origin is known, anything else is refused outright.
       const peer = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket?.remoteAddress;
-      if (peer !== undefined && !/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(peer)) return c.json({ error: msg('Forbidden') }, 403);
       const id = Number(c.req.header(WORKSPACE_HEADER));
+      // The send worker is a process of its own (another container), so it is known by its own key, and it names the workspace whose post it is sending.
+      const workerKey = this.#cp.config.workerKey;
+      if (workerKey && /^w\./.test(c.req.header(PROOF_HEADER) ?? '')) {
+        if (!Number.isSafeInteger(id) || !this.#cp.workspaceForMedia(id) || checkProof(workerKey, id, c.req.header(PROOF_HEADER), 'POST', new URL(c.req.url).pathname) !== 'w') return c.json({ error: msg('Forbidden') }, 403);
+        return handler(c, id);
+      }
+      if (peer !== undefined && !/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(peer)) return c.json({ error: msg('Forbidden') }, 403);
       const secret = Number.isSafeInteger(id) ? this.#cp.pool.secretOf(id) : null;
       if (!secret || checkProof(secret, id, c.req.header(PROOF_HEADER), 'POST', new URL(c.req.url).pathname) !== 'c') return c.json({ error: msg('Forbidden') }, 403);
       return handler(c, id);

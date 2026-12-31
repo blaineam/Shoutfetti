@@ -9,7 +9,7 @@
 // What this means, stated plainly (docs/MANAGED.md): while a post is scheduled the service holds that post and its posting credential and
 // could technically read them; a compromised send worker or operator with root on its host could read the queue. Everything else stays locked.
 import { createCipheriv, createDecipheriv, createPrivateKey, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const SPKI = Buffer.from('302a300506032b656e032100', 'hex');
@@ -39,6 +39,15 @@ export function createSendKey(file: string): string {
   return rawPub.toString('base64');
 }
 export const readSendPrivateKey = (file: string): Buffer => Buffer.from(readFileSync(file, 'utf8').trim(), 'base64');
+/** The public half of a private key, for sealing something only its holder can open (the send worker's notes to itself). */
+export const publicOf = (privateKey: Buffer): Buffer => createPublicKey(priv(privateKey)).export({ type: 'spki', format: 'der' }).subarray(-32);
+/** A fresh pair for answers: a workspace keeps the private half inside its own encrypted database and puts the public half in each envelope. */
+export function newKeyPair(): { publicKey: string; privateKey: string } {
+  const { publicKey, privateKey } = generateKeyPairSync('x25519');
+  return { publicKey: publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64'), privateKey: privateKey.export({ type: 'pkcs8', format: 'der' }).subarray(-32).toString('base64') };
+}
+/** A key only the holder of `privateKey` can work out again, for one named purpose. */
+export const derivedKey = (privateKey: Buffer, purpose: string): Buffer => Buffer.from(hkdfSync('sha256', privateKey, Buffer.alloc(0), `shoutfetti/send/derived/${purpose}`, 32));
 
 const aad = (m: { ws: number; id: string; dueAt: number }) => Buffer.from(`shoutfetti/send/v1/${m.ws}/${m.id}/${m.dueAt}`);
 function key(shared: Buffer, epk: Buffer, to: Buffer): Buffer {
@@ -73,6 +82,10 @@ export function openEnvelope(privateKey: Buffer, env: Envelope): unknown {
 }
 
 const ID = /^[a-f0-9]{24}$/;
+const PUBLIC_NAME = /^[A-Za-z0-9_-]{8,40}\.(?:jpg|png|gif)$/;
+/** A picture a network fetches is kept this long at most. */
+export const PUBLIC_KEPT_MS = 3 * 24 * 3600_000;
+type Stored = Envelope & { tries: number; lastError: string | null; nextAt?: number };
 /** One workspace's queue folder. A workspace gets its own folder and no other; the send worker walks all of them. */
 export class SendQueue {
   readonly dir: string;
@@ -89,26 +102,170 @@ export class SendQueue {
     writeFileSync(`${file}.new`, JSON.stringify({ ...env, tries: 0, lastError: null }), { mode: 0o600 });
     renameSync(`${file}.new`, file);
   }
-  /** Times, counts and failure codes only: this is all an operator route may read. */
+  has(id: string): boolean {
+    return existsSync(this.#file(id));
+  }
+  /** Times, counts and failure codes only: this is all an operator route may read. `dueAt` is when it is next looked at. */
   meta(): Meta[] {
     if (!existsSync(this.dir)) return [];
-    return readdirSync(this.dir).filter((f) => f.endsWith('.env')).map((f) => {
-      const e = JSON.parse(readFileSync(join(this.dir, f), 'utf8')) as Envelope & { tries: number; lastError: string | null };
-      return { ws: e.ws, id: e.id, dueAt: e.dueAt, tries: e.tries, lastError: e.lastError };
+    return readdirSync(this.dir).filter((f) => f.endsWith('.env')).flatMap((f) => {
+      try {
+        const e = JSON.parse(readFileSync(join(this.dir, f), 'utf8')) as Stored;
+        return [{ ws: e.ws, id: e.id, dueAt: e.nextAt ?? e.dueAt, tries: e.tries, lastError: e.lastError }];
+      } catch {
+        return []; // taken back between the listing and the read
+      }
     }).sort((a, b) => a.dueAt - b.dueAt);
   }
   /** For the send worker only: the sealed envelope (still sealed). */
-  read(id: string): (Envelope & { tries: number; lastError: string | null }) | null {
+  read(id: string): Stored | null {
+    try {
+      return JSON.parse(readFileSync(this.#file(id), 'utf8'));
+    } catch {
+      return null;
+    }
+  }
+  #rewrite(id: string, change: (e: Stored) => Stored): void {
+    const e = this.read(id);
+    if (!e) return;
     const file = this.#file(id);
-    return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+    writeFileSync(`${file}.new`, JSON.stringify(change(e)), { mode: 0o600 });
+    // Taken back while this was being written: it must not come back.
+    if (existsSync(file)) renameSync(`${file}.new`, file);
+    else rmSync(`${file}.new`, { force: true });
   }
   fail(id: string, code: string): void {
-    const e = this.read(id);
-    if (e) writeFileSync(this.#file(id), JSON.stringify({ ...e, tries: e.tries + 1, lastError: code }), { mode: 0o600 });
+    this.#rewrite(id, (e) => ({ ...e, tries: e.tries + 1, lastError: code }));
   }
-  /** The customer's "remove from send queue", a send, an expiry and a crypto-shred all end here: the envelope is gone. */
+  /** A post that goes out in steps (made ready, then published, then checked) is looked at again at this time. The sealed part is untouched. */
+  again(id: string, nextAt: number): void {
+    this.#rewrite(id, (e) => ({ ...e, nextAt, tries: 0, lastError: null }));
+  }
+  /** The customer's "remove from send queue", a send, an expiry and a crypto-shred all end here: the envelope is gone, with the worker's notes on it. */
   remove(id: string): void {
     rmSync(this.#file(id), { force: true });
+    rmSync(this.workDir(id), { recursive: true, force: true });
+  }
+
+  // ---- One at a time: the worker says when it is working on an envelope, and a workspace never takes one back in the middle ----
+
+  /**
+   * True when this caller now holds the envelope. There is one send worker, so a claim it finds when it starts was left by a worker
+   * that stopped in the middle, and `takeOver` takes it: the record of how far that post had got is still there, and is used.
+   */
+  claim(id: string, takeOver = false): boolean {
+    mkdirSync(this.dir, { recursive: true, mode: 0o700 });
+    const file = this.#file(id, 'busy');
+    try {
+      closeSync(openSync(file, 'wx', 0o600));
+      return true;
+    } catch {
+      return takeOver && existsSync(file);
+    }
+  }
+  release(id: string): void {
+    rmSync(this.#file(id, 'busy'), { force: true });
+  }
+  /** Whether the worker is in the middle of this envelope. A workspace never takes one back then, however long ago the claim was made. */
+  busy(id: string): boolean {
+    return existsSync(this.#file(id, 'busy'));
+  }
+  /**
+   * The workspace takes an envelope back (the customer changed or cancelled the post). False when the worker is working on it right now:
+   * nothing is changed then, and the caller says "try again in a moment". After a true answer the worker can never start on it.
+   */
+  takeBack(id: string): boolean {
+    if (this.busy(id)) return false;
+    const file = this.#file(id);
+    const aside = `${file}.back`;
+    try {
+      renameSync(file, aside);
+    } catch {
+      return true; // already gone (sent, or removed)
+    }
+    // The worker claims first and reads second, so a claim made before the rename shows here, and one made after finds no envelope.
+    if (this.busy(id)) {
+      renameSync(aside, file);
+      return false;
+    }
+    rmSync(aside, { force: true });
+    rmSync(this.workDir(id), { recursive: true, force: true });
+    return true;
+  }
+  /** Where the worker keeps its own record of how far an envelope has got. Encrypted with a key only the worker can work out. */
+  workDir(id: string): string {
+    return this.#file(id, 'work');
+  }
+
+  // ---- Answers: what happened, sealed to the workspace's own key, so only the unlocked workspace can read them ----
+
+  answer(env: Envelope): void {
+    mkdirSync(this.dir, { recursive: true, mode: 0o700 });
+    if (!ID.test(env.id) || !Number.isSafeInteger(env.dueAt)) throw new Error('Bad answer.');
+    const file = join(this.dir, `${env.id}.${String(env.dueAt).padStart(8, '0')}.ret`);
+    writeFileSync(`${file}.new`, JSON.stringify(env), { mode: 0o600 });
+    renameSync(`${file}.new`, file);
+  }
+  /** Every waiting answer, oldest first for each envelope. The caller deletes each one it has applied. */
+  answers(): Array<{ file: string; env: Envelope }> {
+    if (!existsSync(this.dir)) return [];
+    return readdirSync(this.dir).filter((n) => /^[a-f0-9]{24}\.\d{8,}\.ret$/.test(n)).sort().flatMap((n) => {
+      try {
+        return [{ file: join(this.dir, n), env: JSON.parse(readFileSync(join(this.dir, n), 'utf8')) as Envelope }];
+      } catch {
+        return [];
+      }
+    });
+  }
+
+  // ---- Files: a post's pictures and videos, each encrypted with its own key (the key travels inside the envelope) ----
+
+  mediaFile(name: string): string {
+    if (!/^[a-f0-9]{24,64}$/.test(name)) throw new Error('Bad media name.');
+    mkdirSync(join(this.dir, 'media'), { recursive: true, mode: 0o700 });
+    return join(this.dir, 'media', `${name}.blob`);
+  }
+  mediaNames(): string[] {
+    const dir = join(this.dir, 'media');
+    return existsSync(dir) ? readdirSync(dir).filter((n) => n.endsWith('.blob')).map((n) => n.slice(0, -5)) : [];
+  }
+
+  // ---- Pictures a network fetches itself (Instagram, Threads): public by nature, kept only until the post has gone out ----
+
+  publicFile(name: string): string {
+    if (!PUBLIC_NAME.test(name)) throw new Error('Bad picture name.');
+    return join(this.dir, 'public', name);
+  }
+  publishPublic(name: string, data: Uint8Array, type: string): void {
+    mkdirSync(join(this.dir, 'public'), { recursive: true, mode: 0o700 });
+    const file = this.publicFile(name);
+    writeFileSync(`${file}.type`, /^[a-z]+\/[a-z0-9.+-]+$/.test(type) ? type : 'application/octet-stream', { mode: 0o600 });
+    writeFileSync(`${file}.new`, data, { mode: 0o600 });
+    renameSync(`${file}.new`, file);
+  }
+  unpublish(name: string): void {
+    const file = this.publicFile(name);
+    rmSync(file, { force: true });
+    rmSync(`${file}.type`, { force: true });
+  }
+  readPublic(name: string, maxAgeMs = PUBLIC_KEPT_MS): { data: Buffer; type: string } | null {
+    if (!PUBLIC_NAME.test(name)) return null;
+    try {
+      const file = this.publicFile(name);
+      if (Date.now() - statSync(file).mtimeMs > maxAgeMs) return null;
+      return { data: readFileSync(file), type: readFileSync(`${file}.type`, 'utf8') };
+    } catch {
+      return null;
+    }
+  }
+  sweepPublic(maxAgeMs = PUBLIC_KEPT_MS): void {
+    const dir = join(this.dir, 'public');
+    if (!existsSync(dir)) return;
+    for (const n of readdirSync(dir)) {
+      try {
+        if (Date.now() - statSync(join(dir, n)).mtimeMs > maxAgeMs) rmSync(join(dir, n), { force: true });
+      } catch { /* gone */ }
+    }
   }
   receipt(r: Receipt): void {
     mkdirSync(this.dir, { recursive: true, mode: 0o700 });
@@ -133,46 +290,85 @@ export const MAX_TRIES = 3;
 /** A post whose time went by this long ago is not sent late; its envelope is deleted. */
 export const EXPIRES_AFTER_MS = 25 * 60_000;
 
-/** Takes one decrypted payload and publishes it. Returns a short code on failure, null on success. The production binding is the direct publishers. */
-export type Deliver = (workspace: number, payload: unknown) => Promise<string | null>;
+/**
+ * Takes one opened envelope and works on it. Null: it is finished, well. A short code: it failed (tried again up to three times). `again`:
+ * it is not finished (a post goes out in steps) and is looked at next at that time. The production binding is sendrun.ts, which runs the
+ * same publishers a workspace uses.
+ */
+export type Deliver = (workspace: number, payload: unknown, about: { id: string; queue: SendQueue }) => Promise<string | null | { again: number } | { failed: string }>;
+
+export interface WorkerOptions {
+  clock?: () => number;
+  /** Deletes an envelope whose time went by long ago without trying it. Off when the deliverer decides lateness itself, account by account. */
+  expire?: boolean;
+}
 
 export class SendWorker {
   readonly #root: string;
   readonly #key: Buffer;
   readonly #deliver: Deliver;
   readonly #clock: () => number;
-  constructor(root: string, privateKey: Buffer, deliver: Deliver, clock: () => number = () => Date.now()) {
+  readonly #expire: boolean;
+  #first = true;
+  constructor(root: string, privateKey: Buffer, deliver: Deliver, options: WorkerOptions | (() => number) = {}) {
+    const o = typeof options === 'function' ? { clock: options } : options;
     this.#root = root;
     this.#key = privateKey;
     this.#deliver = deliver;
-    this.#clock = clock;
+    this.#clock = o.clock ?? (() => Date.now());
+    this.#expire = o.expire !== false;
   }
 
   /** One pass over every workspace's queue. Plaintext lives only in this call's locals. */
   async tick(): Promise<number> {
     const base = join(this.#root, 'sendqueue');
-    if (!existsSync(base)) return 0;
+    mkdirSync(base, { recursive: true, mode: 0o700 });
+    // Says the worker is alive, so a workspace can tell its customer when it is not. A time, nothing else.
+    writeFileSync(join(base, BEAT_FILE), JSON.stringify({ at: this.#clock() }), { mode: 0o600 });
     let sent = 0;
+    const takeOver = this.#first;
+    this.#first = false;
     for (const name of readdirSync(base)) {
       if (!/^\d+$/.test(name)) continue;
       const queue = new SendQueue(join(base, name));
+      queue.sweepPublic();
       for (const m of queue.meta()) {
         const now = this.#clock();
         if (m.dueAt > now) continue;
-        if (now - m.dueAt > EXPIRES_AFTER_MS) { queue.remove(m.id); queue.receipt({ id: m.id, ws: m.ws, at: now, ok: false, code: 'expired' }); continue; }
-        const env = queue.read(m.id);
-        if (!env || env.ws !== Number(name)) { queue.remove(m.id); continue; }
-        let code: string | null;
+        // Claimed before it is read: a workspace taking it back at this moment either sees the claim or has already removed it.
+        if (!queue.claim(m.id, takeOver)) continue;
         try {
-          code = await this.#deliver(env.ws, openEnvelope(this.#key, env));
-        } catch (error) {
-          code = (error as { code?: string }).code === 'ERR_OSSL_EVP_BAD_DECRYPT' ? 'unreadable' : 'error';
+          const env = queue.read(m.id);
+          if (!env) continue;
+          if (env.ws !== Number(name)) { queue.remove(m.id); continue; }
+          if (this.#expire && now - env.dueAt > EXPIRES_AFTER_MS) { queue.remove(m.id); queue.receipt({ id: m.id, ws: m.ws, at: now, ok: false, code: 'expired' }); continue; }
+          let result: Awaited<ReturnType<Deliver>>;
+          try {
+            result = await this.#deliver(env.ws, openEnvelope(this.#key, env), { id: env.id, queue });
+          } catch (error) {
+            result = (error as { code?: string }).code === 'ERR_OSSL_EVP_BAD_DECRYPT' || /unable to authenticate|bad decrypt/i.test(String((error as Error).message)) ? 'unreadable' : 'error';
+            if (result === 'error') console.error(`SEND WORKER: workspace ${env.ws}: ${(error as Error).name}`);
+          }
+          if (result === null) { queue.remove(m.id); queue.receipt({ id: m.id, ws: m.ws, at: now, ok: true, code: 'sent' }); sent++; }
+          else if (typeof result === 'object' && 'again' in result) queue.again(m.id, result.again);
+          else if (typeof result === 'object') { queue.remove(m.id); queue.receipt({ id: m.id, ws: m.ws, at: now, ok: false, code: result.failed }); }
+          else if (env.tries + 1 >= MAX_TRIES || result === 'unreadable') { queue.remove(m.id); queue.receipt({ id: m.id, ws: m.ws, at: now, ok: false, code: result }); }
+          else queue.fail(m.id, result);
+        } finally {
+          queue.release(m.id);
         }
-        if (code === null) { queue.remove(m.id); queue.receipt({ id: m.id, ws: m.ws, at: now, ok: true, code: 'sent' }); sent++; }
-        else if (env.tries + 1 >= MAX_TRIES || code === 'unreadable') { queue.remove(m.id); queue.receipt({ id: m.id, ws: m.ws, at: now, ok: false, code }); }
-        else queue.fail(m.id, code);
       }
     }
     return sent;
+  }
+}
+
+export const BEAT_FILE = 'worker.beat';
+/** When the send worker last looked at the queues, or null if it never has. */
+export function workerBeat(root: string): number | null {
+  try {
+    return Number(JSON.parse(readFileSync(join(root, 'sendqueue', BEAT_FILE), 'utf8')).at) || null;
+  } catch {
+    return null;
   }
 }

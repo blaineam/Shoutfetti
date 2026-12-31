@@ -18,6 +18,7 @@ import { EmailSender } from './email/sender.ts';
 import { makeEmailContext, purgeOldEmail } from './email/status.ts';
 import { createWorkspace, type DB, MIGRATIONS_COUNT, openDb } from './db.ts';
 import { MANAGED_POLICY } from './managed/store.ts';
+import { type QueueOptions, QueueSync } from './managed/sendsync.ts';
 import { finishKey, purgeMigrationLeftovers } from './migration.ts';
 import { UserError } from './normalize.ts';
 import { purgePlans } from './plans.ts';
@@ -85,7 +86,7 @@ export interface Options {
    * starts unlocked and cannot be locked, protected or re-keyed from inside. Self-hosted installs never set this.
    */
   /** A hosted workspace: the same passphrase vault as a self-hosted install, so the service holds no key that opens it. Only its name and whether the operator allowed texting come from outside. */
-  managed?: { name: string; texting?: boolean };
+  managed?: { name: string; texting?: boolean; sendQueue?: Pick<QueueOptions, 'dir' | 'root' | 'sendKey' | 'workspace' | 'shared'> };
 }
 
 interface Services {
@@ -95,6 +96,7 @@ interface Services {
   app: Hono<any>;
   sender: Sender;
   publisher: Publisher;
+  queue: QueueSync | null;
   tick(): void;
   housekeeping(): void;
   stop(): void;
@@ -231,15 +233,19 @@ export class Runtime {
     const edge = new EdgeSync(sender.ctx, config);
     const cloud = new CloudSender(sender.ctx, edge, clock, mailer.ctx);
     if (edge.enabled) sender.ctx.publishPicture = (name, data, type) => edge.publishPicture(name, data, type);
-    const publisher = new Publisher({ db, config, box, clock, publishPicture: edge.enabled ? (name, data, type, keepDays) => edge.publishPicture(name, data, type, keepDays) : undefined });
+    // Hosted, with a send queue: what went out while this was locked is read first, and from here the send worker does the publishing.
+    const queueOptions = this.#managed?.sendQueue;
+    const queue = queueOptions ? new QueueSync({ ...queueOptions, db, box, config, clock }) : null;
+    const publisher = new Publisher({ db, config, box, clock, sendsElsewhere: queue !== null, publishPicture: edge.enabled ? (name, data, type, keepDays) => edge.publishPicture(name, data, type, keepDays) : undefined });
     const waker = new PhoneWaker({ db, box, clock });
     const controls = this.controls();
-    const app = createApp(db, config, box, sender.ctx, mailer.ctx, clock, controls);
+    const app = createApp(db, config, box, sender.ctx, mailer.ctx, clock, controls, queue);
     edge.attach((request) => app.fetch(request));
     let held = false;
     const services: Services = {
-      db, box, config, app, sender, publisher,
+      db, box, config, app, sender, publisher, queue,
       tick: () => {
+        queue?.tick().catch((error: Error) => console.error(`SEND QUEUE: ${error.name}`));
         edge.tick().catch((error: Error) => console.error(`CLOUDFLARE WORKER: ${error.stack}`));
         cloud.tick().catch((error: Error) => console.error(`CLOUD SENDING: ${error.stack}`));
         // With a Worker, nothing is sent until its queue has been read, so a STOP that arrived while this computer was off is applied first.
@@ -339,6 +345,8 @@ export class Runtime {
     // Timers stop first, then a pass in progress is given time to finish before the database is closed under it.
     for (const timer of this.#timers.splice(0)) clearInterval(timer);
     for (let waited = 0; publisher?.busy && waited < 60_000; waited += 100) await new Promise((r) => setTimeout(r, 100));
+    // Everything scheduled is sealed for the send worker before the key goes away.
+    await this.services?.queue?.sync().catch((error: Error) => console.error(`SEND QUEUE: ${error.name}`));
     this.#stop();
     this.vault.lock();
     wipeScratch();

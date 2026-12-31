@@ -56,6 +56,7 @@ request, if an operator route can open a workspace, or if any signed-in route an
   gate signs the customer in). Sign-in strength is therefore the strength of the customer's email account. Adding a passkey to the
   control plane's sessions is the next hardening step (decision below).
 - Sign-up is `SHOUTFETTI_CP_SIGNUP=open`; the default is `closed` (existing accounts only), so nothing is open by accident.
+- **Invite only** is `SHOUTFETTI_CP_SIGNUP=approval`. A new address still proves its mailbox with the normal link, but then gets a *pending* account and nothing else: no workspace, session, process, plan or licence call. It is mailed "received, approved by hand, we cannot say how long"; every address in `SHOUTFETTI_CP_OPERATORS` is mailed a private link to `/cp/admin/review#<token>` (7 days, one use). That page only shows who is asking; a press on Approve or Decline is a POST, so mail scanners and prefetch cannot decide. Approve makes the workspace (with the default plan), and mails the requester a sign-in link good for 48 hours, once. Decline is silent (the requester is not told) and that address cannot ask again. The `/cp/admin` Requests list and `POST /cp/admin/api/accounts/:id/{approve,reject,revoke}` do the same; reject and revoke need a reason and are audited. **Revoke** suspends the account's workspaces and ends its sign-ins; nothing is deleted and approving again brings it back, and the licensing poll never resumes a revoked account. Limits: 3 new addresses per origin per day, 50 per day in all, at most 200 waiting, and a burst of more than 5 operator notices an hour collapses into one digest. Existing accounts are `approved` by the migration and are never touched. An older image reads `approval` as `closed`, so a rollback fails closed.
 - Rate limits: 10 sign-in requests per address of origin per 15 minutes, 5 per email address per hour (in memory; a restart resets them).
 - Mail goes through the **operator's** SMTP settings (see [running it](#running-it)). With none set, no link can be sent (it logs that, never the link).
 
@@ -69,7 +70,7 @@ request, if an operator route can open a workspace, or if any signed-in route an
 | Export | Customer | The app's own "Move to another instance" (a bundle sealed by a passphrase the customer chooses), reached through the proxy |
 | Delete | Customer (types their email) or operator (types the id) | Process stopped, then the folder removed (the wrapped key goes with it) and the workspace's send queue destroyed, tokens and hostnames dropped; the account's address is scrubbed. The same address can sign up again for a new empty workspace |
 | Comp | Operator | A plan with no payment behind it, with a recorded reason. New workspaces get `SHOUTFETTI_CP_DEFAULT_PLAN` until billing exists; with none set they wait for a comp |
-| Idle stop | Automatic | After `SHOUTFETTI_CP_IDLE_MINUTES` (default 20) with nothing in flight. This **locks** the workspace: its customer types the passphrase again. Nothing is woken for scheduled work, because a locked workspace cannot send (see [the send queue](MANAGED.md#the-send-queue-scheduled-posts-while-locked)) |
+| Idle stop | Automatic | After `SHOUTFETTI_CP_IDLE_MINUTES` (default 20) with nothing in flight. This **locks** the workspace: its customer types the passphrase again. Nothing is woken for scheduled work: with the send queue on, scheduled social posts were sealed for the send worker before the lock and go out without the workspace (see [the send queue](MANAGED.md#the-send-queue-scheduled-posts-while-locked)) |
 | Health | Automatic | Checked every 15 s; two misses and the process is replaced on the next request |
 
 **Quotas on real requests:** a workspace with no plan is held (402) and cannot use the app. Uploads to `/api/media` and
@@ -102,7 +103,7 @@ One container, configured by environment (no NAS-only assumptions):
 | `SHOUTFETTI_CP_ORIGIN` | The public https address (cookies and the apps inside use it) |
 | `SHOUTFETTI_MANAGED_ROOT` | The data folder: control-plane database, `workspaces/<id>/`, scratch |
 | `SHOUTFETTI_MANAGED_MASTER_KEY_FILE` (or `SHOUTFETTI_MANAGED_MASTER_KEY`) | A file with, or the value of, 32 random bytes in base64. The file is preferred (it stays out of the environment and `docker inspect`). **Supplied from outside the data folder** (a 0600 file read by the compose project, or a secrets manager), never printed, never in the repository |
-| `SHOUTFETTI_CP_SIGNUP` | `open` or `closed` (default) |
+| `SHOUTFETTI_CP_SIGNUP` | `open`, `approval` (invite only: anyone may ask, an operator approves) or `closed` (default) |
 | `SHOUTFETTI_CP_DEFAULT_PLAN` | A plan key every new workspace is comped onto until billing exists (blank: they wait) |
 | `SHOUTFETTI_CP_OPERATORS` | Comma-separated operator email addresses |
 | `SHOUTFETTI_CP_SMTP_HOST`, `SHOUTFETTI_CP_SMTP_PORT`, `SHOUTFETTI_CP_SMTP_SECURITY`, `SHOUTFETTI_CP_SMTP_USER`, `SHOUTFETTI_CP_SMTP_PASSWORD`, `SHOUTFETTI_CP_MAIL_FROM` | The operator's sender |
@@ -155,7 +156,7 @@ A customer who had an active or grace entitlement and is now expired, refunded o
 - **Billing**: a plan field and a manual comp, nothing else. No payment code.
 - **Master-key rotation, KMS-backed keys, cross-host failover** ([managed edition](MANAGED.md#operating-it)).
 - **Meter wiring beyond storage**: pooled posts and pooled media are metered by the meter but nothing pooled exists to meter.
-- **The send queue is not bound to the publishers yet**: scheduled posts and campaigns in a hosted workspace go out only while their customer has it unlocked ([the send queue](MANAGED.md#the-send-queue-scheduled-posts-while-locked)).
+- **The send queue covers social posts only, and has not been tried against a real network**: texts, email campaigns and automatic scheduling of drafts in a hosted workspace still happen only while their customer has it unlocked ([the send queue](MANAGED.md#the-send-queue-scheduled-posts-while-locked)).
 - **Customer-facing list of queued posts and the "keep sending" wording in the app** are not built.
 - **Texting runs only on the customer's own phone or carrier account**, and the operator can switch it off per workspace ([policy](MANAGED-TEXTING-POLICY.md)).
 

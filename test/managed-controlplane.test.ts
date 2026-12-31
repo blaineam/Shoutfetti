@@ -236,7 +236,7 @@ test('operator view: only an operator, only metadata, every action audited', asy
   assert.equal(redeemed.status, 200);
   const rows = await (await h.req('/cp/admin/api/overview', { jar: op })).json() as Array<Record<string, unknown>>;
   assert.equal(rows.length, 1);
-  assert.deepEqual(Object.keys(rows[0]!).sort(), ['comped', 'createdAt', 'email', 'id', 'lastSeen', 'name', 'plan', 'pooledPosts', 'running', 'sendQueue', 'status', 'storageBytes', 'texting']);
+  assert.deepEqual(Object.keys(rows[0]!).sort(), ['accountId', 'approval', 'comped', 'createdAt', 'email', 'id', 'lastSeen', 'name', 'plan', 'pooledPosts', 'running', 'sendQueue', 'status', 'storageBytes', 'texting']);
   assert.ok(!JSON.stringify(rows).includes('Al'));
   // Destructive actions need the id typed again.
   assert.equal((await h.req('/cp/admin/api/workspaces/1/suspend', { method: 'POST', jar: op, body: {} })).status, 400);

@@ -8,7 +8,7 @@ import { fromAcceptHeader, msg, translate } from '../../../shared/i18n/core.ts';
 import { catalog } from '../../i18n.ts';
 import { QuotaExceeded } from '../usage.ts';
 import { PAGE_JS, PAGE_JS_VERSION } from './assets.ts';
-import { account, adminPage, enter, escapeHtml, landing, paused, signin } from './pages.ts';
+import { account, adminPage, enter, escapeHtml, landing, paused, reviewPage, signin } from './pages.ts';
 import { PoolFull } from './pool.ts';
 import { NETWORK_LABEL, SHARED_NETWORKS, type SharedNetwork } from './shared-apps.ts';
 import { assessPlan, plansFor, RESERVE_RATE, sellProblems, X_LINK_UNITS, X_PRICE_CENTS } from '../usage.ts';
@@ -116,9 +116,18 @@ export function createControlPlane(cp: ControlPlane) {
     return c.json({ ok: true });
   });
   r.public('post', '/cp/api/redeem', async (c) => {
-    const { session, maxAge } = cp.redeem(String((await json<{ token?: unknown }>(c)).token ?? ''), 'customer');
+    const { session, maxAge, pending } = cp.redeem(String((await json<{ token?: unknown }>(c)).token ?? ''), 'customer');
+    // A request waiting for approval gets no session and nothing else: the page says so.
+    if (pending) return c.json({ ok: true, pending: true });
     setCookie(c, cookies.customer, session, { httpOnly: true, sameSite: 'Strict', secure, path: '/', maxAge });
     return c.json({ ok: true });
+  });
+  // The operators' private decision link: the page itself only shows who is asking; a press on a button is a POST with the one-use token.
+  r.public('get', '/cp/admin/review', (c) => html(c, reviewPage(language(c))));
+  r.public('post', '/cp/admin/api/review/peek', async (c) => c.json(cp.reviewPeek(String((await json<{ token?: unknown }>(c)).token ?? ''))));
+  r.public('post', '/cp/admin/api/review/decide', async (c) => {
+    const body = await json<{ token?: unknown; decision?: unknown }>(c);
+    return c.json({ ok: true, ...(await cp.reviewDecide(String(body.token ?? ''), body.decision, ip(c))) });
   });
   r.public('get', '/cp/admin', (c) => html(c, adminPage(language(c), cp.adminOfSession(c.req.header('cookie')?.match(new RegExp(`${cookies.admin}=([^;]+)`))?.[1]) !== null)));
   r.public('get', '/cp/admin/enter', (c) => html(c, enter(language(c), 'admin')));
@@ -227,6 +236,11 @@ export function createControlPlane(cp: ControlPlane) {
     });
     return c.json(answer);
   });
+  r.admin('get', '/cp/admin/api/requests', (c) => c.json(cp.requests()));
+  const account_ = async (c: Context): Promise<number> => { const n = Number(c.req.param('id')); if (!Number.isInteger(n) || n < 1) throw new UserError(msg('No such account.'), 404); return n; };
+  r.admin('post', '/cp/admin/api/accounts/:id/approve', async (c, who) => { await cp.approve(await account_(c), who); return c.json({ ok: true }); });
+  r.admin('post', '/cp/admin/api/accounts/:id/reject', async (c, who) => { cp.reject(await account_(c), String((await json<{ reason?: unknown }>(c)).reason ?? ''), who); return c.json({ ok: true }); });
+  r.admin('post', '/cp/admin/api/accounts/:id/revoke', async (c, who) => { await cp.revoke(await account_(c), String((await json<{ reason?: unknown }>(c)).reason ?? ''), who); return c.json({ ok: true }); });
   r.admin('post', '/cp/admin/api/workspaces/:id/suspend', async (c, who) => { const id = await target(c); await cp.suspend(id, who, 'operator'); return c.json({ ok: true }); });
   r.admin('post', '/cp/admin/api/workspaces/:id/resume', async (c, who) => { const id = await target(c); cp.resume(id, who); return c.json({ ok: true }); });
   r.admin('post', '/cp/admin/api/workspaces/:id/delete', async (c, who) => { const id = await target(c); await cp.destroy(id, who); return c.json({ ok: true }); });
@@ -269,6 +283,9 @@ export function createControlPlane(cp: ControlPlane) {
       // passes, anonymously (a session is never read), and the workspace answers from its own public pictures or says 404.
       workspace = cp.workspaceForMedia(Number(media[1]));
       if (!workspace) return c.text('No such picture.', 404);
+      // A picture the send worker published for a post that is going out while the workspace is locked. Public by nature, and gone when the post is out.
+      const queued = cp.queueOf(workspace.id).readPublic(media[2]!);
+      if (queued) return new Response(new Uint8Array(queued.data), { headers: { 'content-type': queued.type, 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' } });
       mode = 'a';
       forwardPath = `/m/${media[2]}`;
     } else if (own) {
@@ -279,7 +296,7 @@ export function createControlPlane(cp: ControlPlane) {
         // The sign-up and sign-in pages are the service's own on its own address. Someone already signed in just goes to their workspace.
         if (path === '/join' || path === '/signin') {
           if (workspace) return c.redirect('/', 302);
-          return html(c, path === '/join' ? landing(language(c), cp.config.signup === 'open', legal()) : signin(language(c)));
+          return html(c, path === '/join' ? landing(language(c), cp.config.signup !== 'closed', legal()) : signin(language(c)));
         }
         // The marketing site: the front door for visitors, never a way past the workspace (a signed-in customer's own address stays theirs).
         if (site.available && (path !== '/' || !workspace)) {
@@ -298,7 +315,7 @@ export function createControlPlane(cp: ControlPlane) {
       if (!workspace) {
         const wantsPage = c.req.method === 'GET' && (c.req.header('accept') ?? '').includes('text/html');
         if (wantsPage && site.available && site.notFound) return siteResponse(c, site.notFound, '/404', 404);
-        if (wantsPage) return html(c, landing(language(c), cp.config.signup === 'open', legal()));
+        if (wantsPage) return html(c, landing(language(c), cp.config.signup !== 'closed', legal()));
         return c.json({ error: translate(catalog('ui', language(c)), msg('Sign in first.')) }, 401);
       }
     } else {
@@ -306,6 +323,9 @@ export function createControlPlane(cp: ControlPlane) {
       workspace = cp.workspaceOfHost(host.replace(/:\d+$/, ''));
       if (!workspace) return c.text(msg('Unknown host.'), 421);
       mode = 'a';
+      const picture = c.req.method === 'GET' || c.req.method === 'HEAD' ? /^\/m\/([A-Za-z0-9_-]{8,40}\.(?:jpg|png|gif))$/.exec(new URL(c.req.url).pathname) : null;
+      const queued = picture ? cp.queueOf(workspace.id).readPublic(picture[1]!) : null;
+      if (queued) return new Response(new Uint8Array(queued.data), { headers: { 'content-type': queued.type, 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' } });
     }
     if (workspace.status === 'suspended') {
       return mode === 's' && c.req.header('accept')?.includes('text/html')

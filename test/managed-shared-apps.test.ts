@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -107,6 +108,27 @@ test('a workspace process proves itself to the service, and nobody else can use 
   // And the workspace gate never accepts a proof made for calling the service.
   const entry = await fetch(`http://127.0.0.1:${running.port}/api/contacts`, { headers: { [PROOF_HEADER]: makeProof(running.secret, 1, 'c', 'GET', '/api/contacts') } });
   assert.equal(entry.status, 403);
+});
+
+test('the send worker proves itself with its own key, for a workspace that exists, and only when the service has that key', async (t) => {
+  const keys = mkdtempSync(join(tmpdir(), 'sf-wk-'));
+  t.after(() => rmSync(keys, { recursive: true, force: true }));
+  const workerKey = randomBytes(32);
+  writeFileSync(join(keys, 'worker.key'), `${workerKey.toString('base64')}\n`, { mode: 0o600 });
+  const h = await harness(t, { SHOUTFETTI_CP_SHARED_DIR: appsDir(t), SHOUTFETTI_WORKER_KEY_FILE: join(keys, 'worker.key') });
+  await h.signUp('a@example.com');
+  const path = '/cp/internal/shared/consume';
+  const call = (proof: string, id = 1) => h.req(path, { method: 'POST', body: { network: 'youtube' }, headers: { [WORKSPACE_HEADER]: String(id), [PROOF_HEADER]: proof } });
+  // The workspace is locked (no process is running for it): the worker can still ask for its allowance.
+  const ok = await call(makeProof(workerKey, 1, 'w', 'POST', path));
+  assert.equal(ok.status, 200, await ok.clone().text());
+  assert.equal((await call(makeProof(randomBytes(32), 1, 'w', 'POST', path))).status, 403, 'another key');
+  assert.equal((await call(makeProof(workerKey, 1, 'w', 'POST', '/cp/internal/shared/relay'))).status, 403, 'a proof for another path');
+  assert.equal((await call(makeProof(workerKey, 99, 'w', 'POST', path), 99)).status, 403, 'a workspace that does not exist');
+  assert.equal((await call(makeProof(workerKey, 1, 'c', 'POST', path))).status, 403, 'the worker key is not a workspace secret');
+  const without = await harness(t, { SHOUTFETTI_CP_SHARED_DIR: appsDir(t) });
+  await without.signUp('b@example.com');
+  assert.equal((await without.req(path, { method: 'POST', body: { network: 'youtube' }, headers: { [WORKSPACE_HEADER]: '1', [PROOF_HEADER]: makeProof(workerKey, 1, 'w', 'POST', path) } })).status, 403, 'no worker key set: no such door');
 });
 
 test('SharedClient sends only requests that carry the stand-in through the service, and posts ask for allowance first', async () => {

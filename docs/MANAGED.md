@@ -15,7 +15,7 @@ Related: [the control plane](MANAGED-CONTROLPLANE.md), [credentials and develope
 | One workspace cannot read or write another's rows | **Built and tested** by `test/workspace-isolation.test.ts` (two workspaces in one file, every workspace table through the real functions, and a check that the list of covered tables equals the schema's). |
 | A database file and a folder for each workspace | **Built** (`src/server/managed/`), tested in `test/managed.test.ts`. |
 | Keys held by the customer, not the server | **Built** (decision of 2026-12-11): each workspace is the self-hosted passphrase vault; see [Keys](#keys). The earlier server-held design (`LocalKeyService`) is kept only as legacy code and is not used by the hosted service. |
-| Send queue for scheduled posts while locked | **Queue, envelopes and send worker built and tested; the binding to the networks' publishers is not built yet.** See [the send queue](#the-send-queue-scheduled-posts-while-locked). |
+| Send queue for scheduled posts while locked | **Built and tested against the pretend networks; not yet tried against a real network.** Social posts only. See [the send queue](#the-send-queue-scheduled-posts-while-locked). |
 | A mode flag, off by default | **Built** (`SHOUTFETTI_MODE=managed`, `src/server/managed/mode.ts`). |
 | Texting only on the customer's own phone or carrier; operator off switch | **Built** (a policy on the database handle), see the [texting policy](MANAGED-TEXTING-POLICY.md). |
 | Per-workspace credentials | **Already true** once each workspace has its own database; see [credentials](MANAGED-CREDENTIALS.md). |
@@ -114,8 +114,44 @@ What this means, plainly: **while a post is scheduled the service holds that pos
 someone with root on its host, could read the queue. Everything else in the workspace stays locked. Customers see what is queued and can remove any item.
 Use the narrowest token each network offers ([scopes](MANAGED-CREDENTIALS.md#least-privilege-scopes-per-network)).
 
-**Status:** the key, envelopes, queue, send worker, lifecycle (sent, failed, cancelled, expired, shredded) and the counts-only operator view are built and tested
-(`test/managed-sendqueue.test.ts`). **Not built:** the binding from a scheduled social post to an envelope and from the send worker to each network's publisher, so today a scheduled post in a hosted workspace goes out only while its customer has the workspace unlocked. Texts and email campaigns are not in the queue at all and also need the workspace unlocked.
+**Status:** built, and tested against the pretend networks (`test/managed-sendqueue.test.ts`, `test/managed-lockedsend.test.ts`). It has
+not been tried against a real network yet. It covers scheduled social posts: straight to the customer's own accounts on every network,
+and posts queued for SmartPost. **Not in the queue:** texts, email campaigns, and "schedule drafts as room opens" (a draft becomes a
+scheduled post only while the workspace is unlocked). Those still need the workspace unlocked.
+
+How a post travels:
+
+- **One envelope holds one post.** When a workspace is unlocked (and again just before it locks) it seals each waiting post for the
+  send worker: its words, the rows that say how far each account has got, and the sign-ins of the accounts that post goes to. No other
+  account's sign-in and no other post is in it. Its pictures and videos sit beside it, each encrypted with a key of its own that
+  travels only inside envelopes.
+- **The send worker is the only publisher.** With a send queue, a workspace never publishes a scheduled post itself, locked or not, so a
+  post cannot go out twice. The worker (`src/server/managed/sendworker-main.ts`, the `sendworker` container) opens an envelope at its
+  time and runs the very same publishers a workspace runs, against a small database that holds only that post. That database is how it
+  remembers how far a post has got across a restart; it is encrypted with a key worked out from the send key.
+- **What happened comes back sealed to the workspace.** Each workspace has a key pair of its own (the private half is inside its
+  encrypted database). After each step the worker writes an answer only that workspace can open: the state of each account, the link,
+  any problem, and a sign-in it had to renew. The workspace reads its answers when it is unlocked, before anything else.
+- **A changed post is taken back first.** Editing, moving, cancelling, putting on hold, or switching posting off removes the envelope
+  before the change is made. If the worker is publishing that post at that very moment, the change is refused ("It is being sent right
+  now") and nothing is altered.
+- **Renewed sign-ins.** Some networks end a sign-in each time it is renewed. The worker keeps the newest one for an account, sealed so
+  only it can read it, and uses it for later envelopes that still hold an older one. The workspace takes the newest one when it unlocks,
+  unless its customer has connected the account again since.
+- **Pictures a network fetches itself** (Instagram, Threads) are put in the queue's `public` folder for that post and served by the
+  control plane at the same `/m/` address; they are public by nature, and are deleted when the post is out.
+- **The service's own developer apps:** the worker asks the control plane for allowance and for token requests exactly as a workspace
+  does, proving itself with `worker.key`. That key lets its holder spend any workspace's allowance and have a token request relayed; it
+  opens nothing.
+- **If the worker is stopped,** posts wait. One that is more than 25 minutes late is not posted, and its customer is told and can move
+  it. After five quiet minutes with posts waiting, an unlocked workspace shows a notice.
+- **Switching it on:** the control plane needs `secrets/send.key.pub` and `secrets/worker.key`, and the `sendworker` container must run
+  (`make-keys.sh` makes the keys; the compose file has the service). Without the public key, nothing is sealed and posts go out only
+  while a workspace is unlocked, as before. Run exactly one send worker.
+
+What the operator can and cannot see is unchanged: counts, times and short codes. An envelope, an answer, a file and the worker's own
+notes are all ciphertext to the control plane and to anyone reading the disk without `send.key`. Whoever holds `send.key` can read the
+posts that are waiting and use the sign-ins of the accounts they go to, and nothing else in any workspace.
 
 ## Dogfooding: the owner's own instance
 

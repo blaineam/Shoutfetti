@@ -11,8 +11,8 @@ export interface CpConfig {
   port: number;
   root: string;
   master: Buffer;
-  /** open: anyone may sign up. closed: only existing accounts can sign in. */
-  signup: 'open' | 'closed';
+  /** open: anyone may sign up. approval: anyone may ask, nothing works until an operator approves. closed: only existing accounts can sign in. */
+  signup: 'open' | 'approval' | 'closed';
   /** A plan key every new workspace is comped onto until billing exists. null: a new workspace waits for the operator to comp it. */
   defaultPlan: string | null;
   /** Operator email addresses (lowercase). Empty means the admin view is off. */
@@ -37,8 +37,28 @@ export interface CpConfig {
   minMargin: number;
   /** Whole-service ceilings for the shared apps. */
   caps: { perDay: Partial<Record<string, number>>; perMonth: Partial<Record<string, number>> };
+  /** The PUBLIC half of the send key. With it, scheduled posts go out through the send worker while a workspace is locked. Null: they wait for an unlock. */
+  sendKey: Buffer | null;
+  /** The key the send worker proves itself with when a post goes through one of the service's own developer apps. */
+  workerKey: Buffer | null;
   /** How a workspace process is started. Overridden in tests. */
   workerCommand: string[];
+}
+
+/** A 32-byte key in base64, from a file or given outright. Null when neither is set or the file is empty or absent. */
+function keyFile(file: string | undefined, value: string | undefined): Buffer | null {
+  let text = value ?? '';
+  if (file) {
+    try {
+      text = readFileSync(file, 'utf8');
+    } catch {
+      text = '';
+    }
+  }
+  if (!text.trim()) return null;
+  const key = Buffer.from(text.trim(), 'base64');
+  if (key.length !== 32) throw new Error(`${file ?? 'The send key'} is not a 32-byte key in base64.`);
+  return key;
 }
 
 const emailOk = (value: string) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value);
@@ -49,7 +69,7 @@ export function loadCpConfig(env: NodeJS.ProcessEnv = process.env): CpConfig {
   const local = url.hostname === 'localhost' || url.hostname.endsWith('.localhost');
   if (url.protocol !== 'https:' && !local) throw new Error('SHOUTFETTI_CP_ORIGIN must use https:// unless it is localhost. To rehearse on a server, use http://localhost:8800 and an SSH tunnel (ssh -N -L 8800:127.0.0.1:8800 <server>).');
   if (!env.SHOUTFETTI_MANAGED_ROOT) throw new Error('SHOUTFETTI_MANAGED_ROOT must name the folder that holds every workspace.');
-  const signup = env.SHOUTFETTI_CP_SIGNUP === 'open' ? 'open' : 'closed';
+  const signup = env.SHOUTFETTI_CP_SIGNUP === 'open' ? 'open' : env.SHOUTFETTI_CP_SIGNUP === 'approval' ? 'approval' : 'closed';
   const smtpHost = env.SHOUTFETTI_CP_SMTP_HOST;
   const from = env.SHOUTFETTI_CP_MAIL_FROM ?? '';
   if (smtpHost && !emailOk(from)) throw new Error('SHOUTFETTI_CP_MAIL_FROM must be an email address when SMTP is set.');
@@ -76,6 +96,8 @@ export function loadCpConfig(env: NodeJS.ProcessEnv = process.env): CpConfig {
     scratchBase: env.SHOUTFETTI_CP_SCRATCH || null,
     siteDir: env.SHOUTFETTI_CP_SITE_DIR === undefined ? resolve(import.meta.dirname, '../../../../public-site') : env.SHOUTFETTI_CP_SITE_DIR || null,
     sharedAppsDir: env.SHOUTFETTI_CP_SHARED_DIR === undefined ? '/run/secrets' : env.SHOUTFETTI_CP_SHARED_DIR || null,
+    sendKey: keyFile(env.SHOUTFETTI_SEND_PUBLIC_KEY_FILE, env.SHOUTFETTI_SEND_PUBLIC_KEY),
+    workerKey: keyFile(env.SHOUTFETTI_WORKER_KEY_FILE, undefined),
     billingOpen: env.SHOUTFETTI_CP_BILLING_OPEN === '1',
     ownKeys: env.SHOUTFETTI_CP_OWN_KEYS === '1',
     licenceUrl: env.SHOUTFETTI_CP_LICENCE_URL ? checkLicenceAddress(env.SHOUTFETTI_CP_LICENCE_URL) : null,
