@@ -1,5 +1,5 @@
 // One managed workspace, as its own process. The control plane starts it, writes its keys and proof secret to its standard input
-// (so no key of the service is in this process; it holds none that opens the workspace's data, which only the customer's passphrase unlocks, and nothing secret is in its environment or on a command line), and talks to it over
+// (so no key of the service is in this process. The workspace's data opens with its customer's passphrase, or, only where that customer chose "keeps working while locked", with the key the service was given then, and nothing secret is in its environment or on a command line), and talks to it over
 // loopback only. When the control plane goes away, standard input closes and this process stops.
 import { createServer } from 'node:http';
 import { dirname } from 'node:path';
@@ -12,7 +12,7 @@ import { dataDirFrom } from '../config.ts';
 import { makeGate } from './gate.ts';
 import { setSharedClient, sharedFromEnvironment } from './shared-client.ts';
 
-interface Hello { id: number; name: string; texting?: boolean; secret: string }
+interface Hello { id: number; name: string; texting?: boolean; secret: string; serviceKey?: string | null; screenMinutes?: number }
 
 const lines = createInterface({ input: process.stdin });
 const first: string = await new Promise((resolve, reject) => {
@@ -38,12 +38,15 @@ const queueDir = process.env.SHOUTFETTI_SEND_QUEUE ?? '';
 const sendQueue = sendKey.length === 32 && queueDir
   ? { dir: queueDir, root: dirname(dirname(queueDir)), sendKey, workspace: hello.id, shared: process.env.SHOUTFETTI_SHARED_APPS ? JSON.parse(process.env.SHOUTFETTI_SHARED_APPS) as Record<string, string> : null }
   : undefined;
-const runtime = new Runtime({ vault, managed: { name: hello.name, texting: hello.texting === true, sendQueue }, log: () => undefined });
+const runtime = new Runtime({ vault, managed: { name: hello.name, texting: hello.texting === true, serviceKey: hello.serviceKey ? Buffer.from(hello.serviceKey, 'base64') : null, screenMinutes: hello.screenMinutes, sendQueue }, log: () => undefined });
 await runtime.start();
 const secure = runtime.base.origin.startsWith('https:');
 const gate = makeGate({
   id: hello.id, secret: Buffer.from(hello.secret, 'base64'), app: (request) => runtime.fetch(request),
   db: () => runtime.services?.db ?? null, cookieName: secure ? '__Host-shoutfetti' : 'shoutfetti', dueAt: () => runtime.dueAt(),
+  vault: {
+    check: (secret) => runtime.vault.check(secret), keepOpen: (secret, key) => runtime.keepOpen(secret, key), stopKeepingOpen: () => runtime.stopKeepingOpen(),
+  },
 });
 const server = createServer(getRequestListener(async (request) => {
   try {

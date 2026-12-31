@@ -71,7 +71,7 @@ data key --HKDF--> database | files | secrets            (exactly the self-hoste
 ```
 
 - Each workspace runs the **same passphrase vault as a self-hosted install** (`keystore.json` beside its data holds only the wrapped data key). The
-  control plane never receives the passphrase's key, and a workspace process is started with **no key at all**.
+  control plane never receives the passphrase's key, and a workspace process is started with **no key at all** (one opt-in exception, [below](#keeps-working-while-locked)).
 - A new workspace is empty and **waits for its customer to choose a passphrase** (the app's first-run page). It cannot be left unprotected.
 - A workspace is **locked** whenever its process is not running or its customer has locked it. Idle shutdown, a crash, an operator suspend/resume, adding a hostname, or a
   restart all lock it; the customer unlocks it by typing the passphrase (or tapping a passkey) in their session. While locked, the workspace sends nothing,
@@ -79,6 +79,18 @@ data key --HKDF--> database | files | secrets            (exactly the self-hoste
 - The **operator master key** (if kept at all) protects only the control plane's own metadata database (accounts, plans, audit). It wraps no workspace key
   and derives none. A test opens every workspace file with the master key and with every key the old design would have derived: nothing opens.
 - A lost passphrase **and** recovery key means the data is gone; nobody, including us, can recover it. That is the point.
+
+### Keeps working while locked
+
+An owner can let their workspace do its own work while they are away: release campaigns, scheduled texts and emails, and access tokens with set permissions, with no unlock after a restart, an update or a quiet hour. It is **off by default** and offered only to the operators' own accounts, or to the addresses in `SHOUTFETTI_CP_KEEP_OPEN`, because the terms promise every other customer that the service holds no key to their workspace.
+
+- **Turning it on takes the passphrase**, once, on the account page. The control plane makes a random 256-bit key, the passphrase adds it to the vault as one more slot, and the key is kept in the control plane's own encrypted database, never in the workspace's folder. The passphrase is not kept.
+- The key goes into the workspace's process at start, over standard input like its proof secret. That process is started with the service, started again if it stops, and not stopped for being idle.
+- **People still meet the lock.** A browser session, or a device's token, gets the lock screen until the passphrase is typed, and again after the idle time. An emailed sign-in link alone shows nothing. **Lock** locks the screens; the work goes on.
+- **Access tokens** can be held to *read and edit*, or *read, edit and send*, and only those work behind locked screens. Making one, or giving a token that reach, takes the passphrase. They cannot open the vault's or the account's own pages.
+- Scheduled posts still go out only through the send worker, so nothing is posted twice.
+- **What it costs.** Without it, a locked workspace cannot be opened by anyone who holds the server. With it, whoever has both the data and `secrets/master.key` can open that workspace. A copy of the data folder without that file still opens nothing. A leaked token can do what its permissions say until it is withdrawn.
+- **Turning it off** destroys the key and removes its slot. Suspending stops the workspace, and deleting destroys the key with it.
 
 ## What the managed edition protects, and what it does not
 

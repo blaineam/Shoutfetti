@@ -23,6 +23,8 @@ export const LINK_MS = 15 * 60_000;
 export const SESSION_MS = 30 * 24 * 3600_000;
 export const ADMIN_SESSION_MS = 8 * 3600_000;
 export const TOKEN_PREFIX = 'sfc_';
+/** What an access token for work that runs by itself may do. */
+export const TOKEN_CAN = ['read edit', 'read edit send'];
 export const DECISION_MS = 7 * 24 * 3600_000;
 const DECISION_LINK_MS = 48 * 3600_000;
 
@@ -228,21 +230,96 @@ export class ControlPlane {
 
   // ---- Tokens for the phone and desktop apps --------------------------------------------------
 
-  createToken(t: Tenant, name: unknown): string {
+  /**
+   * `can` is what the token may do. `all`: a device of its owner's, which can do what they can and is locked out when their screens are.
+   * `read edit` or `read edit send`: for work that runs by itself, held to those permissions, and able to work behind locked screens. That
+   * reaches past the passphrase, so it takes the passphrase to make one.
+   */
+  async createToken(t: Tenant, name: unknown, can: unknown = 'all', passphrase: unknown = ''): Promise<string> {
     const label = String(name ?? '').trim().slice(0, 60);
     if (!label) throw new UserError(msg('Give the token a name.'));
+    const scopes = this.#scopesOf(can);
+    if (scopes) await this.#vault(t, 'check', { passphrase });
     const token = `${TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`;
-    this.db.prepare('INSERT INTO cp_tokens (hash, workspace_id, name, created_at) VALUES (?, ?, ?, ?)').run(hash(token), t.workspace.id, label, this.clock());
-    audit(this.db, t.account.email, 'token.create', t.workspace.id, label);
+    this.db.prepare('INSERT INTO cp_tokens (hash, workspace_id, name, created_at, scopes) VALUES (?, ?, ?, ?, ?)').run(hash(token), t.workspace.id, label, this.clock(), scopes);
+    audit(this.db, t.account.email, 'token.create', t.workspace.id, scopes ? `${label}: ${scopes}` : label);
     return token;
   }
-  listTokens(t: Tenant) {
-    return this.db.prepare('SELECT rowid AS id, name, created_at AS createdAt, last_used_at AS lastUsedAt FROM cp_tokens WHERE workspace_id = ? AND revoked_at IS NULL ORDER BY created_at').all(t.workspace.id);
+  #scopesOf(can: unknown): string | null {
+    const wanted = String(can ?? 'all');
+    if (wanted === 'all') return null;
+    if (!TOKEN_CAN.includes(wanted)) throw new UserError(msg('Choose what the token may do.'));
+    return wanted;
+  }
+  /** Changes what a token may do without changing the token itself, so whatever holds it carries on. */
+  async changeToken(t: Tenant, rowid: number, can: unknown, passphrase: unknown): Promise<void> {
+    const scopes = this.#scopesOf(can);
+    if (scopes) await this.#vault(t, 'check', { passphrase });
+    const done = this.db.prepare('UPDATE cp_tokens SET scopes = ? WHERE rowid = ? AND workspace_id = ? AND revoked_at IS NULL RETURNING name').get(scopes, rowid, t.workspace.id);
+    if (!done) throw new UserError(msg('No such token.'), 404);
+    audit(this.db, t.account.email, 'token.change', t.workspace.id, `${String(done.name)}: ${scopes ?? 'all'}`);
+  }
+  /** The permissions a token is held to. Null: a device of its owner's, or not a token of ours. */
+  scopesOfToken(token: string): string | null {
+    const row = this.db.prepare('SELECT scopes FROM cp_tokens WHERE hash = ? AND revoked_at IS NULL').get(hash(token));
+    return typeof row?.scopes === 'string' ? row.scopes : null;
+  }
+  listTokens(t: Tenant): Array<{ id: number; name: string; createdAt: number; lastUsedAt: number | null; scopes: string | null }> {
+    return this.db.prepare('SELECT rowid AS id, scopes, name, created_at AS createdAt, last_used_at AS lastUsedAt FROM cp_tokens WHERE workspace_id = ? AND revoked_at IS NULL ORDER BY created_at').all(t.workspace.id) as never;
   }
   revokeToken(t: Tenant, rowid: number): void {
     // Scoped by the tenant's workspace: another tenant's token id does nothing.
     this.db.prepare('UPDATE cp_tokens SET revoked_at = ? WHERE rowid = ? AND workspace_id = ? AND revoked_at IS NULL').run(this.clock(), rowid, t.workspace.id);
     audit(this.db, t.account.email, 'token.revoke', t.workspace.id);
+  }
+
+  // ---- Keeps working while locked ------------------------------------------------------------
+
+  /** One call from the owner's account page to their own workspace's vault. Its answer is a status and, when refused, the reason. */
+  async #vault(t: Tenant, what: 'check' | 'keep-open' | 'stop-keeping-open', body: Record<string, unknown>): Promise<void> {
+    const w = await this.pool.ensure(t.workspace.id, t.workspace.name);
+    const answer = await this.pool.call(w, 'k', 'POST', `/_sf/vault/${what}`, { headers: new Headers({ 'content-type': 'application/json' }), body: JSON.stringify(body) });
+    if (answer.ok) return void (await answer.body?.cancel());
+    const said = (await answer.json().catch(() => ({}))) as { error?: string };
+    throw new UserError(said.error ?? msg('The service could not reach your workspace. Try again in a moment.'), answer.status);
+  }
+
+  /** Whether this owner may choose it at all: see `keepOpen` in config.ts. */
+  mayKeepOpen(t: Tenant): boolean {
+    return this.config.keepOpen.includes(t.account.email);
+  }
+  serviceKeyOf(id: number): string | null {
+    const key = this.db.prepare("SELECT service_key FROM cp_workspaces WHERE id = ? AND status = 'active'").get(id)?.service_key;
+    return typeof key === 'string' ? key : null;
+  }
+
+  /**
+   * The owner lets the service open their workspace so its work goes on while they are away. A new random key is made, their passphrase
+   * adds it to their vault, and it is kept here, in the control plane's encrypted database, away from the workspace's own folder. The
+   * passphrase is used for that and not kept.
+   */
+  async keepOpen(t: Tenant, passphrase: unknown): Promise<void> {
+    if (!this.mayKeepOpen(t)) throw new UserError(msg('That is not available for this account.'), 403);
+    if (t.workspace.status !== 'active') throw new UserError(msg('This workspace is paused. Nothing has been deleted. Contact the operator.'), 409);
+    const key = randomBytes(32).toString('base64');
+    await this.#vault(t, 'keep-open', { passphrase, key });
+    this.db.prepare('UPDATE cp_workspaces SET service_key = ? WHERE id = ?').run(key, t.workspace.id);
+    audit(this.db, t.account.email, 'workspace.keep-open', t.workspace.id);
+  }
+  /** Taken back: the key is destroyed first, so nothing here opens the workspace again whatever happens next. */
+  async stopKeepingOpen(t: Tenant): Promise<void> {
+    this.db.prepare('UPDATE cp_workspaces SET service_key = NULL WHERE id = ?').run(t.workspace.id);
+    audit(this.db, t.account.email, 'workspace.stop-keeping-open', t.workspace.id);
+    await this.#vault(t, 'stop-keeping-open', {});
+  }
+  /** Starts every workspace that is meant to keep working and is not running: at start, and after one has stopped for any reason. */
+  async runKept(): Promise<void> {
+    const kept = this.db.prepare("SELECT id, name FROM cp_workspaces WHERE status = 'active' AND service_key IS NOT NULL ORDER BY id").all();
+    for (const w of kept) {
+      const id = Number(w.id);
+      if (this.pool.isRunning(id) || !this.meter.planOf(id)) continue;
+      await this.pool.ensure(id, String(w.name)).catch((error: Error) => console.error(`CONTROL PLANE: workspace ${id} did not start: ${error.message}`));
+    }
   }
 
   // ---- Workspace lifecycle -------------------------------------------------------------------
@@ -317,7 +394,7 @@ export class ControlPlane {
   async destroy(id: number, actor: string): Promise<void> {
     const ws = this.#must(id);
     if (ws.status === 'deleted') return;
-    this.db.prepare("UPDATE cp_workspaces SET status = 'deleted', next_due = NULL WHERE id = ?").run(id);
+    this.db.prepare("UPDATE cp_workspaces SET status = 'deleted', next_due = NULL, service_key = NULL WHERE id = ?").run(id);
     this.db.prepare('DELETE FROM cp_tokens WHERE workspace_id = ?').run(id);
     this.db.prepare('DELETE FROM cp_hosts WHERE workspace_id = ?').run(id);
     await this.pool.stop(id);

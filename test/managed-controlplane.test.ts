@@ -181,7 +181,7 @@ test('suspend stops the process and refuses requests; resume brings it back; not
   const h = await harness(t);
   const jar = await h.signUp('a@example.com');
   await h.req('/api/contacts', { method: 'POST', jar, body: { firstName: 'Al', email: 'al@example.com' } });
-  const token = h.cp.createToken(h.cp.tenantOfSession(jar.cookie.split('=')[1])!, 'phone');
+  const token = await h.cp.createToken(h.cp.tenantOfSession(jar.cookie.split('=')[1])!, 'phone');
   assert.equal((await h.req('/api/contacts', { headers: { authorization: `Bearer ${token}` } })).status, 200);
   await h.cp.suspend(1, 'op@example.com', 'non-payment');
   assert.equal(h.pool.isRunning(1), false);

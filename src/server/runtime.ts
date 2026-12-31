@@ -53,6 +53,8 @@ export interface VaultStatus {
   hasKeyfile: boolean;
   /** Passkeys that can open the vault (credential ids, not secret). */
   passkeys: string[];
+  /** Hosted: work goes on behind locked screens, because the owner chose that. */
+  keepsOpen: boolean;
   /** When something is waiting to be sent, so a locked screen can say so. */
   nextDue: number | null;
 }
@@ -86,7 +88,7 @@ export interface Options {
    * starts unlocked and cannot be locked, protected or re-keyed from inside. Self-hosted installs never set this.
    */
   /** A hosted workspace: the same passphrase vault as a self-hosted install, so the service holds no key that opens it. Only its name and whether the operator allowed texting come from outside. */
-  managed?: { name: string; texting?: boolean; sendQueue?: Pick<QueueOptions, 'dir' | 'root' | 'sendKey' | 'workspace' | 'shared'> };
+  managed?: { name: string; texting?: boolean; serviceKey?: Buffer | null; screenMinutes?: number; sendQueue?: Pick<QueueOptions, 'dir' | 'root' | 'sendKey' | 'workspace' | 'shared'> };
 }
 
 interface Services {
@@ -125,6 +127,13 @@ export class Runtime {
   #announced = false;
   #passkeyChallenges = new Map<string, number>();
   #busy = false;
+  /**
+   * Hosted, where its owner chose "keeps working while locked": the data is open for the work that runs by itself (posts, release
+   * campaigns, sends, access tokens with set permissions), while a person still has to give the passphrase to see or change anything.
+   */
+  #keepsOpen = false;
+  /** With #keepsOpen: a person has given the passphrase, and has not been away too long since. */
+  #screens = false;
   readonly outer: Hono;
   readonly #managed: Options['managed'] | null;
   #raw: DB | null = null;
@@ -161,9 +170,45 @@ export class Runtime {
       this.state = 'interrupted';
     } else {
       this.state = 'locked';
-      await this.#unlockFromOutside();
+      if (this.#managed) await this.#openForWork(); else await this.#unlockFromOutside();
     }
     if (this.#useTimers) this.#timers.push(setInterval(() => void this.watch(), 30_000));
+  }
+
+  async #openForWork(): Promise<void> {
+    const key = this.#managed?.serviceKey;
+    if (!key) return;
+    try {
+      await this.unlock({ service: key });
+    } catch (error) {
+      console.error(`OPEN FOR WORK: ${(error as Error).message} This workspace waits for its owner.`);
+    }
+  }
+
+  /** What a person sees: locked until they give the passphrase, even where the work goes on behind it. */
+  get screenState(): State {
+    return this.state === 'unlocked' && this.#keepsOpen && !this.#screens ? 'locked' : this.state;
+  }
+  get keepsOpen(): boolean {
+    return this.#keepsOpen;
+  }
+
+  /** The owner lets the service open this workspace for work that runs by itself. Their own secret is needed, and is used here only. */
+  async keepOpen(secret: Secret, key: Buffer): Promise<void> {
+    if (!this.#managed || !['locked', 'unlocked'].includes(this.state)) throw new UserError(msg('Nothing is waiting to be unlocked.'), 409);
+    await this.unlock(secret);
+    await this.vault.addService(secret, key);
+    this.#keepsOpen = true;
+    this.#screens = true;
+    this.#lastActive = this.clock();
+  }
+
+  /** Takes that back. The workspace locks unless its owner has it open. */
+  async stopKeepingOpen(): Promise<void> {
+    this.vault.removeService();
+    const away = this.screenState === 'locked';
+    this.#keepsOpen = false;
+    if (away) await this.lock();
   }
 
   /** The opt-in "unlock at start": a secret the owner's orchestrator supplies from outside the data folder. */
@@ -319,6 +364,12 @@ export class Runtime {
   // ---- Unlocking and locking -------------------------------------------------------------
 
   async unlock(secret: Secret): Promise<void> {
+    if (this.state === 'unlocked' && this.screenState === 'locked') {
+      await this.vault.check(secret);
+      this.#screens = true;
+      this.#lastActive = this.clock();
+      return;
+    }
     if (this.state === 'unlocked' || this.state === 'unprotected') return;
     if (this.state !== 'locked') throw new UserError(msg('Nothing is waiting to be unlocked.'), 409);
     if (this.#busy) throw new UserError(msg('Another unlock is in progress.'), 409);
@@ -332,6 +383,8 @@ export class Runtime {
         throw error;
       }
       this.#announced = false;
+      this.#keepsOpen = 'service' in secret;
+      this.#screens = !('service' in secret);
     } finally {
       this.#busy = false;
     }
@@ -339,6 +392,11 @@ export class Runtime {
 
   async lock(): Promise<void> {
     if (this.state !== 'unlocked') return;
+    if (this.#keepsOpen) {
+      // Locking the screens is all a person asks for here. The work behind them goes on.
+      this.#screens = false;
+      return;
+    }
     const db = this.services?.db;
     if (db) this.#rememberDue(db);
     const publisher = this.services?.publisher;
@@ -358,7 +416,7 @@ export class Runtime {
   async watch(): Promise<void> {
     const now = this.clock();
     if (this.state === 'unlocked') {
-      const minutes = this.vault.store()?.autolockMinutes ?? 0;
+      const minutes = (this.vault.store()?.autolockMinutes ?? 0) || (this.#keepsOpen ? this.#managed?.screenMinutes ?? 20 : 0);
       if (minutes > 0 && now - this.#lastActive > minutes * 60_000) await this.lock();
       return;
     }
@@ -384,7 +442,7 @@ export class Runtime {
   status(): VaultStatus {
     const store = this.vault.store();
     return {
-      state: this.state, encrypted: this.vault.mode === 'encrypted' || this.state === 'unlocked' || this.state === 'locked',
+      state: this.screenState, keepsOpen: this.#keepsOpen, encrypted: this.vault.mode === 'encrypted' || this.state === 'unlocked' || this.state === 'locked',
       progress: this.progress, error: this.error, autolockMinutes: store?.autolockMinutes ?? 0,
       unlockAtStart: !!(this.env.SHOUTFETTI_PASSPHRASE || this.env.SHOUTFETTI_PASSPHRASE_FILE || this.env.SHOUTFETTI_KEYFILE),
       hasKeyfile: this.vault.hasKeyfile(), passkeys: this.vault.passkeyIds(), nextDue: store?.nextDue ?? null,
@@ -489,6 +547,9 @@ export class Runtime {
       console.error(error.stack);
       return c.json({ error: msg('Something went wrong on the server.') }, 500);
     });
+    // A person (never an access token or a visitor to the public pages) in front of locked screens.
+    const waiting = (c: { req: { header(n: string): string | undefined } }) =>
+      this.services !== null && this.screenState === 'locked' && (c.req.header('cookie') ?? '').includes('shoutfetti=') && !c.req.header('authorization');
     app.use('*', async (c, next) => {
       const sessionCookie = (c.req.header('cookie') ?? '').includes('shoutfetti=');
       if (sessionCookie) this.#lastActive = this.clock();
@@ -498,7 +559,7 @@ export class Runtime {
         if (!allowed.has(host) && !(this.base.publicOrigin && host === new URL(this.base.publicOrigin).host)) return c.text('Unknown host.', 421);
       }
       await next();
-      if (!this.services) {
+      if (!this.services || waiting(c)) {
         c.header('X-Content-Type-Options', 'nosniff');
         c.header('Cache-Control', 'no-store');
         if (secure) c.header('Strict-Transport-Security', 'max-age=31536000');
@@ -518,7 +579,7 @@ export class Runtime {
     app.get('/api/vault/lock.js', (c) => c.body(lockScript(), 200, { 'Content-Type': 'text/javascript; charset=utf-8' }));
     // One tap: the passkey's answer proves who it is and derives the secret that opens the vault. Once open, the same answer signs in.
     app.get('/api/vault/passkey/options', (c) => {
-      if (this.state !== 'locked') throw new UserError(msg('Nothing is waiting to be unlocked.'), 409);
+      if (this.screenState !== 'locked') throw new UserError(msg('Nothing is waiting to be unlocked.'), 409);
       const ids = this.vault.passkeyIds();
       if (!ids.length) throw new UserError(msg('No passkey is set up to unlock this. Use your passphrase.'), 404);
       const challenge = randomBytes(32).toString('base64url');
@@ -571,16 +632,16 @@ export class Runtime {
     });
 
     app.all('*', (c) => {
-      if (this.services) return this.services.app.fetch(c.req.raw);
+      if (this.services && !waiting(c)) return this.services.app.fetch(c.req.raw);
       const path = new URL(c.req.url).pathname;
       const wantsPage = c.req.method === 'GET' && (c.req.header('accept') ?? '').includes('text/html');
       if (wantsPage) {
-        return c.html(lockPage({ state: this.state, language: fromAcceptHeader(c.req.header('accept-language') ?? ''), status: this.status(), managed: this.#managed !== null }), 200);
+        return c.html(lockPage({ state: this.screenState, language: fromAcceptHeader(c.req.header('accept-language') ?? ''), status: this.status(), managed: this.#managed !== null }), 200);
       }
       if (path.startsWith('/api/') && !path.startsWith('/api/vault/')) {
         // Callers inside the app are told plainly; Twilio and the public pages are told to try again later.
         const mine = (c.req.header('cookie') ?? '').includes('shoutfetti=') || !!c.req.header('authorization');
-        return c.json({ locked: true, state: this.state, error: msg('Shoutfetti is locked. Unlock it first.') }, mine ? 423 : 503, mine ? {} : { 'Retry-After': '300' });
+        return c.json({ locked: true, state: this.screenState, error: msg('Shoutfetti is locked. Unlock it first.') }, mine ? 423 : 503, mine ? {} : { 'Retry-After': '300' });
       }
       return c.text(msg('Shoutfetti is locked. Unlock it first.'), 503, { 'Retry-After': '300' });
     });

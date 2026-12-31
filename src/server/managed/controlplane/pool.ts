@@ -1,6 +1,7 @@
 // One process per workspace, owned here. A workspace process holds its own file key (the media key in vault/storage.ts is process-wide),
 // its own memory and its own scratch folder, so tenants share nothing but this parent. The parent hands it NO data key: a workspace
-// starts locked and only its customer's passphrase opens it. It gets a proof secret on standard input and the parent then only dials the loopback port that process itself reported.
+// starts locked and only its customer's passphrase opens it. (The one exception is a workspace whose owner chose "keeps working while locked": the
+// key they gave the service for that goes in with the hello, and such a workspace is not stopped for being idle.) It gets a proof secret on standard input and the parent then only dials the loopback port that process itself reported.
 import { type ChildProcess, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
@@ -26,6 +27,8 @@ export interface PoolHooks {
   publicOrigin(id: number): string | null;
   /** Whether the operator has explicitly allowed texting for this workspace. Off unless set. */
   texting(id: number): boolean;
+  /** The key its owner gave the service so it keeps working while locked (base64), or null, which is the rule. */
+  serviceKey?(id: number): string | null;
   /** What the workspace said about its next scheduled work, so the control plane can wake it later. */
   due(id: number, dueAt: number | null): void;
   /** The public client IDs of the shared developer apps this service offers (never a secret). Empty where there are none. */
@@ -60,6 +63,10 @@ export class WorkerPool {
   peek(id: number): Running | undefined {
     return this.#running.get(id);
   }
+  /** Whether this workspace is meant to run all the time. */
+  #kept(id: number): boolean {
+    return (this.#hooks.serviceKey?.(id) ?? null) !== null;
+  }
   runningIds(): number[] {
     return [...this.#running.keys()];
   }
@@ -78,7 +85,7 @@ export class WorkerPool {
 
   async #spawn(id: number, name: string): Promise<Running> {
     if (this.#running.size + this.#starting.size > this.#max) {
-      const idle = [...this.#running.values()].filter((w) => w.inflight === 0).sort((a, b) => a.lastUsed - b.lastUsed)[0];
+      const idle = [...this.#running.values()].filter((w) => w.inflight === 0 && !this.#kept(w.id)).sort((a, b) => a.lastUsed - b.lastUsed)[0];
       if (!idle) throw new PoolFull('Every workspace slot is busy.');
       await this.stop(idle.id);
     }
@@ -101,6 +108,7 @@ export class WorkerPool {
     const child = spawn(command!, args, { env, stdio: ['pipe', 'pipe', 'inherit'] });
     const hello = JSON.stringify({
       id, name, secret: secret.toString('base64'), texting: this.#hooks.texting(id),
+      serviceKey: this.#hooks.serviceKey?.(id) ?? null, screenMinutes: Math.round(this.#config.idleMs / 60_000),
     });
     child.stdin!.on('error', () => undefined);
     child.stdin!.write(`${hello}\n`);
@@ -186,7 +194,7 @@ export class WorkerPool {
         w.failures++;
         if (w.inflight === 0 ? w.failures >= 2 : w.failures >= 80) { await this.stop(w.id); continue; }
       }
-      if (w.inflight === 0 && !w.busy && now - w.lastUsed > this.#config.idleMs) await this.stop(w.id);
+      if (w.inflight === 0 && !w.busy && !this.#kept(w.id) && now - w.lastUsed > this.#config.idleMs) await this.stop(w.id);
     }
   }
 

@@ -13,6 +13,8 @@ const SESSION_MS = 30 * 24 * 3600 * 1000;
 const CHALLENGE_MS = 5 * 60 * 1000;
 const ALPHABET = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
 export const SCOPES = ['read', 'edit', 'send', 'signup'] as const;
+/** The name of the app's own stand-in for a hosted access token. Hosted tokens are listed and withdrawn on the account page, not in the app. */
+export const ACCOUNT_TOKEN = 'Shoutfetti account access token';
 export type Scope = (typeof SCOPES)[number];
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -223,8 +225,8 @@ export function securityOverview(db: DB) {
   return {
     passkeys: db.prepare('SELECT id, label, created_at AS createdAt, last_used_at AS lastUsedAt FROM passkeys ORDER BY created_at').all(),
     tokens: db.prepare(
-      'SELECT id, name, scopes, expires_at AS expiresAt, last_used_at AS lastUsedAt FROM api_tokens WHERE revoked_at IS NULL AND expires_at > ? ORDER BY id',
-    ).all(Date.now()),
+      'SELECT id, name, scopes, expires_at AS expiresAt, last_used_at AS lastUsedAt FROM api_tokens WHERE revoked_at IS NULL AND expires_at > ? AND name != ? ORDER BY id',
+    ).all(Date.now(), ACCOUNT_TOKEN),
     sessions: Number(db.prepare('SELECT count(*) AS n FROM sessions WHERE expires_at > ?').get(Date.now())!.n),
     recoveryCodesLeft: Number(db.prepare("SELECT count(*) AS n FROM one_time_codes WHERE kind = 'recovery'").get()!.n),
   };

@@ -17,6 +17,11 @@ export interface CpConfig {
   defaultPlan: string | null;
   /** Operator email addresses (lowercase). Empty means the admin view is off. */
   operators: string[];
+  /**
+   * Who may choose "keeps working while locked" (the service then holds a key that opens their workspace): the operators' own accounts,
+   * unless SHOUTFETTI_CP_KEEP_OPEN names others (addresses, or `off`). The terms promise everyone else that no such key exists.
+   */
+  keepOpen: string[];
   /** Until a real sender is set: log sign-in links for operators only (never customers') so the owner can get in. */
   mailStub: boolean;
   smtp: { host: string; port: number; security: 'tls' | 'starttls' | 'none'; username: string; password: string; from: string } | null;
@@ -85,6 +90,7 @@ export function loadCpConfig(env: NodeJS.ProcessEnv = process.env): CpConfig {
     signup,
     defaultPlan: env.SHOUTFETTI_CP_DEFAULT_PLAN || null,
     operators: (env.SHOUTFETTI_CP_OPERATORS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(emailOk),
+    keepOpen: (env.SHOUTFETTI_CP_KEEP_OPEN || env.SHOUTFETTI_CP_OPERATORS || '').split(',').map((e) => e.trim().toLowerCase()).filter(emailOk),
     mailStub: env.SHOUTFETTI_CP_MAIL_STUB === 'log',
     smtp: smtpHost
       ? {

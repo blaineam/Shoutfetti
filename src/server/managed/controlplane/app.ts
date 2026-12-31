@@ -10,6 +10,7 @@ import { QuotaExceeded } from '../usage.ts';
 import { PAGE_JS, PAGE_JS_VERSION } from './assets.ts';
 import { account, adminPage, enter, escapeHtml, landing, paused, reviewPage, signin } from './pages.ts';
 import { PoolFull } from './pool.ts';
+import { SCOPES_HEADER } from '../gate.ts';
 import { NETWORK_LABEL, SHARED_NETWORKS, type SharedNetwork } from './shared-apps.ts';
 import { assessPlan, plansFor, RESERVE_RATE, sellProblems, X_LINK_UNITS, X_PRICE_CENTS } from '../usage.ts';
 import { Router } from './router.ts';
@@ -145,7 +146,8 @@ export function createControlPlane(cp: ControlPlane) {
   // ---- customer ----
   r.customer('get', '/cp/account', (c, t) => {
     const plan = cp.meter.planOf(t.workspace.id);
-    return html(c, account(language(c), { email: t.account.email, workspace: t.workspace.name, status: t.workspace.status, plan: plan?.key ?? null }));
+    return html(c, account(language(c), { email: t.account.email, workspace: t.workspace.name, status: t.workspace.status, plan: plan?.key ?? null,
+      tokens: cp.listTokens(t), keeps: cp.serviceKeyOf(t.workspace.id) !== null, mayKeep: cp.mayKeepOpen(t) }));
   });
   r.customer('get', '/cp/api/me', (c, t) => c.json({
     email: t.account.email, workspace: { name: t.workspace.name, status: t.workspace.status }, plan: cp.meter.planOf(t.workspace.id)?.key ?? null,
@@ -155,7 +157,27 @@ export function createControlPlane(cp: ControlPlane) {
   r.customer('get', '/cp/api/plan', (c, t) => c.json(cp.planView(t)));
   r.customer('post', '/cp/api/plan/checkout', async (c, t) => c.json({ url: await cp.startCheckout(t, await json(c)) }));
   r.customer('post', '/cp/api/plan/portal', async (c, t) => c.json({ url: await cp.openPortal(t) }));
-  r.customer('post', '/cp/api/tokens', async (c, t) => c.json({ token: cp.createToken(t, (await json<{ name?: unknown }>(c)).name) }, 201));
+  r.customer('post', '/cp/api/tokens', async (c, t) => {
+    const body = await json<{ name?: unknown; can?: unknown; passphrase?: unknown }>(c);
+    return c.json({ token: await cp.createToken(t, body.name, body.can, body.passphrase) }, 201);
+  });
+  r.customer('post', '/cp/api/tokens/change', async (c, t) => {
+    r.person(c);
+    const body = await json<{ id?: unknown; can?: unknown; passphrase?: unknown }>(c);
+    await cp.changeToken(t, Number(body.id), body.can, body.passphrase);
+    return c.json({ ok: true });
+  });
+  // The workspace keeps working while its owner is away: posts, release campaigns, sends. Turning it on takes the passphrase.
+  r.customer('post', '/cp/api/keep-open', async (c, t) => {
+    r.person(c);
+    await cp.keepOpen(t, (await json<{ passphrase?: unknown }>(c)).passphrase);
+    return c.json({ ok: true });
+  });
+  r.customer('post', '/cp/api/keep-open/stop', async (c, t) => {
+    r.person(c);
+    await cp.stopKeepingOpen(t);
+    return c.json({ ok: true });
+  });
   r.customer('get', '/cp/api/tokens', (c, t) => c.json(cp.listTokens(t)));
   r.customer('post', '/cp/api/tokens/revoke', async (c, t) => {
     cp.revokeToken(t, Number((await json<{ id?: unknown }>(c)).id));
@@ -275,7 +297,9 @@ export function createControlPlane(cp: ControlPlane) {
     const own = host === new URL(cp.config.origin).host;
     let tenant: Tenant | null = null;
     let workspace: Tenant['workspace'] | null = null;
-    let mode: 's' | 'a' = 's';
+    // s: a person. t: an access token with set permissions, which the workspace's own checks hold it to. a: a visitor.
+    let mode: 's' | 't' | 'a' = 's';
+    let scopes: string | null = null;
     let forwardPath: string | null = null;
     const media = own && (c.req.method === 'GET' || c.req.method === 'HEAD') ? SHARED_MEDIA_PATH.exec(new URL(c.req.url).pathname) : null;
     if (media) {
@@ -291,6 +315,8 @@ export function createControlPlane(cp: ControlPlane) {
     } else if (own) {
       tenant = r.tenantOf(c);
       workspace = tenant?.workspace ?? null;
+      scopes = tenant ? r.scopesOf(c) : null;
+      if (scopes !== null) mode = 't';
       const path = new URL(c.req.url).pathname;
       if (c.req.method === 'GET' || c.req.method === 'HEAD') {
         // The sign-up and sign-in pages are the service's own on its own address. Someone already signed in just goes to their workspace.
@@ -328,16 +354,16 @@ export function createControlPlane(cp: ControlPlane) {
       if (queued) return new Response(new Uint8Array(queued.data), { headers: { 'content-type': queued.type, 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' } });
     }
     if (workspace.status === 'suspended') {
-      return mode === 's' && c.req.header('accept')?.includes('text/html')
+      return mode !== 'a' && c.req.header('accept')?.includes('text/html')
         ? html(c, paused(language(c), 'suspended'), 503) : c.json({ error: translate(catalog('ui', language(c)), msg('This workspace is paused. Nothing has been deleted. Contact the operator.')) }, 503);
     }
-    if (mode === 's' && !cp.meter.planOf(workspace.id)) {
+    if (mode !== 'a' && !cp.meter.planOf(workspace.id)) {
       return c.req.header('accept')?.includes('text/html')
         ? html(c, paused(language(c), 'plan'), 402) : c.json({ error: translate(catalog('ui', language(c)), msg('Your workspace is waiting for a plan. Nothing has been lost. The operator will set one up.')) }, 402);
     }
     if (!perWorkspace(`ws${workspace.id}`)) return c.json({ error: translate(catalog('ui', language(c)), msg('Too many tries. Wait a minute.')) }, 429);
     const url = new URL(c.req.url);
-    if (mode === 's' && c.req.method === 'POST' && url.pathname === CHUNK_START) {
+    if (mode !== 'a' && c.req.method === 'POST' && url.pathname === CHUNK_START) {
       const size = Number(c.req.header('x-upload-size'));
       if (!Number.isSafeInteger(size) || size <= 0) throw new UserError(msg('That file size is not valid.'), 411);
       try {
@@ -347,10 +373,10 @@ export function createControlPlane(cp: ControlPlane) {
         throw error;
       }
     }
-    if (mode === 's' && c.req.method === 'PUT' && CHUNK_PIECE.test(url.pathname) && !(Number(c.req.header('content-length')) <= 33 * 1024 * 1024)) {
+    if (mode !== 'a' && c.req.method === 'PUT' && CHUNK_PIECE.test(url.pathname) && !(Number(c.req.header('content-length')) <= 33 * 1024 * 1024)) {
       throw new UserError(msg('That piece is too large.'), 413);
     }
-    if (mode === 's' && c.req.method === 'POST' && UPLOADS.has(url.pathname)) {
+    if (mode !== 'a' && c.req.method === 'POST' && UPLOADS.has(url.pathname)) {
       const size = Number(c.req.header('content-length'));
       if (!Number.isSafeInteger(size) || size < 0) throw new UserError(msg('The request was empty.'), 411);
       try {
@@ -367,7 +393,10 @@ export function createControlPlane(cp: ControlPlane) {
       headers.set(name, value);
     }
     // The app inside only knows its public address (and, for public pages, the workspace's own host).
-    headers.set('x-sf-host', mode === 's' || forwardPath ? new URL(cp.config.origin).host : host);
+    headers.set('x-sf-host', mode !== 'a' || forwardPath ? new URL(cp.config.origin).host : host);
+    if (scopes !== null) headers.set(SCOPES_HEADER, scopes);
+    // A request with a token was not made by a web page, so it names no page it came from. The workspace checks that for people only.
+    if (mode === 's' && c.req.header('authorization') && !headers.has('origin')) headers.set('origin', new URL(cp.config.origin).origin);
     if (c.req.header('content-length')) headers.set('content-length', c.req.header('content-length')!);
     let running;
     try {
@@ -377,7 +406,7 @@ export function createControlPlane(cp: ControlPlane) {
       console.error(`CONTROL PLANE: workspace ${workspace.id} did not start: ${(error as Error).stack ?? (error as Error).message}`);
       return c.json({ error: translate(catalog('ui', language(c)), msg('Your workspace could not start. Wait a minute and try again. If it keeps happening, contact the operator.')) }, 502);
     }
-    if (mode === 's') cp.db.prepare('UPDATE cp_workspaces SET last_seen = ? WHERE id = ? AND coalesce(last_seen, 0) < ?').run(cp.clock(), workspace.id, cp.clock() - 60_000);
+    if (mode !== 'a') cp.db.prepare('UPDATE cp_workspaces SET last_seen = ? WHERE id = ? AND coalesce(last_seen, 0) < ?').run(cp.clock(), workspace.id, cp.clock() - 60_000);
     let answer: Response;
     try {
       const hasBody = c.req.method !== 'GET' && c.req.method !== 'HEAD';

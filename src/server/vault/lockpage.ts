@@ -43,15 +43,16 @@ export function lockPage({ state, language, status, managed = false }: { state: 
   const w = words(language);
   const titles: Record<string, [string, string]> = {
     locked: [msg('Shoutfetti is locked'), status.passkeys.length ? msg('Your data is encrypted. Tap your passkey to open it. Scheduled posts and messages wait until you do.') : msg('Your data is encrypted. Enter your passphrase to open it. Scheduled posts and messages wait until you do.')],
+    working: [msg('Shoutfetti is locked'), msg('Your posts and sends go on without you. Enter your passphrase to see or change anything.')],
     fresh: [msg('Protect your data'), msg('Choose a passphrase. Everything Shoutfetti stores is encrypted with a key that only this passphrase (or your recovery key) can open. It is never kept on this computer.')],
     interrupted: [msg('Protecting your data was interrupted'), msg('Enter your passphrase to finish. Nothing was lost.')],
     migrating: [msg('Protecting your data'), msg('Shoutfetti is encrypting everything it stores and checking each piece. This can take a few minutes. Leave this page open.')],
   };
   if (managed) titles.fresh = [msg('Choose a passphrase for your workspace'), msg('Pick a few ordinary words you will remember. Nobody, including the people who run this service, can reset it for you. You will also get a recovery key: keep both somewhere safe.')];
-  const [title, lead] = titles[state] ?? titles.locked!;
+  const [title, lead] = titles[status.keepsOpen && state === 'locked' ? 'working' : state] ?? titles.locked!;
   const names = [msg('Your email'), msg('Open the link'), msg('Choose a passphrase'), msg('Bring your data')];
   const steps = managed && state === 'fresh' ? `<ol class="steps" id="steps" aria-label="${say(msg('Getting started'))}">${names.map((n, i) => `<li class="${i < 2 ? 'done' : i === 2 ? 'now' : ''}">${say(n)}</li>`).join('')}</ol>` : '';
-  const overdue = status.nextDue !== null && status.nextDue <= Date.now();
+  const overdue = !status.keepsOpen && status.nextDue !== null && status.nextDue <= Date.now();
   const form = state === 'locked' ? `
     ${status.passkeys.length ? `<button type="button" id="passkey">${say(msg('Unlock with passkey'))}</button>` : ''}
     <form id="unlock" autocomplete="off">

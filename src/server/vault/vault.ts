@@ -7,7 +7,7 @@ import { DB_FILE } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import {
   checkPassphrase, DEFAULT_KDF, formatRecoveryKey, type Kdf, type Keystore, keyfileSlot, KEYSTORE_FILE, MIN_PASSPHRASE, newDek, newRecoveryKey,
-  openKeystore, passkeySlot, passphraseSlot, readKeystore, recoverySlot, type Secret, subkey, WrongSecret, writeKeystore,
+  openKeystore, passkeySlot, passphraseSlot, readKeystore, recoverySlot, type Secret, serviceSlot, subkey, WrongSecret, writeKeystore,
 } from './keystore.ts';
 import { setFileKey } from './storage.ts';
 
@@ -163,6 +163,27 @@ export class Vault {
     if (!store) return;
     (await this.#open({ passphrase }, KEYSTORE_FILE)).fill(0);
     writeKeystore(this.dataDir, { ...store, slots: store.slots.filter((s) => s.kind !== 'keyfile') });
+  }
+
+  /** Whether this secret opens the vault. Changes nothing, and wrong tries slow down as they do when unlocking. */
+  async check(secret: Secret): Promise<void> {
+    (await this.#open(secret, KEYSTORE_FILE)).fill(0);
+  }
+
+  /** Lets a key the hosted service holds open this vault, so work carries on while its owner is away. Only the owner's own secret can add it. */
+  async addService(secret: Secret, key: Buffer): Promise<void> {
+    if (key.length !== 32) throw new Error('The service key must be 32 bytes.');
+    const store = this.store();
+    if (!store) throw new UserError(msg('Nothing here is encrypted.'));
+    const dek = await this.#open(secret, KEYSTORE_FILE);
+    writeKeystore(this.dataDir, { ...store, slots: [...store.slots.filter((s) => s.kind !== 'service'), serviceSlot(key, dek)] });
+    dek.fill(0);
+  }
+
+  removeService(): void {
+    const store = this.store();
+    if (!store?.slots.some((s) => s.kind === 'service')) return;
+    writeKeystore(this.dataDir, { ...store, slots: store.slots.filter((s) => s.kind !== 'service') });
   }
 
   /** The two settings that are kept beside the keys because a locked app has to know them. Neither is secret. */

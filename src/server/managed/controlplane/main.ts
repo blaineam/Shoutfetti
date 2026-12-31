@@ -37,6 +37,7 @@ export async function startControlPlane(env: NodeJS.ProcessEnv = process.env) {
     publicOrigin: (id) => cp.publicOriginOf(id),
     texting: (id) => cp.textingOf(id),
     sharedApps: (id) => shared.publicIdsFor(cp.meter.planOf(id)),
+    serviceKey: (id) => cp.serviceKeyOf(id),
     due: (id, dueAt) => void db.prepare('UPDATE cp_workspaces SET next_due = ? WHERE id = ?').run(dueAt, id),
   });
   const cp: ControlPlane = new ControlPlane({ db, meter, config, store, pool, shared, licensing: licensingFromEnv(env), mailer: config.smtp ? new SmtpMailer(config.smtp) : config.mailStub ? new LogMailer(config.operators) : new NoMailer() });
@@ -44,10 +45,13 @@ export async function startControlPlane(env: NodeJS.ProcessEnv = process.env) {
   pool.startTimer();
 
   const tick = async () => {
-    // A locked workspace cannot send, so nothing is woken for scheduled work; count storage from the disk so deletions give space back.
+    // A locked workspace cannot send, so nothing is woken for scheduled work, except those whose owners chose to keep them working.
+    await cp.runKept();
+    // Count storage from the disk so deletions give space back.
     for (const w of db.prepare("SELECT id FROM cp_workspaces WHERE status != 'deleted'").all()) meter.measure(Number(w.id), 'storageBytes', folderBytes(store.dirOf(Number(w.id))));
   };
   const timers = [setInterval(() => void tick().catch(() => undefined), 60_000), setInterval(() => void cp.syncLicences().catch(() => undefined), 15 * 60_000)];
+  void cp.runKept().catch(() => undefined);
   const server = serve({ fetch: web.fetch, port: config.port, hostname: config.host }, () => console.log(`Shoutfetti control plane at ${config.origin} (signup ${config.signup})`));
   const stop = async () => {
     for (const t of timers) clearInterval(t);

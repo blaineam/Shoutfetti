@@ -50,6 +50,19 @@ export class Router {
     return this.#cp.tenantOfSession(getCookie(c, this.#cookies.customer));
   }
 
+  /** The permissions the request's access token is held to, or null for a person (or a device with everything they can do). */
+  scopesOf(c: Context): string | null {
+    const bearer = this.#bearer(c);
+    return bearer ? this.#cp.scopesOfToken(bearer) : null;
+  }
+  #bearer(c: Context): string | null {
+    return c.req.header('authorization')?.match(/^Bearer (\S+)$/)?.[1] ?? null;
+  }
+  /** Only a person signed in with a browser, never a token of any kind. */
+  person(c: Context): void {
+    if (c.req.header('authorization')) throw new UserError(msg('Sign in with your browser to do that.'), 403);
+  }
+
   public(method: 'get' | 'post', path: string, handler: (c: Context) => Response | Promise<Response>): void {
     this.table.push({ method: method.toUpperCase(), path, kind: 'public' });
     this.app[method](path, async (c) => { this.#own(c); this.#sameSite(c); return handler(c); });
@@ -69,6 +82,8 @@ export class Router {
       this.#sameSite(c);
       const tenant = this.tenantOf(c);
       if (!tenant) throw new UserError(msg('Sign in first.'), 401);
+      // A token with set permissions works inside the workspace. The account itself is not among them.
+      if (this.scopesOf(c) !== null) throw new UserError(msg('This token cannot change the account.'), 403);
       if (tenant.workspace.status === 'deleted') throw new UserError(msg('That workspace was deleted.'), 410);
       return handler(c, tenant);
     });

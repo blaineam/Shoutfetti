@@ -105,11 +105,30 @@ export function paused(language: string, why: 'plan' | 'suspended'): string {
 <p><a href="/cp/account">${escapeHtml(t(msg('Your account')))}</a></p>${supportNote(t)}`);
 }
 
-export function account(language: string, info: { email: string; workspace: string; status: string; plan: string | null }): string {
+export function account(language: string, info: { email: string; workspace: string; status: string; plan: string | null;
+  tokens?: Array<{ id: number; name: string; scopes: string | null }>; keeps?: boolean; mayKeep?: boolean }): string {
   const t = translator(language);
+  const e = (m: string) => escapeHtml(t(m));
+  const pass = (id: string) => `<label for="${id}">${e(msg('Your passphrase'))}</label><input id="${id}" name="passphrase" type="password" autocomplete="current-password">`;
+  const choices = (now: string | null) => ([
+    ['all', msg('A device of mine: everything I can do, only while unlocked')],
+    ['read edit', msg('Work that runs by itself: see and prepare things, also while locked')],
+    ['read edit send', msg('Work that runs by itself: see, prepare, post and send, also while locked')],
+  ] as const).map(([value, label]) => `<option value="${value}"${(now ?? 'all') === value ? ' selected' : ''}>${e(label)}</option>`).join('');
+  const keep = info.keeps
+    ? `<p class="msg ok">${e(msg('On. Posts, release campaigns, scheduled sends and access tokens carry on while you are away, also after a restart or an update. Your screens still ask for your passphrase.'))}</p>
+<form data-post="/cp/api/keep-open/stop" data-then="/cp/account"><p class="note">${e(msg('Turning this off destroys the key the service holds.'))}</p><button class="plain" type="submit">${e(msg('Turn off'))}</button><div class="msg" role="status"></div></form>`
+    : `<p>${e(msg('Let posts, release campaigns, scheduled sends and access tokens carry on while you are away, also after a restart or an update. Your screens still ask for your passphrase.'))}</p>
+<p class="note">${e(msg('For this the service keeps a key that opens your workspace, apart from your data. Whoever controls the server could use it to read your workspace and post as you. You can turn it off at any time, and the key is then destroyed.'))}</p>
+<form data-post="/cp/api/keep-open" data-then="/cp/account">${pass('k')}<button type="submit">${e(msg('Keep working while locked'))}</button><div class="msg" role="status"></div></form>`;
+  const tokens = (info.tokens ?? []).map((x) => `<details><summary>${escapeHtml(x.name)}</summary>
+<form data-post="/cp/api/tokens/change" data-then="/cp/account"><input type="hidden" name="id" value="${x.id}"><label for="c${x.id}">${e(msg('What it may do'))}</label><select id="c${x.id}" name="can">${choices(x.scopes)}</select>${pass(`p${x.id}`)}<button type="submit">${e(msg('Save'))}</button><div class="msg" role="status"></div></form>
+<form data-post="/cp/api/tokens/revoke" data-then="/cp/account"><input type="hidden" name="id" value="${x.id}"><button class="plain" type="submit">${e(msg('Withdraw this token'))}</button><div class="msg" role="status"></div></form></details>`).join('\n');
   return shell(language, msg('Your account'), `<p><strong>${escapeHtml(info.email)}</strong></p><p>${escapeHtml(info.workspace)} · ${escapeHtml(t(info.status === 'active' ? msg('Active') : msg('Paused')))} · ${escapeHtml(info.plan ?? t(msg('No plan yet')))}</p>
 <p><a href="/">${escapeHtml(t(msg('Open Shoutfetti')))}</a></p>
-<h2>${escapeHtml(t(msg('Phone and desktop apps')))}</h2><form data-post="/cp/api/tokens" data-token><label for="n">${escapeHtml(t(msg('Name this device')))}</label><input id="n" name="name" type="text" maxlength="60" required>
+${info.keeps || info.mayKeep ? `<h2>${e(msg('Keep working while locked'))}</h2>${keep}` : ''}
+<h2>${escapeHtml(t(msg('Phone and desktop apps')))}</h2>${tokens}<form data-post="/cp/api/tokens" data-token><label for="n">${escapeHtml(t(msg('Name this device')))}</label><input id="n" name="name" type="text" maxlength="60" required>
+<label for="can">${e(msg('What it may do'))}</label><select id="can" name="can">${choices(null)}</select><p class="note">${e(msg('Work that runs by itself needs your passphrase once, to make its token.'))}</p>${pass('np')}
 <button type="submit">${escapeHtml(t(msg('Make an access token')))}</button><div class="msg" role="status"></div></form>
 <h2>${escapeHtml(t(msg('Take your data with you')))}</h2><p>${escapeHtml(t(msg('Open Shoutfetti, then Settings, then Move to another instance, to download everything protected by a passphrase you choose.')))}</p>
 <h2>${escapeHtml(t(msg('Delete this workspace')))}</h2><p>${escapeHtml(t(msg('This deletes everything and destroys its keys. It cannot be undone. Type your email address to confirm.')))}</p>

@@ -24,7 +24,7 @@ for (const form of document.querySelectorAll('form[data-post]')) {
     say(box, '');
     try {
       const j = await post(form.dataset.post, body);
-      if (form.dataset.token && j.token) say(box, j.token, 'ok');
+      if (form.dataset.token !== undefined && j.token) say(box, j.token, 'ok');
       else say(box, form.dataset.ok || '', form.dataset.ok ? 'ok' : '');
       if (form.dataset.hideOnOk !== undefined) for (const el of form.querySelectorAll('label, button')) el.hidden = true;
       const sent = form.dataset.sent && form.parentElement.querySelector('.sent');

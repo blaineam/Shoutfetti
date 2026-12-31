@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### New: a hosted workspace can keep working while it is locked
+- **Your account, then Keep working while locked**: release campaigns, scheduled texts and emails, and access tokens carry on with nobody there, also after a restart, an update or a quiet hour. Turning it on takes the passphrase once. Screens still ask for it, as before.
+- It is off by default and offered only to the operators' own accounts (or `SHOUTFETTI_CP_KEEP_OPEN`), because for this the service holds a key. `docs/MANAGED.md` says exactly what that costs.
+- **Access tokens** on the account page are listed, can be withdrawn, and can be held to *see and prepare* or *see, prepare, post and send*. Only those work behind locked screens. A new token is shown when it is made.
+- Tools that use an access token can write as well as read.
+- An existing workspace is brought up to date with the posts it has waiting left as they are (`test/managed-keepopen.test.ts`).
+
 ### New: release campaigns, one yes for all the posts of a new version
 - **Social, then Releases** shows the posts that came with a new version of an app, with their clips, their words for each network, and what each one waits for. **Approve all** is one press for the whole campaign. A post then goes on the calendar once every platform it waits for really has the version: the App Store, Google Play, the Microsoft Store or GitHub Releases, read every half hour from their public pages, or marked by hand or by the release pipeline. Test builds (`-rc`, `-beta`, pre-releases) never count.
 - The yes covers exactly what was shown (words, files, accounts, platforms, times). Anything that changes takes it back, and so does switching posting off. A token with only Read and Edit can bring a campaign (`POST /api/social/releases`) and cannot approve it.

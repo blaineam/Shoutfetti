@@ -28,7 +28,7 @@ main.wide{max-width:70rem}
 .card{background:var(--card);border:1px solid var(--line);border-radius:1.2rem;padding:clamp(1.3rem,4.5vw,2.2rem);box-shadow:var(--shadow)}
 h2{font-size:1.15rem;line-height:1.3;margin:1.8rem 0 .3rem;color:var(--ink)}.card>h2:first-child{margin-top:0}p{margin:.7rem 0}a{color:var(--accent-ink)}strong{color:var(--ink)}
 label{display:block;margin:1.1rem 0 .35rem;font-weight:600;color:var(--ink);font-size:.95rem}.row{display:flex;gap:.7rem;align-items:flex-start;font-weight:400}.row input,.check input{margin-top:.25rem;width:1.3rem;height:1.3rem;accent-color:var(--accent);flex:none}.check{display:flex;gap:.7rem;align-items:flex-start;font-weight:400}
-input[type=email],input[type=text],input[type=password]{display:block;width:100%;min-height:3rem;margin-top:.3rem;padding:.7rem .9rem;border:1px solid var(--line);border-radius:.75rem;font:inherit;background:var(--paper);color:var(--ink)}
+input[type=email],input[type=text],input[type=password],select{display:block;width:100%;min-height:3rem;margin-top:.3rem;padding:.7rem .9rem;border:1px solid var(--line);border-radius:.75rem;font:inherit;background:var(--paper);color:var(--ink)}
 input:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
 button{display:flex;align-items:center;justify-content:center;width:100%;min-height:3rem;margin-top:1.2rem;padding:.7rem 1.2rem;border:0;border-radius:999px;background:var(--btn);color:#fff;font:inherit;font-weight:650;cursor:pointer}
 button:disabled{opacity:.7;cursor:progress}button.plain{width:auto;background:transparent;color:var(--accent-ink);border:1px solid var(--accent-ink);min-height:2.75rem;margin-top:.7rem;padding:.5rem 1.2rem}
