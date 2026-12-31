@@ -183,7 +183,10 @@ export class TokenLine {
     const found = new Map<string, unknown>();
     /** Earlier calls win: the newest envelope is looked at first. */
     const take = (social: Record<string, unknown>, from: SecretBox) => {
-      for (const [key, value] of Object.entries(social)) {
+      for (const [name, held] of Object.entries(social)) {
+        // An account saved before a network could have several: read as a list of one, the way the app itself moves it.
+        const single = accountList(name) !== null && /Account$/.test(name) && !Array.isArray(held);
+        const [key, value] = single ? [`${name}s`, held ? [held] : []] : [name, held];
         if (accountList(key) === null || !Array.isArray(value)) {
           if (!found.has(key)) found.set(key, rebox(value, from, box));
           continue;

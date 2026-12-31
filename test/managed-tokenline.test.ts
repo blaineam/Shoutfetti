@@ -160,9 +160,8 @@ test('a post the line has scheduled can be taken back', async (t) => {
   const [post] = (await w.call('GET', '/api/social/posts')).body;
   assert.equal(post.scheduledAt, NINE);
   assert.equal((await w.call('DELETE', `/api/social/posts/${post.id}`)).status, 200);
-  w.set(NINE + 1000);
-  await w.run();
-  assert.deepEqual(w.x.state.tweets.map((p) => p.text), ['Later']);
+  for (const time of [NOON + 6 * HOUR, NINE]) { w.set(time + 1000); await w.run(); }
+  assert.deepEqual(w.x.state.tweets.map((p) => p.text), ['Later'], 'only the owner’s own post went out');
 });
 
 test('what the owner does in the open workspace counts for the line too: posting off, and an account that is gone', async (t) => {
@@ -184,7 +183,7 @@ test('what the owner does in the open workspace counts for the line too: posting
   assert.equal(w.x.state.tweets.length, 0, 'posting is off, so the line is still');
 
   setSocialLive(w.db, true, 't');
-  write(w.db, 'xAccount', null);
+  write(w.db, 'xAccounts', []);
   await w.sync.sync();
   const left = await w.call('GET', '/api/social/accounts');
   assert.deepEqual(left.body, [], 'an account that was disconnected is gone from the line');
