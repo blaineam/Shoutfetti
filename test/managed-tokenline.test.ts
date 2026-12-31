@@ -120,7 +120,7 @@ test('a campaign handed in with the token goes out by itself while the workspace
 
   // The workspace opens at last. It learns of its own post, and the line's part is not touched.
   await w.sync.sync();
-  assert.equal(getPost(w.db, own!.id).state, 'published');
+  assert.equal(getPost(w.db, own!.postId!).state, 'published');
   assert.ok(existsSync(join(w.home, 'line', 'store.db')));
   await w.run();
   assert.equal(w.x.state.tweets.length, 2, 'nothing goes out again');
