@@ -4,7 +4,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { optOut } from './contacts.ts';
-import { DB, DB_FILE, MIGRATIONS_COUNT, openDb, transaction } from './db.ts';
+import { actsByItself, DB, DB_FILE, MIGRATIONS_COUNT, openDb, transaction } from './db.ts';
 import { type Keystore, openKeystore, type Secret, subkey, writeKeystore } from './vault/keystore.ts';
 import { UserError } from './normalize.ts';
 import { switchSocialOff } from './social/settings.ts';
@@ -144,6 +144,7 @@ export function verifyBackup(file: string, keyFile: string, workDir: string, dat
       if (db.prepare('PRAGMA integrity_check').get()!.integrity_check !== 'ok') {
         throw new UserError(msg('The backup is damaged.'));
       }
+      if (actsByItself(db)) throw new UserError(msg('The backup is damaged.'));
       return { contacts: Number(db.prepare(`SELECT count(*) AS n FROM contacts WHERE workspace_id = ${db.workspace}`).get()!.n) };
     } finally {
       db.close();
@@ -280,6 +281,7 @@ export async function restoreProtectedOntoEmpty(file: string, dataDir: string, s
     const db = new DB(probe, key, true);
     try {
       db.check();
+      if (actsByItself(db)) throw new Error('This backup holds something Shoutfetti did not make.');
       const contacts = Number(db.prepare(`SELECT count(*) AS n FROM contacts WHERE workspace_id = ${db.workspace}`).get()!.n);
       db.close();
       writeKeystore(dataDir, store);

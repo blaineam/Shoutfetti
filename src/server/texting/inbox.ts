@@ -3,6 +3,7 @@ import { displayName, getContact, optOut } from '../contacts.ts';
 import { audit, type DB, transaction } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import { msg } from '../../shared/i18n/core.ts';
+import { isShown } from './public-media.ts';
 
 const KEEP_PICTURES_MS = 90 * 24 * 3600 * 1000;
 
@@ -35,7 +36,7 @@ export function reviewHold(db: DB, contactId: number, decision: 'opt_out' | 'kee
 export function inboxPicture(db: DB, id: number): { type: string; data: Uint8Array } {
   const row = db.prepare('SELECT type, data FROM inbox_media WHERE id = ?').get(id);
   if (!row) throw new UserError(msg('That picture is no longer kept.'), 404);
-  return { type: row.type as string, data: row.data as Uint8Array };
+  return { type: isShown(row.type) ? row.type : 'application/octet-stream', data: row.data as Uint8Array };
 }
 
 export function purgeOld(db: DB, at: number): void {

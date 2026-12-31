@@ -1,12 +1,11 @@
 // The only code that creates posts in SmartPost, and the one that follows up on them.
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import { msg } from '../../shared/i18n/core.ts';
 import { type DestinationResult, placeOf } from '../../shared/social.ts';
 import type { Config } from '../config.ts';
 import { audit, type DB } from '../db.ts';
 import type { SecretBox } from '../secrets.ts';
-import { getSocialMedia, mediaDir } from './media.ts';
+import { getSocialMedia, mediaPath } from './media.ts';
 import { plainPath, releasePlain } from '../vault/storage.ts';
 import { fillDirect, fillNext, finishChange, getPost, remoteBody, smartpostDrafts } from './posts.ts';
 import { checkPost } from './rules.ts';
@@ -185,7 +184,7 @@ export class Publisher {
       this.#set(id, 'failed', (error as Error).message);
       return;
     }
-    if (files.some((f) => !existsSync(join(mediaDir(config.dataDir), f.file)))) {
+    if (files.some((f) => !existsSync(mediaPath(config.dataDir, f.file)))) {
       this.#set(id, 'failed', msg('This file is missing. Add it again.'));
       return;
     }
@@ -201,7 +200,7 @@ export class Publisher {
     const references: string[] = [];
     try {
       for (const file of files) {
-        references.push(await client.upload({ path: plainPath(join(mediaDir(config.dataDir), file.file)), name: file.name, mime: file.mime, size: file.size }));
+        references.push(await client.upload({ path: plainPath(mediaPath(config.dataDir, file.file)), name: file.name, mime: file.mime, size: file.size }));
       }
     } catch (error) {
       // No post exists yet, so trying again cannot duplicate anything.

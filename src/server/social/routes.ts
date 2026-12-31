@@ -1,6 +1,5 @@
 // The social part of the API. Connecting and switching on need a passkey session, never a token.
 import { openStored } from '../vault/storage.ts';
-import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import type { Context, Hono } from 'hono';
 import { msg } from '../../shared/i18n/core.ts';
@@ -11,7 +10,7 @@ import type { DB } from '../db.ts';
 import { flyerImage, getFlyer } from '../flyers.ts';
 import { UserError } from '../normalize.ts';
 import type { SecretBox } from '../secrets.ts';
-import { addSocialMedia, deleteSocialMedia, getSocialMedia, listSocialMedia, mediaDir } from './media.ts';
+import { addSocialMedia, deleteSocialMedia, getSocialMedia, listSocialMedia, mediaPath } from './media.ts';
 import { cancelOutside, outsideFile, outsidePosts, prepareEdit } from './outside.ts';
 import { editVideo, setAllKids, waitingVideos } from './youtube-edit.ts';
 import { missedPosts, recentDowntime, rescheduleAllMissed, rescheduleMissed } from './missed.ts';
@@ -371,7 +370,7 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
   app.get('/api/social/media/:id/file', (c) => {
     need(c, 'read');
     const media = getSocialMedia(db, id(c));
-    const path = join(mediaDir(config.dataDir), media.file);
+    const path = mediaPath(config.dataDir, media.file);
     let stored: ReturnType<typeof openStored>;
     try {
       stored = openStored(path);
@@ -380,7 +379,7 @@ export function socialRoutes(app: Hono<any>, db: DB, config: Config, box: Secret
       throw error;
     }
     const size = stored.size;
-    const headers: Record<string, string> = { 'Content-Type': media.mime, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, no-store' };
+    const headers: Record<string, string> = { 'Content-Type': media.mime, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
     const range = c.req.header('range')?.match(/^bytes=(\d*)-(\d*)$/);
     let start = 0;
     let end = size - 1;

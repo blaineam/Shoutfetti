@@ -16,6 +16,12 @@ export function publish(db: DB, data: Buffer, type: string, at: number): string 
   return token;
 }
 
+/** The only kinds ever handed out: pictures and videos a browser shows and never runs. */
+const SHOWN = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'video/mp4', 'video/quicktime', 'video/webm']);
+export const isShown = (type: unknown): type is string => typeof type === 'string' && SHOWN.has(type);
+/** Sent with every file anyone can fetch: even if one were opened as a page, it could load nothing, run nothing and act as nobody. */
+export const FILE_POLICY = "default-src 'none'; sandbox; frame-ancestors 'none'";
+
 const EXTENSION: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif' };
 
 export function publicName(db: DB, token: string): string | null {
@@ -26,7 +32,7 @@ export function publicName(db: DB, token: string): string | null {
 export function fetchPublic(db: DB, name: string, at: number): { data: Uint8Array; type: string } | null {
   const token = name.replace(/\.(jpg|png|gif)$/, '');
   const row = db.prepare('SELECT type, data FROM public_media WHERE token = ? AND expires_at > ?').get(token, at);
-  return row ? { data: row.data as Uint8Array, type: row.type as string } : null;
+  return row && isShown(row.type) ? { data: row.data as Uint8Array, type: row.type } : null;
 }
 
 /**

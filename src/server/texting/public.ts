@@ -19,7 +19,7 @@ import { handleSendgrid, handleSes } from '../email/webhooks.ts';
 import { escape, page, visitorLanguage } from '../public-page.ts';
 import { type Language, LANGUAGES, msg } from '../../shared/i18n/core.ts';
 import { tr } from '../i18n.ts';
-import { fetchPublic } from './public-media.ts';
+import { fetchPublic, FILE_POLICY } from './public-media.ts';
 import { applyDelivery, isLive, type TextingContext } from './sender.ts';
 import { credentials, savedCredentials, savedTelnyx, textingSettings } from './settings.ts';
 import { validTelnyxSignature } from './telnyx.ts';
@@ -272,6 +272,8 @@ export function publicRoutes(ctx: TextingContext, emailCtx: EmailContext, config
     c.header('Content-Disposition', `inline; filename="${c.req.param('name').replace(/[^A-Za-z0-9._-]/g, '')}"`);
     c.header('Cache-Control', 'private, max-age=3600');
     c.header('X-Robots-Tag', 'noindex');
+    c.header('X-Content-Type-Options', 'nosniff');
+    c.header('Content-Security-Policy', FILE_POLICY);
     return c.body(new Uint8Array(found.data));
   });
 
