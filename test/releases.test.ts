@@ -155,7 +155,7 @@ test('a post keeps clear of what is already on the same accounts, and is let go 
   assert.equal(nextRoom(w.db, room, [2], NOON, NOON + 5 * DAY), at, 'another account is free');
   assert.equal(nextRoom(w.db, room, [1], NOON, NOON + DAY), 0);
   w.approve(id);
-  markLive(w.db, id, 'windows', 'ci', NOON - 30 * DAY);
+  markLive(w.db, id, 'windows', 'ci', NOON - 50 * DAY);
   await w.run();
   assert.match(getRelease(w.db, id, NOON).made.news!.note, /still news/);
   assert.equal(listPosts(w.db).length, 1);
@@ -177,6 +177,27 @@ test('a network with no account, or several, stops the yes until it is settled',
   assert.equal(named.posts[0]!.parts[0]!.accountId, 4);
   write(w.db, 'accounts', [account(2, 'facebook')]);
   assert.match(saveRelease(w.db, w.campaign({ app: 'New' }), 'ci', NOON).problems.join(), /No X account is connected/);
+});
+
+test('a campaign can go to every account of a network, each once, and the yes covers which', async (t) => {
+  const w = await world(t);
+  const pages = [account(2, 'facebook', 'Page one'), account(5, 'facebook', 'Page two'), account(6, 'facebook', 'Page three')];
+  write(w.db, 'accounts', [account(1, 'x'), ...pages, account(3, 'instagram')]);
+  const parts = [{ network: 'x', text: 'Out now', media: [w.clip.id], account: 'all' }, { network: 'facebook', text: 'Out now', media: [w.clip.id], account: 'all' }];
+  const body = w.campaign({ posts: [w.post({ parts })] });
+  const { id } = saveRelease(w.db, body, 'ci', NOON);
+  assert.deepEqual(getRelease(w.db, id, NOON).problems, []);
+  assert.deepEqual(getRelease(w.db, id, NOON).posts[0]!.parts.map((p) => p.accountId), [1, 2, 5, 6]);
+  w.approve(id);
+  // The same campaign again changes nothing. One more page connected since does, so it needs a new yes.
+  assert.equal(saveRelease(w.db, body, 'ci', NOON).state, 'approved');
+  w.store.tags = ['v1.2.0'];
+  await w.run();
+  assert.deepEqual(listPosts(w.db).flatMap((p) => p.destinations.map((d) => d.accountId)).sort(), [1, 2, 5, 6]);
+  const next = saveRelease(w.db, w.campaign({ version: '1.3.0', posts: [w.post({ parts })] }), 'ci', NOON);
+  assert.deepEqual(chooseAccount(w.db, next.id, 'facebook', 5, 't', NOON).posts[0]!.parts.map((p) => p.accountId), [1, 5]);
+  write(w.db, 'accounts', [account(1, 'x')]);
+  assert.match(saveRelease(w.db, w.campaign({ app: 'New', posts: [w.post({ parts })] }), 'ci', NOON).problems.join(), /No Facebook account is connected/);
 });
 
 test('a newer version’s yes stops what is left of the older one, and a cancelled campaign stays quiet', async (t) => {

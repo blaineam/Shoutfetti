@@ -20,8 +20,7 @@ function once<K>(parts: ReleasePart[], pick: (part: ReleasePart) => K): Array<{ 
     const value = pick(part);
     const key = JSON.stringify(value);
     const group = groups.get(key);
-    if (group) group.networks.push(part.network);
-    else groups.set(key, { value, networks: [part.network] });
+    if (group) { if (!group.networks.includes(part.network)) group.networks.push(part.network); } else groups.set(key, { value, networks: [part.network] });
   }
   return [...groups.values()];
 }
@@ -44,8 +43,10 @@ export function SocialReleases({ accounts, media, reload }: { accounts: SocialAc
       )}
       {list.data?.map((c) => {
         const open = c.state === 'waiting' || c.state === 'approved';
-        // A network with several accounts needs a choice, once for the whole campaign.
-        const choices = [...new Set(c.posts.flatMap((p) => p.parts).filter((p) => accounts.filter((a) => a.platform === p.network && a.canPublish).length > 1).map((p) => p.network))];
+        // A campaign can go to every account of a network. Then it says which, instead of asking.
+        const every = [...new Set(c.posts.flatMap((p) => p.parts.filter((x) => p.parts.some((y) => y !== x && y.network === x.network)).map((x) => x.network)))];
+        // Otherwise a network with several accounts needs a choice, once for the whole campaign.
+        const choices = [...new Set(c.posts.flatMap((p) => p.parts).filter((p) => accounts.filter((a) => a.platform === p.network && a.canPublish).length > 1).map((p) => p.network))].filter((n) => !every.includes(n));
         return (
           <section key={c.id} className={c.state === 'waiting' ? 'card attention' : 'card'} aria-labelledby={`release-${c.id}`}>
             <div className="row between">
@@ -102,6 +103,9 @@ export function SocialReleases({ accounts, media, reload }: { accounts: SocialAc
                 </article>
               );
             })}
+            {every.map((network) => (
+              <p key={network} className="muted">{PLATFORMS[network]}: {[...new Set(c.posts.flatMap((p) => p.parts).filter((x) => x.network === network).map((x) => accounts.find((a) => a.id === x.accountId)?.name ?? ''))].filter(Boolean).join(', ')}</p>
+            ))}
             {c.state === 'waiting' && choices.map((network) => (
               <label key={network}>{t('{network} account', { network: PLATFORMS[network] })}
                 <select value={c.posts.flatMap((p) => p.parts).find((p) => p.network === network)!.accountId} disabled={busy} onChange={(e) => void change(`/api/social/releases/${c.id}/account`, 'PUT', { network, accountId: Number(e.target.value) })}>

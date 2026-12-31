@@ -16,7 +16,7 @@ const DAY = 24 * HOUR;
 /** How often the stores are asked. */
 export const LOOK_EVERY = 30 * MINUTE;
 /** After this long a release is no longer news, so a post that has found no room is let go. */
-const STALE = 21 * DAY;
+const STALE = 45 * DAY;
 /** The least time from any other post on the same account. */
 const CLEAR = 2 * HOUR;
 /** Something is waiting for a store this long: stop asking about it. */
@@ -39,6 +39,13 @@ function accountFor(known: SocialAccount[], network: string, wanted: unknown): n
   const direct = all.filter((a) => placeOf(a) === 'direct');
   const best = direct.length ? direct : all;
   return best.length === 1 ? best[0]!.id : 0;
+}
+
+/** Every account of a network, for a campaign that says "all". One connected in two ways counts once, the direct way first. */
+function everyAccount(known: SocialAccount[], network: string): number[] {
+  const all = known.filter((a) => a.platform === network && a.canPublish).sort((a, b) => Number(placeOf(b) === 'direct') - Number(placeOf(a) === 'direct'));
+  const names = new Set<string>();
+  return all.filter((a) => !names.has(a.name.toLowerCase()) && names.add(a.name.toLowerCase())).map((a) => a.id).sort((a, b) => a - b);
 }
 
 /** Rebuilds a campaign from known fields only. */
@@ -67,12 +74,14 @@ function cleanBody(db: DB, input: Record<string, unknown>, version: string): Bod
     const platforms = [...new Set((Array.isArray(p.platforms) ? p.platforms : []).map(String))];
     if (!platforms.length || platforms.some((x) => !Object.hasOwn(gates, x))) throw new UserError(msg('Each post must wait for at least one of the campaign’s platforms.'));
     const networks = new Set<string>();
-    const parts = (Array.isArray(p.parts) ? p.parts : []).slice(0, 12).map((part: Record<string, unknown>): ReleasePart => {
+    const parts = (Array.isArray(p.parts) ? p.parts : []).slice(0, 12).flatMap((part: Record<string, unknown>): ReleasePart[] => {
       const network = String(part.network ?? '');
       if (!Object.hasOwn(PLATFORMS, network) || network === 'other' || networks.has(network)) throw new UserError(msg('A post names each network once.'));
       networks.add(network);
       const media = [...new Set((Array.isArray(part.media) ? part.media : []).map(Number))].filter((n) => Number.isInteger(n) && n > 0).slice(0, 10);
-      return { network: network as Platform, text: text(part.text, 5000), media, accountId: accountFor(known, network, part.accountId ?? part.account) };
+      const one = (accountId: number): ReleasePart => ({ network: network as Platform, text: text(part.text, 5000), media, accountId });
+      const every = part.account === 'all' ? everyAccount(known, network) : [];
+      return every.length ? every.map(one) : [one(accountFor(known, network, part.account === 'all' ? '' : part.accountId ?? part.account))];
     });
     if (!parts.length) throw new UserError(msg('A post names at least one network.'));
     return { key, name: text(p.name, 120) || key, platforms, afterDays: whole(p.afterDays, 0, 0, 60, msg('Days after the release is a whole number from 0 to 60.')), youTubeTitle: text(p.youTubeTitle, 100), madeForKids: typeof p.madeForKids === 'boolean' ? p.madeForKids : null,
@@ -180,7 +189,8 @@ export function chooseAccount(db: DB, id: number, network: string, accountId: nu
   if (row.state !== 'waiting') throw new UserError(msg('This campaign is no longer waiting for a yes.'), 409);
   if (!accounts(db).some((a) => a.id === accountId && a.platform === network)) throw new UserError(msg('That account is not connected.'), 409);
   const body = JSON.parse(row.body) as Body;
-  for (const part of body.posts.flatMap((p) => p.parts)) if (part.network === network) part.accountId = accountId;
+  // One account instead of every one: the network's other parts go.
+  for (const post of body.posts) post.parts = post.parts.filter((x, i) => x.network !== network || post.parts.findIndex((y) => y.network === network) === i).map((x) => (x.network === network ? { ...x, accountId } : x));
   save(db, id, { body: JSON.stringify(body) });
   audit(db, actor, 'social.release.account', `id ${id}`);
   return getRelease(db, id, at);
