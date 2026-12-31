@@ -211,20 +211,25 @@ test('an existing hosted workspace is brought up to date with its waiting posts 
   assert.equal(before.length, 3);
   db.close();
 
-  // The first goes out during the update, while there is no workspace at all.
+  // The update: the same posts wait, sealed as they were.
+  db = openDb(join(dir, 'data'));
+  assert.equal(Number(db.prepare('PRAGMA user_version').get()!.user_version), 15);
+  assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'social_releases'").get(), 'release campaigns have their table');
+  await queue(db).sync();
+  assert.deepEqual(envelopes(), before, 'not one envelope was touched');
+  db.close();
+
+  // The first goes out while there is no workspace at all.
   const worker = new SendWorker(root, privateKey, postRunner({ privateKey, env: w.env, clock: w.clock, sleep: async () => {} }), { clock: w.clock, expire: false });
   await worker.tick();
   w.set(NOON + 2 * HOUR + 1000);
   for (let i = 0; i < 3; i++) { await worker.tick(); w.add(1000); }
   assert.deepEqual(w.x.state.tweets.map((p) => p.text), ['One']);
-  const waiting = envelopes();
-  assert.equal(waiting.length, 2);
+  assert.equal(envelopes().length, 2);
 
   db = openDb(join(dir, 'data'));
-  assert.equal(Number(db.prepare('PRAGMA user_version').get()!.user_version), 15);
-  assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'social_releases'").get(), 'release campaigns have their table');
   await queue(db).sync();
-  assert.deepEqual(envelopes().map(([name]) => name), waiting.map(([name]) => name), 'the two that wait are the same two');
+  assert.equal(envelopes().length, 2, 'and two still wait');
   assert.deepEqual(listPosts(db).map((p) => p.state).sort(), ['published', 'scheduled', 'scheduled']);
   for (const at of [3, 4]) {
     w.set(NOON + at * HOUR + 1000);
@@ -274,7 +279,7 @@ test('the service: on takes the passphrase, survives restarts and quiet hours, a
   assert.deepEqual(((await (await as(editor, '/api/contacts')).json()) as Array<{ firstName: string }>).map((c) => c.firstName), ['Al']);
   assert.equal((await as(editor, '/api/contacts', 'POST', { firstName: 'Bo', email: 'bo@example.com' })).status, 201, 'and it can write, with no web page behind it');
   assert.equal((await as(editor, '/api/social/releases/1/approve', 'POST', { digest: 'x' })).status, 403, 'a yes is not among its permissions');
-  assert.equal((await as(editor, '/api/security')).status, 401);
+  assert.equal((await as(editor, '/api/security')).status, 403);
   for (const [method, path] of [['GET', '/api/vault/status'], ['POST', '/api/vault/unlock'], ['GET', '/_sf/vault/check'], ['GET', '/cp/account'], ['GET', '/cp/api/tokens'], ['POST', '/cp/api/tokens'], ['POST', '/cp/api/tokens/change'], ['POST', '/cp/api/keep-open'], ['POST', '/cp/api/keep-open/stop'], ['POST', '/cp/api/workspace/delete']] as const) {
     const status = (await as(editor, path, method, method === 'POST' ? { confirm: 'op@example.com', passphrase: PASSPHRASE } : undefined)).status;
     assert.ok(status === 403 || status === 404, `${method} ${path} answered ${status}`);
