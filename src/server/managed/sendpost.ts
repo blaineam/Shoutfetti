@@ -132,6 +132,24 @@ export function describePost(db: DB, box: SecretBox, postId: number, now: number
   return { post, direct, mediaRows, social, prints, fingerprint: whole, dueAt };
 }
 
+/** Every account and what goes with it: what an open workspace leaves for its token line (sendline.ts). */
+export function describeAccounts(db: DB, box: SecretBox, more: unknown = null): { social: Record<string, unknown>; fingerprint: string } {
+  const all = new Map(db.prepare('SELECT key, value FROM social').all().map((r) => [String(r.key), JSON.parse(String(r.value)) as unknown]));
+  const social: Record<string, unknown> = {};
+  for (const [key, value] of all) {
+    const prefix = accountList(key);
+    if (prefix === null || !entriesOf(value).length) continue;
+    social[key] = value;
+    for (const extra of [...(prefix ? [`${prefix}App`] : []), ...(WITH[prefix] ?? [])]) if (all.has(extra)) social[extra] = all.get(extra);
+  }
+  const prints = Object.keys(social).sort().map((key) => [key, fingerprint(social[key], box)]);
+  return { social, fingerprint: sha(canonical([prints, more])) };
+}
+/** Where it is left, sealed for the send worker like a post. */
+export const STANDING = 'accounts.sealed';
+export const STANDING_ID = 'a'.repeat(24);
+export interface Standing { v: 1; kind: 'accounts'; social: Record<string, string>; boxKey: string; config: PostPayload['config']; shared: PostPayload['shared'] }
+
 // ---- The worker's side: a small database holding one post -------------------------------------------------------------
 
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;

@@ -29,6 +29,8 @@ export interface PoolHooks {
   texting(id: number): boolean;
   /** The key its owner gave the service so it keeps working while locked (base64), or null, which is the rule. */
   serviceKey?(id: number): string | null;
+  /** Whether its owner's access tokens may hand in campaigns while it is locked (sendline.ts): it then leaves its accounts for the send worker. */
+  tokenLine?(id: number): boolean;
   /** What the workspace said about its next scheduled work, so the control plane can wake it later. */
   due(id: number, dueAt: number | null): void;
   /** The public client IDs of the shared developer apps this service offers (never a secret). Empty where there are none. */
@@ -101,7 +103,7 @@ export class WorkerPool {
       SHOUTFETTI_DATA: dir, SHOUTFETTI_ORIGIN: this.#config.origin, SHOUTFETTI_PORT: '8787', SHOUTFETTI_SCRATCH: scratch, SHOUTFETTI_WORKSPACE_ID: String(id),
       ...(publicOrigin ? { SHOUTFETTI_PUBLIC_ORIGIN: publicOrigin } : {}),
       // The public half of the send key and this workspace's own folder in the queue: it can put sealed posts there and can open none of them.
-      ...(this.#config.sendKey ? { SHOUTFETTI_SEND_PUBLIC_KEY: this.#config.sendKey.toString('base64'), SHOUTFETTI_SEND_QUEUE: join(this.#config.root, 'sendqueue', String(id)) } : {}),
+      ...(this.#config.sendKey ? { SHOUTFETTI_SEND_PUBLIC_KEY: this.#config.sendKey.toString('base64'), SHOUTFETTI_SEND_QUEUE: join(this.#config.root, 'sendqueue', String(id)), ...(this.#hooks.tokenLine?.(id) ? { SHOUTFETTI_SEND_STANDING: '1' } : {}) } : {}),
       ...(Object.keys(this.#hooks.sharedApps?.(id) ?? {}).length ? { SHOUTFETTI_SHARED_APPS: JSON.stringify(this.#hooks.sharedApps!(id)), SHOUTFETTI_BROKER: `http://127.0.0.1:${this.#config.port}` } : {}),
     };
     const [command, ...args] = this.#config.workerCommand;

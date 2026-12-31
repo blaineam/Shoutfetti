@@ -1,6 +1,7 @@
 // The send worker: the one process that holds the private half of the send key. It publishes scheduled posts of hosted workspaces at
 // their time, whether or not their customers are signed in, from envelopes that hold one post each (docs/MANAGED.md, the send queue).
 // It listens on no port, reads no workspace's data, and has neither the control plane's master key nor its database.
+import { type ChildProcess, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { readSendPrivateKey, SendWorker } from './sendqueue.ts';
@@ -32,9 +33,28 @@ export function startSendWorker(env: NodeJS.ProcessEnv = process.env, everyMs = 
   return { worker, stop };
 }
 
+/** The token line runs beside the worker, in a process of its own, so looking at the stores never holds up a post. Started again if it stops. */
+function startLine(): () => Promise<void> {
+  let child: ChildProcess | null = null;
+  let stopping = false;
+  const start = () => {
+    if (stopping) return;
+    child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', resolve(import.meta.dirname, 'sendline-main.ts')], { stdio: ['ignore', 'inherit', 'inherit'] });
+    child.once('exit', () => { child = null; setTimeout(start, 5000).unref(); });
+  };
+  start();
+  return async () => {
+    stopping = true;
+    const running = child;
+    if (!running) return;
+    await new Promise<void>((done) => { running.once('exit', () => done()); running.kill('SIGTERM'); });
+  };
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const { stop } = startSendWorker();
-  const end = () => void stop().then(() => process.exit(0));
+  const stopLine = process.env.SHOUTFETTI_WORKER_KEY_FILE ? startLine() : async () => {};
+  const end = () => void Promise.all([stop(), stopLine()]).then(() => process.exit(0));
   process.on('SIGTERM', end);
   process.on('SIGINT', end);
 }

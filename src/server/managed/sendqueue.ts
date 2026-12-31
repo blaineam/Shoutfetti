@@ -90,8 +90,11 @@ type Stored = Envelope & { tries: number; lastError: string | null; nextAt?: num
 /** One workspace's queue folder. A workspace gets its own folder and no other; the send worker walks all of them. */
 export class SendQueue {
   readonly dir: string;
-  constructor(dir: string) {
+  /** The workspace's own folder. The same as `dir`, except for a token line's queue, which lies inside it (sendline.ts). */
+  readonly home: string;
+  constructor(dir: string, home = dir) {
     this.dir = dir;
+    this.home = home;
   }
   #file(id: string, ext = 'env') {
     if (!ID.test(id)) throw new Error('Bad queue id.');
@@ -331,38 +334,54 @@ export class SendWorker {
     this.#first = false;
     for (const name of readdirSync(base)) {
       if (!/^\d+$/.test(name)) continue;
-      const queue = new SendQueue(join(base, name));
-      queue.sweepPublic();
-      for (const m of queue.meta()) {
-        const now = this.#clock();
-        if (m.dueAt > now) continue;
-        // Claimed before it is read: a workspace taking it back at this moment either sees the claim or has already removed it.
-        if (!queue.claim(m.id, takeOver)) continue;
-        try {
-          const env = queue.read(m.id);
-          if (!env) continue;
-          if (env.ws !== Number(name)) { queue.remove(m.id); continue; }
-          if (this.#expire && now - env.dueAt > EXPIRES_AFTER_MS) { queue.remove(m.id); queue.receipt({ id: m.id, ws: m.ws, at: now, ok: false, code: 'expired' }); continue; }
-          let result: Awaited<ReturnType<Deliver>>;
-          try {
-            result = await this.#deliver(env.ws, openEnvelope(this.#key, env), { id: env.id, queue });
-          } catch (error) {
-            result = (error as { code?: string }).code === 'ERR_OSSL_EVP_BAD_DECRYPT' || /unable to authenticate|bad decrypt/i.test(String((error as Error).message)) ? 'unreadable' : 'error';
-            if (result === 'error') console.error(`SEND WORKER: workspace ${env.ws}: ${(error as Error).name}`);
-          }
-          if (result === null) { queue.remove(m.id); queue.receipt({ id: m.id, ws: m.ws, at: now, ok: true, code: 'sent' }); sent++; }
-          else if (typeof result === 'object' && 'again' in result) queue.again(m.id, result.again);
-          else if (typeof result === 'object') { queue.remove(m.id); queue.receipt({ id: m.id, ws: m.ws, at: now, ok: false, code: result.failed }); }
-          else if (env.tries + 1 >= MAX_TRIES || result === 'unreadable') { queue.remove(m.id); queue.receipt({ id: m.id, ws: m.ws, at: now, ok: false, code: result }); }
-          else queue.fail(m.id, result);
-        } finally {
-          queue.release(m.id);
-        }
+      for (const queue of queuesOf(new SendQueue(join(base, name)))) {
+        queue.sweepPublic();
+        for (const m of queue.meta()) if (await this.#one(name, queue, m, takeOver)) sent++;
       }
     }
     return sent;
   }
+
+  /** One envelope, if it is due. True when its post is out. */
+  async #one(name: string, queue: SendQueue, m: Meta, takeOver: boolean): Promise<boolean> {
+    const now = this.#clock();
+    if (m.dueAt > now) return false;
+    // Claimed before it is read: a workspace taking it back at this moment either sees the claim or has already removed it.
+    if (!queue.claim(m.id, takeOver)) return false;
+    try {
+      const env = queue.read(m.id);
+      if (!env) return false;
+      if (env.ws !== Number(name)) { queue.remove(m.id); return false; }
+      if (this.#expire && now - env.dueAt > EXPIRES_AFTER_MS) { queue.remove(m.id); queue.receipt({ id: m.id, ws: m.ws, at: now, ok: false, code: 'expired' }); return false; }
+      let result: Awaited<ReturnType<Deliver>>;
+      try {
+        result = await this.#deliver(env.ws, openEnvelope(this.#key, env), { id: env.id, queue });
+      } catch (error) {
+        result = (error as { code?: string }).code === 'ERR_OSSL_EVP_BAD_DECRYPT' || /unable to authenticate|bad decrypt/i.test(String((error as Error).message)) ? 'unreadable' : 'error';
+        if (result === 'error') console.error(`SEND WORKER: workspace ${env.ws}: ${(error as Error).name}`);
+      }
+      if (result === null) { queue.remove(m.id); queue.receipt({ id: m.id, ws: m.ws, at: now, ok: true, code: 'sent' }); return true; }
+      if (typeof result === 'object' && 'again' in result) queue.again(m.id, result.again);
+      else if (typeof result === 'object') { queue.remove(m.id); queue.receipt({ id: m.id, ws: m.ws, at: now, ok: false, code: result.failed }); }
+      else if (env.tries + 1 >= MAX_TRIES || result === 'unreadable') { queue.remove(m.id); queue.receipt({ id: m.id, ws: m.ws, at: now, ok: false, code: result }); }
+      else queue.fail(m.id, result);
+      return false;
+    } finally {
+      queue.release(m.id);
+    }
+  }
 }
+
+/** The folder of a workspace's token line, inside its own: see sendline.ts. */
+export const lineDir = (dir: string): string => join(dir, 'line');
+/** The workspace left word that its owner switched posting off. Its own posts are out of the queue by then; its line holds still too. */
+export const OFF_FILE = 'posting.off';
+export const postingOff = (dir: string): boolean => existsSync(join(dir, OFF_FILE));
+/** A workspace's queue, and the one its token line fills where there is one. */
+export const queuesOf = (queue: SendQueue): SendQueue[] => {
+  const dir = lineDir(queue.dir);
+  return existsSync(dir) && !postingOff(queue.dir) ? [queue, new SendQueue(dir, queue.dir)] : [queue];
+};
 
 export const BEAT_FILE = 'worker.beat';
 /** When the send worker last looked at the queues, or null if it never has. */

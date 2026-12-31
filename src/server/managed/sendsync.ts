@@ -4,7 +4,8 @@
 // the queue, and the send worker is the only thing that publishes, whether the workspace is locked or not, so a post can never go out
 // twice. This file makes the envelopes, takes them back when a post is changed, cancelled or put on hold, and reads the worker's answers.
 import { randomBytes } from 'node:crypto';
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { msg } from '../../shared/i18n/core.ts';
 import type { Config } from '../config.ts';
 import { type DB, type Row, transaction } from '../db.ts';
@@ -15,8 +16,8 @@ import { finishChange } from '../social/posts.ts';
 import { read, socialIsLive, write } from '../social/settings.ts';
 import { encryptStreamTo } from '../vault/files.ts';
 import { openStored } from '../vault/storage.ts';
-import { ACTIVE, type Answer, applyAnswer, describePost, type MediaPart, type PostPayload, rebox } from './sendpost.ts';
-import { type Envelope, newKeyPair, openEnvelope, seal, SendQueue, workerBeat } from './sendqueue.ts';
+import { ACTIVE, type Answer, applyAnswer, describeAccounts, describePost, type MediaPart, type PostPayload, rebox, type Standing, STANDING, STANDING_ID } from './sendpost.ts';
+import { type Envelope, lineDir, newKeyPair, OFF_FILE, openEnvelope, seal, SendQueue, workerBeat } from './sendqueue.ts';
 
 export interface QueueOptions {
   db: DB;
@@ -31,6 +32,10 @@ export interface QueueOptions {
   /** The folder that holds every queue, where the worker leaves the time it last looked. */
   root: string;
   shared: Record<string, string> | null;
+  /** The owner's access tokens may hand in campaigns while this is locked (sendline.ts): the worker is left the accounts, not just the posts. */
+  standing?: boolean;
+  /** For the token line itself: the workspace's folder, which its own lies inside. */
+  home?: string;
 }
 
 /** The worker is counted as not running when it has not looked for this long. */
@@ -45,10 +50,12 @@ export class QueueSync {
   readonly #o: QueueOptions;
   #running: Promise<void> | null = null;
   #lastFull = 0;
+  /** The fingerprint of the accounts left for the token line, or that posting is off. */
+  #left = '';
 
   constructor(o: QueueOptions) {
     this.#o = o;
-    this.queue = new SendQueue(o.dir);
+    this.queue = new SendQueue(o.dir, o.home);
     // What went out while this workspace was locked is known before anything else looks at a post or a sign-in.
     this.importAnswers();
   }
@@ -203,6 +210,42 @@ export class QueueSync {
     }
     this.#sweepMedia();
     this.#watchWorker();
+    if (this.#o.home === undefined) this.#leave(live);
+  }
+
+  /**
+   * What the token line needs to know from the open workspace: that posting is off, and otherwise which accounts there are now. So an
+   * account that is disconnected here, or posting switched off here, counts there too. Written only when it changes.
+   */
+  #leave(live: boolean): void {
+    const { db, box, sendKey, workspace, config, standing } = this.#o;
+    const dir = this.queue.dir;
+    const put = (name: string, text: string) => {
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
+      writeFileSync(join(dir, `${name}.new`), text, { mode: 0o600 });
+      renameSync(join(dir, `${name}.new`), join(dir, name));
+    };
+    if (!live) {
+      if (this.#left !== 'off' && (standing || existsSync(lineDir(dir)))) put(OFF_FILE, '');
+      rmSync(join(dir, STANDING), { force: true });
+      this.#left = 'off';
+      return;
+    }
+    if (this.#left === 'off' || !this.#left) rmSync(join(dir, OFF_FILE), { force: true });
+    const all = standing ? describeAccounts(db, box, this.#more()) : null;
+    const now = all?.fingerprint ?? 'none';
+    if (this.#left === now && (!all || existsSync(join(dir, STANDING)))) return;
+    if (all) {
+      const boxKey = randomBytes(32);
+      const payload: Standing = {
+        v: 1, kind: 'accounts', social: Object.fromEntries(Object.entries(all.social).map(([key, value]) => [key, JSON.stringify(rebox(value, box, new SecretBox(boxKey)))])),
+        boxKey: boxKey.toString('hex'),
+        config: { origin: config.origin, publicOrigin: config.publicOrigin, ...(config.workspaceId === undefined ? {} : { workspaceId: config.workspaceId }) },
+        shared: this.#o.shared,
+      };
+      put(STANDING, JSON.stringify(seal(sendKey, { ws: workspace, dueAt: 0, id: STANDING_ID }, payload)));
+    } else rmSync(join(dir, STANDING), { force: true });
+    this.#left = now;
   }
 
   async #seal(postId: number): Promise<void> {

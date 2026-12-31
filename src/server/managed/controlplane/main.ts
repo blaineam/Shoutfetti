@@ -38,6 +38,7 @@ export async function startControlPlane(env: NodeJS.ProcessEnv = process.env) {
     texting: (id) => cp.textingOf(id),
     sharedApps: (id) => shared.publicIdsFor(cp.meter.planOf(id)),
     serviceKey: (id) => cp.serviceKeyOf(id),
+    tokenLine: (id) => cp.hasTokenLine(id),
     due: (id, dueAt) => void db.prepare('UPDATE cp_workspaces SET next_due = ? WHERE id = ?').run(dueAt, id),
   });
   const cp: ControlPlane = new ControlPlane({ db, meter, config, store, pool, shared, licensing: licensingFromEnv(env), mailer: config.smtp ? new SmtpMailer(config.smtp) : config.mailStub ? new LogMailer(config.operators) : new NoMailer() });

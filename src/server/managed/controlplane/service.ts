@@ -5,7 +5,8 @@ import { UserError } from '../../normalize.ts';
 import type { DB } from '../../db.ts';
 import { msg } from '../../../shared/i18n/core.ts';
 import { join } from 'node:path';
-import { SendQueue } from '../sendqueue.ts';
+import { askLine, type LineAnswer } from '../linedoor.ts';
+import { queuesOf, SendQueue } from '../sendqueue.ts';
 import type { WorkspaceStore } from '../store.ts';
 import { UsageMeter } from '../usage.ts';
 import type { CpConfig } from './config.ts';
@@ -287,6 +288,19 @@ export class ControlPlane {
   /** Whether this owner may choose it at all: see `keepOpen` in config.ts. */
   mayKeepOpen(t: Tenant): boolean {
     return this.config.keepOpen.includes(t.account.email);
+  }
+  /** The same, for a workspace: whether the owner's access tokens may hand in release campaigns while it is locked (sendline.ts). */
+  hasTokenLine(id: number): boolean {
+    if (!this.config.sendKey || !this.config.workerKey) return false;
+    const email = this.db.prepare('SELECT a.email FROM cp_workspaces w JOIN cp_accounts a ON a.id = w.account_id WHERE w.id = ?').get(id)?.email;
+    return typeof email === 'string' && this.config.keepOpen.includes(email);
+  }
+  /** Hands one call to the send worker's line for this tenant's workspace. Nothing here can read what is in it. */
+  askLine(t: Tenant, scopes: string | null, call: { method: string; path: string; name: string; json: unknown }, upload: NodeJS.ReadableStream | null): Promise<LineAnswer> {
+    if (!this.hasTokenLine(t.workspace.id)) throw new UserError(msg('That is not available for this account.'), 403);
+    if (call.method !== 'GET') audit(this.db, t.account.email, 'line.call', t.workspace.id, `${call.method} ${call.path}`);
+    return askLine({ home: this.queueOf(t.workspace.id).dir, ws: t.workspace.id, sendKey: this.config.sendKey!, workerKey: this.config.workerKey! },
+      { ...call, actor: 'token', scopes: scopes === null ? ['read', 'edit', 'send'] : scopes.split(' ') }, upload);
   }
   serviceKeyOf(id: number): string | null {
     const key = this.db.prepare("SELECT service_key FROM cp_workspaces WHERE id = ? AND status = 'active'").get(id)?.service_key;
@@ -585,6 +599,15 @@ export class ControlPlane {
     return new SendQueue(join(this.config.root, 'sendqueue', String(id)));
   }
 
+  /** A picture the send worker published for a network to fetch, from either of a workspace's queues. */
+  queuedPicture(id: number, name: string): { data: Buffer; type: string } | null {
+    for (const queue of queuesOf(this.queueOf(id))) {
+      const found = queue.readPublic(name);
+      if (found) return found;
+    }
+    return null;
+  }
+
   // ---- Plan and billing ------------------------------------------------------------------------------------------------------
 
   #licRow(accountId: number) {
@@ -703,7 +726,7 @@ export class ControlPlane {
     return this.db.prepare('SELECT w.*, a.email, a.approval FROM cp_workspaces w JOIN cp_accounts a ON a.id = w.account_id ORDER BY w.id').all().map((r) => {
       const ws = workspaceOf(r);
       const plan = this.meter.planOf(ws.id);
-      const queue = this.queueOf(ws.id).meta();
+      const queue = queuesOf(this.queueOf(ws.id)).flatMap((q) => q.meta()).sort((a, b) => a.dueAt - b.dueAt);
       return {
         id: ws.id, accountId: ws.accountId, approval: String(r.approval), email: String(r.email), name: ws.name, status: ws.status, createdAt: ws.createdAt, lastSeen: ws.lastSeen, running: this.pool.isRunning(ws.id), texting: ws.texting, comped: this.meter.isComp(ws.id) && plan?.key !== 'trial',
         plan: plan?.key ?? null,

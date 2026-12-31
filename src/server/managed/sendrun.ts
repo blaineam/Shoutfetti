@@ -47,14 +47,14 @@ function install(): void {
 // envelopes still hold the old one. So the worker remembers the newest sign-in for an account, with the fingerprints of every older one
 // it replaces, sealed so only the worker can read it, and uses it wherever an envelope arrives with an older one.
 interface Remembered { key: string; id: number; entry: unknown; replaces: string[]; at: number }
-class Renewed {
+export class Renewed {
   readonly #file: string;
   readonly #privateKey: Buffer;
   readonly #ws: number;
   readonly box: SecretBox;
   list: Remembered[] = [];
   constructor(queue: SendQueue, privateKey: Buffer, ws: number) {
-    this.#file = join(queue.dir, 'renewed.sealed');
+    this.#file = join(queue.home, 'renewed.sealed');
     this.#privateKey = privateKey;
     this.#ws = ws;
     this.box = new SecretBox(derivedKey(privateKey, `renewed/${ws}`));
@@ -78,7 +78,7 @@ const accountRows = (db: DB) => db.prepare('SELECT key, value FROM social').all(
 const listOf = (value: unknown) => (Array.isArray(value) ? value : [value]) as Array<{ id?: unknown }>;
 
 /** Puts newer sign-ins in place of older ones, and returns each account's fingerprint as the run starts. */
-function useRenewed(db: DB, box: SecretBox, renewed: Renewed): Map<string, string> {
+export function useRenewed(db: DB, box: SecretBox, renewed: Renewed): Map<string, string> {
   const prints = new Map<string, string>();
   for (const { key, value } of accountRows(db)) {
     let changed = false;

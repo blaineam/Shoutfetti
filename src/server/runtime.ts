@@ -88,7 +88,7 @@ export interface Options {
    * starts unlocked and cannot be locked, protected or re-keyed from inside. Self-hosted installs never set this.
    */
   /** A hosted workspace: the same passphrase vault as a self-hosted install, so the service holds no key that opens it. Only its name and whether the operator allowed texting come from outside. */
-  managed?: { name: string; texting?: boolean; serviceKey?: Buffer | null; screenMinutes?: number; sendQueue?: Pick<QueueOptions, 'dir' | 'root' | 'sendKey' | 'workspace' | 'shared'> };
+  managed?: { name: string; texting?: boolean; serviceKey?: Buffer | null; screenMinutes?: number; sendQueue?: Pick<QueueOptions, 'dir' | 'root' | 'sendKey' | 'workspace' | 'shared' | 'standing'> };
 }
 
 interface Services {

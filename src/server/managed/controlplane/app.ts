@@ -1,5 +1,6 @@
 // The control plane's HTTP surface: sign-in and the customer's account, the operator view, and the proxy that hands every other request
 // to exactly one workspace's process. See router.ts for how each route is tied to a tenant before its handler runs.
+import { Readable } from 'node:stream';
 import { setCookie } from 'hono/cookie';
 import type { Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
@@ -197,6 +198,33 @@ export function createControlPlane(cp: ControlPlane) {
     return c.json({ ok: true });
   });
 
+  // Release campaigns from the owner's own tools, whether or not the workspace is open: sealed for the send worker, which answers (sendline.ts).
+  // The same addresses as in a workspace, after /cp/line. An upload is encrypted as it arrives and counts against the plan's storage.
+  r.token('/cp/line/*', async (c, t, scopes) => {
+    if (!perWorkspace(`ws${t.workspace.id}`)) throw new UserError(msg('Too many tries. Wait a minute.'), 429);
+    if (!cp.meter.planOf(t.workspace.id)) throw new UserError(msg('Your workspace is waiting for a plan. Nothing has been lost. The operator will set one up.'), 402);
+    const url = new URL(c.req.url);
+    const path = url.pathname.slice('/cp/line'.length);
+    const upload = c.req.method === 'POST' && path === '/api/social/media';
+    if (upload) {
+      const size = Number(c.req.header('content-length'));
+      if (!Number.isSafeInteger(size) || size <= 0 || !c.req.raw.body) throw new UserError(msg('The request was empty.'), 411);
+      try {
+        cp.meter.consume(t.workspace.id, 'storageBytes', size);
+      } catch (error) {
+        if (error instanceof QuotaExceeded) throw new UserError(msg('This plan has used up its storage.'), 413);
+        throw error;
+      }
+    }
+    const size = Number(c.req.header('content-length') ?? 0);
+    if (!upload && !(size <= 1024 * 1024)) throw new UserError(msg('That file is too large. Videos can be up to 500 MB.'), 413);
+    const sent = !upload && c.req.method !== 'GET' && size > 0 ? await json(c) : null;
+    const answer = await cp.askLine(t, scopes, { method: c.req.method, path, name: url.searchParams.get('name') ?? '', json: sent },
+      upload ? Readable.fromWeb(c.req.raw.body as Parameters<typeof Readable.fromWeb>[0]) : null);
+    const said = (answer.body as { error?: string } | null)?.error;
+    return c.json(said ? { error: translate(catalog('ui', language(c)), said) } : answer.body as object, answer.status as ContentfulStatusCode);
+  });
+
   // ---- admin: metadata and lifecycle, never content ----
   r.admin('get', '/cp/admin/api/overview', (c) => c.json(cp.overview()));
   r.admin('get', '/cp/admin/api/audit', (c) => c.json(cp.auditLog()));
@@ -308,7 +336,7 @@ export function createControlPlane(cp: ControlPlane) {
       workspace = cp.workspaceForMedia(Number(media[1]));
       if (!workspace) return c.text('No such picture.', 404);
       // A picture the send worker published for a post that is going out while the workspace is locked. Public by nature, and gone when the post is out.
-      const queued = cp.queueOf(workspace.id).readPublic(media[2]!);
+      const queued = cp.queuedPicture(workspace.id, media[2]!);
       if (queued) return new Response(new Uint8Array(queued.data), { headers: { 'content-type': queued.type, 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': FILE_POLICY } });
       mode = 'a';
       forwardPath = `/m/${media[2]}`;
@@ -350,7 +378,7 @@ export function createControlPlane(cp: ControlPlane) {
       if (!workspace) return c.text(msg('Unknown host.'), 421);
       mode = 'a';
       const picture = c.req.method === 'GET' || c.req.method === 'HEAD' ? /^\/m\/([A-Za-z0-9_-]{8,40}\.(?:jpg|png|gif))$/.exec(new URL(c.req.url).pathname) : null;
-      const queued = picture ? cp.queueOf(workspace.id).readPublic(picture[1]!) : null;
+      const queued = picture ? cp.queuedPicture(workspace.id, picture[1]!) : null;
       if (queued) return new Response(new Uint8Array(queued.data), { headers: { 'content-type': queued.type, 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': FILE_POLICY } });
     }
     if (workspace.status === 'suspended') {

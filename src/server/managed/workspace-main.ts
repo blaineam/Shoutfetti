@@ -36,7 +36,7 @@ const vault = new Vault(dataDir);
 const sendKey = Buffer.from(process.env.SHOUTFETTI_SEND_PUBLIC_KEY ?? '', 'base64');
 const queueDir = process.env.SHOUTFETTI_SEND_QUEUE ?? '';
 const sendQueue = sendKey.length === 32 && queueDir
-  ? { dir: queueDir, root: dirname(dirname(queueDir)), sendKey, workspace: hello.id, shared: process.env.SHOUTFETTI_SHARED_APPS ? JSON.parse(process.env.SHOUTFETTI_SHARED_APPS) as Record<string, string> : null }
+  ? { dir: queueDir, root: dirname(dirname(queueDir)), sendKey, workspace: hello.id, shared: process.env.SHOUTFETTI_SHARED_APPS ? JSON.parse(process.env.SHOUTFETTI_SHARED_APPS) as Record<string, string> : null, standing: process.env.SHOUTFETTI_SEND_STANDING === '1' }
   : undefined;
 const runtime = new Runtime({ vault, managed: { name: hello.name, texting: hello.texting === true, serviceKey: hello.serviceKey ? Buffer.from(hello.serviceKey, 'base64') : null, screenMinutes: hello.screenMinutes, sendQueue }, log: () => undefined });
 await runtime.start();

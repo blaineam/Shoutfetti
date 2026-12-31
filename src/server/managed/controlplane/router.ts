@@ -2,6 +2,7 @@
 //
 //   public    no tenant (sign-in form, the pages that start a sign-in). Listed by name in the guard test, so adding one is a visible act.
 //   customer  a signed-in customer: the handler is given the tenant resolved from the session or token, and nothing else names a workspace.
+//   token     an access token alone, never a browser: release campaigns for the token's own workspace while it is locked.
 //   admin     a signed-in operator: metadata only, never a workspace's content.
 //   internal  a workspace process calling the service, proven with that workspace's own secret (never a person, never a browser).
 //   proxy     the one catch-all that resolves a tenant (by session, token, or hostname) and forwards to that workspace's own process.
@@ -14,7 +15,7 @@ import { msg } from '../../../shared/i18n/core.ts';
 import { checkProof, PROOF_HEADER, WORKSPACE_HEADER } from '../proof.ts';
 import { TOKEN_PREFIX, type ControlPlane, type Tenant } from './service.ts';
 
-export type Kind = 'public' | 'customer' | 'admin' | 'internal' | 'proxy';
+export type Kind = 'public' | 'customer' | 'token' | 'admin' | 'internal' | 'proxy';
 export interface RouteInfo { method: string; path: string; kind: Kind }
 export type Language = string;
 
@@ -86,6 +87,21 @@ export class Router {
       if (this.scopesOf(c) !== null) throw new UserError(msg('This token cannot change the account.'), 403);
       if (tenant.workspace.status === 'deleted') throw new UserError(msg('That workspace was deleted.'), 410);
       return handler(c, tenant);
+    });
+  }
+
+  /**
+   * For an access token alone, on the service's own address: a browser's sign-in is never read. The handler is given the tenant the token
+   * belongs to and what the token may do (null: whatever its owner can).
+   */
+  token(path: string, handler: (c: Context, tenant: Tenant, scopes: string | null) => Response | Promise<Response>): void {
+    this.table.push({ method: 'GET', path, kind: 'token' });
+    this.app.all(path, async (c) => {
+      this.#own(c);
+      const tenant = /^Bearer /.test(c.req.header('authorization') ?? '') ? this.tenantOf(c) : null;
+      if (!tenant) throw new UserError(msg('Sign in first.'), 401);
+      if (tenant.workspace.status !== 'active') throw new UserError(msg('This workspace is paused. Nothing has been deleted. Contact the operator.'), 503);
+      return handler(c, tenant, this.scopesOf(c));
     });
   }
 

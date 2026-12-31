@@ -92,6 +92,18 @@ An owner can let their workspace do its own work while they are away: release ca
 - **What it costs.** Without it, a locked workspace cannot be opened by anyone who holds the server. With it, whoever has both the data and `secrets/master.key` can open that workspace. A copy of the data folder without that file still opens nothing. A leaked token can do what its permissions say until it is withdrawn.
 - **Turning it off** destroys the key and removes its slot. Suspending stops the workspace, and deleting destroys the key with it.
 
+### Release campaigns with a token, with nothing unlocked
+
+The same owners (the operators' own accounts, or the addresses in `SHOUTFETTI_CP_KEEP_OPEN`) need no unlock at all for release campaigns. Their access token hands a campaign in at `/cp/line/api/social/…`, the same calls as in a workspace, and the send worker's side takes it from there (`src/server/managed/sendline.ts`). For the tools that means `SHOUTFETTI_URL=https://<the service>/cp/line` and the token they already have.
+
+- **The workspace is not opened** and nothing in it can be read or changed this way. The control plane checks the token, seals the call for the send worker with the public key, and marks it with `worker.key`, so a call from anywhere else is dropped. It cannot open what it sealed.
+- **The accounts** are the ones the workspace has already sealed for the send worker: those its waiting posts go to and, once the workspace has been open with this version, all it has. A sign-in the worker renews is shared by both.
+- **The campaigns** wait in a store of their own in the send queue (`sendqueue/<id>/line`), encrypted with a key worked out from the send key, clips included. The line looks at the stores, keeps clear of the workspace's own posts, and puts each post in a queue of its own that the send worker empties. It runs as its own process beside the worker, so looking at a store never holds up a post.
+- **A yes is still a yes.** A campaign waits until it is approved. A token held to *read and edit* cannot approve. One made for *all*, or that may post, can.
+- **The owner's word wins.** Switching posting off in the open workspace stills the line, and an account disconnected there is gone from it. A post it has scheduled can be taken back with `DELETE /cp/line/api/social/posts/<id>`.
+- The campaigns it holds do not show in the workspace. `GET /cp/line/api/social/releases` and `…/posts` list them.
+- **What it costs.** The service holds these owners' posting sign-ins for as long as they use this, and not only while a post is waiting. Whoever has `secrets/send.key` and the data folder could post as them. A leaked token can post to their accounts until it is withdrawn. Nothing else in the workspace is within reach of either.
+
 ## What the managed edition protects, and what it does not
 
 Protects (data at rest, and casual or insider access):

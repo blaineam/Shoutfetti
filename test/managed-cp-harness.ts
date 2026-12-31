@@ -50,6 +50,7 @@ export async function harness(t: TestContext, extra: Record<string, string> = {}
     sharedApps: (id) => shared.publicIdsFor(cp.meter.planOf(id)),
     texting: (id) => cp.textingOf(id),
     serviceKey: (id) => cp.serviceKeyOf(id),
+    tokenLine: (id) => cp.hasTokenLine(id),
     due: (id, dueAt) => void db.prepare('UPDATE cp_workspaces SET next_due = ? WHERE id = ?').run(dueAt, id),
   }, { clock: () => clock });
   const cp: ControlPlane = new ControlPlane({ db, meter, config, store, pool, shared, licensing, mailer: mail });
