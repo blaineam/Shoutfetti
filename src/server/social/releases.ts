@@ -230,7 +230,8 @@ export function markLive(db: DB, id: number, platform: string, actor: string, at
   const row = rowOf(db, id);
   if (!Object.hasOwn((JSON.parse(row.body) as Body).gates, platform)) throw new UserError(msg('This campaign does not wait for that platform.'));
   const live = JSON.parse(row.live) as Record<string, number>;
-  if (!live[platform]) save(db, id, { live: JSON.stringify({ ...live, [platform]: at }) });
+  // Looked at on the next round, not at the next half hour.
+  if (!live[platform]) save(db, id, { live: JSON.stringify({ ...live, [platform]: at }), check_at: 0 });
   audit(db, actor, 'social.release.live', `id ${id} ${platform}`);
   return getRelease(db, id, at);
 }
