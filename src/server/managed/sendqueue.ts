@@ -11,6 +11,7 @@
 import { createCipheriv, createDecipheriv, createPrivateKey, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, randomBytes } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isShown } from '../texting/public-media.ts';
 
 const SPKI = Buffer.from('302a300506032b656e032100', 'hex');
 const PKCS8 = Buffer.from('302e020100300506032b656e04220420', 'hex');
@@ -239,7 +240,7 @@ export class SendQueue {
   publishPublic(name: string, data: Uint8Array, type: string): void {
     mkdirSync(join(this.dir, 'public'), { recursive: true, mode: 0o700 });
     const file = this.publicFile(name);
-    writeFileSync(`${file}.type`, /^[a-z]+\/[a-z0-9.+-]+$/.test(type) ? type : 'application/octet-stream', { mode: 0o600 });
+    writeFileSync(`${file}.type`, isShown(type) ? type : 'application/octet-stream', { mode: 0o600 });
     writeFileSync(`${file}.new`, data, { mode: 0o600 });
     renameSync(`${file}.new`, file);
   }

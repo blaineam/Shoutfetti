@@ -536,6 +536,25 @@ function migrate(db: DB, upTo: number): void {
   }
 }
 
+const flat = (sql: unknown) => String(sql ?? '').replace(/\s+/g, ' ').trim();
+let ownTriggers: Set<string> | null = null;
+
+/**
+ * Whether a database that came from somewhere else holds anything that acts by itself: a trigger this app did not write, a view, or a
+ * virtual table. A trigger runs inside our own statements, so it could undo whatever is cleared or checked. Ask before anything else is
+ * done to the file, upgrading it included.
+ */
+export function actsByItself(db: DB): boolean {
+  if (!ownTriggers) {
+    const fresh = openDb(':memory:');
+    ownTriggers = new Set(fresh.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger'").all().map((r) => `${r.name} ${flat(r.sql)}`));
+    fresh.close();
+  }
+  return db.prepare('SELECT type, name, sql FROM sqlite_master').all().some((r) =>
+    (r.type === 'trigger' ? !ownTriggers!.has(`${r.name} ${flat(r.sql)}`) : r.type !== 'table' && r.type !== 'index')
+    || (r.type === 'table' && !/^CREATE TABLE\b/i.test(flat(r.sql))));
+}
+
 /**
  * Makes sure a workspace row exists and returns a handle for it. The managed edition gives every workspace its own database file, where this is
  * the only workspace; a shared file (tests, or a future pooled mode) can hold several, and the handle keeps each one to its own rows.

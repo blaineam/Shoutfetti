@@ -14,7 +14,7 @@ import { SCOPES_HEADER } from '../gate.ts';
 import { NETWORK_LABEL, SHARED_NETWORKS, type SharedNetwork } from './shared-apps.ts';
 import { assessPlan, plansFor, RESERVE_RATE, sellProblems, X_LINK_UNITS, X_PRICE_CENTS } from '../usage.ts';
 import { Router } from './router.ts';
-import { SHARED_MEDIA_PATH } from '../../texting/public-media.ts';
+import { FILE_POLICY, SHARED_MEDIA_PATH } from '../../texting/public-media.ts';
 import { Site, SITE_CSP, type SiteFile } from './site.ts';
 import { audit } from './db.ts';
 import { ADMIN_SESSION_MS, type ControlPlane, rateLimiter, type Tenant } from './service.ts';
@@ -309,7 +309,7 @@ export function createControlPlane(cp: ControlPlane) {
       if (!workspace) return c.text('No such picture.', 404);
       // A picture the send worker published for a post that is going out while the workspace is locked. Public by nature, and gone when the post is out.
       const queued = cp.queueOf(workspace.id).readPublic(media[2]!);
-      if (queued) return new Response(new Uint8Array(queued.data), { headers: { 'content-type': queued.type, 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' } });
+      if (queued) return new Response(new Uint8Array(queued.data), { headers: { 'content-type': queued.type, 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': FILE_POLICY } });
       mode = 'a';
       forwardPath = `/m/${media[2]}`;
     } else if (own) {
@@ -351,7 +351,7 @@ export function createControlPlane(cp: ControlPlane) {
       mode = 'a';
       const picture = c.req.method === 'GET' || c.req.method === 'HEAD' ? /^\/m\/([A-Za-z0-9_-]{8,40}\.(?:jpg|png|gif))$/.exec(new URL(c.req.url).pathname) : null;
       const queued = picture ? cp.queueOf(workspace.id).readPublic(picture[1]!) : null;
-      if (queued) return new Response(new Uint8Array(queued.data), { headers: { 'content-type': queued.type, 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' } });
+      if (queued) return new Response(new Uint8Array(queued.data), { headers: { 'content-type': queued.type, 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': FILE_POLICY } });
     }
     if (workspace.status === 'suspended') {
       return mode !== 'a' && c.req.header('accept')?.includes('text/html')
@@ -417,6 +417,11 @@ export function createControlPlane(cp: ControlPlane) {
     }
     const out = new Headers(answer.headers);
     for (const name of ['set-cookie', 'x-sf-workspace', 'transfer-encoding', 'connection', 'keep-alive']) out.delete(name);
+    // A published file shares this address with everyone's sign-in, so it is boxed in here too, whatever the workspace said.
+    if (forwardPath) {
+      out.set('content-security-policy', FILE_POLICY);
+      out.set('x-content-type-options', 'nosniff');
+    }
     return new Response(answer.body, { status: answer.status, headers: out });
   });
 

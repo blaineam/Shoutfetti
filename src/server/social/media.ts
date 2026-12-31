@@ -19,6 +19,21 @@ const FINISHED = "('draft','published','partial','failed','cancelled')";
 
 export const mediaDir = (dataDir: string) => join(dataDir, 'social-media');
 
+/** What the library keeps, by the extension the file is stored under. */
+export const MIME_OF: Record<string, string> = {
+  jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm',
+};
+const STORED_NAME = new RegExp(`^[0-9a-f]{32}\\.(?:${Object.keys(MIME_OF).join('|')})$`);
+
+/** Whether this is a name `addSocialMedia` would give a file. Anything else came from outside and is never opened or removed. */
+export const isMediaFile = (file: unknown): file is string => typeof file === 'string' && STORED_NAME.test(file);
+
+/** Where a library file is. The only way to turn a stored name into a path, so a name can never lead out of the folder. */
+export function mediaPath(dataDir: string, file: string): string {
+  if (!isMediaFile(file)) throw new UserError(msg('That picture or video no longer exists.'), 404);
+  return join(mediaDir(dataDir), file);
+}
+
 export const listSocialMedia = (db: DB): SocialMedia[] =>
   db.prepare(`SELECT ${COLUMNS} FROM social_media ORDER BY id DESC`).all() as unknown as SocialMedia[];
 
@@ -26,7 +41,9 @@ export const storageUsed = (db: DB) => Number(db.prepare('SELECT coalesce(sum(si
 
 export function getSocialMedia(db: DB, id: number): SocialMedia & { file: string } {
   const row = db.prepare(`SELECT ${COLUMNS}, file FROM social_media WHERE id = ?`).get(id);
-  if (!row) throw new UserError(msg('That picture or video no longer exists.'), 404);
+  if (!row || !isMediaFile(row.file)) throw new UserError(msg('That picture or video no longer exists.'), 404);
+  // The type follows from the stored name, so a row can never have a file shown as something it is not.
+  row.mime = MIME_OF[row.file.split('.')[1]!]!;
   return row as unknown as SocialMedia & { file: string };
 }
 
@@ -86,7 +103,7 @@ export async function addSocialMedia(
     const existing = db.prepare(`SELECT ${COLUMNS} FROM social_media WHERE sha = ?`).get(sha);
     if (existing) {
       // After a restore onto another computer the record can outlive its file: adding it again repairs it.
-      const stored = join(folder, getSocialMedia(db, Number(existing.id)).file);
+      const stored = mediaPath(dataDir, getSocialMedia(db, Number(existing.id)).file);
       if (!existsSync(stored)) renameSync(part, stored);
       return existing as unknown as SocialMedia;
     }
@@ -107,13 +124,15 @@ export async function addSocialMedia(
 }
 
 export function deleteSocialMedia(db: DB, dataDir: string, id: number, actor: string): void {
-  const media = getSocialMedia(db, id);
+  const media = db.prepare('SELECT file FROM social_media WHERE id = ?').get(id);
+  if (!media) throw new UserError(msg('That picture or video no longer exists.'), 404);
   const used = db.prepare(`SELECT media FROM social_posts WHERE workspace_id = ${db.workspace} AND state NOT IN ${FINISHED}`).all()
     .some((p) => (JSON.parse(p.media as string) as number[]).includes(id));
   const campaign = db.prepare(`SELECT 1 FROM social_releases r, json_each(r.body, '$.posts') p, json_each(p.value, '$.parts') q, json_each(q.value, '$.media') m
     WHERE r.workspace_id = ${db.workspace} AND r.state IN ('waiting','approved') AND m.value = ? LIMIT 1`).get(id);
   if (used || campaign) throw new UserError(msg('A post that is not finished uses this file.'), 409);
   db.prepare('DELETE FROM social_media WHERE id = ?').run(id);
-  rmSync(join(mediaDir(dataDir), media.file), { force: true });
+  // A row with a name this app did not make can be removed; whatever it points at is left alone.
+  if (isMediaFile(media.file)) rmSync(mediaPath(dataDir, media.file), { force: true });
   audit(db, actor, 'social.media.delete', `id ${id}`);
 }

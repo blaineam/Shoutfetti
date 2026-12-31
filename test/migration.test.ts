@@ -17,6 +17,9 @@ import { SecretBox } from '../src/server/secrets.ts';
 import { saveSettings } from '../src/server/settings.ts';
 import { credentials, saveCredentials, saveTextingSettings } from '../src/server/texting/settings.ts';
 import { enqueue } from '../src/server/texting/queue.ts';
+import { fetchPublic, publish } from '../src/server/texting/public-media.ts';
+import { deleteSocialMedia, getSocialMedia, mediaPath } from '../src/server/social/media.ts';
+import { createBackup, restoreBackup } from '../src/server/backup.ts';
 
 const PASS = 'a long passphrase for tests';
 
@@ -237,4 +240,77 @@ test('an upload is written to disk as it comes, refused if it is too big, and ol
   assert.ok(!existsSync(path), 'an old upload is cleared');
   assert.ok(existsSync(join(p.dir, 'migration-stage-x')), 'a recent one is not');
   assert.ok(existsSync(join(p.dir, 'keep.txt')), 'and nothing else is touched');
+});
+
+const addRow = (db: DB, file: string, mime = 'image/jpeg') => Number(db.prepare(
+  "INSERT INTO social_media (name, file, mime, kind, size, width, height, sha, created_at) VALUES ('Cake.jpg', ?, ?, 'image', 1, 1, 1, ?, 'now')",
+).run(file, mime, randomBytes(8).toString('hex')).lastInsertRowid);
+const moveOf = (p: Place) => toFile(exportMigration(p.db, p.dir, 'https://old.example', PASS, true).stream, join(p.dir, 'out.sfmove'));
+const GOOD_NAME = `${'ab'.repeat(16)}.jpg`;
+
+test('a move whose library names anything but its own files, or shows one as something else, is refused', async (t) => {
+  const b = place(t, 'b');
+  for (const [file, mime] of [['../secrets.key', 'image/jpeg'], ['/etc/hostname', 'image/jpeg'], [`../${GOOD_NAME}`, 'image/jpeg'], [`${GOOD_NAME}\n`, 'image/jpeg'], ['cake.jpg', 'image/jpeg'],
+    [GOOD_NAME.replace('.jpg', '.html'), 'text/html'], [GOOD_NAME, 'text/html'], [GOOD_NAME, 'image/svg+xml']] as const) {
+    const a = place(t, 'a');
+    fill(a);
+    addRow(a.db, file, mime);
+    await assert.rejects(stageMigration(await moveOf(a), PASS, b.dir, 'x'), /not valid/, `${file} ${mime}`);
+    assert.deepEqual(readdirSync(b.dir).filter((n) => n.startsWith('migration-')), []);
+  }
+  const a = place(t, 'a');
+  fill(a);
+  addRow(a.db, GOOD_NAME);
+  const staged = await stageMigration(await moveOf(a), PASS, b.dir, 'ok');
+  await applyMigration(b.db, b.box, b.dir, b.backups, 'https://new.example', staged, { keepWorker: false, media: true }, 't');
+  assert.equal(getSocialMedia(b.db, 1).file, GOOD_NAME, 'a real one still comes');
+});
+
+test('a library row that names a file elsewhere opens nothing, and removing it leaves that file alone', (t) => {
+  const p = place(t, 'p');
+  mkdirSync(join(p.dir, 'social-media'));
+  writeFileSync(join(p.dir, 'outside.txt'), 'keep me');
+  const id = addRow(p.db, '../outside.txt');
+  assert.throws(() => getSocialMedia(p.db, id), /no longer exists/);
+  assert.throws(() => mediaPath(p.dir, '../outside.txt'), /no longer exists/);
+  deleteSocialMedia(p.db, p.dir, id, 't');
+  assert.equal(readFileSync(join(p.dir, 'outside.txt'), 'utf8'), 'keep me');
+  assert.equal(p.db.prepare('SELECT count(*) AS n FROM social_media').get()!.n, 0);
+  // An ordinary one is removed with its file, and is shown as what its name says it is.
+  writeFileSync(mediaPath(p.dir, GOOD_NAME), 'x');
+  const good = addRow(p.db, GOOD_NAME, 'text/html');
+  assert.equal(getSocialMedia(p.db, good).mime, 'image/jpeg');
+  deleteSocialMedia(p.db, p.dir, good, 't');
+  assert.ok(!existsSync(mediaPath(p.dir, GOOD_NAME)));
+});
+
+test('a file that holds a trigger or a view of its own is refused before anything in it runs, moved or restored', async (t) => {
+  const b = place(t, 'b');
+  for (const sql of [
+    "CREATE TRIGGER back AFTER DELETE ON public_media BEGIN INSERT INTO public_media VALUES (OLD.token, 'text/html', OLD.data, OLD.sha, OLD.expires_at); END",
+    'DROP TRIGGER consent_events_append_only; CREATE TRIGGER consent_events_append_only BEFORE UPDATE ON consent_events BEGIN DELETE FROM contacts; END',
+    'CREATE VIEW extra AS SELECT 1 AS n',
+  ]) {
+    const a = place(t, 'a');
+    fill(a);
+    a.db.exec(sql);
+    await assert.rejects(stageMigration(await moveOf(a), PASS, b.dir, 'x'), /not valid/, sql);
+    const backup = createBackup(a.db, a.dir, a.backups);
+    assert.throws(() => restoreBackup(backup, b.dir, join(a.dir, 'backup.key')), /damaged/, sql);
+  }
+  assert.deepEqual(readdirSync(b.dir).filter((n) => n.startsWith('migration-') || n.startsWith('verify-')), []);
+});
+
+test('published files never come with a move, and only pictures and videos are ever handed out', async (t) => {
+  const a = place(t, 'a');
+  fill(a);
+  publish(a.db, Buffer.from('picture'), 'image/jpeg', Date.now());
+  const staged = await stageMigration(await moveOf(a), PASS, a.dir, 'x');
+  const b = place(t, 'b');
+  await applyMigration(b.db, b.box, b.dir, b.backups, 'https://new.example', staged, { keepWorker: false, media: true }, 't');
+  assert.equal(b.db.prepare('SELECT count(*) AS n FROM public_media').get()!.n, 0);
+  for (const [type, shown] of [['image/jpeg', true], ['video/mp4', true], ['text/html', false], ['image/svg+xml', false], ['application/xhtml+xml', false], ['', false]] as const) {
+    const token = publish(b.db, Buffer.from(`of type ${type}`), type, Date.now());
+    assert.equal(fetchPublic(b.db, `${token}.jpg`, Date.now()) !== null, shown, type);
+  }
 });

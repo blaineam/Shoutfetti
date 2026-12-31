@@ -5,13 +5,12 @@
 // twice. This file makes the envelopes, takes them back when a post is changed, cancelled or put on hold, and reads the worker's answers.
 import { randomBytes } from 'node:crypto';
 import { existsSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
 import { msg } from '../../shared/i18n/core.ts';
 import type { Config } from '../config.ts';
 import { type DB, type Row, transaction } from '../db.ts';
 import { UserError } from '../normalize.ts';
 import { SecretBox } from '../secrets.ts';
-import { mediaDir } from '../social/media.ts';
+import { isMediaFile, mediaPath } from '../social/media.ts';
 import { finishChange } from '../social/posts.ts';
 import { read, socialIsLive, write } from '../social/settings.ts';
 import { encryptStreamTo } from '../vault/files.ts';
@@ -237,7 +236,8 @@ export class QueueSync {
     const { db, config } = this.#o;
     const known = db.prepare('SELECT blob, key FROM send_media WHERE sha = ?').get(String(media.sha));
     if (known && existsSync(this.queue.mediaFile(String(known.blob)))) return { blob: String(known.blob), key: String(known.key) };
-    const source = join(mediaDir(config.dataDir), String(media.file));
+    if (!isMediaFile(media.file)) return { blob: '', key: '' };
+    const source = mediaPath(config.dataDir, media.file);
     // A file that is missing here is missing there too, and the publisher says so on the post.
     if (!existsSync(source)) return { blob: '', key: '' };
     const blob = randomBytes(16).toString('hex');

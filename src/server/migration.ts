@@ -19,14 +19,14 @@ import {
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { audit, type DB, openDb, MIGRATIONS_COUNT, transaction } from './db.ts';
+import { actsByItself, audit, DB, openDb, MIGRATIONS_COUNT, transaction } from './db.ts';
 import { copyOut } from './vault/encrypt.ts';
 import { encryptor } from './vault/files.ts';
 import { readKeystore } from './vault/keystore.ts';
 import { encrypting, fileKey, openStored, scratchDir, wipeFile } from './vault/storage.ts';
 import { createBackup, prepareRestored, readCarriedFrom } from './backup.ts';
 import { readEdgeKey } from './config.ts';
-import { mediaDir } from './social/media.ts';
+import { isMediaFile, MIME_OF, mediaDir } from './social/media.ts';
 import { UserError } from './normalize.ts';
 import type { SecretBox } from './secrets.ts';
 import { msg } from '../shared/i18n/core.ts';
@@ -45,6 +45,11 @@ const MAX_MANIFEST = 64 * 1024;
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$/;
 /** What a move never copies in: this instance's own way of signing in, and its own history of what was done. */
 const KEEP = new Set(['passkeys', 'sessions', 'challenges', 'one_time_codes', 'api_tokens', 'audit', 'vault_secrets']);
+/**
+ * What only means something where it was made, and only for a short while. Never read from the file, so nothing in it can end up being
+ * served from here: these start empty.
+ */
+const START_EMPTY = new Set(['public_media', 'signups', 'email_signups', 'plans', 'send_sealed', 'send_media']);
 /** What the Worker was told, remembered so it would not be told twice. Cleared, so the Worker this one uses is told again. */
 const FORGET_TEXTING = ['cloudSetupHash', 'cloudSetupMode', 'cloudReady', 'cloudAvailable', 'cloudProblem', 'workerVersion'];
 const FORGET_EMAIL = ['cloudSetupHash', 'cloudReady', 'cloudAvailable', 'cloudProblem'];
@@ -70,6 +75,13 @@ export interface Counts {
   socialPosts: number;
   shortLinks: number;
   chatConversations: number;
+}
+
+/** The library's rows name files in the media folder and say what they are, so each has to be a name and a type this app would write. */
+function checkLibrary(db: DB): void {
+  for (const row of db.prepare('SELECT file, mime FROM social_media').all()) {
+    if (!isMediaFile(row.file) || row.mime !== MIME_OF[row.file.split('.')[1]!]) throw new UserError(msg('That file is not valid.'));
+  }
 }
 
 export function countsOf(db: DB): Counts {
@@ -383,10 +395,18 @@ export async function stageMigration(file: string, passphrase: string, dataDir: 
     }
     const key = readFileSync(join(plain, 'secrets.key'), 'utf8').trim();
     if (!/^[0-9a-f]{64}$/.test(key)) throw new UserError(msg('That file is not valid.'));
+    // Looked at before it is opened for real: nothing in it may run while it is brought up to date or made safe.
+    const untouched = new DB(join(plain, 'shoutfetti.db'), null, true);
+    try {
+      if (actsByItself(untouched)) throw new UserError(msg('That file is not valid.'));
+    } finally {
+      untouched.close();
+    }
     // Opened here, which also brings an older database up to date.
     const staged = openDb(plain);
     try {
       if (staged.prepare('PRAGMA integrity_check').get()!.integrity_check !== 'ok') throw new UserError(msg('The data in that file is damaged.'));
+      checkLibrary(staged);
       const counts = countsOf(staged);
       staged.exec('PRAGMA wal_checkpoint(TRUNCATE)');
       return { dir, plain, manifest, counts, hasWorker: seen.has('edge.key') && seen.has('edge.json') };
@@ -462,6 +482,7 @@ export async function applyMigration(db: DB, box: SecretBox, dataDir: string, ba
         const theirs = new Set(columnsOf(db, 'incoming', table));
         const shared = mine.filter((c) => theirs.has(c));
         db.exec(`DELETE FROM main."${table}"`);
+        if (START_EMPTY.has(table)) continue;
         const list = shared.map((c) => `"${c}"`).join(',');
         if (shared.length) db.exec(`INSERT INTO main."${table}" (${list}) SELECT ${list} FROM incoming."${table}"`);
       }
