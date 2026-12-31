@@ -1,7 +1,7 @@
 // Release campaigns: the posts for a new version of an app, looked at together and approved with one press.
 import { Megaphone } from 'lucide-react';
 import { useEffect } from 'react';
-import { PLATFORMS, type Platform, type ReleaseCampaign, type ReleasePart, type ReleasePost, type SocialAccount, type SocialMedia } from '../../../src/shared/social.ts';
+import { PLATFORMS, type Platform, type ReleaseCampaign, type ReleasePart, type SocialAccount, type SocialMedia } from '../../../src/shared/social.ts';
 import { api, useLoad } from '../api.ts';
 import { EmptyState, ErrorNote, useAction } from '../ui.tsx';
 import { MediaThumb, PlatformBadge } from './socialParts.tsx';
@@ -13,17 +13,19 @@ const STATES: Record<ReleaseCampaign['state'], () => string> = {
   waiting: () => t('Waiting for your yes'), approved: () => t('Approved'), done: () => t('Finished'), cancelled: () => t('Cancelled'),
 };
 
-/** Parts with the same words and files are shown once, with every network they go to. */
-function together(post: ReleasePost): Array<ReleasePart & { networks: Platform[] }> {
-  const groups = new Map<string, ReleasePart & { networks: Platform[] }>();
-  for (const part of post.parts) {
-    const key = JSON.stringify([part.text, part.media]);
+/** Every different clip or set of pictures once, and every different text once, each with the networks it goes to. */
+function once<K>(parts: ReleasePart[], pick: (part: ReleasePart) => K): Array<{ value: K; networks: Platform[] }> {
+  const groups = new Map<string, { value: K; networks: Platform[] }>();
+  for (const part of parts) {
+    const value = pick(part);
+    const key = JSON.stringify(value);
     const group = groups.get(key);
     if (group) group.networks.push(part.network);
-    else groups.set(key, { ...part, networks: [part.network] });
+    else groups.set(key, { value, networks: [part.network] });
   }
   return [...groups.values()];
 }
+const Badges = ({ networks }: { networks: Platform[] }) => <p className="row">{networks.map((n) => <PlatformBadge key={n} platform={n} />)}</p>;
 
 export function SocialReleases({ accounts, media, reload }: { accounts: SocialAccount[]; media: SocialMedia[]; reload: () => void }) {
   const list = useLoad<ReleaseCampaign[]>('/api/social/releases');
@@ -63,6 +65,8 @@ export function SocialReleases({ accounts, media, reload }: { accounts: SocialAc
             )}
             {c.posts.map((p) => {
               const made = c.made[p.key];
+              // The fullest version first: it says everything the shorter ones do.
+              const texts = once(p.parts, (part) => part.text).sort((a, b) => b.networks.length - a.networks.length || b.value.length - a.value.length);
               return (
                 <article key={p.key} className="release-post">
                   <h3>{p.name}</h3>
@@ -71,24 +75,30 @@ export function SocialReleases({ accounts, media, reload }: { accounts: SocialAc
                       : p.afterDays === 0 ? t('Goes out once it is on: {platforms}', { platforms: p.platforms.map(place).join(', ') })
                         : t('Goes out {days} days after it is on: {platforms}', { days: p.afterDays, platforms: p.platforms.map(place).join(', ') })}
                   </p>
-                  {together(p).map((part) => (
-                    <div key={part.networks.join()} className="release-part">
-                      <div className="release-media">
-                        {part.media.map((id) => {
-                          const file = media.find((m) => m.id === id);
-                          if (!file) return <span key={id} className="badge bad">{t('A file is missing')}</span>;
-                          return file.kind === 'video'
-                            ? <video key={id} className="player" src={`/api/social/media/${id}/file`} controls playsInline preload="metadata" />
-                            : <a key={id} href={`/api/social/media/${id}/file`} target="_blank" rel="noreferrer" aria-label={t('View {name}', { name: file.name })}><MediaThumb media={file} /></a>;
-                        })}
+                  <div className="release-media">
+                    {once(p.parts, (part) => part.media).map(({ value, networks }) => (
+                      <div key={value.join()} className="release-set">
+                        <div className="release-files">
+                          {value.map((id) => {
+                            const file = media.find((m) => m.id === id);
+                            if (!file) return <span key={id} className="badge bad">{t('A file is missing')}</span>;
+                            return file.kind === 'video'
+                              ? <video key={id} className="player" src={`/api/social/media/${id}/file`} controls playsInline preload="metadata" />
+                              : <a key={id} href={`/api/social/media/${id}/file`} target="_blank" rel="noreferrer" aria-label={t('View {name}', { name: file.name })}><MediaThumb media={file} /></a>;
+                          })}
+                        </div>
+                        <Badges networks={networks} />
                       </div>
-                      <div>
-                        <p className="row">{part.networks.map((n) => <PlatformBadge key={n} platform={n} />)}</p>
-                        <p className="release-words">{part.text}</p>
-                        {part.networks.includes('youtube') && <p className="muted">{t('YouTube title: {title}', { title: p.youTubeTitle })} {p.madeForKids === null ? '' : p.madeForKids ? t('Made for kids.') : t('Not made for kids.')}</p>}
-                      </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
+                  <p className="release-words">{texts[0]!.value}</p>
+                  {p.parts.some((part) => part.network === 'youtube') && <p className="muted">{t('YouTube title: {title}', { title: p.youTubeTitle })} {p.madeForKids === null ? '' : p.madeForKids ? t('Made for kids.') : t('Not made for kids.')}</p>}
+                  {texts.length > 1 && (
+                    <details>
+                      <summary>{t('The words on each network')}</summary>
+                      {texts.map(({ value, networks }) => <div key={networks.join()} className="release-text"><Badges networks={networks} /><p className="release-words">{value}</p></div>)}
+                    </details>
+                  )}
                 </article>
               );
             })}

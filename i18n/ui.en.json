@@ -2007,6 +2007,7 @@
   "The wake-up email could not be sent. {detail}": "The wake-up email could not be sent. {detail}",
   "The web app is not built yet. Run: npm run build": "The web app is not built yet. Run: npm run build",
   "The words for {account} look like they contain a placeholder.": "The words for {account} look like they contain a placeholder.",
+  "The words on each network": "The words on each network",
   "Their email address changed": "Their email address changed",
   "Their phone number changed": "Their phone number changed",
   "Their reply may be asking you to stop. Email campaigns to them are on hold until you decide.": "Their reply may be asking you to stop. Email campaigns to them are on hold until you decide.",

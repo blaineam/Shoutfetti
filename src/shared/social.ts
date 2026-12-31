@@ -248,6 +248,8 @@ export interface ReleasePost {
   youTubeTitle: string;
   /** YouTube's question. Null when the plan does not answer it. */
   madeForKids: boolean | null;
+  /** Google's number for what the video is about. 28 is science and technology, 20 is gaming. */
+  youTubeCategory: number;
   parts: ReleasePart[];
 }
 

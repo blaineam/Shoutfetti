@@ -153,7 +153,7 @@ next free hour after all the platforms it names really have the version.
 
 `store` is `apple` (the app's number or bundle ID; add `"mac": true` for the Mac app), `play` (package name), `microsoft` (store number), `github`
 (`owner/name`, with `files` to wait for a file whose name holds one of those words) or `manual`. When a network has several accounts, name one
-with `"account"`, or choose it on the page. `gapHours` keeps posts of different apps apart.
+with `"account"`, or choose it on the page. `youTubeCategory` is Google's number, 28 (science and technology) unless you say otherwise; games are 20. `gapHours` keeps posts of different apps apart.
 
 ## Posts made in SmartPost
 

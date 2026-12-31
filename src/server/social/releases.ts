@@ -75,7 +75,8 @@ function cleanBody(db: DB, input: Record<string, unknown>, version: string): Bod
       return { network: network as Platform, text: text(part.text, 5000), media, accountId: accountFor(known, network, part.accountId ?? part.account) };
     });
     if (!parts.length) throw new UserError(msg('A post names at least one network.'));
-    return { key, name: text(p.name, 120) || key, platforms, afterDays: whole(p.afterDays, 0, 0, 60, msg('Days after the release is a whole number from 0 to 60.')), youTubeTitle: text(p.youTubeTitle, 100), madeForKids: typeof p.madeForKids === 'boolean' ? p.madeForKids : null, parts };
+    return { key, name: text(p.name, 120) || key, platforms, afterDays: whole(p.afterDays, 0, 0, 60, msg('Days after the release is a whole number from 0 to 60.')), youTubeTitle: text(p.youTubeTitle, 100), madeForKids: typeof p.madeForKids === 'boolean' ? p.madeForKids : null,
+      youTubeCategory: whole(p.youTubeCategory, 28, 1, 99, msg('A category or privacy number must be a whole number.')), parts };
   });
   return { gates, hours, timeZone, gapHours: whole(input.gapHours, 24, 1, 24 * 14, msg('The hours between posts is a whole number from 1 to 336.')), posts };
 }
@@ -93,7 +94,7 @@ function draftsOf(db: DB, post: ReleasePost, known: SocialAccount[], scheduledAt
     content: parts[0]!.text, media: parts[0]!.media, scheduledAt,
     destinations: parts.map((part): Destination => ({
       accountId: part.accountId, caption: part.text === parts[0]!.text ? '' : part.text,
-      ...(part.network === 'youtube' ? { youTubeTitle: post.youTubeTitle, youTubeShort: tall(part), youTubeMadeForKids: post.madeForKids } : {}),
+      ...(part.network === 'youtube' ? { youTubeTitle: post.youTubeTitle, youTubeShort: tall(part), youTubeMadeForKids: post.madeForKids, youTubeCategory: post.youTubeCategory } : {}),
       ...(part.network === 'tiktok' ? { tikTokMode: 'draft' as const } : {}),
     })),
   }));
@@ -101,7 +102,7 @@ function draftsOf(db: DB, post: ReleasePost, known: SocialAccount[], scheduledAt
 
 const digestFor = (db: DB, app: string, version: string, body: Body): string => digestOf([
   app, version, body.gates, body.hours, body.timeZone, body.gapHours,
-  body.posts.map((p) => [p.key, p.name, p.platforms, p.afterDays, p.youTubeTitle, p.madeForKids,
+  body.posts.map((p) => [p.key, p.name, p.platforms, p.afterDays, p.youTubeTitle, p.madeForKids, p.youTubeCategory,
     p.parts.map((x) => [x.network, x.text, x.accountId, x.media.map((id) => db.prepare('SELECT sha FROM social_media WHERE id = ?').get(id)?.sha ?? `missing ${id}`)])]),
 ]);
 
