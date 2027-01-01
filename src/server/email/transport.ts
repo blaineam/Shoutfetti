@@ -1,5 +1,6 @@
 // Hands one message to an SMTP server and says, honestly, what is known about what happened.
 import nodemailer from 'nodemailer';
+import { mailTarget } from './public-host.ts';
 import type { ServerLogin } from './settings.ts';
 import { msg } from '../../shared/i18n/core.ts';
 
@@ -15,9 +16,11 @@ export class MailError extends Error {
   }
 }
 
-const transportFor = (server: ServerLogin) =>
-  nodemailer.createTransport({
-    host: server.host,
+const transportFor = async (server: ServerLogin) => {
+  const { host, servername } = await mailTarget(server.host);
+  return nodemailer.createTransport({
+    host,
+    ...(servername ? { tls: { servername } } : {}),
     port: server.port,
     secure: server.security === 'tls',
     requireTLS: server.security === 'starttls',
@@ -29,6 +32,7 @@ const transportFor = (server: ServerLogin) =>
     disableFileAccess: true,
     disableUrlAccess: true,
   });
+};
 
 export function classify(error: unknown): MailError {
   const e = error as { code?: string; responseCode?: number; message?: string; command?: string };
@@ -58,7 +62,7 @@ export interface Outgoing {
 }
 
 export async function sendMail(server: ServerLogin, message: Outgoing): Promise<void> {
-  const transport = transportFor(server);
+  const transport = await transportFor(server).catch((error) => { throw classify(error); });
   const { headers, inline, ...rest } = message;
   try {
     await transport.sendMail({
@@ -75,7 +79,7 @@ export async function sendMail(server: ServerLogin, message: Outgoing): Promise<
 }
 
 export async function checkServer(server: ServerLogin): Promise<void> {
-  const transport = transportFor(server);
+  const transport = await transportFor(server).catch((error) => { throw classify(error); });
   try {
     await transport.verify();
   } catch (error) {

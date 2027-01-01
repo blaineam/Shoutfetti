@@ -5,6 +5,7 @@ import { simpleParser } from 'mailparser';
 import { type DB, transaction } from '../db.ts';
 import { soundsLikeStop } from '../texting/keywords.ts';
 import { bounce, firstTime, notice, unsubscribe } from './events.ts';
+import { mailTarget } from './public-host.ts';
 import { emailSettings, isLocalHost, type ServerLogin } from './settings.ts';
 import { openToken } from './tokens.ts';
 import { msg } from '../../shared/i18n/core.ts';
@@ -31,8 +32,9 @@ export interface MailSource {
 
 export const imapSource = (login: ServerLogin): MailSource => ({
   async fetch(cursor, now) {
+    const { host, servername } = await mailTarget(login.host);
     const client = new ImapFlow({
-      host: login.host, port: login.port, secure: login.security === 'tls',
+      host, ...(servername ? { servername } : {}), port: login.port, secure: login.security === 'tls',
       doSTARTTLS: login.security === 'starttls' ? true : login.security === 'none' && isLocalHost(login.host) ? false : undefined,
       auth: { user: login.username, pass: login.password }, logger: false,
       socketTimeout: 30_000, greetingTimeout: 15_000, connectionTimeout: 15_000,

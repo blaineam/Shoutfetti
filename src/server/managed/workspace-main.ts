@@ -8,6 +8,7 @@ import { Runtime } from '../runtime.ts';
 import { Vault } from '../vault/vault.ts';
 import { scratchDir } from '../vault/storage.ts';
 import { dataDirFrom } from '../config.ts';
+import { requirePublicMailServers } from '../email/public-host.ts';
 import { makeGate } from './gate.ts';
 import { setSharedClient, sharedFromEnvironment } from './shared-client.ts';
 
@@ -28,6 +29,8 @@ if (shared) {
   globalThis.fetch = shared.wrapFetch(globalThis.fetch);
   setSharedClient(shared);
 }
+// This process is on the service's network: a customer's mail server has to be on the public internet.
+requirePublicMailServers();
 scratchDir();
 const vault = new Vault(dataDir);
 const runtime = new Runtime({ vault, managed: { name: hello.name, texting: hello.texting === true }, log: () => undefined });
