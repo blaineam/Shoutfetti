@@ -38,6 +38,7 @@ export async function startControlPlane(env: NodeJS.ProcessEnv = process.env) {
     texting: (id) => cp.textingOf(id),
     sharedApps: (id) => shared.publicIdsFor(cp.meter.planOf(id)),
     serviceKey: (id) => cp.serviceKeyOf(id),
+    ownNetwork: (id) => cp.isOperators(id),
     tokenLine: (id) => cp.hasTokenLine(id),
     due: (id, dueAt) => void db.prepare('UPDATE cp_workspaces SET next_due = ? WHERE id = ?').run(dueAt, id),
   });

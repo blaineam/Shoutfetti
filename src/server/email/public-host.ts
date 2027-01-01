@@ -33,6 +33,9 @@ let publicOnly = false;
 export function requirePublicMailServers(on = true): void {
   publicOnly = on;
 }
+export function publicMailServersOnly(): boolean {
+  return publicOnly;
+}
 
 /**
  * What to connect to for a mail server's name. Hosted, it is an address that was just checked (so a name cannot change its answer

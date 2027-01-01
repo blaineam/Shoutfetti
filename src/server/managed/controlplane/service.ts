@@ -336,6 +336,11 @@ export class ControlPlane {
     const email = this.db.prepare('SELECT a.email FROM cp_workspaces w JOIN cp_accounts a ON a.id = w.account_id WHERE w.id = ?').get(id)?.email;
     return typeof email === 'string' && this.config.keepOpen.includes(email);
   }
+  /** Whether a workspace is an operator's own. */
+  isOperators(id: number): boolean {
+    const email = this.db.prepare('SELECT a.email FROM cp_workspaces w JOIN cp_accounts a ON a.id = w.account_id WHERE w.id = ?').get(id)?.email;
+    return typeof email === 'string' && this.config.operators.includes(email);
+  }
   /** Hands one call to the send worker's line for this tenant's workspace. Nothing here can read what is in it. */
   askLine(t: Tenant, scopes: string | null, call: { method: string; path: string; name: string; json: unknown }, upload: NodeJS.ReadableStream | null): Promise<LineAnswer> {
     if (!this.hasTokenLine(t.workspace.id)) throw new UserError(msg('That is not available for this account.'), 403);

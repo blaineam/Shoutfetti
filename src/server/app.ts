@@ -34,6 +34,7 @@ import { emailRunMessages, resolveUnknownEmail, testEmail } from './email/campai
 import type { EmailContext } from './email/context.ts';
 import { listNotices, reviewEmailHold } from './email/events.ts';
 import { previewEmail } from './email/preview.ts';
+import { publicMailServersOnly } from './email/public-host.ts';
 import { emailIsLive } from './email/sender.ts';
 import { saveEmailSettings, saveServer } from './email/settings.ts';
 import { emailStatus, makeEmailContext, markNoticesRead, setEmailLive, testMailConnection } from './email/status.ts';
@@ -856,7 +857,7 @@ export function createApp(
     const input = await body(c);
     // Changing a server always switches real email off first.
     if (emailIsLive(db)) setEmailLive(db, config, false, false, who.actor);
-    saveServer(db, box, which, input as Parameters<typeof saveServer>[3], who.actor, { publicOnly: vault?.hosted === true });
+    saveServer(db, box, which, input as Parameters<typeof saveServer>[3], who.actor, { publicOnly: publicMailServersOnly() });
     return c.json(emailStatus(db, config));
   });
   app.post('/api/email/test-connection', async (c) => {

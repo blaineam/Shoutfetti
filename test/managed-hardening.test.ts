@@ -89,3 +89,15 @@ test('a hosted workspace connects only to mail servers on the public internet', 
   await assert.rejects(mailTarget('smtp.example.com', async () => [{ address: '8.8.8.8' }, { address: '10.0.0.1' }]), /public internet/);
   assert.deepEqual(await mailTarget('smtp.example.com', async () => [{ address: '8.8.8.8' }]), { host: '8.8.8.8', servername: 'smtp.example.com' });
 });
+
+test('an operator\'s own workspace may use a mail server on the service\'s network, a customer\'s may not', async (t) => {
+  const h = await harness(t);
+  const save = async (email: string, host: string) => {
+    const jar = await h.signUp(email);
+    return h.req('/api/email/server/smtp', { method: 'PUT', jar, body: { host, port: 587, security: 'starttls', username: 'me', password: 'secret' } });
+  };
+  const customer = await save('ann@example.com', '192.168.1.5');
+  assert.equal(customer.status, 400, await customer.text());
+  const operator = await save('op@example.com', '192.168.1.5');
+  assert.equal(operator.status, 200, await operator.text());
+});

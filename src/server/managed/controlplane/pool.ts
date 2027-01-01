@@ -31,6 +31,8 @@ export interface PoolHooks {
   texting(id: number): boolean;
   /** The key its owner gave the service so it keeps working while locked (base64), or null, which is the rule. */
   serviceKey?(id: number): string | null;
+  /** Whether it belongs to an operator, who may use a mail server on the service's own network. */
+  ownNetwork?(id: number): boolean;
   /** Whether its owner's access tokens may hand in campaigns while it is locked (sendline.ts): it then leaves its accounts for the send worker. */
   tokenLine?(id: number): boolean;
   /** What the workspace said about its next scheduled work, so the control plane can wake it later. */
@@ -116,6 +118,7 @@ export class WorkerPool {
     const hello = JSON.stringify({
       id, name, secret: secret.toString('base64'), texting: this.#hooks.texting(id),
       serviceKey: this.#hooks.serviceKey?.(id) ?? null, screenMinutes: Math.round(this.#config.idleMs / 60_000),
+      ownNetwork: this.#hooks.ownNetwork?.(id) === true,
     });
     child.stdin!.on('error', () => undefined);
     child.stdin!.write(`${hello}\n`);

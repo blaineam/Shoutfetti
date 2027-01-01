@@ -13,7 +13,7 @@ import { requirePublicMailServers } from '../email/public-host.ts';
 import { makeGate } from './gate.ts';
 import { setSharedClient, sharedFromEnvironment } from './shared-client.ts';
 
-interface Hello { id: number; name: string; texting?: boolean; secret: string; serviceKey?: string | null; screenMinutes?: number }
+interface Hello { id: number; name: string; texting?: boolean; secret: string; serviceKey?: string | null; screenMinutes?: number; ownNetwork?: boolean }
 
 const lines = createInterface({ input: process.stdin });
 const first: string = await new Promise((resolve, reject) => {
@@ -30,8 +30,9 @@ if (shared) {
   globalThis.fetch = shared.wrapFetch(globalThis.fetch);
   setSharedClient(shared);
 }
-// This process is on the service's network: a customer's mail server has to be on the public internet.
-requirePublicMailServers();
+// This process is on the service's network: a customer's mail server has to be on the public internet. An operator's own workspace may
+// use one on that network, as on a self-hosted install: it is theirs.
+requirePublicMailServers(hello.ownNetwork !== true);
 scratchDir();
 const vault = new Vault(dataDir);
 // With a send queue, scheduled posts are sealed for the send worker, so they go out while this workspace is locked. Only the public half of
