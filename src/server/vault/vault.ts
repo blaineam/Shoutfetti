@@ -10,6 +10,7 @@ import {
   openKeystore, passkeySlot, passphraseSlot, readKeystore, recoverySlot, type Secret, subkey, WrongSecret, writeKeystore,
 } from './keystore.ts';
 import { setFileKey } from './storage.ts';
+import { HERE, Tries } from './tries.ts';
 
 /** Written while data is being moved into the vault and removed when that is finished. Its presence means the work was interrupted. */
 export const JOURNAL_FILE = 'encrypt.journal';
@@ -38,14 +39,14 @@ export class Vault {
   readonly dataDir: string;
   readonly kdf: Kdf;
   #dek: Buffer | null = null;
-  #failures = 0;
-  #blockedUntil = 0;
+  #tries: Tries;
   #clock: () => number;
 
   constructor(dataDir: string, { kdf = DEFAULT_KDF, clock = () => Date.now() }: { kdf?: Kdf; clock?: () => number } = {}) {
     this.dataDir = dataDir;
     this.kdf = kdf;
     this.#clock = clock;
+    this.#tries = new Tries(clock);
   }
 
   get mode(): Mode {
@@ -62,35 +63,25 @@ export class Vault {
     return { database: subkey(this.#dek, 'database'), files: subkey(this.#dek, 'files'), secrets: subkey(this.#dek, 'secrets') };
   }
 
-  /** Wrong tries slow down: after three, each one has to wait twice as long as the one before, up to a minute. */
-  #throttle(): void {
-    const wait = this.#blockedUntil - this.#clock();
-    if (wait > 0) throw new UserError(msg('Too many wrong tries. Wait {seconds} seconds.', { seconds: Math.ceil(wait / 1000) }), 429);
-  }
-  #failed(): void {
-    this.#failures++;
-    if (this.#failures >= 3) this.#blockedUntil = this.#clock() + Math.min(60_000, 1000 * 2 ** (this.#failures - 3));
-  }
-
-  async #open(secret: Secret, file: string): Promise<Buffer> {
-    this.#throttle();
+  async #open(secret: Secret, file: string, caller = HERE): Promise<Buffer> {
+    this.#tries.check(caller);
     const store = this.store(file);
     if (!store) throw new UserError(msg('Nothing here is encrypted.'));
     try {
       const dek = await openKeystore(store, secret);
-      this.#failures = 0;
+      this.#tries.passed(caller);
       return dek;
     } catch (error) {
       if (error instanceof WrongSecret) {
-        this.#failed();
+        this.#tries.failed(caller);
         throw new UserError(msg('That is not the right passphrase, recovery key or key file.'), 403);
       }
       throw error;
     }
   }
 
-  async unlock(secret: Secret, file = KEYSTORE_FILE): Promise<Keys> {
-    const dek = await this.#open(secret, file);
+  async unlock(secret: Secret, file = KEYSTORE_FILE, caller = HERE): Promise<Keys> {
+    const dek = await this.#open(secret, file, caller);
     this.#dek?.fill(0);
     this.#dek = dek;
     const keys = this.keys();

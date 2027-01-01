@@ -23,7 +23,7 @@ const door = desktopGuard(desktopFromEnv(process.env, config, () => {
   return db && runtime.status().state === 'unlocked'
     ? desktopStatus(db, Date.now())
     : { locked: true, missed: 0, nextDue: runtime.status().nextDue };
-}, () => stop()), (request) => runtime.fetch(request));
+}, () => stop()), (request: Request, env?: unknown) => runtime.fetch(request, env)); // env: the connection, so wrong tries count per caller
 const server = serve({ fetch: door, port: config.port, hostname: config.host }, () => {
   console.log(`Shoutfetti is running at ${config.origin}`);
   console.log(`Data: ${config.dataDir}`);

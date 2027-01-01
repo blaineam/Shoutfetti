@@ -6,7 +6,7 @@
 import { randomInt, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import { type ContentfulStatusCode } from 'hono/utils/http-status';
 import { createApp } from './app.ts';
 import { newSetupCode } from './auth.ts';
@@ -35,6 +35,7 @@ import { type Keys, PENDING_KEYSTORE, type Vault } from './vault/vault.ts';
 import { KEYSTORE_FILE, PRF_SALT, type Secret } from './vault/keystore.ts';
 import { lockPage, lockScript } from './vault/lockpage.ts';
 import { type Notice } from './vault/notice.ts';
+import { callerOf, HERE, Tries } from './vault/tries.ts';
 import { setFileKey, wipeScratch } from './vault/storage.ts';
 import { fromAcceptHeader } from '../shared/i18n/core.ts';
 import { msg } from '../shared/i18n/core.ts';
@@ -101,6 +102,8 @@ interface Services {
 }
 
 const SIX_HOURS = 6 * 3600_000;
+/** After this many wrong tries the first-run code is replaced by a new one. */
+const CODE_TRIES = 10;
 
 export class Runtime {
   readonly vault: Vault;
@@ -113,6 +116,8 @@ export class Runtime {
   error: string | null = null;
   /** What a first-time visitor has to type to set the passphrase, printed in the log like the sign-in code is. */
   freshCode: string | null = null;
+  #codeTries: Tries;
+  #codeWrong = 0;
   #timers: NodeJS.Timeout[] = [];
   #useTimers: boolean;
   #notice: Notice | null;
@@ -131,6 +136,7 @@ export class Runtime {
     this.vault = options.vault;
     this.env = options.env ?? process.env;
     this.clock = options.clock ?? (() => Date.now());
+    this.#codeTries = new Tries(() => this.clock());
     this.#useTimers = options.timers !== false;
     this.#notice = options.notice === undefined ? null : options.notice;
     this.#log = options.log ?? ((line) => console.log(line));
@@ -142,7 +148,7 @@ export class Runtime {
   }
 
   get fetch() {
-    return (request: Request) => this.outer.fetch(request);
+    return (request: Request, env?: unknown) => this.outer.fetch(request, env as object);
   }
 
   // ---- Starting ----------------------------------------------------------------------------
@@ -312,13 +318,13 @@ export class Runtime {
 
   // ---- Unlocking and locking -------------------------------------------------------------
 
-  async unlock(secret: Secret): Promise<void> {
+  async unlock(secret: Secret, caller = HERE): Promise<void> {
     if (this.state === 'unlocked' || this.state === 'unprotected') return;
     if (this.state !== 'locked') throw new UserError(msg('Nothing is waiting to be unlocked.'), 409);
     if (this.#busy) throw new UserError(msg('Another unlock is in progress.'), 409);
     this.#busy = true;
     try {
-      const keys = await this.vault.unlock(secret);
+      const keys = await this.vault.unlock(secret, KEYSTORE_FILE, caller);
       try {
         this.#run(keys);
       } catch (error) {
@@ -435,21 +441,32 @@ export class Runtime {
   }
 
   /** After an interrupted move: the passphrase opens the pending keystore and the move carries on. */
-  async resume(passphrase: string): Promise<void> {
+  async resume(passphrase: string, caller = HERE): Promise<void> {
     if (this.state !== 'interrupted') throw new UserError(msg('Nothing is waiting to be finished.'), 409);
     const file = existsSync(join(this.vault.dataDir, PENDING_KEYSTORE)) ? PENDING_KEYSTORE : KEYSTORE_FILE;
-    await this.vault.unlock({ passphrase }, file);
+    await this.vault.unlock({ passphrase }, file, caller);
     this.state = 'migrating';
     this.error = null;
     this.progress = { phase: 'build', done: 0, total: 1 };
     void this.#finishMove();
   }
 
-  async setup(passphrase: string, code: string, skip: boolean): Promise<{ recoveryKey: string | null }> {
+  async setup(passphrase: string, code: string, skip: boolean, caller = HERE): Promise<{ recoveryKey: string | null }> {
     if (this.state !== 'fresh') throw new UserError(msg('This is already set up.'), 409);
     // In a hosted workspace the service has already signed the customer in, and a workspace that is not protected is not allowed.
     if (this.#managed && skip) throw new UserError(msg('The service looks after this for you.'), 403);
-    if (!this.#managed && (!this.freshCode || code.trim() !== this.freshCode)) throw new UserError(msg('That setup code is not right. It is printed in the log where Shoutfetti started.'), 403);
+    if (!this.#managed) {
+      this.#codeTries.check(caller);
+      if (!this.freshCode || code.trim() !== this.freshCode) {
+        this.#codeTries.failed(caller);
+        if (++this.#codeWrong >= CODE_TRIES) {
+          this.#codeWrong = 0;
+          this.freshCode = String(randomInt(10_000_000, 99_999_999));
+          this.#log(`\n  Passphrase page code: ${this.freshCode}\n  This one replaces the code before it, after ${CODE_TRIES} wrong tries.\n`);
+        }
+        throw new UserError(msg('That setup code is not right. It is printed in the log where Shoutfetti started.'), 403);
+      }
+    }
     if (skip) {
       this.#run(null);
       return { recoveryKey: null };
@@ -505,6 +522,9 @@ export class Runtime {
       if (c.req.method !== 'GET' && c.req.header('origin') !== this.base.origin) throw new UserError(msg('This request came from another address.'), 403);
     };
 
+    // Whoever gets this far in a hosted workspace is its signed-in customer, so there is one count for them wherever they are.
+    const caller = (c: Context) => this.#managed ? HERE : callerOf((name) => c.req.header(name), (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket?.remoteAddress);
+
     app.get('/healthz', (c) => (this.services ? this.services.app.fetch(c.req.raw) : c.json({ ok: true, state: this.state })));
     app.get('/api/vault/status', (c) => c.json({ ...this.status(), language: fromAcceptHeader(c.req.header('accept-language') ?? '') }));
     app.get('/api/vault/lock.js', (c) => c.body(lockScript(), 200, { 'Content-Type': 'text/javascript; charset=utf-8' }));
@@ -530,7 +550,7 @@ export class Runtime {
         if (!until || until < this.clock()) throw new UserError(msg('That took too long. Try again.'), 403);
         const secret = Buffer.from(String(prf), 'base64url');
         if (secret.length !== 32) throw new UserError(msg('This passkey cannot unlock your data. Use your passphrase instead.'));
-        await this.unlock({ prf: secret, credentialId: String(credentialId) });
+        await this.unlock({ prf: secret, credentialId: String(credentialId) }, caller(c));
         // The same tap signs in. If it cannot (a passkey that was removed since), the vault is still open and sign-in is asked for.
         const services = this.services;
         if (services) {
@@ -548,18 +568,18 @@ export class Runtime {
       const secret: Secret | null = input.passphrase ? { passphrase: input.passphrase }
         : input.recovery ? { recovery: input.recovery } : input.keyfile ? { keyfile: Buffer.from(input.keyfile, 'base64') } : null;
       if (!secret) throw new UserError(msg('Enter your passphrase.'));
-      await this.unlock(secret);
+      await this.unlock(secret, caller(c));
       return c.json({ ok: true });
     });
     app.post('/api/vault/resume', async (c) => {
       sameSite(c);
-      await this.resume((await json<{ passphrase?: string }>(c)).passphrase ?? '');
+      await this.resume((await json<{ passphrase?: string }>(c)).passphrase ?? '', caller(c));
       return c.json({ ok: true });
     });
     app.post('/api/vault/setup', async (c) => {
       sameSite(c);
       const input = await json<{ passphrase?: string; code?: string; skip?: boolean }>(c);
-      return c.json(await this.setup(input.passphrase ?? '', input.code ?? '', !!input.skip));
+      return c.json(await this.setup(input.passphrase ?? '', input.code ?? '', !!input.skip, caller(c)));
     });
 
     app.all('*', (c) => {
