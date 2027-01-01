@@ -28,7 +28,8 @@ test('visitors never put out a process the owner has used, and never use up the 
   const a = await h.signUp('a@example.com');
   await h.signUp('b@example.com');
   await h.pool.stop(2);
-  assert.equal((await h.req('/m/2.abcdefgh12345678.jpg')).status, 404);
+  // A process a visitor started is locked, and says so.
+  assert.equal((await h.req('/m/2.abcdefgh12345678.jpg')).status, 503);
   assert.equal(h.pool.peek(2)!.owned ?? false, false);
   assert.equal(h.pool.peek(1)!.owned, true);
   let refused = 0;
