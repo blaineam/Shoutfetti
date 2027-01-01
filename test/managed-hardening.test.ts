@@ -83,7 +83,6 @@ test('what counts as a server on the public internet', () => {
   for (const name of ['localhost', 'mail.local', 'nas', '2130706433', '0x7f000001', 'printer.lan']) assert.equal(isPublicName(name), false, name);
   assert.equal(isPublicName('smtp.example.com'), true);
 });
-});
 
 test('an operator\'s own workspace may use a mail server on the service\'s network, a customer\'s may not', async (t) => {
   const h = await harness(t);

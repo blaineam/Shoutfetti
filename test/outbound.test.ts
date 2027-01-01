@@ -95,7 +95,8 @@ test('the hosted edition gives one answer for every mail server it cannot use', 
   const save = (which: 'smtp' | 'imap', host: string, port: number) => saveServer(db, box, which, { host, port, security: 'tls', username: 'u', password: 'p' }, 't');
   assert.throws(() => save('smtp', 'mail.example.com', 8080), /usual mail ports: 25 · 465/);
   const answers = new Set<string>();
-  for (const host of ['inside.example.com', 'mixed.example.com', 'unknown.example.com', '127.0.0.1', '169.254.169.254']) {
+  for (const host of ['127.0.0.1', '169.254.169.254', 'nas.local']) assert.throws(() => save('smtp', host, 465), /Enter the server name/);
+  for (const host of ['inside.example.com', 'mixed.example.com', 'unknown.example.com']) {
     save('smtp', host, 465);
     await testMailConnection(ctx, 't').catch((error: Error) => answers.add(error.message));
     save('imap', host, 993);
