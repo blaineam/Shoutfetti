@@ -19,7 +19,7 @@ export type Scope = (typeof SCOPES)[number];
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 
-function newCode(groups: number): string {
+export function newCode(groups: number): string {
   return Array.from({ length: groups }, () =>
     Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join(''),
   ).join('-');

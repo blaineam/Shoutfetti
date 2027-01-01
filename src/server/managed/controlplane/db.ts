@@ -21,6 +21,10 @@ CREATE TABLE IF NOT EXISTS cp_links (
 CREATE TABLE IF NOT EXISTS cp_sessions (
   hash TEXT PRIMARY KEY, account_id INTEGER REFERENCES cp_accounts(id), kind TEXT NOT NULL CHECK (kind IN ('customer','admin')),
   admin_email TEXT, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+-- An operator's own passkeys: the second step after the emailed link.
+CREATE TABLE IF NOT EXISTS cp_passkeys (
+  id TEXT PRIMARY KEY, email TEXT NOT NULL, public_key BLOB NOT NULL, counter INTEGER NOT NULL, transports TEXT NOT NULL DEFAULT '[]',
+  created_at INTEGER NOT NULL, last_used_at INTEGER);
 CREATE TABLE IF NOT EXISTS cp_tokens (
   hash TEXT PRIMARY KEY, workspace_id INTEGER NOT NULL REFERENCES cp_workspaces(id), name TEXT NOT NULL,
   created_at INTEGER NOT NULL, revoked_at INTEGER, last_used_at INTEGER,
@@ -51,6 +55,10 @@ export function openCpDb(root: string, master: Buffer): DB {
   // The key that opens a workspace for work that runs by itself. Only where its owner chose that, and gone when they take it back.
   if (!db.prepare("SELECT 1 FROM pragma_table_info('cp_workspaces') WHERE name = 'service_key'").get()) db.exec('ALTER TABLE cp_workspaces ADD COLUMN service_key TEXT');
   if (!db.prepare("SELECT 1 FROM pragma_table_info('cp_tokens') WHERE name = 'scopes'").get()) db.exec('ALTER TABLE cp_tokens ADD COLUMN scopes TEXT');
+  // When a token stops working. NULL: no end, as for every token made before there was a choice.
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('cp_tokens') WHERE name = 'expires_at'").get()) db.exec('ALTER TABLE cp_tokens ADD COLUMN expires_at INTEGER');
+  // When an operator's session passed the passkey step. Without it the session opens nothing but that step.
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('cp_sessions') WHERE name = 'passkey_at'").get()) db.exec('ALTER TABLE cp_sessions ADD COLUMN passkey_at INTEGER');
   // The licensing service's account for this customer, the last status it reported, and when we last asked. No payment details.
   for (const [col, def] of [['approval', "TEXT NOT NULL DEFAULT 'approved'"], ['lic_id', 'TEXT'], ['lic_status', 'TEXT'], ['lic_checked_at', 'INTEGER'], ['lic_paused', 'INTEGER NOT NULL DEFAULT 0'], ['lic_plan', 'TEXT'], ['lic_source', 'TEXT'], ['lic_period_end', 'INTEGER'], ['lic_period', 'TEXT'], ['lic_cancelling', 'INTEGER NOT NULL DEFAULT 0'], ['lic_manage_url', 'TEXT']] as const) {
     if (!db.prepare("SELECT 1 FROM pragma_table_info('cp_accounts') WHERE name = ?").get(col)) db.exec(`ALTER TABLE cp_accounts ADD COLUMN ${col} ${def}`);

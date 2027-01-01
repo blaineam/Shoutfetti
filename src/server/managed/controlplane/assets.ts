@@ -115,6 +115,30 @@ if (review) {
   review.querySelector('[data-approve]').addEventListener('click', (e) => decide('approve', e.currentTarget));
   review.querySelector('[data-decline]').addEventListener('click', (e) => decide('reject', e.currentTarget));
 }
+const b64 = (buf) => { let s = ''; for (const x of new Uint8Array(buf)) s += String.fromCharCode(x); return btoa(s).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, ''); };
+const unb64 = (t) => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), (x) => x.charCodeAt(0));
+for (const form of document.querySelectorAll('form[data-passkey]')) {
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const adding = form.dataset.passkey === 'register';
+    const at = '/cp/admin/api/passkey/' + form.dataset.passkey;
+    const box = form.querySelector('.msg'); const go = form.querySelector('button');
+    busy(go, true); say(box, '');
+    try {
+      const o = await post(at + '/options', adding && form.elements.code ? { code: form.elements.code.value } : {});
+      const ids = (list) => (list || []).map((x) => ({ ...x, id: unb64(x.id) }));
+      const c = adding
+        ? await navigator.credentials.create({ publicKey: { ...o, challenge: unb64(o.challenge), user: { ...o.user, id: unb64(o.user.id) }, excludeCredentials: ids(o.excludeCredentials) } })
+        : await navigator.credentials.get({ publicKey: { ...o, challenge: unb64(o.challenge), allowCredentials: ids(o.allowCredentials) } });
+      const a = c.response;
+      const response = adding
+        ? { clientDataJSON: b64(a.clientDataJSON), attestationObject: b64(a.attestationObject), transports: a.getTransports ? a.getTransports() : [] }
+        : { clientDataJSON: b64(a.clientDataJSON), authenticatorData: b64(a.authenticatorData), signature: b64(a.signature), userHandle: a.userHandle ? b64(a.userHandle) : undefined };
+      await post(at + '/verify', { response: { id: c.id, rawId: b64(c.rawId), type: c.type, clientExtensionResults: {}, response } });
+      location.assign('/cp/admin');
+    } catch (err) { say(box, err.message, 'err'); busy(go, false); }
+  });
+}
 const requestsBox = document.querySelector('[data-requests]');
 const loadRequests = async () => {
   if (!requestsBox) return;

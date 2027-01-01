@@ -4,6 +4,7 @@
 //   customer  a signed-in customer: the handler is given the tenant resolved from the session or token, and nothing else names a workspace.
 //   token     an access token alone, never a browser: release campaigns for the token's own workspace while it is locked.
 //   admin     a signed-in operator: metadata only, never a workspace's content.
+//   step      an operator who opened the emailed link and still has to use (or add) a passkey. It opens nothing else.
 //   internal  a workspace process calling the service, proven with that workspace's own secret (never a person, never a browser).
 //   proxy     the one catch-all that resolves a tenant (by session, token, or hostname) and forwards to that workspace's own process.
 //
@@ -13,9 +14,10 @@ import { deleteCookie, getCookie } from 'hono/cookie';
 import { UserError } from '../../normalize.ts';
 import { msg } from '../../../shared/i18n/core.ts';
 import { checkProof, PROOF_HEADER, WORKSPACE_HEADER } from '../proof.ts';
+import type { OperatorSession } from './passkeys.ts';
 import { TOKEN_PREFIX, type ControlPlane, type Tenant } from './service.ts';
 
-export type Kind = 'public' | 'customer' | 'token' | 'admin' | 'internal' | 'proxy';
+export type Kind = 'public' | 'customer' | 'token' | 'admin' | 'step' | 'internal' | 'proxy';
 export interface RouteInfo { method: string; path: string; kind: Kind }
 export type Language = string;
 
@@ -114,6 +116,17 @@ export class Router {
       // Not signed in as an operator: the same answer as for a page that does not exist.
       if (!operator) return c.json({ error: msg('Sign in first.') }, 401);
       return handler(c, operator);
+    });
+  }
+
+  step(path: string, handler: (c: Context, session: OperatorSession) => Response | Promise<Response>): void {
+    this.table.push({ method: 'POST', path, kind: 'step' });
+    this.app.post(path, async (c) => {
+      this.#own(c);
+      this.#sameSite(c);
+      const session = this.#cp.operatorSession(getCookie(c, this.#cookies.admin));
+      if (!session) return c.json({ error: msg('Sign in first.') }, 401);
+      return handler(c, session);
     });
   }
 

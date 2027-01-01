@@ -17,6 +17,8 @@ export interface CpConfig {
   defaultPlan: string | null;
   /** Operator email addresses (lowercase). Empty means the admin view is off. */
   operators: string[];
+  /** Print a new operator setup code at start (SHOUTFETTI_CP_OPERATOR_CODE=1), for an operator who lost their passkey. */
+  operatorCode: boolean;
   /**
    * Who may choose "keeps working while locked" (the service then holds a key that opens their workspace): the operators' own accounts,
    * unless SHOUTFETTI_CP_KEEP_OPEN names others (addresses, or `off`). The terms promise everyone else that no such key exists.
@@ -90,6 +92,7 @@ export function loadCpConfig(env: NodeJS.ProcessEnv = process.env): CpConfig {
     signup,
     defaultPlan: env.SHOUTFETTI_CP_DEFAULT_PLAN || null,
     operators: (env.SHOUTFETTI_CP_OPERATORS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(emailOk),
+    operatorCode: env.SHOUTFETTI_CP_OPERATOR_CODE === '1',
     keepOpen: (env.SHOUTFETTI_CP_KEEP_OPEN || env.SHOUTFETTI_CP_OPERATORS || '').split(',').map((e) => e.trim().toLowerCase()).filter(emailOk),
     mailStub: env.SHOUTFETTI_CP_MAIL_STUB === 'log',
     smtp: smtpHost

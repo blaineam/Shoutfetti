@@ -181,6 +181,7 @@ test('the operator sees the margin level and the room per plan, and nothing of a
   await h.wait(() => h.mail.tokenFor('op@example.com') !== null);
   const op = h.jar();
   assert.equal((await h.req('/cp/admin/api/redeem', { method: 'POST', jar: op, body: { token: h.mail.tokenFor('op@example.com') } })).status, 200);
+  await h.passkey(op);
   const view = await (await h.req('/cp/admin/api/plans', { jar: op })).json() as { level: number; plans: Array<{ key: string; problems: string[]; assessments: Array<{ channel: string; headroomCents: number }> }>; shared: unknown };
   assert.equal(view.level, 0.3);
   assert.deepEqual(view.plans.map((p) => p.key), ['starter', 'pooled-social']);

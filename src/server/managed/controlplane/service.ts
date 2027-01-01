@@ -13,6 +13,7 @@ import type { CpConfig } from './config.ts';
 import { type Account, audit, type Workspace, workspaceOf } from './db.ts';
 import { type Entitlement, isUnknownAccount, type Licensing } from './licensing.ts';
 import type { Mailer } from './mail.ts';
+import { OperatorPasskeys, type OperatorSession } from './passkeys.ts';
 import type { WorkerPool } from './pool.ts';
 import type { SharedApps } from './shared-apps.ts';
 import { translator } from '../chrome.ts';
@@ -63,7 +64,9 @@ export class ControlPlane {
   readonly licensing: Licensing | null;
   /** The service's own developer apps, or null where none is set up. */
   readonly shared: SharedApps | null;
+  readonly passkeys: OperatorPasskeys;
   readonly #byIp = rateLimiter(10, 15 * 60_000);
+  readonly #byCaller = rateLimiter(5, 60 * 60_000);
   readonly #byEmail = rateLimiter(5, 60 * 60_000);
   // Approval mode: how many NEW requests one address, and the whole service, may make in a day, how many may wait at once, and how often the owners are mailed.
   readonly #newByIp = rateLimiter(3, 24 * 3600_000);
@@ -78,6 +81,7 @@ export class ControlPlane {
     this.shared = o.shared ?? null;
     this.clock = o.clock ?? Date.now;
     this.db = o.db; this.meter = o.meter; this.config = o.config; this.store = o.store; this.pool = o.pool; this.mailer = o.mailer;
+    this.passkeys = new OperatorPasskeys(o.db, o.config.origin, this.clock);
   }
 
   // ---- Sign-in links -------------------------------------------------------------------------
@@ -92,11 +96,15 @@ export class ControlPlane {
     const signinOnly = input.signin === true && input.acceptTerms !== true && input.purpose === 'customer';
     // An operator is not a customer: no terms to accept, only the allow-list (checked after the answer, so the reply is the same for everyone).
     if (input.purpose === 'customer' && input.acceptTerms !== true && !signinOnly) throw new UserError(msg('Accept the terms and the privacy notice to continue.'));
-    if (!this.#byIp(input.ip) || !this.#byEmail(email)) throw new UserError(msg('Too many tries. Wait a minute.'), 429);
-    void this.#sendLink(email, input.language, input.purpose, signinOnly, input.ip).catch((error: Error) => console.error(`CONTROL PLANE: sign-in link failed: ${error.stack ?? error.message}`));
+    // Who asks is what is limited. An address that many have asked for is never refused: it gets no more mail while a link sent to it still
+    // works, and a new one as soon as none does, so its owner always has a way in.
+    if (!this.#byIp(input.ip) || !this.#byCaller(`${input.ip} ${email}`)) throw new UserError(msg('Too many tries. Wait a minute.'), 429);
+    const enough = !this.#byEmail(email);
+    void this.#sendLink(email, input.language, input.purpose, signinOnly, input.ip, enough).catch((error: Error) => console.error(`CONTROL PLANE: sign-in link failed: ${error.stack ?? error.message}`));
   }
 
-  async #sendLink(email: string, language: string, purpose: 'customer' | 'admin', signinOnly = false, ip = 'direct'): Promise<void> {
+  async #sendLink(email: string, language: string, purpose: 'customer' | 'admin', signinOnly = false, ip = 'direct', enough = false): Promise<void> {
+    if (enough && this.#hasLink(email, purpose)) return;
     if (purpose === 'admin') {
       if (!this.config.operators.includes(email)) return;
     } else {
@@ -112,6 +120,11 @@ export class ControlPlane {
       to: email, subject: msg('Your Shoutfetti sign-in link'),
       text: `${msg('Open this link to sign in to Shoutfetti. It works once and expires in 15 minutes.')}\n\n${this.config.origin}${path}#${token}\n\n${msg('If you did not ask for this, ignore this email. Nothing happens unless the link is opened.')}`,
     });
+  }
+
+  /** Whether a link sent in the last 15 minutes is still unused. One that was made to last longer counts only in its last 15 minutes. */
+  #hasLink(email: string, purpose: 'customer' | 'admin'): boolean {
+    return this.db.prepare('SELECT 1 FROM cp_links WHERE email = ? AND purpose = ? AND expires_at > ? AND expires_at <= ?').get(email, purpose, this.clock(), this.clock() + LINK_MS) !== undefined;
   }
 
   #mintLink(email: string, language: string, purpose: 'customer' | 'admin', ttlMs: number): string {
@@ -187,7 +200,7 @@ export class ControlPlane {
 
   tenantOfToken(token: string): Tenant | null {
     if (!token.startsWith(TOKEN_PREFIX)) return null;
-    const row = this.db.prepare('SELECT t.hash, w.account_id FROM cp_tokens t JOIN cp_workspaces w ON w.id = t.workspace_id WHERE t.hash = ? AND t.revoked_at IS NULL').get(hash(token));
+    const row = this.db.prepare('SELECT t.hash, w.account_id FROM cp_tokens t JOIN cp_workspaces w ON w.id = t.workspace_id WHERE t.hash = ? AND t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > ?)').get(hash(token), this.clock());
     if (!row) return null;
     this.db.prepare('UPDATE cp_tokens SET last_used_at = ? WHERE hash = ?').run(this.clock(), String(row.hash));
     return this.#tenant(Number(row.account_id));
@@ -221,10 +234,25 @@ export class ControlPlane {
     return Number(this.db.prepare('SELECT texting_off FROM cp_workspaces WHERE id = ?').get(id)?.texting_off ?? 0) !== 1;
   }
 
-  adminOfSession(token: string | undefined): string | null {
+  /** An operator who opened the emailed link. That alone opens only the passkey step. */
+  operatorSession(token: string | undefined): OperatorSession | null {
     if (!token) return null;
-    const row = this.db.prepare("SELECT admin_email FROM cp_sessions WHERE hash = ? AND kind = 'admin' AND expires_at > ?").get(hash(token), this.clock());
-    return row && this.config.operators.includes(String(row.admin_email)) ? String(row.admin_email) : null;
+    const row = this.db.prepare("SELECT admin_email, passkey_at FROM cp_sessions WHERE hash = ? AND kind = 'admin' AND expires_at > ?").get(hash(token), this.clock());
+    return row && this.config.operators.includes(String(row.admin_email)) ? { id: hash(token), email: String(row.admin_email), done: row.passkey_at !== null } : null;
+  }
+  /** An operator who has also used their passkey. */
+  adminOfSession(token: string | undefined): string | null {
+    const s = this.operatorSession(token);
+    return s?.done ? s.email : null;
+  }
+  passkeyDone(s: OperatorSession, added: boolean): void {
+    this.db.prepare('UPDATE cp_sessions SET passkey_at = coalesce(passkey_at, ?) WHERE hash = ?').run(this.clock(), s.id);
+    audit(this.db, s.email, added ? 'admin.passkey.add' : 'admin.passkey', null);
+    if (added) this.showOperatorCode();
+  }
+  /** While an operator has no passkey, or when the operator asks for it at start: prints the code that adds one. */
+  showOperatorCode(always = false): void {
+    if (always || this.config.operators.some((email) => !this.passkeys.has(email))) console.log(`Operator setup code: ${this.passkeys.newCode()}`);
   }
 
   endSession(token: string): void {
@@ -236,15 +264,16 @@ export class ControlPlane {
   /**
    * `can` is what the token may do. `all`: a device of its owner's, which can do what they can and is locked out when their screens are.
    * `read edit` or `read edit send`: for work that runs by itself, held to those permissions, and able to work behind locked screens. That
-   * reaches past the passphrase, so it takes the passphrase to make one.
+   * reaches past the passphrase, so it takes the passphrase to make one. `days` is how long it works; nothing means no end.
    */
-  async createToken(t: Tenant, name: unknown, can: unknown = 'all', passphrase: unknown = ''): Promise<string> {
+  async createToken(t: Tenant, name: unknown, can: unknown = 'all', passphrase: unknown = '', days: unknown = ''): Promise<string> {
     const label = String(name ?? '').trim().slice(0, 60);
     if (!label) throw new UserError(msg('Give the token a name.'));
     const scopes = this.#scopesOf(can);
+    const ends = this.#endOf(days);
     if (scopes) await this.#vault(t, 'check', { passphrase });
     const token = `${TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`;
-    this.db.prepare('INSERT INTO cp_tokens (hash, workspace_id, name, created_at, scopes) VALUES (?, ?, ?, ?, ?)').run(hash(token), t.workspace.id, label, this.clock(), scopes);
+    this.db.prepare('INSERT INTO cp_tokens (hash, workspace_id, name, created_at, scopes, expires_at) VALUES (?, ?, ?, ?, ?, ?)').run(hash(token), t.workspace.id, label, this.clock(), scopes, ends);
     audit(this.db, t.account.email, 'token.create', t.workspace.id, scopes ? `${label}: ${scopes}` : label);
     return token;
   }
@@ -254,11 +283,19 @@ export class ControlPlane {
     if (!TOKEN_CAN.includes(wanted)) throw new UserError(msg('Choose what the token may do.'));
     return wanted;
   }
-  /** Changes what a token may do without changing the token itself, so whatever holds it carries on. */
-  async changeToken(t: Tenant, rowid: number, can: unknown, passphrase: unknown): Promise<void> {
+  #endOf(days: unknown): number | null {
+    if (days === undefined || days === null || days === '') return null;
+    const n = Number(days);
+    if (!Number.isInteger(n) || n < 1 || n > 365) throw new UserError(msg('A token can last 1 to 365 days.'));
+    return this.clock() + n * 24 * 3600_000;
+  }
+  /** Changes what a token may do, and until when if `days` says so, without changing the token itself, so whatever holds it carries on. */
+  async changeToken(t: Tenant, rowid: number, can: unknown, passphrase: unknown, days: unknown = 'keep'): Promise<void> {
     const scopes = this.#scopesOf(can);
+    const keep = days === 'keep' ? 1 : 0;
+    const ends = keep ? null : this.#endOf(days);
     if (scopes) await this.#vault(t, 'check', { passphrase });
-    const done = this.db.prepare('UPDATE cp_tokens SET scopes = ? WHERE rowid = ? AND workspace_id = ? AND revoked_at IS NULL RETURNING name').get(scopes, rowid, t.workspace.id);
+    const done = this.db.prepare('UPDATE cp_tokens SET scopes = ?, expires_at = iif(?, expires_at, ?) WHERE rowid = ? AND workspace_id = ? AND revoked_at IS NULL RETURNING name').get(scopes, keep, ends, rowid, t.workspace.id);
     if (!done) throw new UserError(msg('No such token.'), 404);
     audit(this.db, t.account.email, 'token.change', t.workspace.id, `${String(done.name)}: ${scopes ?? 'all'}`);
   }
@@ -267,8 +304,8 @@ export class ControlPlane {
     const row = this.db.prepare('SELECT scopes FROM cp_tokens WHERE hash = ? AND revoked_at IS NULL').get(hash(token));
     return typeof row?.scopes === 'string' ? row.scopes : null;
   }
-  listTokens(t: Tenant): Array<{ id: number; name: string; createdAt: number; lastUsedAt: number | null; scopes: string | null }> {
-    return this.db.prepare('SELECT rowid AS id, scopes, name, created_at AS createdAt, last_used_at AS lastUsedAt FROM cp_tokens WHERE workspace_id = ? AND revoked_at IS NULL ORDER BY created_at').all(t.workspace.id) as never;
+  listTokens(t: Tenant): Array<{ id: number; name: string; createdAt: number; lastUsedAt: number | null; expiresAt: number | null; scopes: string | null }> {
+    return this.db.prepare('SELECT rowid AS id, scopes, name, created_at AS createdAt, last_used_at AS lastUsedAt, expires_at AS expiresAt FROM cp_tokens WHERE workspace_id = ? AND revoked_at IS NULL ORDER BY created_at').all(t.workspace.id) as never;
   }
   revokeToken(t: Tenant, rowid: number): void {
     // Scoped by the tenant's workspace: another tenant's token id does nothing.

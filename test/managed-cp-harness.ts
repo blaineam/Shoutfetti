@@ -13,6 +13,7 @@ import { WorkerPool } from '../src/server/managed/controlplane/pool.ts';
 import { ControlPlane } from '../src/server/managed/controlplane/service.ts';
 import { WorkspaceStore } from '../src/server/managed/store.ts';
 import { plansFor, UsageMeter } from '../src/server/managed/usage.ts';
+import { SoftPasskey } from './soft-passkey.ts';
 import { SharedApps } from '../src/server/managed/controlplane/shared-apps.ts';
 
 export const ORIGIN = 'http://cp.localhost:8800';
@@ -101,5 +102,13 @@ export async function harness(t: TestContext, extra: Record<string, string> = {}
   async function unlock(j: Jar, passphrase = PASSPHRASE) {
     return req('/api/vault/unlock', { method: 'POST', jar: j, body: { passphrase } });
   }
-  return { shared, cp, web, req, signUp, protect, unlock, mail, jar, root, master, keys, store, pool, db, meter, config, wait, advance: (ms: number) => { clock += ms; } };
+  /** An operator who opened their link adds a passkey, which opens the operator's view. */
+  async function passkey(j: Jar): Promise<SoftPasskey> {
+    const key = new SoftPasskey(ORIGIN);
+    const asked = await req('/cp/admin/api/passkey/register/options', { method: 'POST', jar: j, body: { code: cp.passkeys.newCode() } });
+    const done = await req('/cp/admin/api/passkey/register/verify', { method: 'POST', jar: j, body: { response: key.create((await asked.json()) as { challenge: string }) } });
+    if (done.status !== 200) throw new Error(`passkey ${done.status} ${await done.text()}`);
+    return key;
+  }
+  return { passkey, shared, cp, web, req, signUp, protect, unlock, mail, jar, root, master, keys, store, pool, db, meter, config, wait, advance: (ms: number) => { clock += ms; } };
 }

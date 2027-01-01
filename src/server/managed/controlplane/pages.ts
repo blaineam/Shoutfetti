@@ -106,7 +106,7 @@ export function paused(language: string, why: 'plan' | 'suspended'): string {
 }
 
 export function account(language: string, info: { email: string; workspace: string; status: string; plan: string | null;
-  tokens?: Array<{ id: number; name: string; scopes: string | null }>; keeps?: boolean; mayKeep?: boolean }): string {
+  tokens?: Array<{ id: number; name: string; scopes: string | null; lastUsedAt: number | null; expiresAt: number | null }>; keeps?: boolean; mayKeep?: boolean }): string {
   const t = translator(language);
   const e = (m: string) => escapeHtml(t(m));
   const pass = (id: string) => `<label for="${id}">${e(msg('Your passphrase'))}</label><input id="${id}" name="passphrase" type="password" autocomplete="current-password">`;
@@ -115,6 +115,11 @@ export function account(language: string, info: { email: string; workspace: stri
     ['read edit', msg('Prepare, also while locked')],
     ['read edit send', msg('Post too, also while locked')],
   ] as const).map(([value, label]) => `<option value="${value}"${(now ?? 'all') === value ? ' selected' : ''}>${e(label)}</option>`).join('');
+  const day = (at: number) => new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(at);
+  const fill = (m: string, at: number) => escapeHtml(t(m).replace('{date}', day(at)));
+  const none = `<option value="">${e(msg('No end date'))}</option>`;
+  const until = [30, 90, 365].map((n) => `<option value="${n}">${escapeHtml(day(Date.now() + n * 86_400_000))}</option>`).join('');
+  const ends = (x: { expiresAt: number | null }) => (x.expiresAt === null ? e(msg('No end date')) : fill(msg('Ends {date}'), x.expiresAt));
   const keep = info.keeps
     ? `<p class="msg ok">${e(msg('On. Posts, release campaigns, scheduled sends and access tokens carry on while you are away, also after a restart or an update. Your screens still ask for your passphrase.'))}</p>
 <form data-post="/cp/api/keep-open/stop" data-then="/cp/account"><p class="note">${e(msg('Turning this off destroys the key the service holds.'))}</p><button class="plain" type="submit">${e(msg('Turn off'))}</button><div class="msg" role="status"></div></form>`
@@ -122,14 +127,15 @@ export function account(language: string, info: { email: string; workspace: stri
 <p class="note">${e(msg('For this the service keeps a key that opens your workspace, apart from your data. Whoever controls the server could use it to read your workspace and post as you. You can turn it off at any time, and the key is then destroyed.'))}</p>
 <form data-post="/cp/api/keep-open" data-then="/cp/account">${pass('k')}<button type="submit">${e(msg('Keep working while locked'))}</button><div class="msg" role="status"></div></form>`;
   const tokens = (info.tokens ?? []).map((x) => `<details><summary>${escapeHtml(x.name)}</summary>
-<form data-post="/cp/api/tokens/change" data-then="/cp/account"><input type="hidden" name="id" value="${x.id}"><label for="c${x.id}">${e(msg('What it may do'))}</label><select id="c${x.id}" name="can">${choices(x.scopes)}</select>${pass(`p${x.id}`)}<button type="submit">${e(msg('Save'))}</button><div class="msg" role="status"></div></form>
+<p class="note">${x.lastUsedAt === null ? e(msg('Not used yet')) : fill(msg('Last used {date}'), x.lastUsedAt)} · ${ends(x)}</p>
+<form data-post="/cp/api/tokens/change" data-then="/cp/account"><input type="hidden" name="id" value="${x.id}"><label for="c${x.id}">${e(msg('What it may do'))}</label><select id="c${x.id}" name="can">${choices(x.scopes)}</select><label for="u${x.id}">${e(msg('Until'))}</label><select id="u${x.id}" name="days"><option value="keep">${ends(x)}</option>${until}${x.expiresAt === null ? '' : none}</select>${pass(`p${x.id}`)}<button type="submit">${e(msg('Save'))}</button><div class="msg" role="status"></div></form>
 <form data-post="/cp/api/tokens/revoke" data-then="/cp/account"><input type="hidden" name="id" value="${x.id}"><button class="plain" type="submit">${e(msg('Withdraw this token'))}</button><div class="msg" role="status"></div></form></details>`).join('\n');
   return shell(language, msg('Your account'), `<p><strong>${escapeHtml(info.email)}</strong></p><p>${escapeHtml(info.workspace)} · ${escapeHtml(t(info.status === 'active' ? msg('Active') : msg('Paused')))} · ${escapeHtml(info.plan ?? t(msg('No plan yet')))}</p>
 <p><a href="/">${escapeHtml(t(msg('Open Shoutfetti')))}</a></p>
 ${info.mayKeep ? `<p><a href="/cp/campaigns">${e(msg('Accounts for release campaigns'))}</a></p>` : ''}
 ${info.keeps || info.mayKeep ? `<h2>${e(msg('Keep working while locked'))}</h2>${keep}` : ''}
 <h2>${escapeHtml(t(msg('Phone and desktop apps')))}</h2>${tokens}<form data-post="/cp/api/tokens" data-token><label for="n">${escapeHtml(t(msg('Name this device')))}</label><input id="n" name="name" type="text" maxlength="60" required>
-<label for="can">${e(msg('What it may do'))}</label><select id="can" name="can">${choices(null)}</select><p class="note">${e(msg('A token that works while locked takes your passphrase once. Without posting, it can see your workspace and bring things in, and your yes stays with you.'))}</p>${pass('np')}
+<label for="can">${e(msg('What it may do'))}</label><select id="can" name="can">${choices(null)}</select><label for="until">${e(msg('Until'))}</label><select id="until" name="days">${until.replace('value="365"', 'value="365" selected')}${none}</select><p class="note">${e(msg('A token that works while locked takes your passphrase once. Without posting, it can see your workspace and bring things in, and your yes stays with you.'))}</p>${pass('np')}
 <button type="submit">${escapeHtml(t(msg('Make an access token')))}</button><div class="msg" role="status"></div></form>
 <h2>${escapeHtml(t(msg('Take your data with you')))}</h2><p>${escapeHtml(t(msg('Open Shoutfetti, then Settings, then Move to another instance, to download everything protected by a passphrase you choose.')))}</p>
 <h2>${escapeHtml(t(msg('Delete this workspace')))}</h2><p>${escapeHtml(t(msg('This deletes everything and destroys its keys. It cannot be undone. Type your email address to confirm.')))}</p>
@@ -155,9 +161,18 @@ ${connect('instagram', msg('Connect Instagram'), true)}
 <div class="msg" role="status"></div></div>`, { lead: msg('Posts for a new release go out by themselves through these accounts, also while your workspace is locked.') });
 }
 
-export function adminPage(language: string, signedIn: boolean): string {
+/** `out`: ask for the emailed link. `add` and `use`: the passkey step that follows it. `in`: the operator's view. */
+export function adminPage(language: string, stage: 'out' | 'add' | 'use' | 'in'): string {
   const t = translator(language);
-  if (!signedIn) {
+  const e = (m: string) => escapeHtml(t(m));
+  const add = `<form data-passkey="register"><label for="code">${e(msg('Enter the setup code shown where the Shoutfetti server was started.'))}</label><input id="code" name="code" type="text" autocomplete="off" required>
+<button type="submit">${e(msg('Create passkey'))}</button><div class="msg" role="status"></div></form>`;
+  if (stage === 'add') return shell(language, msg('Operator sign-in'), add);
+  if (stage === 'use') {
+    return shell(language, msg('Operator sign-in'), `<form data-passkey="login"><button type="submit">${e(msg('Sign in with a passkey'))}</button><div class="msg" role="status"></div></form>
+<details><summary>${e(msg('Lost your passkey?'))}</summary>${add}</details>`);
+  }
+  if (stage === 'out') {
     return shell(language, msg('Operator sign-in'), `<form data-post="/cp/admin/api/login" data-ok="${escapeHtml(t(msg('If that address can sign in, a link is on its way. It works once and expires in 15 minutes.')))}">
 <label for="email">${escapeHtml(t(msg('Your email address')))}</label><input id="email" name="email" type="email" required>
 <button type="submit">${escapeHtml(t(msg('Email me a sign-in link')))}</button><div class="msg" role="status"></div></form>`);
@@ -166,5 +181,6 @@ export function adminPage(language: string, signedIn: boolean): string {
 <div id="admin" data-admin data-labels="${escapeHtml(JSON.stringify({ Email: t(msg('Email')), Status: t(msg('Status')), Plan: t(msg('Plan')), Storage: t(msg('Storage')), Running: t(msg('Running')), Suspend: t(msg('Suspend')), Resume: t(msg('Resume')), Delete: t(msg('Delete')), Yes: t(msg('Yes')), No: t(msg('No')), Active: t(msg('Active')), Paused: t(msg('Paused')), Deleted: t(msg('Deleted')), Texting: t(msg('Texting')), TextingOff: t(msg('Turn texting off')), Uncomp: t(msg('Remove complimentary plan')), Revoke: t(msg('Revoke access')), Approve: t(msg('Approve')), Decline: t(msg('Decline')), Waiting: t(msg('Waiting')), Declined: t(msg('Declined')), Revoked: t(msg('Revoked')), NoRequests: t(msg('Nothing is waiting.')) }))}" data-revoke="${escapeHtml(t(msg('Why? A reason is required and is recorded. The workspace is paused and its sign-ins end. Nothing is deleted, and approving again brings it back.')))}" data-decline="${escapeHtml(t(msg('Why? A reason is required and is recorded. They are not told, and that address cannot ask again.')))}" data-uncomp="${escapeHtml(t(msg('Why? A reason is required and is recorded. The workspace goes back to the free trial. Nothing is deleted and it is not paused.')))}" data-reason="${escapeHtml(t(msg('Why? A reason is required and is recorded. This restarts the workspace and locks it until its owner unlocks it, and texting stays off for it.')))}" data-confirm="${escapeHtml(t(msg('Are you sure? Deleting destroys the workspace\'s keys and cannot be undone.')))}"></div><div class="msg" role="status"></div>
 <h2>${escapeHtml(t(msg('Requests')))}</h2><div id="requests" data-requests></div>
 <h2>${escapeHtml(t(msg('Plans and margin')))}</h2><div data-margin></div>
+<form data-passkey="register"><button class="plain" type="submit">${e(msg('Add a passkey'))}</button><div class="msg" role="status"></div></form>
 <h2>${escapeHtml(t(msg('Operator actions')))}</h2><div id="audit" data-audit></div>`, { wide: true });
 }

@@ -52,12 +52,12 @@ request, if an operator route can open a workspace, or if any signed-in route an
   account, and sends the mail after answering, so neither the reply nor its timing shows who is a customer. A link is a random
   token, stored hashed, valid 15 minutes, used once (atomically), and it travels in the URL fragment so it is not sent to any server
   or logged until the customer presses the button.
-- **Passkeys are not built for the control plane yet.** The workspace's own passkey screens are not used in the managed edition (the
-  gate signs the customer in). Sign-in strength is therefore the strength of the customer's email account. Adding a passkey to the
-  control plane's sessions is the next hardening step (decision below).
+- **Customers sign in with the link alone.** The workspace's own passkey screens are not used in the managed edition (the
+  gate signs the customer in), so sign-in strength is the strength of the customer's email account; their passphrase still guards the data.
+  Operators need a passkey as well ([the operator view](#the-operator-view)).
 - Sign-up is `SHOUTFETTI_CP_SIGNUP=open`; the default is `closed` (existing accounts only), so nothing is open by accident.
 - **Invite only** is `SHOUTFETTI_CP_SIGNUP=approval`. A new address still proves its mailbox with the normal link, but then gets a *pending* account and nothing else: no workspace, session, process, plan or licence call. It is mailed "received, approved by hand, we cannot say how long"; every address in `SHOUTFETTI_CP_OPERATORS` is mailed a private link to `/cp/admin/review#<token>` (7 days, one use). That page only shows who is asking; a press on Approve or Decline is a POST, so mail scanners and prefetch cannot decide. Approve makes the workspace (with the default plan), and mails the requester a sign-in link good for 48 hours, once. Decline is silent (the requester is not told) and that address cannot ask again. The `/cp/admin` Requests list and `POST /cp/admin/api/accounts/:id/{approve,reject,revoke}` do the same; reject and revoke need a reason and are audited. **Revoke** suspends the account's workspaces and ends its sign-ins; nothing is deleted and approving again brings it back, and the licensing poll never resumes a revoked account. Limits: 3 new addresses per origin per day, 50 per day in all, at most 200 waiting, and a burst of more than 5 operator notices an hour collapses into one digest. Existing accounts are `approved` by the migration and are never touched. An older image reads `approval` as `closed`, so a rollback fails closed.
-- Rate limits: 10 sign-in requests per address of origin per 15 minutes, 5 per email address per hour (in memory; a restart resets them).
+- Rate limits: 10 sign-in requests per address of origin per 15 minutes, and 5 an hour from one address of origin for one email address (in memory; a restart resets them). An email address asked for more than 5 times in an hour, by whoever, is not refused: it is sent no further link while one still works, and a new one once none does.
 - Mail goes through the **operator's** SMTP settings (see [running it](#running-it)). With none set, no link can be sent (it logs that, never the link).
 
 ## Lifecycle
@@ -85,7 +85,11 @@ cookie and an 8-hour session. It lists workspaces (id, email, status, plan, stor
 again), comps, and shows the audit log. It has **no route that opens a workspace**, no content, and every action is written to the audit
 log with who did it. Operators can read customer content only by the ordinary means any operator of a server has (the process
 memory and keys are on the same machine): see [what the managed edition does not protect](MANAGED.md#what-the-managed-edition-protects-and-what-it-does-not).
-Put the admin path behind a second factor at the edge (for example Cloudflare Access on `/cp/admin*`) before opening sign-up.
+After the link, an operator uses a **passkey**; the link alone opens only that step. The first passkey takes the `Operator setup code` the
+service prints in its own log at start while an operator has none. An operator who lost theirs starts the service once with
+`SHOUTFETTI_CP_OPERATOR_CODE=1`, which prints a new code; the code works once. A signed-in operator can add more at the bottom of the page.
+A second door at the edge (for example Cloudflare Access on `/cp/admin*`) is still a good idea. The approval link mailed for one request
+(`/cp/admin/review`) works by itself and decides only that request.
 
 ## Bring-your-own credentials
 
@@ -106,6 +110,7 @@ One container, configured by environment (no NAS-only assumptions):
 | `SHOUTFETTI_CP_SIGNUP` | `open`, `approval` (invite only: anyone may ask, an operator approves) or `closed` (default) |
 | `SHOUTFETTI_CP_DEFAULT_PLAN` | A plan key every new workspace is comped onto until billing exists (blank: they wait) |
 | `SHOUTFETTI_CP_OPERATORS` | Comma-separated operator email addresses |
+| `SHOUTFETTI_CP_OPERATOR_CODE=1` | Prints a new operator setup code at start, for a lost passkey |
 | `SHOUTFETTI_CP_SMTP_HOST`, `SHOUTFETTI_CP_SMTP_PORT`, `SHOUTFETTI_CP_SMTP_SECURITY`, `SHOUTFETTI_CP_SMTP_USER`, `SHOUTFETTI_CP_SMTP_PASSWORD`, `SHOUTFETTI_CP_MAIL_FROM` | The operator's sender |
 | `SHOUTFETTI_CP_SCRATCH` | Base for decrypted scratch copies; use a tmpfs mount in a container |
 | `SHOUTFETTI_CP_SITE_DIR` | The built public site (see below); default `public-site/` |
@@ -148,11 +153,11 @@ A customer who had an active or grace entitlement and is now expired, refunded o
 
 ## What is not built (stated plainly)
 
-- **Passkeys for control-plane sign-in**; today it is the emailed link.
+- **Passkeys for customers' control-plane sign-in**; today it is the emailed link.
 - **Per-workspace hostnames in the UI**: the operator adds one by API (`POST /cp/admin/api/workspaces/:id/host`) and creates the DNS/tunnel route by hand. Until a workspace has a hostname, its public pages (sign-up forms, unsubscribe links, short links) have no address, so email links that need them do not work. With one tunnel hostname, the signed-in app works and the public pages do not.
 - **A customer-facing account screen inside the app's own UI** (`/cp/account` is a separate page; the app has no link to it).
 - **The app's own Security and Vault settings** still show in the interface; in a managed workspace they refuse with "The service looks after this for you."
-- **API tokens are all-powerful** (`sfc_`): they act as the signed-in customer. Scoped tokens are not built.
+- **A full access token (`sfc_`, "All") acts as the signed-in customer.** Tokens can be held to preparing, or preparing and posting, and can have an end date (a year unless another is chosen; tokens made before that choice have none). The account page shows when each was last used.
 - **Billing**: a plan field and a manual comp, nothing else. No payment code.
 - **Master-key rotation, KMS-backed keys, cross-host failover** ([managed edition](MANAGED.md#operating-it)).
 - **Meter wiring beyond storage**: pooled posts and pooled media are metered by the meter but nothing pooled exists to meter.

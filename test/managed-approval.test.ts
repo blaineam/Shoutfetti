@@ -34,6 +34,7 @@ async function operator(h: H) {
   await h.wait(() => h.mail.tokenFor('op@example.com') !== null);
   const r = await h.req('/cp/admin/api/redeem', { method: 'POST', jar, body: { token: h.mail.tokenFor('op@example.com') } });
   assert.equal(r.status, 200);
+  await h.passkey(jar);
   return jar;
 }
 

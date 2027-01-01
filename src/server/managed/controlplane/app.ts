@@ -4,6 +4,7 @@ import { Readable } from 'node:stream';
 import { setCookie } from 'hono/cookie';
 import type { Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import { UserError } from '../../normalize.ts';
 import { fromAcceptHeader, msg, translate } from '../../../shared/i18n/core.ts';
 import { catalog } from '../../i18n.ts';
@@ -131,7 +132,10 @@ export function createControlPlane(cp: ControlPlane) {
     const body = await json<{ token?: unknown; decision?: unknown }>(c);
     return c.json({ ok: true, ...(await cp.reviewDecide(String(body.token ?? ''), body.decision, ip(c))) });
   });
-  r.public('get', '/cp/admin', (c) => html(c, adminPage(language(c), cp.adminOfSession(c.req.header('cookie')?.match(new RegExp(`${cookies.admin}=([^;]+)`))?.[1]) !== null)));
+  r.public('get', '/cp/admin', (c) => {
+    const s = cp.operatorSession(c.req.header('cookie')?.match(new RegExp(`${cookies.admin}=([^;]+)`))?.[1]);
+    return html(c, adminPage(language(c), !s ? 'out' : s.done ? 'in' : cp.passkeys.has(s.email) ? 'use' : 'add'));
+  });
   r.public('get', '/cp/admin/enter', (c) => html(c, enter(language(c), 'admin')));
   r.public('post', '/cp/admin/api/login', async (c) => {
     const body = await json<{ email?: unknown; acceptTerms?: unknown }>(c);
@@ -146,6 +150,20 @@ export function createControlPlane(cp: ControlPlane) {
 
   // The accounts release campaigns go out on. The page holds nothing of anyone's: it asks for the rest once it is open, so it can be reached by a link.
   r.public('get', '/cp/campaigns', (c) => html(c, campaigns(language(c))));
+
+  // ---- the operator's passkey: after the link, before anything else ----
+  r.step('/cp/admin/api/passkey/login/options', async (c, s) => c.json(await cp.passkeys.loginOptions(s)));
+  r.step('/cp/admin/api/passkey/login/verify', async (c, s) => {
+    await cp.passkeys.login(s, (await json<{ response: AuthenticationResponseJSON }>(c)).response);
+    cp.passkeyDone(s, false);
+    return c.json({ ok: true });
+  });
+  r.step('/cp/admin/api/passkey/register/options', async (c, s) => c.json(await cp.passkeys.registerOptions(s, (await json<{ code?: unknown }>(c)).code)));
+  r.step('/cp/admin/api/passkey/register/verify', async (c, s) => {
+    await cp.passkeys.register(s, (await json<{ response: RegistrationResponseJSON }>(c)).response);
+    cp.passkeyDone(s, true);
+    return c.json({ ok: true });
+  });
 
   // ---- customer ----
   r.customer('get', '/cp/account', (c, t) => {
@@ -162,13 +180,13 @@ export function createControlPlane(cp: ControlPlane) {
   r.customer('post', '/cp/api/plan/checkout', async (c, t) => c.json({ url: await cp.startCheckout(t, await json(c)) }));
   r.customer('post', '/cp/api/plan/portal', async (c, t) => c.json({ url: await cp.openPortal(t) }));
   r.customer('post', '/cp/api/tokens', async (c, t) => {
-    const body = await json<{ name?: unknown; can?: unknown; passphrase?: unknown }>(c);
-    return c.json({ token: await cp.createToken(t, body.name, body.can, body.passphrase) }, 201);
+    const body = await json<{ name?: unknown; can?: unknown; passphrase?: unknown; days?: unknown }>(c);
+    return c.json({ token: await cp.createToken(t, body.name, body.can, body.passphrase, body.days) }, 201);
   });
   r.customer('post', '/cp/api/tokens/change', async (c, t) => {
     r.person(c);
-    const body = await json<{ id?: unknown; can?: unknown; passphrase?: unknown }>(c);
-    await cp.changeToken(t, Number(body.id), body.can, body.passphrase);
+    const body = await json<{ id?: unknown; can?: unknown; passphrase?: unknown; days?: unknown }>(c);
+    await cp.changeToken(t, Number(body.id), body.can, body.passphrase, body.days);
     return c.json({ ok: true });
   });
   // The workspace keeps working while its owner is away: posts, release campaigns, sends. Turning it on takes the passphrase.

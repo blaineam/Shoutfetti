@@ -209,6 +209,7 @@ Set as environment variables.
 | `SHOUTFETTI_CP_SIGNUP` | `closed` | Control plane: `open` lets anyone sign up; `approval` lets anyone ask and makes nothing until an operator approves (invite only); `closed` lets only existing accounts sign in. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
 | `SHOUTFETTI_CP_DEFAULT_PLAN` | none | Control plane: a plan key every new workspace is comped onto until billing exists. Blank: new workspaces wait for the operator. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
 | `SHOUTFETTI_CP_OPERATORS` | none | Control plane: comma-separated email addresses allowed into the operator view. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
+| `SHOUTFETTI_CP_OPERATOR_CODE` | none | Control plane: `1` prints a new operator setup code in the log at start, for an operator who lost their passkey. See [the control plane](MANAGED-CONTROLPLANE.md#the-operator-view). |
 | `SHOUTFETTI_CP_SMTP_HOST` | none | Control plane: the operator's mail server for sign-in links. Without it no link can be sent. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
 | `SHOUTFETTI_CP_SMTP_PORT` | `587` | Control plane: that mail server's port. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |
 | `SHOUTFETTI_CP_SMTP_SECURITY` | `starttls` | Control plane: `tls`, `starttls` or `none`. See [the control plane](MANAGED-CONTROLPLANE.md#running-it). |

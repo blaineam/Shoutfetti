@@ -238,7 +238,7 @@ test('network allowances: the pricing page shows exactly what the control plane 
   for (const bad of ['shared posting is still being built', 'pooled posts', 'are live', 'now live', 'fully approved']) assert.ok(!text.includes(bad), `copy must not say: ${bad}`);
   assert.ok(en['pricing.networks.note'].includes('only after that network has approved our app'));
   const priv = readFileSync(join(ROOT, 'site/src/legal/privacy.en.json'), 'utf8');
-  for (const need of ['sealed in your workspace under your key', 'sign-in code and the token', 'straight to the network', 'switch a network off', 'not end-to-end encryption while your workspace is unlocked'])
+  for (const need of ['sealed in your workspace under your key', 'sign-in code and the token', 'straight to the network', 'switch a network off', 'not end-to-end encryption while your workspace is unlocked', 'long, random address', 'about three days'])
     assert.ok(priv.includes(need), `privacy must say: ${need}`);
   assert.ok(readFileSync(join(ROOT, 'site/src/legal/terms.en.json'), 'utf8').includes('switch a network off'));
   for (const l of LOCALES) for (const t of [loadStrings(l)['faq.ownapps.a'], loadStrings(l)['pricing.allow.note']]) assert.ok(!/\b(70|100|200|300)\b/.test(t), `${l}: hand-typed allowance numbers in text`);

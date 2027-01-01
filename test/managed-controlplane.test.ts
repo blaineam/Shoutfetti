@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { DB_FILE, openDb } from '../src/server/db.ts';
 import { LocalKeyService, SALT_FILE } from '../src/server/managed/keys.ts';
+import { openCpDb } from '../src/server/managed/controlplane/db.ts';
 import { harness, ORIGIN, PASSPHRASE } from './managed-cp-harness.ts';
 
 test('sign-up by emailed link makes an account and its own workspace, and the link works once', async (t) => {
@@ -42,6 +43,30 @@ test('sign-in is rate limited per address', async (t) => {
   const codes: number[] = [];
   for (let i = 0; i < 7; i++) codes.push((await h.req('/cp/api/login', { method: 'POST', body: { email: 'spam@example.com', acceptTerms: true } })).status);
   assert.ok(codes.includes(429));
+});
+
+test('however often others ask for an address, its owner has a link that works or gets a new one', async (t) => {
+  const h = await harness(t);
+  for (const [path, open, email, one] of [['/cp/api', '/cp/api/redeem', 'ana@example.com', '203.0.113.1'], ['/cp/admin/api', '/cp/admin/api/redeem', 'op@example.com', '203.0.113.2']] as const) {
+    const ask = (from: string) => h.req(`${path}/login`, { method: 'POST', body: { email, acceptTerms: true }, headers: { 'cf-connecting-ip': from } });
+    const mails = () => h.mail.sent.filter((m) => m.to === email).length;
+    for (let i = 1; i <= 7; i++) assert.equal((await ask(`192.0.2.${i}`)).status, 200);
+    await h.wait(() => mails() >= 5);
+    assert.equal((await ask('198.51.100.1')).status, 200, 'the owner is not refused');
+    await h.wait(() => mails() > 5, 200);
+    assert.equal(mails(), 5, 'and no more mail while a link still works');
+    // The link that is there works. Once none is left, asking sends one.
+    const token = h.mail.tokenFor(email);
+    assert.equal((await h.req(open, { method: 'POST', body: { token } })).status, 200);
+    h.db.prepare('UPDATE cp_links SET expires_at = 1 WHERE email = ?').run(email);
+    assert.equal((await ask('198.51.100.1')).status, 200);
+    await h.wait(() => mails() === 6);
+    assert.notEqual(h.mail.tokenFor(email), token);
+    // One caller is still held to five an hour.
+    const codes: number[] = [];
+    for (let i = 0; i < 6; i++) codes.push((await ask(one)).status);
+    assert.deepEqual(codes, [200, 200, 200, 200, 200, 429]);
+  }
 });
 
 test('a workspace with no plan is held until the operator comps one', async (t) => {
@@ -234,6 +259,7 @@ test('operator view: only an operator, only metadata, every action audited', asy
   await h.wait(() => h.mail.sent.length >= 3);
   const redeemed = await h.req('/cp/admin/api/redeem', { method: 'POST', jar: op, body: { token: h.mail.tokenFor('op@example.com') } });
   assert.equal(redeemed.status, 200);
+  await h.passkey(op);
   const rows = await (await h.req('/cp/admin/api/overview', { jar: op })).json() as Array<Record<string, unknown>>;
   assert.equal(rows.length, 1);
   assert.deepEqual(Object.keys(rows[0]!).sort(), ['accountId', 'approval', 'comped', 'createdAt', 'email', 'id', 'lastSeen', 'name', 'plan', 'pooledPosts', 'running', 'sendQueue', 'status', 'storageBytes', 'texting']);
@@ -269,6 +295,43 @@ test('API tokens belong to one workspace and can be revoked only by their owner'
   await h.unlock(a); // adding a hostname restarts the process, which locks the workspace until its customer unlocks it
   const onHost = await h.req('/api/contacts', { host: 'a.example.net', headers: { authorization: `Bearer ${made.token}` } });
   assert.equal(onHost.status, 401);
+});
+
+test('an access token can have an end date, and one made without a choice keeps working', async (t) => {
+  const h = await harness(t);
+  const a = await h.signUp('a@example.com');
+  const make = (body: Record<string, unknown>) => h.req('/cp/api/tokens', { method: 'POST', jar: a, body });
+  const works = async (token: string) => (await h.req('/api/contacts', { headers: { authorization: `Bearer ${token}` } })).status === 200;
+  const list = async () => await (await h.req('/cp/api/tokens', { jar: a })).json() as Array<{ id: number; name: string; expiresAt: number | null; lastUsedAt: number | null }>;
+  const page = async () => (await h.req('/cp/account', { jar: a, headers: { accept: 'text/html' } })).text();
+  const { token: old } = await (await make({ name: 'old phone' })).json() as { token: string };
+  // As it was before there was a choice: the column is added when the service starts, and the token is as it was.
+  h.db.exec('ALTER TABLE cp_tokens DROP COLUMN expires_at');
+  openCpDb(h.config.root, h.config.master).close();
+  assert.equal((await list())[0]!.expiresAt, null);
+  assert.match(await page(), /Not used yet · No end date/);
+  assert.equal(await works(old), true);
+  assert.match(await page(), /Last used \w+ \d+, \d{4} · No end date/);
+
+  const { token } = await (await make({ name: 'laptop', days: '30' })).json() as { token: string };
+  const made = (await list()).find((x) => x.name === 'laptop')!;
+  assert.ok(Math.abs(made.expiresAt! - Date.now() - 30 * 86_400_000) < 60_000);
+  assert.match(await page(), /Not used yet · Ends /);
+  assert.equal(await works(token), true);
+  for (const days of [0, 366, 1.5, 'soon']) assert.equal((await make({ name: 'x', days })).status, 400);
+
+  // Past its end it is nobody's, whatever it may do. Its owner can give it more time.
+  const change = (days?: string) => h.req('/cp/api/tokens/change', { method: 'POST', jar: a, body: { id: made.id, can: 'all', ...(days === undefined ? {} : { days }) } });
+  const past = Date.now() - 1;
+  h.db.prepare('UPDATE cp_tokens SET expires_at = ? WHERE rowid = ?').run(past, made.id);
+  assert.equal(await works(token), false);
+  assert.equal(await works(old), true);
+  assert.equal((await change()).status, 200);
+  assert.equal((await list()).find((x) => x.id === made.id)!.expiresAt, past, 'left alone unless a new end is chosen');
+  assert.equal((await change('90')).status, 200);
+  assert.equal(await works(token), true);
+  assert.equal((await change('')).status, 200);
+  assert.equal((await list()).find((x) => x.id === made.id)!.expiresAt, null);
 });
 
 test('a customer hostname serves only that workspace\'s public pages, anonymously', async (t) => {
@@ -572,6 +635,7 @@ test('texting is available to every workspace (their own phone or carrier accoun
   await h.wait(() => h.mail.tokenFor('op@example.com') !== null);
   const op = h.jar();
   assert.equal((await h.req('/cp/admin/api/redeem', { method: 'POST', jar: op, body: { token: h.mail.tokenFor('op@example.com') } })).status, 200);
+  await h.passkey(op);
   // The page carries the Texting off action and its reason prompt, and no way to approve.
   const page = await (await h.req('/cp/admin', { jar: op, headers: { accept: 'text/html' } })).text();
   assert.match(page, /Turn texting off/);
@@ -615,6 +679,7 @@ test('the operator can take a complimentary plan away: back to the trial, audite
   await h.wait(() => h.mail.tokenFor('op@example.com') !== null);
   const op = h.jar();
   assert.equal((await h.req('/cp/admin/api/redeem', { method: 'POST', jar: op, body: { token: h.mail.tokenFor('op@example.com') } })).status, 200);
+  await h.passkey(op);
   // The list marks the comped workspaces; the page carries the button and its reason prompt.
   const rows = async () => await (await h.req('/cp/admin/api/overview', { jar: op })).json() as Array<{ id: number; plan: string; comped: boolean; status: string }>;
   assert.deepEqual((await rows()).map((r) => [r.id, r.plan, r.comped]), [[1, 'starter', true], [2, 'starter', true]]);

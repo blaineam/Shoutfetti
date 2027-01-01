@@ -43,6 +43,7 @@ export async function startControlPlane(env: NodeJS.ProcessEnv = process.env) {
   });
   const cp: ControlPlane = new ControlPlane({ db, meter, config, store, pool, shared, licensing: licensingFromEnv(env), mailer: config.smtp ? new SmtpMailer(config.smtp) : config.mailStub ? new LogMailer(config.operators) : new NoMailer() });
   const web = createControlPlane(cp);
+  cp.showOperatorCode(config.operatorCode);
   pool.startTimer();
 
   const tick = async () => {
