@@ -23,10 +23,10 @@ test('an encoded upload path counts against the plan like the plain one', async 
   assert.equal(res.status, 413);
 });
 
-test('an access token is held to the same paths and the same plan', async (t) => {
+test('an access token with set permissions is held to the same paths and the same plan', async (t) => {
   const h = await harness(t);
   const jar = await h.signUp('a@example.com');
-  const made = (await (await h.req('/cp/api/tokens', { method: 'POST', jar, body: { name: 'Tool' } })).json()) as { token: string };
+  const made = (await (await h.req('/cp/api/tokens', { method: 'POST', jar, body: { name: 'Tool', can: 'read edit', passphrase: PASSPHRASE } })).json()) as { token: string };
   const headers = { authorization: `Bearer ${made.token}` };
   for (const path of ['/api/vault/status', '/api/%76ault/status', '/api/%6Digration/summary']) assert.equal((await h.req(path, { headers })).status, 403, path);
   const upload = { ...headers, 'content-length': String(3 * 1024 ** 3), 'content-type': 'application/octet-stream' };
