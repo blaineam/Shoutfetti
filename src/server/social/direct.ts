@@ -7,7 +7,6 @@
 // Facebook can hold a post for its time itself, so a Facebook post made at least 20 minutes ahead goes out even if this
 // computer is off. Instagram cannot: Shoutfetti makes the post ready a few minutes before, and publishes at the time.
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { msg } from '../../shared/i18n/core.ts';
 import type { DestinationResult, SocialMedia } from '../../shared/social.ts';
 import type { Config } from '../config.ts';
@@ -29,7 +28,7 @@ import { markTiktokReconnect, tiktokClient, tiktokToken } from './tiktok-account
 import { markYoutubeReconnect, noteYoutubeAudit, youtubeClient, youtubeToken } from './youtube-accounts.ts';
 import type { Meta } from './meta.ts';
 import { gifToMp4 } from './convert.ts';
-import { getSocialMedia, mediaDir } from './media.ts';
+import { getSocialMedia, mediaPath } from './media.ts';
 import { plainPath } from '../vault/storage.ts';
 import { getPost } from './posts.ts';
 import { checkPost } from './rules.ts';
@@ -150,7 +149,7 @@ export class DirectPublisher {
     } catch (error) {
       return hold('failed', (error as Error).message);
     }
-    if (files.some((f) => !existsSync(join(mediaDir(config.dataDir), f.file)))) return hold('failed', msg('This file is missing. Add it again.'));
+    if (files.some((f) => !existsSync(mediaPath(config.dataDir, f.file)))) return hold('failed', msg('This file is missing. Add it again.'));
     // Checked again now; only the "far enough ahead" rules are relaxed for something already approved.
     const problems = checkPost({ content: post.content, media: post.media, destinations: post.destinations, scheduledAt: clock() + 20 * MINUTE }, accounts(db), files, clock()).problems;
     if (problems.length) return hold('failed', problems.map((p) => p.message).join('; '));
@@ -265,7 +264,7 @@ export class DirectPublisher {
   #files(row: Row) {
     return (JSON.parse(row.media) as number[]).map((id) => {
       const m = getSocialMedia(this.ctx.db, id);
-      return { ...m, path: plainPath(join(mediaDir(this.ctx.config.dataDir), m.file)) };
+      return { ...m, path: plainPath(mediaPath(this.ctx.config.dataDir, m.file)) };
     });
   }
 
