@@ -26,6 +26,8 @@ export interface PostPayload {
   config: { origin: string; publicOrigin: string; workspaceId?: number };
   /** The public client IDs of the service's own developer apps this workspace uses, or null. Never a secret. */
   shared: Record<string, string> | null;
+  /** An operator's own workspace: what it names may be on the service's network (outbound.ts). */
+  ownNetwork?: true;
 }
 
 export interface Answer {

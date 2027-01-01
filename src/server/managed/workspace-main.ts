@@ -9,7 +9,7 @@ import { Runtime } from '../runtime.ts';
 import { Vault } from '../vault/vault.ts';
 import { scratchDir } from '../vault/storage.ts';
 import { dataDirFrom } from '../config.ts';
-import { requirePublicMailServers } from '../email/public-host.ts';
+import { onOwnNetwork, usePublicAddressesOnly } from '../outbound.ts';
 import { makeGate } from './gate.ts';
 import { setSharedClient, sharedFromEnvironment } from './shared-client.ts';
 
@@ -22,6 +22,9 @@ const first: string = await new Promise((resolve, reject) => {
 });
 const hello = JSON.parse(first) as Hello;
 if (!Number.isSafeInteger(hello.id) || hello.id < 1) throw new Error('Bad hello from the control plane.');
+// This service has neighbours its customers have nothing to do with: a server a customer names has to be out on the internet.
+usePublicAddressesOnly();
+onOwnNetwork(hello.ownNetwork === true);
 const dataDir = dataDirFrom(process.env);
 // The service's own developer apps, if it provides any: their secrets are not here, and requests that need one go through the control plane.
 const shared = sharedFromEnvironment(hello.id, Buffer.from(hello.secret, 'base64'), process.env);
@@ -30,9 +33,6 @@ if (shared) {
   globalThis.fetch = shared.wrapFetch(globalThis.fetch);
   setSharedClient(shared);
 }
-// This process is on the service's network: a customer's mail server has to be on the public internet. An operator's own workspace may
-// use one on that network, as on a self-hosted install: it is theirs.
-requirePublicMailServers(hello.ownNetwork !== true);
 scratchDir();
 const vault = new Vault(dataDir);
 // With a send queue, scheduled posts are sealed for the send worker, so they go out while this workspace is locked. Only the public half of

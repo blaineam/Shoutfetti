@@ -2,6 +2,7 @@
 import { createReadStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import { msg } from '../../shared/i18n/core.ts';
+import { fetchNamed } from '../outbound.ts';
 
 export class SocialError extends Error {
   /** rejected: refused. busy: try later. auth: the token is wrong. unknown: it may have worked. */
@@ -171,7 +172,7 @@ export class SmartPost {
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), 30_000);
     try {
-      const response = await fetch(target, { headers: range ? { range } : {}, signal: stop.signal });
+      const response = await fetchNamed(target, { headers: range ? { range } : {}, signal: stop.signal });
       if (response.url && !safe(new URL(response.url))) {
         void response.body?.cancel();
         throw new SocialError(msg('SmartPost gave a file address that is not secure.'), 'rejected');

@@ -2,6 +2,7 @@
 // The contract is docs/HAVEN-AGENT.md. Shoutfetti never holds Haven keys; it holds the agent's address and a token.
 import { openAsBlob } from 'node:fs';
 import { msg } from '../../shared/i18n/core.ts';
+import { fetchNamed } from '../outbound.ts';
 import { SocialError } from './smartpost.ts';
 
 type Json = Record<string, any>;
@@ -56,7 +57,7 @@ export class HavenAgent {
     let data: Json | null;
     try {
       // A redirect would carry the token somewhere else, so none are followed.
-      response = await fetch(`${this.base}${path}`, {
+      response = await fetchNamed(`${this.base}${path}`, {
         method, body, redirect: 'error', signal: AbortSignal.timeout(timeout),
         headers: { authorization: `Bearer ${this.#token}`, accept: 'application/json', ...headers },
       });

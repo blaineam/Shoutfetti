@@ -1,7 +1,7 @@
 // The hosted edition's limits hold however a request is written.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isPublicAddress, isPublicName, mailTarget, requirePublicMailServers } from '../src/server/email/public-host.ts';
+import { isPublicAddress, isPublicName } from '../src/server/outbound.ts';
 import { rateLimiter } from '../src/server/managed/controlplane/service.ts';
 import { hasLink } from '../src/server/managed/usage.ts';
 import { harness, PASSPHRASE } from './managed-cp-harness.ts';
@@ -77,17 +77,12 @@ test('a bare domain is a link to X; an email address or a file name is not', () 
   for (const text of ['mail ana@example.com', 'done.Next we open', 'e.g. this', 'version 2.5', 'the file photo.jpg', 'no links here.']) assert.ok(!hasLink(text), text);
 });
 
-test('a hosted workspace connects only to mail servers on the public internet', async (t) => {
+test('what counts as a server on the public internet', () => {
   for (const address of ['127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1']) assert.equal(isPublicAddress(address), false, address);
   for (const address of ['8.8.8.8', '93.184.216.34', '2606:4700::1111']) assert.equal(isPublicAddress(address), true, address);
   for (const name of ['localhost', 'mail.local', 'nas', '2130706433', '0x7f000001', 'printer.lan']) assert.equal(isPublicName(name), false, name);
   assert.equal(isPublicName('smtp.example.com'), true);
-  assert.deepEqual(await mailTarget('127.0.0.1'), { host: '127.0.0.1' }, 'self-hosted is unchanged');
-  requirePublicMailServers();
-  t.after(() => requirePublicMailServers(false));
-  await assert.rejects(mailTarget('127.0.0.1'), /public internet/);
-  await assert.rejects(mailTarget('smtp.example.com', async () => [{ address: '8.8.8.8' }, { address: '10.0.0.1' }]), /public internet/);
-  assert.deepEqual(await mailTarget('smtp.example.com', async () => [{ address: '8.8.8.8' }]), { host: '8.8.8.8', servername: 'smtp.example.com' });
+});
 });
 
 test('an operator\'s own workspace may use a mail server on the service\'s network, a customer\'s may not', async (t) => {

@@ -7,7 +7,7 @@
 ### Fixed
 - Hosted edition: limits on paths, uploads and visitors are applied however an address is written; visitors have request counts of their own and never put out a workspace its owner is using.
 - Hosted edition: a renewed licence lifts only a pause that licensing put on, and refused sign-in tries no longer lengthen the wait.
-- Hosted edition: mail servers must be on the public internet, except in an operator's own workspace. Routes open before sign-in take small requests only.
+- Hosted edition: mail servers, mailboxes and Haven agents must be on the public internet, except in an operator's own workspace. Routes open before sign-in take small requests only.
 - A bare domain such as example.com now counts as a link for X's allowance.
 - The Docker image and the desktop app carry the license and third-party notices. The desktop app's Node.js and D-Bus libraries are updated, and its build hands signing secrets only to the steps that sign.
 

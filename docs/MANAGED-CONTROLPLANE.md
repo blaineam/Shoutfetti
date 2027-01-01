@@ -97,6 +97,9 @@ A customer enters their Twilio or Telnyx keys, mail server, SmartPost token and 
 self-hosting owner does. They are sealed with the workspace's own secrets key, which exists only while the workspace is unlocked. See
 [what this protects](MANAGED-CREDENTIALS.md#what-customer-held-keys-protect-and-what-they-do-not).
 
+A server a customer names (mail server, mailbox, Haven agent) has to be out on the internet: `src/server/outbound.ts` looks the name up once, refuses it unless every
+address it has is public, connects to that address, and allows only the mail ports for mail. A self-hosted install has no such limit, and neither has an operator's own workspace.
+
 ## Running it
 
 One container, configured by environment (no NAS-only assumptions):

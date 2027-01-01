@@ -4,12 +4,14 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { usePublicAddressesOnly } from '../outbound.ts';
 import { readSendPrivateKey, SendWorker } from './sendqueue.ts';
 import { postRunner } from './sendrun.ts';
 
 export function startSendWorker(env: NodeJS.ProcessEnv = process.env, everyMs = 10_000) {
   if (!env.SHOUTFETTI_MANAGED_ROOT) throw new Error('SHOUTFETTI_MANAGED_ROOT must name the folder that holds every workspace.');
   if (!env.SHOUTFETTI_SEND_KEY_FILE) throw new Error('SHOUTFETTI_SEND_KEY_FILE must name the send key (see deploy/managed/make-keys.sh).');
+  usePublicAddressesOnly();
   const root = resolve(env.SHOUTFETTI_MANAGED_ROOT);
   const privateKey = readSendPrivateKey(env.SHOUTFETTI_SEND_KEY_FILE);
   const broker = env.SHOUTFETTI_BROKER && env.SHOUTFETTI_WORKER_KEY_FILE

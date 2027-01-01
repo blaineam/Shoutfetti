@@ -3,6 +3,7 @@
 // https://developers.telnyx.com/api/messaging/send-message
 import { createPublicKey, verify } from 'node:crypto';
 import { msg } from '../../shared/i18n/core.ts';
+import { fetchNamed } from '../outbound.ts';
 import type { Carrier } from './carrier.ts';
 import { type RemoteMessage, TwilioError } from './twilio.ts';
 
@@ -102,7 +103,7 @@ export class Telnyx implements Carrier {
     }
     if (target.protocol !== 'https:' && target.hostname !== '127.0.0.1' && target.hostname !== 'localhost') return null;
     try {
-      const response = await fetch(target, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'error' });
+      const response = await fetchNamed(target, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'error' });
       const type = response.headers.get('content-type')?.split(';')[0] ?? '';
       if (!response.ok || !['image/jpeg', 'image/png', 'image/gif'].includes(type)) return null;
       if (Number(response.headers.get('content-length') ?? 0) > maxBytes) return null;

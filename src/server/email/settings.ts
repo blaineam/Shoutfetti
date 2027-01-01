@@ -3,9 +3,9 @@ import type { EmailSettings, MailSecurity, MailServer } from '../../shared/email
 import { findLeftover } from '../../shared/template.ts';
 import { audit, type DB } from '../db.ts';
 import { normalizeEmail, UserError } from '../normalize.ts';
+import { isPublicName, MAIL_PORTS, publicAddressesOnly } from '../outbound.ts';
 import type { SecretBox } from '../secrets.ts';
 import { msg } from '../../shared/i18n/core.ts';
-import { isPublicName } from './public-host.ts';
 
 export function read<T>(db: DB, key: string, fallback: T): T {
   const row = db.prepare('SELECT value FROM email WHERE key = ?').get(key);
@@ -94,7 +94,6 @@ export function serverLogin(db: DB, box: SecretBox, which: 'smtp' | 'imap'): Ser
 export function saveServer(
   db: DB, box: SecretBox, which: 'smtp' | 'imap',
   input: Partial<MailServer> & { password?: string; folder?: string; remove?: boolean }, actor: string,
-  { publicOnly = false } = {},
 ): void {
   if (input.remove) {
     db.prepare('DELETE FROM email WHERE key = ?').run(which);
@@ -104,8 +103,9 @@ export function saveServer(
     const security = input.security as MailSecurity;
     const username = line(input.username, 200);
     if (!/^[a-z0-9.:-]+$/.test(host)) throw new UserError(msg('Enter the server name.'));
-    if (publicOnly && !isPublicName(host)) throw new UserError(msg('Enter the server name.'));
+    if (publicAddressesOnly() && !isPublicName(host)) throw new UserError(msg('Enter the server name.'));
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new UserError(msg('Enter the port number.'));
+    if (publicAddressesOnly() && !MAIL_PORTS[which].includes(port)) throw new UserError(msg('Use one of the usual mail ports: {ports}.', { ports: MAIL_PORTS[which].join(' · ') }));
     if (!['tls', 'starttls', 'none'].includes(security)) throw new UserError(msg('Choose how the connection is secured.'));
     if (security === 'none' && !isLocalHost(host)) throw new UserError(msg('An unencrypted connection is only allowed to this computer.'));
     const before = savedServer(db, which);

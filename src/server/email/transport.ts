@@ -1,6 +1,6 @@
 // Hands one message to an SMTP server and says, honestly, what is known about what happened.
 import nodemailer from 'nodemailer';
-import { mailTarget } from './public-host.ts';
+import { mailServerProblem, mailTarget, NotReachable, publicAddressesOnly } from '../outbound.ts';
 import type { ServerLogin } from './settings.ts';
 import { msg } from '../../shared/i18n/core.ts';
 
@@ -17,10 +17,9 @@ export class MailError extends Error {
 }
 
 const transportFor = async (server: ServerLogin) => {
-  const { host, servername } = await mailTarget(server.host);
+  const { host, servername } = await mailTarget('smtp', server);
   return nodemailer.createTransport({
     host,
-    ...(servername ? { tls: { servername } } : {}),
     port: server.port,
     secure: server.security === 'tls',
     requireTLS: server.security === 'starttls',
@@ -31,23 +30,26 @@ const transportFor = async (server: ServerLogin) => {
     socketTimeout: 30_000,
     disableFileAccess: true,
     disableUrlAccess: true,
+    ...(servername ? { tls: { servername } } : {}),
   });
 };
 
 export function classify(error: unknown): MailError {
   const e = error as { code?: string; responseCode?: number; message?: string; command?: string };
+  const hosted = publicAddressesOnly();
   const detail = String(e.message ?? msg('Unknown problem')).replace(/[^\s<>]+@[^\s<>]+/g, '(address)').slice(0, 200);
   if (e.code === 'EAUTH' || e.responseCode === 535 || e.responseCode === 530) {
-    return new MailError(msg('The mail server refused the sign-in. {detail}', { detail: detail }), 'auth');
+    return new MailError(hosted ? mailServerProblem() : msg('The mail server refused the sign-in. {detail}', { detail: detail }), 'auth');
   }
   // A numbered reply is a definite answer: the message was not accepted.
   if (e.responseCode) return new MailError(detail, e.responseCode >= 500 ? 'rejected' : 'busy');
+  if (error instanceof NotReachable) return new MailError(mailServerProblem(), 'busy');
   // Only failures that can happen solely before the message is handed over count as "not sent".
   if (/ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|Greeting never received|Connection timeout/.test(`${e.code} ${e.message}`) &&
       (!e.command || e.command === 'CONN')) {
-    return new MailError(msg('The mail server could not be reached. {detail}', { detail: detail }), 'busy');
+    return new MailError(hosted ? mailServerProblem() : msg('The mail server could not be reached. {detail}', { detail: detail }), 'busy');
   }
-  return new MailError(detail, 'unknown');
+  return new MailError(hosted ? mailServerProblem() : detail, 'unknown');
 }
 
 export interface Outgoing {
@@ -83,7 +85,8 @@ export async function checkServer(server: ServerLogin): Promise<void> {
   try {
     await transport.verify();
   } catch (error) {
-    throw classify(error);
+    const problem = classify(error);
+    throw publicAddressesOnly() ? new MailError(mailServerProblem(), problem.outcome) : problem;
   } finally {
     transport.close();
   }

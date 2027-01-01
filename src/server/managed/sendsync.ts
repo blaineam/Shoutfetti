@@ -10,6 +10,7 @@ import { msg } from '../../shared/i18n/core.ts';
 import type { Config } from '../config.ts';
 import { type DB, type Row, transaction } from '../db.ts';
 import { UserError } from '../normalize.ts';
+import { isOnOwnNetwork } from '../outbound.ts';
 import { SecretBox } from '../secrets.ts';
 import { isMediaFile, mediaPath } from '../social/media.ts';
 import { finishChange } from '../social/posts.ts';
@@ -265,7 +266,7 @@ export class QueueSync {
       social: Object.fromEntries(Object.entries(d.social).map(([key, value]) => [key, JSON.stringify(rebox(value, box, envelopeBox))])),
       boxKey: boxKey.toString('hex'), returnTo: this.#pair().publicKey,
       config: { origin: config.origin, publicOrigin: config.publicOrigin, ...(config.workspaceId === undefined ? {} : { workspaceId: config.workspaceId }) },
-      shared: this.#o.shared,
+      shared: this.#o.shared, ...(isOnOwnNetwork() ? { ownNetwork: true as const } : {}),
     };
     const env = seal(sendKey, { ws: workspace, dueAt: d.dueAt }, payload);
     // The record first, the envelope second, with nothing in between: an envelope is never in the queue without this workspace knowing of it.

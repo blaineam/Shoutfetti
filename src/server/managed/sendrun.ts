@@ -7,6 +7,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadConfig } from '../config.ts';
 import { createWorkspace, type DB, MIGRATIONS_COUNT, openDb } from '../db.ts';
+import { onOwnNetwork } from '../outbound.ts';
 import { SecretBox } from '../secrets.ts';
 import { mediaDir } from '../social/media.ts';
 import { Publisher } from '../social/publisher.ts';
@@ -154,6 +155,7 @@ export function postRunner(o: RunnerOptions): Deliver {
         relayed = shared.wrapFetch(real);
       } else provideApps({});
       setSharedClient(shared);
+      onOwnNetwork(p.ownNetwork === true);
       const pictures: string[] = JSON.parse(String(db.prepare("SELECT value FROM social WHERE key = '__public'").get()?.value ?? '[]'));
       const publisher = new Publisher({
         db, config, box, clock, sleep: o.sleep,
@@ -172,6 +174,7 @@ export function postRunner(o: RunnerOptions): Deliver {
         }
       } finally {
         relayed = null;
+        onOwnNetwork(false);
         setSharedClient(null);
         provideApps({});
         lines = remember(db, box, renewed, before, clock());
