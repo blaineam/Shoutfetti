@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 1.2.0 (2026-12-31)
+
+### Signing in and access
+- The operator page asks for a passkey as well as the mailed link. The first time, the setup code from the service's log adds it.
+- Access tokens can have an end date.
+- Wrong tries are counted per caller, and sign-in links are steadier.
+
 ### New: a hosted workspace can keep working while it is locked
 - **Your account, then Keep working while locked**: release campaigns, scheduled texts and emails, and access tokens carry on with nobody there, also after a restart, an update or a quiet hour. Turning it on takes the passphrase once. Screens still ask for it, as before.
 - It is off by default and offered only to the operators' own accounts (or `SHOUTFETTI_CP_KEEP_OPEN`), because for this the service holds a key. `docs/MANAGED.md` says exactly what that costs.
@@ -23,6 +30,10 @@
 
 ### Add: invite-only sign-up (`SHOUTFETTI_CP_SIGNUP=approval`)
 - Anyone can ask for a hosted account; nothing is made until an operator approves. A request becomes a *pending* account (no workspace, session, process, plan or licence call), the requester is mailed "received, approved by hand, we cannot say how long", and the operators get a private single-use link to a confirm page whose Approve and Decline buttons are POSTs, so mail scanners cannot decide. Approve makes the workspace and mails a 48-hour sign-in link; Decline is silent and blocks the address; Revoke suspends an approved account (sessions end, nothing is deleted, approving again restores it, the licensing poll never resumes it). Operator list/approve/reject/revoke endpoints and a Requests section in `/cp/admin`. The request form answers the same for every address. Limits: 3 new addresses per origin per day, 50 a day in all, 200 waiting, burst notices collapse into one digest. Existing accounts become `approved` by a column default and are not touched; the default mode is unchanged, and an older image treats `approval` as closed. Wording matches the Lightpost approval flow (requester "received", approved mail, owner notice, "while we test the service"), in all 8 languages. 10 new tests.
+
+### Fixed
+- Moves and backups are checked more strictly before anything in them is used, and shared pictures are served more safely.
+- A visitor's wrong tries no longer slow down the owner's unlock, and the first-run code is replaced after ten wrong tries.
 
 ### Fix: file races closed in the vault scratch wipe, the send key and the hosted site loader (code scanning)
 - Scratch-file wipe (`wipeFile`) now opens the file once (refusing a link where the system supports it) and takes its size from that open file, instead of checking the path and opening it afterwards.

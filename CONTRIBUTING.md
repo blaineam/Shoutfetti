@@ -1,8 +1,20 @@
-# Contributing
+# Come and help
 
-Contributions are welcome. By contributing, you agree that your work is licensed under
-[AGPL-3.0-or-later](LICENSE), like the rest of the project. For a security problem, do not open a
-public issue: see [reporting a problem](SECURITY.md#reporting-a-problem).
+Thanks for looking under the hood of Shoutfetti. Bug reports, ideas, better translations and code are all
+welcome, and you don't need to be an expert.
+
+**Found a bug or have an idea?** [Open an issue](https://github.com/blaineam/Shoutfetti/issues). Say what you did,
+what you expected and what happened instead. Please leave customers' names and numbers out of it.
+
+**Want to change the code?** By contributing, you agree that your work is licensed under
+[AGPL-3.0-or-later](LICENSE), like the rest of the project. Outside contributions also need the
+[contributor agreement](CLA.md): tick its box in your pull request. If any part comes from someone else, say so, and
+say under which license. The name, icon and artwork are not licensed: see [TRADEMARKS.md](TRADEMARKS.md).
+
+**Found a security problem?** Please don't open a public issue: see
+[reporting a problem](SECURITY.md#reporting-a-problem).
+
+Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md). The short version: be kind.
 
 ## Set up
 
