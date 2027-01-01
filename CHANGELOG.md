@@ -9,6 +9,7 @@
 - Hosted edition: a renewed licence lifts only a pause that licensing put on, and refused sign-in tries no longer lengthen the wait.
 - Hosted edition: mail servers must be on the public internet. Routes open before sign-in take small requests only.
 - A bare domain such as example.com now counts as a link for X's allowance.
+- The Docker image and the desktop app carry the license and third-party notices. The desktop app's Node.js and D-Bus libraries are updated, and its build hands signing secrets only to the steps that sign.
 
 ### Fix: file races closed in the vault scratch wipe, the send key and the hosted site loader (code scanning)
 - Scratch-file wipe (`wipeFile`) now opens the file once (refusing a link where the system supports it) and takes its size from that open file, instead of checking the path and opening it afterwards.

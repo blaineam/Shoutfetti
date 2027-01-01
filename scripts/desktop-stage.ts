@@ -8,8 +8,9 @@ import { createHash } from 'node:crypto';
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
+import { writeNotices } from './third-party-notices.ts';
 
-const NODE = '24.14.0';
+const NODE = '24.24.0';
 const root = resolve(import.meta.dirname, '..');
 const desktop = join(root, 'desktop');
 const stage = join(desktop, 'stage');
@@ -37,7 +38,7 @@ async function download(url: string): Promise<Buffer> {
 async function nodeRuntime(): Promise<void> {
   const out = join(bins, `shoutfetti-node-${target!.triple}${target!.exe}`);
   mkdirSync(bins, { recursive: true });
-  if (existsSync(out) && existsSync(`${out}.version`) && readFileSync(`${out}.version`, 'utf8') === NODE) return;
+  if (existsSync(out) && existsSync(`${out}.license`) && existsSync(`${out}.version`) && readFileSync(`${out}.version`, 'utf8') === NODE) return;
   const base = `https://nodejs.org/dist/v${NODE}`;
   const name = `node-v${NODE}-${target!.node}.${target!.ext}`;
   const sums = (await download(`${base}/SHASUMS256.txt`)).toString('utf8');
@@ -54,6 +55,8 @@ async function nodeRuntime(): Promise<void> {
   run('tar', ['-xf', file, '-C', work], work);
   cpSync(join(work, name.replace(/\.(tar\.gz|tar\.xz|zip)$/, ''), `${target!.exe ? 'node.exe' : 'bin/node'}`), out);
   if (!target!.exe) chmodSync(out, 0o755);
+  // Node's own license (and that of everything built into it) goes with the binary, through the notices below.
+  cpSync(join(work, name.replace(/\.(tar\.gz|tar\.xz|zip)$/, ''), 'LICENSE'), `${out}.license`);
   writeFileSync(`${out}.version`, NODE);
   rmSync(work, { recursive: true, force: true });
 }
@@ -63,7 +66,7 @@ async function app(): Promise<void> {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   if (!existsSync(join(root, 'web', 'dist', 'index.html'))) run('npm', ['run', 'build'], root);
-  for (const part of ['src', 'assets', 'i18n', 'package.json', 'package-lock.json']) cpSync(join(root, part), join(dir, part), { recursive: true });
+  for (const part of ['LICENSE', 'src', 'assets', 'i18n', 'package.json', 'package-lock.json']) cpSync(join(root, part), join(dir, part), { recursive: true });
   cpSync(join(root, 'web', 'dist'), join(dir, 'web', 'dist'), { recursive: true });
   // Only what the server needs, built for this system. The server's own source finds the web app at ../../web/dist.
   run('npm', ['ci', '--omit=dev', '--no-audit', '--no-fund'], dir, { ...process.env, npm_config_cache: join(stage, '.npm-cache') });
@@ -79,6 +82,10 @@ async function app(): Promise<void> {
   for (const entry of readdirSync(join(dir, 'node_modules'), { recursive: true, encoding: 'utf8' })) {
     if (/musl/i.test(entry.split(/[\\/]/).pop() ?? '') && existsSync(join(dir, 'node_modules', entry))) rmSync(join(dir, 'node_modules', entry), { recursive: true, force: true });
   }
+  writeNotices(dir, join(dir, 'THIRD-PARTY-NOTICES.txt'), {
+    cargo: join(desktop, 'src-tauri', 'Cargo.toml'),
+    extra: [{ name: 'Node.js', version: NODE, license: 'MIT', text: readFileSync(join(bins, `shoutfetti-node-${target!.triple}${target!.exe}.license`), 'utf8') }],
+  });
   // A packaged app is one version at a time; the tests, docs and maps are not carried.
   rmSync(join(dir, 'package-lock.json'), { force: true });
 }

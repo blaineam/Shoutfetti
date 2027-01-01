@@ -5,6 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 make g+
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+RUN node scripts/third-party-notices.ts THIRD-PARTY-NOTICES.txt
 RUN npm run build && mkdir -p dist/public-site && (if grep -q '"site:build"' package.json; then npm run site:build && cp -R site/dist/. dist/public-site/ && (! grep -rIl '\[to be set' dist/public-site || (echo 'STOP: the legal pages still have [to be set] placeholders (site/src/hosted.json)'; exit 1)); fi) && npm prune --omit=dev
 
 FROM node:26-slim
@@ -12,7 +13,7 @@ WORKDIR /app
 # ffmpeg turns a GIF into a short video, which is what Instagram takes.
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production SHOUTFETTI_DATA=/data SHOUTFETTI_HOST=0.0.0.0 SHOUTFETTI_SCRATCH=/scratch
-COPY --from=build /app/package.json ./
+COPY --from=build /app/package.json /app/LICENSE /app/THIRD-PARTY-NOTICES.txt ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/src ./src
 COPY --from=build /app/bin ./bin
