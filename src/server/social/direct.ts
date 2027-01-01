@@ -21,7 +21,7 @@ import { forBluesky } from './bluesky.ts';
 import { markNetworkReconnect, networkToken } from './network-accounts.ts';
 import { LinkedIn, type NetworkKey, Pinterest, Threads } from './networks.ts';
 import { SHARED_OF_PLATFORM, sharedClient } from '../managed/shared-client.ts';
-import { X_LINK_UNITS } from '../managed/usage.ts';
+import { hasLink, X_LINK_UNITS } from '../managed/usage.ts';
 import { markXReconnect, xClient, xToken } from './x-accounts.ts';
 import { havenFor, markHavenReconnect } from './haven-accounts.ts';
 import { markTiktokReconnect, tiktokClient, tiktokToken } from './tiktok-accounts.ts';
@@ -186,7 +186,7 @@ export class DirectPublisher {
     const network = SHARED_OF_PLATFORM[account.platform];
     if (through && network && through.networks.includes(network) && row.state === 'scheduled') {
       try {
-        await through.consume(network, network === 'x' && /https?:\/\//i.test(String(row.content)) ? X_LINK_UNITS : 1);
+        await through.consume(network, network === 'x' && hasLink(String(row.content)) ? X_LINK_UNITS : 1);
       } catch (error) {
         return this.#fail(post, accountId, error instanceof Error ? error.message : msg('This post was not approved.'));
       }

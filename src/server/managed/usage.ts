@@ -44,6 +44,19 @@ export const X_PRICE_CENTS = Object.freeze({ post: 1.5, postWithLink: 20, read: 
 /** One allowance unit is one plain X post. A post with a link uses this many units (20 / 1.5 = 13.3, rounded up). */
 export const X_LINK_UNITS = Math.ceil(X_PRICE_CENTS.postWithLink / X_PRICE_CENTS.post);
 
+/**
+ * Whether X will read a link in a post: a written-out address, or a bare domain ("example.com/shop"), which X links and charges for too.
+ * Erring towards "yes": the last label must look like a domain ending (all one case, or an international one), and email addresses are not links.
+ */
+export function hasLink(text: string): boolean {
+  if (/https?:\/\//i.test(text)) return true;
+  const domain = /(?<![\p{L}\p{N}@_.-])(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+(\p{L}{2,}|xn--[A-Za-z0-9-]+)(?![\p{L}\p{N}_@-])/gu;
+  return [...text.matchAll(domain)].some((m) => {
+    const end = m[1]!;
+    return (end === end.toLowerCase() || end === end.toUpperCase()) && !/^(jpe?g|png|gif|heic|webp|pdf|docx?|xlsx?|csv|txt)$/i.test(end);
+  });
+}
+
 /** What a sellable plan costs us at most, per unit and per customer. These are the PLANNING figures the margin check runs on; see docs/MANAGED-PRICING.md for where each comes from and what is assumed. */
 const GB = 1024 ** 3;
 export const PLANNING_COSTS: UnitCosts = Object.freeze({
