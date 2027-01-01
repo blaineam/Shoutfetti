@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 1.2.1 (2027-01-01)
+
+### Fixed
+- Hosted edition: limits on paths, uploads and visitors are applied however an address is written; visitors have request counts of their own and never put out a workspace its owner is using.
+- Hosted edition: a renewed licence lifts only a pause that licensing put on, and refused sign-in tries no longer lengthen the wait.
+- Hosted edition: mail servers must be on the public internet. Routes open before sign-in take small requests only.
+- A bare domain such as example.com now counts as a link for X's allowance.
+- The Docker image and the desktop app carry the license and third-party notices. The desktop app's Node.js and D-Bus libraries are updated, and its build hands signing secrets only to the steps that sign.
+
 ## 1.2.0 (2026-12-31)
 
 ### Signing in and access
@@ -30,10 +39,6 @@
 
 ### Add: invite-only sign-up (`SHOUTFETTI_CP_SIGNUP=approval`)
 - Anyone can ask for a hosted account; nothing is made until an operator approves. A request becomes a *pending* account (no workspace, session, process, plan or licence call), the requester is mailed "received, approved by hand, we cannot say how long", and the operators get a private single-use link to a confirm page whose Approve and Decline buttons are POSTs, so mail scanners cannot decide. Approve makes the workspace and mails a 48-hour sign-in link; Decline is silent and blocks the address; Revoke suspends an approved account (sessions end, nothing is deleted, approving again restores it, the licensing poll never resumes it). Operator list/approve/reject/revoke endpoints and a Requests section in `/cp/admin`. The request form answers the same for every address. Limits: 3 new addresses per origin per day, 50 a day in all, 200 waiting, burst notices collapse into one digest. Existing accounts become `approved` by a column default and are not touched; the default mode is unchanged, and an older image treats `approval` as closed. Wording matches the Lightpost approval flow (requester "received", approved mail, owner notice, "while we test the service"), in all 8 languages. 10 new tests.
-
-### Fixed
-- Moves and backups are checked more strictly before anything in them is used, and shared pictures are served more safely.
-- A visitor's wrong tries no longer slow down the owner's unlock, and the first-run code is replaced after ten wrong tries.
 
 ### Fix: file races closed in the vault scratch wipe, the send key and the hosted site loader (code scanning)
 - Scratch-file wipe (`wipeFile`) now opens the file once (refusing a link where the system supports it) and takes its size from that open file, instead of checking the path and opening it afterwards.

@@ -43,6 +43,9 @@ export function createControlPlane(cp: ControlPlane) {
   const language = (c: Context) => fromAcceptHeader(c.req.header('accept-language') ?? '');
   const ip = (c: Context) => c.req.header('cf-connecting-ip') ?? 'direct';
   const perWorkspace = rateLimiter(900, 60_000);
+  // Visitors have counts of their own, so public traffic never uses up the owner's, and one address cannot use up every visitor's.
+  const perPublicPages = rateLimiter(900, 60_000);
+  const perVisitor = rateLimiter(300, 60_000);
   const json = async <T>(c: Context): Promise<T> => {
     const value = await c.req.json().catch(() => null);
     if (!value || typeof value !== 'object') throw new UserError(msg('The request was empty.'));
@@ -433,9 +436,11 @@ export function createControlPlane(cp: ControlPlane) {
       return c.req.header('accept')?.includes('text/html')
         ? html(c, paused(language(c), 'plan'), 402) : c.json({ error: translate(catalog('ui', language(c)), msg('Your workspace is waiting for a plan. Nothing has been lost. The operator will set one up.')) }, 402);
     }
-    if (!perWorkspace(`ws${workspace.id}`)) return c.json({ error: translate(catalog('ui', language(c)), msg('Too many tries. Wait a minute.')) }, 429);
+    const allowed = mode !== 'a' ? perWorkspace(`ws${workspace.id}`) : perVisitor(`${ip(c)} ${workspace.id}`) && perPublicPages(`ws${workspace.id}`);
+    if (!allowed) return c.json({ error: translate(catalog('ui', language(c)), msg('Too many tries. Wait a minute.')) }, 429);
     const url = new URL(c.req.url);
-    if (mode !== 'a' && c.req.method === 'POST' && url.pathname === CHUNK_START) {
+    // c.req.path is decoded the way the workspace's router will decode it: a limit is decided on what will be served.
+    if (mode !== 'a' && c.req.method === 'POST' && c.req.path === CHUNK_START) {
       const size = Number(c.req.header('x-upload-size'));
       if (!Number.isSafeInteger(size) || size <= 0) throw new UserError(msg('That file size is not valid.'), 411);
       try {
@@ -445,10 +450,10 @@ export function createControlPlane(cp: ControlPlane) {
         throw error;
       }
     }
-    if (mode !== 'a' && c.req.method === 'PUT' && CHUNK_PIECE.test(url.pathname) && !(Number(c.req.header('content-length')) <= 33 * 1024 * 1024)) {
+    if (mode !== 'a' && c.req.method === 'PUT' && CHUNK_PIECE.test(c.req.path) && !(Number(c.req.header('content-length')) <= 33 * 1024 * 1024)) {
       throw new UserError(msg('That piece is too large.'), 413);
     }
-    if (mode !== 'a' && c.req.method === 'POST' && UPLOADS.has(url.pathname)) {
+    if (mode !== 'a' && c.req.method === 'POST' && UPLOADS.has(c.req.path)) {
       const size = Number(c.req.header('content-length'));
       if (!Number.isSafeInteger(size) || size < 0) throw new UserError(msg('The request was empty.'), 411);
       try {
@@ -472,7 +477,7 @@ export function createControlPlane(cp: ControlPlane) {
     if (c.req.header('content-length')) headers.set('content-length', c.req.header('content-length')!);
     let running;
     try {
-      running = await cp.pool.ensure(workspace.id, workspace.name);
+      running = await cp.pool.ensure(workspace.id, workspace.name, { visitor: mode === 'a' });
     } catch (error) {
       if (error instanceof PoolFull) return c.json({ error: translate(catalog('ui', language(c)), msg('The service is busy. Try again in a moment.')) }, 503, { 'Retry-After': '10' });
       console.error(`CONTROL PLANE: workspace ${workspace.id} did not start: ${(error as Error).stack ?? (error as Error).message}`);

@@ -2,6 +2,7 @@
 // app without a valid proof for THIS workspace. For a signed-in owner the gate gives the app a session of its own (the workspace's
 // passkey screens are not used in the managed edition); for an anonymous visitor it gives the app nothing, so only the app's public
 // pages answer.
+import { getPath } from 'hono/utils/url';
 import { isBusy } from '../busy.ts';
 import { ACCOUNT_TOKEN, checkToken, createToken, createSession, SCOPES, sessionValid } from '../auth.ts';
 import { UserError } from '../normalize.ts';
@@ -88,7 +89,8 @@ export function makeGate(o: GateOptions): (request: Request) => Promise<Response
       return Response.json({ ok: true, workspace: o.id, dueAt: o.dueAt(), busy: isBusy() }, { headers: { [WORKSPACE_HEADER]: String(o.id), 'cache-control': 'no-store' } });
     }
     if (url.pathname.startsWith('/_sf/')) return refuse(404, 'Not found');
-    if ((mode === 'a' || mode === 't') && ANON_REFUSED.test(url.pathname)) return refuse(403, 'Forbidden');
+    // Judged on the path the app's router will see (percent-encoding decoded), by the router's own function.
+    if ((mode === 'a' || mode === 't') && ANON_REFUSED.test(getPath(request))) return refuse(403, 'Forbidden');
     headers.set('host', host);
     // A locked workspace has no database to hold a session: the app answers with its lock page and the passphrase calls only.
     // The placeholder only tells the app this caller is the customer's own app, so it answers "locked" (423) instead of "try later".

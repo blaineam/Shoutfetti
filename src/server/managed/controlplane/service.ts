@@ -36,9 +36,11 @@ export function rateLimiter(limit: number, windowMs: number, clock: () => number
     const cutoff = clock() - windowMs;
     if (hits.size > 10_000) hits.clear();
     const recent = (hits.get(key) ?? []).filter((t) => t > cutoff);
-    recent.push(clock());
+    // A refused try is not counted: trying on while refused never makes the wait longer.
+    const ok = recent.length < limit;
+    if (ok) recent.push(clock());
     hits.set(key, recent);
-    return recent.length <= limit;
+    return ok;
   };
 }
 
@@ -471,6 +473,8 @@ export class ControlPlane {
     if (ws.status === 'deleted') throw new UserError(msg('That workspace was deleted.'), 409);
     this.db.prepare("UPDATE cp_workspaces SET status = 'suspended' WHERE id = ?").run(id);
     this.db.prepare('UPDATE cp_tokens SET revoked_at = coalesce(revoked_at, ?) WHERE workspace_id = ?').run(this.clock(), id);
+    // A pause by anyone but licensing is not licensing's to lift: a renewed licence must not resume it.
+    if (actor !== 'licensing') this.db.prepare('UPDATE cp_accounts SET lic_paused = 0 WHERE id = ?').run(ws.accountId);
     audit(this.db, actor, 'workspace.suspend', id, reason);
     // Stopping the process ends everything it was doing. Nothing in it is read.
     await this.pool.stop(id);

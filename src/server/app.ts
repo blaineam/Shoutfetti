@@ -118,6 +118,9 @@ export function createApp(
     return (c.req.path === '/api/media' ? limitBody(MAX_PHOTO_BYTES / 1024 / 1024) : ordinaryLimit)(c, next);
   });
 
+  // Signing in is open to anyone, and what it takes is small.
+  app.use('/api/auth/*', bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.json({ error: msg('That message is too long.') }, 413) }));
+
   // Reachable without signing in; each route there protects itself.
   rememberOrigin(db, config.publicOrigin);
   app.route('/', linkRoutes(db));
@@ -853,7 +856,7 @@ export function createApp(
     const input = await body(c);
     // Changing a server always switches real email off first.
     if (emailIsLive(db)) setEmailLive(db, config, false, false, who.actor);
-    saveServer(db, box, which, input as Parameters<typeof saveServer>[3], who.actor);
+    saveServer(db, box, which, input as Parameters<typeof saveServer>[3], who.actor, { publicOnly: vault?.hosted === true });
     return c.json(emailStatus(db, config));
   });
   app.post('/api/email/test-connection', async (c) => {

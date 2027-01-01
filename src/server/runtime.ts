@@ -7,6 +7,7 @@ import { randomInt, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Context, Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { type ContentfulStatusCode } from 'hono/utils/http-status';
 import { createApp } from './app.ts';
 import { newSetupCode } from './auth.ts';
@@ -591,8 +592,15 @@ export class Runtime {
       if (c.req.method !== 'GET' && c.req.header('origin') !== this.base.origin) throw new UserError(msg('This request came from another address.'), 403);
     };
 
-    // Whoever gets this far in a hosted workspace is its signed-in customer, so there is one count for them wherever they are.
-    const caller = (c: Context) => this.#managed ? HERE : callerOf((name) => c.req.header(name), (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket?.remoteAddress);
+    // A hosted workspace's signed-in customer (the gate drops every browser cookie and sets its own for them alone) has one count wherever
+    // they are. Anyone else is counted by their own address, and is never taken for someone at this computer.
+    const caller = (c: Context) => {
+      if (this.#managed && (c.req.header('cookie') ?? '').includes('shoutfetti=')) return HERE;
+      const who = callerOf((name) => c.req.header(name), (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket?.remoteAddress);
+      return this.#managed && who === HERE ? 'visitor' : who;
+    };
+    // These doors are open before anyone has signed in, and what they take is small.
+    const small = bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.json({ error: msg('That message is too long.') }, 413) });
 
     app.get('/healthz', (c) => (this.services ? this.services.app.fetch(c.req.raw) : c.json({ ok: true, state: this.state })));
     app.get('/api/vault/status', (c) => c.json({ ...this.status(), language: fromAcceptHeader(c.req.header('accept-language') ?? '') }));
@@ -607,7 +615,7 @@ export class Runtime {
       for (const [key, until] of this.#passkeyChallenges) if (until < this.clock()) this.#passkeyChallenges.delete(key);
       return c.json({ challenge, rpId: new URL(this.base.origin).hostname, credentialIds: ids, salt: PRF_SALT.toString('base64url') });
     });
-    app.post('/api/vault/unlock', async (c) => {
+    app.post('/api/vault/unlock', small, async (c) => {
       sameSite(c);
       const input = await json<{ passphrase?: string; recovery?: string; keyfile?: string; passkey?: { credentialId: string; prf: string; response: { response?: { clientDataJSON?: string } } } }>(c);
       if (input.passkey) {
@@ -640,12 +648,12 @@ export class Runtime {
       await this.unlock(secret, caller(c));
       return c.json({ ok: true });
     });
-    app.post('/api/vault/resume', async (c) => {
+    app.post('/api/vault/resume', small, async (c) => {
       sameSite(c);
       await this.resume((await json<{ passphrase?: string }>(c)).passphrase ?? '', caller(c));
       return c.json({ ok: true });
     });
-    app.post('/api/vault/setup', async (c) => {
+    app.post('/api/vault/setup', small, async (c) => {
       sameSite(c);
       const input = await json<{ passphrase?: string; code?: string; skip?: boolean }>(c);
       return c.json(await this.setup(input.passphrase ?? '', input.code ?? '', !!input.skip, caller(c)));

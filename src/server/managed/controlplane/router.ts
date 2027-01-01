@@ -10,6 +10,7 @@
 //
 // The Hono instance is private to this file; no other file can add a route, and test/managed-routes.test.ts fails if one tries.
 import { Hono, type Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie } from 'hono/cookie';
 import { UserError } from '../../normalize.ts';
 import { msg } from '../../../shared/i18n/core.ts';
@@ -68,7 +69,9 @@ export class Router {
 
   public(method: 'get' | 'post', path: string, handler: (c: Context) => Response | Promise<Response>): void {
     this.table.push({ method: method.toUpperCase(), path, kind: 'public' });
-    this.app[method](path, async (c) => { this.#own(c); this.#sameSite(c); return handler(c); });
+    // Nobody has signed in here, and what these take is small.
+    const small = bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.json({ error: msg('That message is too long.') }, 413) });
+    this.app[method](path, small, async (c) => { this.#own(c); this.#sameSite(c); return handler(c); });
   }
 
   /** A call from the payment provider: public, POST only, and it carries no browser origin, so only the service's own host is checked.
