@@ -5,6 +5,10 @@
 ### Fixed
 - Moves and backups are checked more strictly before anything in them is used, and shared pictures are served more safely.
 - A visitor's wrong tries no longer slow down the owner's unlock, and the first-run code is replaced after ten wrong tries.
+- Hosted edition: limits on paths, uploads and visitors are applied however an address is written; visitors have request counts of their own and never put out a workspace its owner is using.
+- Hosted edition: a renewed licence lifts only a pause that licensing put on, and refused sign-in tries no longer lengthen the wait.
+- Hosted edition: mail servers must be on the public internet. Routes open before sign-in take small requests only.
+- A bare domain such as example.com now counts as a link for X's allowance.
 
 ### Fix: file races closed in the vault scratch wipe, the send key and the hosted site loader (code scanning)
 - Scratch-file wipe (`wipeFile`) now opens the file once (refusing a link where the system supports it) and takes its size from that open file, instead of checking the path and opening it afterwards.

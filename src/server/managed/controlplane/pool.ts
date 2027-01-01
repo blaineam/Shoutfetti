@@ -19,6 +19,8 @@ export interface Running {
   failures: number;
   /** The process says it is still working on something after its last request was answered. */
   busy?: boolean;
+  /** The owner has used this process, so it may hold an open workspace: a visitor's request never puts it out. */
+  owned?: boolean;
 }
 
 export interface PoolHooks {
@@ -65,20 +67,23 @@ export class WorkerPool {
   }
 
   /** The workspace's process, started if need be. Many callers at once share one start. */
-  async ensure(id: number, name: string): Promise<Running> {
+  async ensure(id: number, name: string, { visitor = false } = {}): Promise<Running> {
     const held = this.#running.get(id);
     if (held) return held;
     let starting = this.#starting.get(id);
     if (!starting) {
-      starting = this.#spawn(id, name).finally(() => this.#starting.delete(id));
+      starting = this.#spawn(id, name, visitor).finally(() => this.#starting.delete(id));
       this.#starting.set(id, starting);
     }
-    return starting;
+    // An owner who joined a visitor's start that found no room asks again, with an owner's standing.
+    return visitor ? starting : starting.catch((error) => { if (error instanceof PoolFull) return this.#spawn(id, name, false); throw error; });
   }
 
-  async #spawn(id: number, name: string): Promise<Running> {
+  async #spawn(id: number, name: string, visitor: boolean): Promise<Running> {
     if (this.#running.size + this.#starting.size > this.#max) {
-      const idle = [...this.#running.values()].filter((w) => w.inflight === 0).sort((a, b) => a.lastUsed - b.lastUsed)[0];
+      // Processes only visitors have used go first. A stopped process comes back locked, so a visitor may only ever put out one of those.
+      const idle = [...this.#running.values()].filter((w) => w.inflight === 0 && !(visitor && w.owned))
+        .sort((a, b) => Number(a.owned ?? false) - Number(b.owned ?? false) || a.lastUsed - b.lastUsed)[0];
       if (!idle) throw new PoolFull('Every workspace slot is busy.');
       await this.stop(idle.id);
     }
@@ -125,6 +130,7 @@ export class WorkerPool {
     const request: RequestInit & { duplex?: 'half' } = { method, headers, redirect: 'manual', signal: init.signal };
     if (init.body) { request.body = init.body; request.duplex = 'half'; }
     w.inflight++;
+    if (mode === 's') w.owned = true;
     if (init.touch !== false) w.lastUsed = this.#clock();
     try {
       const answer = await fetch(`http://127.0.0.1:${w.port}${pathAndQuery}`, request);
